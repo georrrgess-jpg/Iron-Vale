@@ -76,3 +76,84 @@ in its report and the lead integrates it. Each agent writes new CSS into its own
 - The stack stays TypeScript + Vite + DOM/WAAPI. No evidence requires a canvas or engine change.
 - Parallel work uses a shared working tree with strict file ownership, not separate branches, so the
   integration build stays runnable at every step.
+
+---
+
+# Master update (Dec 9 revision): audit and contracts
+
+## Audit against the master prompt (what already holds vs gaps)
+
+Already met by the overhaul and verified: green timing model and scale (§5); drag precision, clear preview and
+cancellation (§4 input); combat flow and family motions (§6 partial); startup (§8); pursuit, contracts and trials (§9
+features); loot reveal and honest odds (§10); adaptive music and SFX (§16–17, listening unverified); layout audits;
+the critic ledger (25 findings, all fixed).
+
+| ID | Gap | Severity | Owner |
+| --- | --- | --- | --- |
+| M1 | Bottom bar is a generic 4-tab row with line icons. It needs a 5-destination illustrated bar (Home, Campaign, Armory, Heroes, Journal) with states, and Journal is still a pushed screen. | P1 | Shell |
+| M2 | No route stress or warm-switch measurements (§7, §18) | P1 | Shell |
+| M3 | Block material is flat; there is no invalid-ghost cross or broken outline (§4) | P2 | Battle |
+| M4 | Victory is a set of separate panels; it needs one grouped summary with the next goal, Continue and Equip (§6) | P2 | Battle |
+| M5 | No typography or copy inventory pass, no named type roles, inconsistent tabular numerals (§7) | P2 | Shell |
+| M6 | Content: no Boss Challenges, no new sidegrade weapons, no new earnable skins, no crests (§9) | P1 | Content + Battle + Shell |
+| M7 | Pursuit panel lacks a short, chapter and long goal split (§9 content) | P2 | Content + Shell |
+| M8 | No player-journey recording (§18) | P2 | Lead |
+
+## Shared contracts (lead-owned; dependents code against these)
+
+**Asset keys (lead generates):**
+- Weapons: `wpn_bastion_lance`, `wpn_keystone_maul`, `wpn_wardens_edge`.
+- Skins: `garrick_ironbound_{idle,battle,attack,guard}`, `garrick_lanternguard_{idle,battle,attack,guard}`.
+  The rig resolves these from skin id `garrick_ironbound` / `garrick_lanternguard`.
+- Crests: `crest_bell`, `crest_briar`, `crest_anchor`. `img(key)` returns '' until processed; render nothing in that case.
+
+**New weapons (rules in `src/core/combat.ts`, data in `content/items.ts`; all rare sidegrades):**
+- `bastion_lance` (spear): when a natural clear includes row 0 or 7 or col 0 or 7, +2 armor-break points added to that
+  clear's break amount in the same armor calculation. Once per tray. No extra strike. Against no armor it does nothing.
+- `keystone_maul` (hammer): when one placement clears exactly two natural lines, +3 bonus guard, once per tray. Bonus guard
+  sits above the natural cap and expires after the current enemy response. It is tracked separately (`bonusGuard`), so
+  `wardens_edge` cannot read it.
+- `wardens_edge` (greatsword): after a non-interrupted, nonlethal enemy response,
+  `unusedNatural = max(0, naturalGuard - announcedTotal)` before timing mitigation and before bonus guard. Bank
+  `min(2, floor(unusedNatural/3))` strike units. They are added only if the next tray produces a natural-clear attack, and
+  ordinary timing applies once. The bank expires at the end of the next turn and is cleared at encounter end. A new bank
+  is only created when no bank is pending. Nothing is recursive.
+- Family perks still apply (greatsword ×2 break on multi-line, hammer charge, spear row+col). Stack order is documented in
+  `docs/Ironvale_Game_Design.md`.
+- Unlocks (deterministic): Bastion Lance on the first clear of 2-4; Keystone Maul on the first clear of 3-4; Warden's Edge on
+  the first clear of Boss Challenge 1 (`chal_bell`). If a slot is already taken, the content owner picks the nearest free
+  milestone and documents it.
+
+**Boss Challenges (`src/core/challenges.ts`):**
+- `CHALLENGES: ChallengeDef[]`, with ids `chal_bell` (after c1m8, armor-break planning), `chal_briar` (after c2m8,
+  simultaneous row and column clears) and `chal_anchor` (after c3m8, sequential Guard timing).
+- `ChallengeDef = { id, bossMissionId, title, lesson, ruleCard: string[], loadout: { hero, weapon, skin?, maxHp },
+  masteryGoal: { text }, firstClearReward: Reward[], masteryReward: { kind: 'crest'|'skin', id } }`
+- `challengeUnlocked(save, id): boolean`, `challengeLockText(id): string`.
+- `challengeEncounter(id, save) → { encounter, loadout, maxHp, board? }`. Encounters use authored patterns and a tested
+  starting board.
+- `completeChallenge(save, id, result: { won, stats, turns, hpLeft }) → { save, firstClear, mastery, rewards, personalBest }`.
+  This is idempotent: replays update only personal bests and pay nothing.
+- `challengeRecord(save, id) → { cleared, mastered, bestTurns?, bestHp? }`
+- Combat launches with `app.push('combat', { challenge: id })`. Challenges reset HP on entry, consume nothing and emit no
+  contract events or campaign mastery XP.
+- `garrick_ironbound` is granted once all three challenges are first-cleared. The crests are the three mastery rewards.
+
+**Skins:**
+- `garrick_lanternguard`: source `milestone`, earned by all 24 stars in Chapter 1.
+- `garrick_ironbound`: source `challenge`, earned by clearing all three Boss Challenges.
+
+**Save v5:** `save.crests: string[]`, `save.challenges: Record<id, ChallengeSave>`, `save.profileCrest?: string`.
+The migration grants already-met milestone entitlements once (for example, Lanternguard when chapter 1 is fully starred,
+or a new weapon whose first clear has already happened). It never duplicates owned items.
+
+**Pursuit tiers:** `pursuitTiers(save) → { short: Goal, chapter: Goal, long: Goal }`, where
+`Goal = { title, detail, progress: [n, of], action?: { label, route, params } }`.
+- short: the next contract or selected pursuit.
+- chapter: stars, contracts or the challenge for this chapter.
+- long: collection, crests and skins.
+
+**Navigation:** tabs `home | campaign | armory | heroes | journal`.
+- The `collection` route stays an alias of `armory`, keeping filters.
+- Settings stays a gear in the top bar of Home and Heroes.
+- The bar is hidden in combat and in full-screen reward sequences.
