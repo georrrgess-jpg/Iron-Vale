@@ -4,7 +4,7 @@ import {
   wardenBankFor, LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, type ActionResult, type CombatContext,
 } from '../src/core/combat';
 import { getWeapon } from '../src/core/content/items';
-import type { CombatEvent, CombatState, EnemyDef } from '../src/core/types';
+import type { CombatEvent, CombatState, EnemyDef, TimingGrade } from '../src/core/types';
 import { boardOf, enemy, idx, setup, trayOf, weapon } from './combat_helpers';
 
 const LANCE = weapon('spear', { id: 'bastion_lance', trait: 'lance_edge_break' });
@@ -142,35 +142,41 @@ describe('Keystone Maul: +3 bonus guard for exactly two lines, once per tray', (
   });
 });
 
-describe("Warden's Edge: bank unused natural guard into next turn's attack", () => {
+describe("Warden's Edge: a Perfect guard banks Attack for the next turn's first clear", () => {
   const tap: EnemyDef = enemy({ pattern: [{ name: 'Tap', damage: 3, hits: 1 }] });
 
-  /** Turn 1: clear 3 rows (9 natural guard) against a 3-damage attack -> bank 2 units for turn 2. */
-  function banked(e: EnemyDef = tap, w = WARDEN): { s: CombatState; ctx: CombatContext; events: CombatEvent[] } {
+  /** Turn 1: clear 3 rows (9 natural guard), then guard the attack with `grades` (default Perfect -> bank 2). */
+  function banked(e: EnemyDef = tap, w = WARDEN, grades: TimingGrade[] = ['perfect']): { s: CombatState; ctx: CombatContext; events: CombatEvent[] } {
     const { state, ctx } = setup({ enemy: e, weapon: w, board: THREE_ROWS, tray: ['I3v', 'M1', 'M1'] });
     let r = ok(place(state, ctx, 0, idx(5, 0)));
     r = ok(place(r.state, ctx, 1, idx(0, 0)));
     r = ok(place(r.state, ctx, 2, idx(0, 7)));
     r = ok(resolveStrike(r.state, ctx, 'miss'));
-    r = ok(resolveDefense(r.state, ctx, ['miss']));
+    r = ok(resolveDefense(r.state, ctx, grades));
     return { s: r.state, ctx, events: r.events };
   }
 
-  it('formula: min(2, floor(max(0, natural - announced) / 3))', () => {
-    expect(wardenBankFor(9, 3)).toBe(2);
-    expect(wardenBankFor(9, 4)).toBe(1);
-    expect(wardenBankFor(9, 9)).toBe(0);
-    expect(wardenBankFor(9, 0)).toBe(2);
-    expect(wardenBankFor(3, 20)).toBe(0);
+  it('rule: Perfect banks 1, or 2 with natural guard >= 6; Good, Miss or no prompt bank nothing', () => {
+    expect(wardenBankFor(['perfect'], 0)).toBe(1);
+    expect(wardenBankFor(['perfect'], 5)).toBe(1);
+    expect(wardenBankFor(['perfect'], 6)).toBe(2);
+    expect(wardenBankFor(['good'], 9)).toBe(0);
+    expect(wardenBankFor(['miss'], 9)).toBe(0);
+    expect(wardenBankFor([], 9)).toBe(0);
+    expect(wardenBankFor(['good', 'perfect'], 9)).toBe(2); // one Perfect pulse of a two-pulse attack
   });
 
-  it('creates a bank after a nonlethal, non-interrupted response', () => {
+  it('creates a bank after a Perfect guard on a nonlethal, non-interrupted response', () => {
     const { s, events } = banked();
     expect(s.wardenBank).toEqual({ units: 2, turn: 2 });
-    expect(labels(events)).toContain("Warden's bank: +2 Attack next turn if you clear");
+    expect(labels(events)).toContain('Perfect guard: +2 Attack next clear');
+    expect(banked(tap, WARDEN, ['good']).s.wardenBank ?? null).toBeNull();
+    expect(banked(tap, WARDEN, ['miss']).s.wardenBank ?? null).toBeNull();
+    // a heavy attack still banks: the grade matters, not unused guard
+    expect(banked(enemy({ pattern: [{ name: 'Slam', damage: 18, hits: 1 }] })).s.wardenBank).toEqual({ units: 2, turn: 2 });
   });
 
-  it('counts a no-damage intent (gather, charge) as 0 incoming, and a small attack by its announced total', () => {
+  it('a 0-damage intent has no guard prompt and banks nothing', () => {
     const gather = enemy({ pattern: [{ name: 'Gather', damage: 0, hits: 1 }] });
     const { state, ctx } = setup({ enemy: gather, weapon: WARDEN, board: THREE_ROWS, tray: ['I3v', 'M1', 'M1'] });
     let r = ok(place(state, ctx, 0, idx(5, 0)));
@@ -178,15 +184,11 @@ describe("Warden's Edge: bank unused natural guard into next turn's attack", () 
     r = ok(place(r.state, ctx, 2, idx(0, 7)));
     r = ok(resolveStrike(r.state, ctx, 'miss'));
     expect(r.state.phase).toBe('enemyResolve');
-    r = ok(resolveDefense(r.state, ctx, []));
-    expect(r.state.wardenBank).toEqual({ units: 2, turn: 2 });
-    const small = banked(enemy({ pattern: [{ name: 'Nip', damage: 4, hits: 2 }] }));
-    expect(small.s.wardenBank).toEqual({ units: 1, turn: 2 }); // 9 - 4 = 5 unused -> 1
-    // timing does not matter: the announced total is used before mitigation
-    expect(banked(enemy({ pattern: [{ name: 'Jab', damage: 7, hits: 1 }] })).s.wardenBank ?? null).toBeNull();
+    r = ok(resolveDefense(r.state, ctx, ['perfect']));
+    expect(r.state.wardenBank ?? null).toBeNull();
   });
 
-  it('ignores Brace and bonus guard (natural guard only, before timing)', () => {
+  it('the 2-unit threshold reads natural guard only (no Brace, no bonus guard)', () => {
     const { state, ctx } = setup({ enemy: tap, weapon: WARDEN, board: ['', '', '', '', '', '', '', '.#######'], tray: ['M1', 'M1', 'M1'] });
     let r = ok(useAbility(state, ctx));
     r.state.bank.bonusGuard = 9;
@@ -194,8 +196,9 @@ describe("Warden's Edge: bank unused natural guard into next turn's attack", () 
     r = ok(place(r.state, ctx, 1, idx(0, 0)));
     r = ok(place(r.state, ctx, 2, idx(0, 2)));
     r = ok(resolveStrike(r.state, ctx, 'miss'));
-    r = ok(resolveDefense(r.state, ctx, ['perfect'])); // 3 natural - 3 announced = 0 unused
-    expect(r.state.wardenBank ?? null).toBeNull();
+    r = ok(resolveDefense(r.state, ctx, ['perfect']));
+    expect(r.state.wardenBank).toEqual({ units: 1, turn: 2 });
+    expect(labels(r.events)).toContain('Perfect guard: +1 Attack next clear');
   });
 
   it('is consumed by the next tray\'s first natural clear, timing applied once, stacking with the greatsword break', () => {
@@ -221,8 +224,8 @@ describe("Warden's Edge: bank unused natural guard into next turn's attack", () 
     let s = deal(r.state, [], ['M1', 'M1', 'M1']);
     for (const [slot, at] of [[0, idx(0, 0)], [1, idx(0, 2)], [2, idx(0, 4)]] as const) s = ok(place(s, b.ctx, slot, at)).state;
     expect(s.phase).toBe('defenseCue');
-    r = ok(resolveDefense(s, b.ctx, ['miss']));
-    expect(r.state.wardenBank).toEqual({ units: 2, turn: 2 }); // pending: not replaced
+    r = ok(resolveDefense(s, b.ctx, ['perfect']));
+    expect(r.state.wardenBank).toEqual({ units: 2, turn: 2 }); // pending: not replaced, even by a Perfect guard
     r = ok(endTurn(r.state, b.ctx));
     expect(r.state.wardenBank).toBeNull();
     expect(labels(r.events)).toContain("Warden's bank expired");
@@ -238,7 +241,7 @@ describe("Warden's Edge: bank unused natural guard into next turn's attack", () 
     r = ok(place(r.state, b.ctx, 1, idx(0, 0)));
     r = ok(place(r.state, b.ctx, 2, idx(0, 7)));
     r = ok(resolveStrike(r.state, b.ctx, 'miss'));
-    r = ok(resolveDefense(r.state, b.ctx, ['miss']));
+    r = ok(resolveDefense(r.state, b.ctx, ['perfect']));
     expect(r.state.wardenBank).toEqual({ units: 2, turn: 3 });
     // no recursion: the bank's own units never create guard or another bank
     expect(r.state.bank.guard).toBe(9);

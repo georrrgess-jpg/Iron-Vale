@@ -112,8 +112,9 @@ function leafScore(policy: PolicyId, board: TileColor[], bank: SimBank, w: Weapo
   const dmg = s.enemy.intent.damage;
   const guardW = dmg >= 10 ? 0.35 : 0.15;
   if (bank.clears > 0 && s.wardenBank && s.wardenBank.turn === s.turn) units += s.wardenBank.units;
-  // Warden's Edge: surplus natural guard banks Attack for next turn (worth a little less than a unit now)
-  const wardenVal = w.trait === 'warden_bank' && !s.wardenBank ? Math.min(2, Math.floor(Math.max(0, natural - dmg) / 3)) * 0.6 : 0;
+  // Warden's Edge: a Perfect guard banks 1 Attack (2 with natural guard >= 6); the planner does not know its own
+  // timing, so it values the jump to the 2-unit bank lightly. Guard grades themselves come from the timing profile.
+  const wardenVal = w.trait === 'warden_bank' && !s.wardenBank && dmg > 0 && natural >= 6 ? 0.15 : 0;
   const breakNeed = armored ? Math.max(0, s.enemy.armor) : 0;
   const breakVal = armored ? Math.min(breakNeed, units + bank.breakExtra) * 0.5 + (units + bank.breakExtra >= breakNeed ? (s.enemy.intent.interruptible ? 3 : 1.2) : 0) : 0;
   const open = emptyCount(board) * 0.06 - holes(board) * 0.45;
@@ -185,8 +186,9 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
   const diag: Diag = { trays: 0, units: 0, zeroTrays: 0, dealt: 0, taken: 0, banks: 0, banksUsed: 0, banksExpired: 0 };
   const countBank = (evs: Array<{ type: string; label?: string }>) => {
     for (const e of evs) {
-      if (e.type !== 'perk' || !e.label?.startsWith("Warden's bank")) continue;
-      if (e.label.endsWith('if you clear')) diag.banks!++;
+      if (e.type !== 'perk' || !e.label) continue;
+      if (e.label.startsWith('Perfect guard: +')) { diag.banks!++; continue; }
+      if (!e.label.startsWith("Warden's bank")) continue;
       else if (e.label.endsWith('expired')) diag.banksExpired!++;
       else diag.banksUsed!++;
     }

@@ -34,7 +34,7 @@ import {
 } from '../../core/timing';
 import { recordProgressEvents, type ProgressEvent } from '../../core/contracts';
 import { getTrial, trialEncounter, tallyRunStats, trialGoalMet, trialGoalStatus, completeTrial, EMPTY_RUN_STATS, type RunStats } from '../../core/trials';
-import { getChallenge, challengeEncounter, challengeUnlocked, completeChallenge, challengeRecord, challengeGoalStatus, CHALLENGE_REPLAY_TEXT, type ChallengeSession } from '../../core/challenges';
+import { getChallenge, challengeEncounter, challengeUnlocked, completeChallenge, challengeRecord, challengeGoalStatus, turnsText, CHALLENGE_REPLAY_TEXT, type ChallengeSession } from '../../core/challenges';
 import { contractsForChapter } from '../../core/contracts';
 import { revealBlock, rewardLine } from './rewards';
 import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
@@ -1297,7 +1297,7 @@ register('combat', (params) => {
     const d = challenge.def;
     const rec = challengeRecord(store.save, challenge.id);
     const hero = getHero(challenge.sess.loadout.hero);
-    const best = rec.cleared ? `Best: ${rec.bestTurns ?? '–'} turns, ${rec.bestHp ?? '–'} HP left` : 'Not cleared yet';
+    const best = rec.cleared ? `Best: ${rec.bestTurns !== undefined ? turnsText(rec.bestTurns) : '– turns'}, ${rec.bestHp ?? '–'} HP left` : 'Not cleared yet';
     const box = h('div', { class: 'panel chal-card', role: 'dialog', 'aria-label': `${d.title} rules` },
       ribbon(d.title, true),
       h('p', { class: 'chal-lesson' }, d.lesson),
@@ -1333,7 +1333,7 @@ register('combat', (params) => {
       const pb = out.personalBest;
       kids.push(h('div', { class: 'chal-row' + (pb ? ' pb' : '') }, h('small', null, pb ? 'New personal best' : 'Personal best'),
         h('span', { class: 'num' }, `${plural(rec.bestTurns ?? state.turn, 'turn')} • ${rec.bestHp ?? state.hp} HP left`),
-        pb && before.cleared ? h('em', { class: 'num' }, `was ${before.bestTurns ?? '–'} turns • ${before.bestHp ?? '–'} HP`) : null));
+        pb && before.cleared ? h('em', { class: 'num' }, `was ${before.bestTurns !== undefined ? turnsText(before.bestTurns) : '– turns'} • ${before.bestHp ?? '–'} HP`) : null));
     } else kids.push(h('p', { class: 'chal-note' }, `Defeated on turn ${state.turn}. ${challenge.def.lesson.replace(/\.$/, '')}. Retry starts fresh at full HP.`));
     const box = h('div', { class: 'panel chal-card result', role: 'dialog' },
       ribbon(won ? 'Challenge Cleared' : 'Challenge Failed', true), ...kids,

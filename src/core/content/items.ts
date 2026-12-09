@@ -58,9 +58,9 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'A sunburst spear. Clear a row and a column in one tray for +1 Attack; a Perfect Strike heals 2 HP.',
   },
   {
-    id: 'wardens_edge', name: 'Warden\'s Edge', family: 'greatsword', rarity: 'rare', baseAttack: 10, region: 2,
+    id: 'wardens_edge', name: 'Warden\'s Edge', family: 'greatsword', rarity: 'rare', baseAttack: 9, region: 2,
     trait: 'warden_bank', fixedUnlock: { challenge: 'chal_bell', text: 'First clear of the Bell Tyrant Boss Challenge.' },
-    description: 'A watch-captain\'s blade. Clear two or more lines with one piece to double its armor break. Each 3 guard from clears left unused by an attack banks +1 Attack (max 2) for your next turn, if you clear.',
+    description: 'A watch-captain\'s blade. Clear two or more lines with one piece to double its armor break. A Perfect guard banks +1 Attack for your next turn\'s first clear, or +2 if your clears gave 6 or more guard that turn.',
   },
   // ---- Region 2: Thorn Market ----
   {

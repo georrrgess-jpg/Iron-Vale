@@ -22,3 +22,25 @@ Other measurements:
 
 **Caveat:** these figures come from a desktop-class CPU with throttling, not from real phones. The few frames over 33 ms at 4× happen
 while large WebP layers decode during startup and the first home paint. A low-end Android device is the main untested target.
+
+## Navigation
+
+Measured by `node scripts/route_stress.cjs` on 2026-12-09. **Headless desktop emulation**, not a phone:
+Playwright 1.63.0 Chromium on a Linux container, 390x844 mobile emulation (isMobile, hasTouch, DPR 2), real CDP touch taps on the bottom bar.
+Latency = pointerdown event timestamp to the first animation frame in which the destination screen is interactive
+(visible, not inert, its tab selected, and a hit test on its first control lands on it). Frame times are rAF deltas during the switch runs.
+
+| Case | Switches | p50 (ms) | p95 (ms) | max (ms) | Long tasks | Frame p50 / p95 / max (ms) | Frames > 33 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Warm switch, 1x CPU | 36 | 27.9 | 32.8 | 49.8 | 0 (max 0 ms) | 16.7 / 16.7 / 16.8 | 0 |
+| Warm switch, 4x CPU | 36 | 23.6 | 29.1 | 32.6 | 0 (max 0 ms) | 16.7 / 16.8 / 33.4 | 0 |
+| Cold (first visit of each tab), 1x CPU | 5 | 23.5 | 38.2 | 38.2 | — | — | — |
+| Cold, slow network (400 ms RTT, 400 kbit/s, no cache) | 5 | 34.4 | 41.5 | 41.5 | — | — | — |
+
+Targets (§7): visible feedback within 50 ms, warm destination interactive within 150 ms, ~60 fps, no main-thread task above 50 ms during warm transitions.
+Slow-network boot to a routable app: 10819 ms (fonts wait at most 1.5 s, then metric-matched fallbacks).
+
+Stress checks: rapid pass; repeat-tap pass; modal (tap bar under modal) pass; modal (Escape closes challenge panel) pass; back pass; alias pass; battle pass; listeners pass; audio pass; slow pass; page errors pass.
+
+Limitations: no physical device was measured; headless Chromium has no GPU compositor, so frame times reflect main-thread work only.
+The 4x CPU throttle approximates a low-end phone for script cost, not for raster or decode cost.

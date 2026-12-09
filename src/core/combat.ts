@@ -48,9 +48,9 @@ import { dealTray, generateStartLayout, type DealResult } from './solver';
 import { getShape, NYX_BAR_SHAPE_ID } from './pieces';
 import { pick, seedState, shuffle } from './rng';
 import { GUARD_REDUCTION, STRIKE_MULT } from './timing';
-import { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_GUARD_PER_UNIT } from './balance';
+import { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_PERFECT_UNITS, WARDEN_STRONG_GUARD } from './balance';
 
-export { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_GUARD_PER_UNIT };
+export { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_PERFECT_UNITS, WARDEN_STRONG_GUARD };
 
 // ---------------------------------------------------------------- constants
 
@@ -153,13 +153,14 @@ function touchesEdge(rows: readonly number[], cols: readonly number[]): boolean 
 }
 
 /**
- * Warden's Edge strike units a nonlethal, non-interrupted response would bank (natural guard only):
- * min(2, floor(max(0, naturalGuard - announced) / 3)), where `announced` is the incoming damage announced for
- * this response (an intent that deals no damage, such as a gather or charge turn, counts as 0).
+ * Warden's Edge strike units banked by an enemy response (lead decision, Dec 9): a guard graded Perfect banks
+ * 1 Attack, or 2 when this turn's natural guard (from clears; no Brace, no bonus guard) was at least 6.
+ * Good or Miss banks nothing; a response with no guard prompt (0-damage intent, empty grades) banks nothing.
+ * Two-pulse attacks: one Perfect pulse is enough (each response banks at most once).
  */
-export function wardenBankFor(naturalGuard: number, announcedDamage: number): number {
-  const unused = Math.max(0, naturalGuard - Math.max(0, announcedDamage));
-  return Math.min(WARDEN_BANK_MAX, Math.floor(unused / WARDEN_GUARD_PER_UNIT));
+export function wardenBankFor(grades: readonly TimingGrade[], naturalGuardValue: number): number {
+  if (!grades.includes('perfect')) return 0;
+  return naturalGuardValue >= WARDEN_STRONG_GUARD ? WARDEN_BANK_MAX : WARDEN_PERFECT_UNITS;
 }
 
 /** Encounter end: an unused Warden bank never carries out of the encounter. */
@@ -813,13 +814,13 @@ export function resolveDefense(state: CombatState, ctx: CombatContext, grades: r
     endEncounter(s);
     events.push({ type: 'playerDefeated' });
   } else {
-    // Warden's Edge: only after a nonlethal, non-interrupted response (an interrupted or lethal strike never
-    // reaches here), only from natural guard before timing, and never while a bank is still pending.
+    // Warden's Edge: only after a nonlethal, non-interrupted response that had a guard prompt (an interrupted or
+    // lethal strike never reaches here), and never while a bank is still pending.
     if (ctx.weapon.trait === 'warden_bank' && !s.wardenBank) {
-      const units = wardenBankFor(naturalGuard(s), intent.damage);
+      const units = wardenBankFor(g, naturalGuard(s));
       if (units > 0) {
         s.wardenBank = { units, turn: s.turn + 1 };
-        events.push({ type: 'perk', source: 'trait', units: 0, label: `Warden's bank: +${units} Attack next turn if you clear` });
+        events.push({ type: 'perk', source: 'trait', units: 0, label: `Perfect guard: +${units} Attack next clear` });
       }
     }
     s.phase = 'transition';

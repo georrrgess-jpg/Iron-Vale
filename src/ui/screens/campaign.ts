@@ -21,6 +21,7 @@ import type { MissionDef } from '../../core/types';
 import { openModal, closeModal } from '../../app/app';
 import { CHALLENGE_LIST, challengeUnlocked, challengeLockText, challengeRecord, challengePanelOpen, type ChallengeDef, type Reward } from '../core_adapters';
 import { getHero, getSkin, getWeapon, itemKind } from '../../core/content/items';
+import { turnsText } from '../../core/challenges';
 import { crestArt, crestName } from './journal';
 import { bodyThumb } from './preview';
 
@@ -293,7 +294,7 @@ function challengeCard(c: ChallengeDef, open: boolean, toggle: () => void): HTML
   if (!unlocked) { card.append(h('p', { class: 'bc-lock' }, challengeLockText(c.id))); return card; }
   if (rec.cleared) {
     card.append(h('p', { class: 'bc-pb num' }, 'Personal best: ',
-      h('b', null, rec.bestTurns !== undefined ? `${rec.bestTurns} turns` : '—'), rec.bestHp !== undefined ? ` · ${rec.bestHp} HP left` : ''));
+      h('b', null, rec.bestTurns !== undefined ? turnsText(rec.bestTurns) : '—'), rec.bestHp !== undefined ? ` · ${rec.bestHp} HP left` : ''));
   }
   if (!open) return card;
   const lo = c.loadout;

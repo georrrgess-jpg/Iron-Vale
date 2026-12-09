@@ -132,7 +132,7 @@ export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 7: 0.82, 8
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,
   // master update sidegrades (see docs/balance_report.md, "Master update")
-  bastion_lance: 10, keystone_maul: 6, wardens_edge: 10,
+  bastion_lance: 10, keystone_maul: 6, wardens_edge: 9,
 };
 
 // ---------------------------------------------------------------- Master update: sidegrade weapons
@@ -141,9 +141,13 @@ export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
 export const LANCE_EDGE_BREAK = 2;
 /** Keystone Maul: bonus guard (above the natural cap) once per tray when one placement clears exactly 2 lines. */
 export const MAUL_BONUS_GUARD = 3;
-/** Warden's Edge: unused natural guard per banked strike unit, and the bank cap. */
-export const WARDEN_GUARD_PER_UNIT = 3;
+/**
+ * Warden's Edge (lead decision, Dec 9): a Perfect guard against an enemy response banks WARDEN_PERFECT_UNITS
+ * Attack, or WARDEN_BANK_MAX when that turn's natural guard (clears only) was at least WARDEN_STRONG_GUARD.
+ */
+export const WARDEN_PERFECT_UNITS = 1;
 export const WARDEN_BANK_MAX = 2;
+export const WARDEN_STRONG_GUARD = 6;
 
 // ---------------------------------------------------------------- Master update: Boss Challenges
 

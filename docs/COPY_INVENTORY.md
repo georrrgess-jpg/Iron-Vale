@@ -49,26 +49,26 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | String | Where | Status / note |
 | --- | --- | --- |
 | {chapter}-{index} · {name} | `src/ui/screens/home.ts:26` | ok |
-| Equipped: {name ?? ''} with {name ?? ''}. Change hero | `src/ui/screens/home.ts:55` | ok |
-| Guaranteed:  | `src/ui/screens/home.ts:73` | ok |
-| First clear:  | `src/ui/screens/home.ts:74` | ok |
-| Chance at  | `src/ui/screens/home.ts:75` | ok |
-| {itemId)} {chance ?? 0)} | `src/ui/screens/home.ts:75` | ok |
-|  • Fight {encounterIndex + 1}/{length} | `src/ui/screens/home.ts:76` | ok |
-| {resuming ? 'Missio}: {region}, {missionLabel}. Open campaign | `src/ui/screens/home.ts:77` | ok |
-| {chapter}-{index} • {name}{fight} | `src/ui/screens/home.ts:81` | ok |
-| Resume | `src/ui/screens/home.ts:86` | ok |
-| Play | `src/ui/screens/home.ts:86` | ok |
-| Open chest | `src/ui/screens/home.ts:93` | ok |
-| +{tokens} tokens (chapter bounties for bosses you already beat) | `src/ui/screens/home.ts:125` | ok |
-| r-{itemRarity} | `src/ui/screens/home.ts:126` | ok |
-| {itemName} added to your collection | `src/ui/screens/home.ts:126` | ok |
-| {name ?? hero} joins your party | `src/ui/screens/home.ts:127` | ok |
-| Welcome back | `src/ui/screens/home.ts:129` | ok |
-| Your progress carried over | `src/ui/screens/home.ts:130` | ok |
-| Everything you earned is still here. This update also gave you rewards you had already qualified for: | `src/ui/screens/home.ts:132` | ok |
-| Everything you earned is still here: heroes, gear, stars, chests and tokens. | `src/ui/screens/home.ts:133` | ok |
-| Continue | `src/ui/screens/home.ts:135` | ok |
+| Equipped: {name ?? ''} with {name ?? ''}. Change hero | `src/ui/screens/home.ts:56` | ok |
+| Guaranteed:  | `src/ui/screens/home.ts:74` | ok |
+| First clear:  | `src/ui/screens/home.ts:75` | ok |
+| Chance at  | `src/ui/screens/home.ts:76` | ok |
+| {itemId)} {chance ?? 0)} | `src/ui/screens/home.ts:76` | ok |
+|  • Fight {encounterIndex + 1}/{length} | `src/ui/screens/home.ts:77` | ok |
+| {resuming ? 'Missio}: {region}, {missionLabel}. Open campaign | `src/ui/screens/home.ts:78` | ok |
+| {chapter}-{index} • {name}{fight} | `src/ui/screens/home.ts:82` | ok |
+| Resume | `src/ui/screens/home.ts:87` | ok |
+| Play | `src/ui/screens/home.ts:87` | ok |
+| Open chest | `src/ui/screens/home.ts:94` | ok |
+| +{tokens} tokens (chapter bounties for bosses you already beat) | `src/ui/screens/home.ts:127` | ok |
+| r-{itemRarity} | `src/ui/screens/home.ts:128` | ok |
+| {itemName} added to your collection | `src/ui/screens/home.ts:128` | ok |
+| {name ?? hero} joins your party | `src/ui/screens/home.ts:129` | ok |
+| Welcome back | `src/ui/screens/home.ts:131` | ok |
+| Your progress carried over | `src/ui/screens/home.ts:132` | ok |
+| Everything you earned is still here. This update also gave you rewards you had already qualified for: | `src/ui/screens/home.ts:134` | ok |
+| Everything you earned is still here: heroes, gear, stars, chests and tokens. | `src/ui/screens/home.ts:135` | ok |
+| Continue | `src/ui/screens/home.ts:137` | ok |
 | Next | `src/ui/journal.ts:14` | ok |
 | Chapter | `src/ui/journal.ts:14` | ok |
 | Collection | `src/ui/journal.ts:14` | ok |
@@ -81,61 +81,60 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 
 | String | Where | Status / note |
 | --- | --- | --- |
-| Mission | `src/ui/screens/campaign.ts:33` | ok |
-| Challenge | `src/ui/screens/campaign.ts:33` | ok |
-| Boss | `src/ui/screens/campaign.ts:33` | ok |
-| Previous chapter | `src/ui/screens/campaign.ts:79` | ok |
-| Next chapter | `src/ui/screens/campaign.ts:80` | ok |
-| Campaign | `src/ui/screens/campaign.ts:86` | ok |
-| Chapter {chapter} | `src/ui/screens/campaign.ts:88` | ok |
-| Goal reached | `src/ui/screens/campaign.ts:97` | ok |
-| Next goal | `src/ui/screens/campaign.ts:97` | ok |
-| Collection goal: {itemId)}. {source} | `src/ui/screens/campaign.ts:99` | ok |
-| {chapter}-{index} {name}${cleared ?  | `src/ui/screens/campaign.ts:113` | ok |
-| Chest | `src/ui/screens/campaign.ts:141` | ok |
-| New weapon | `src/ui/screens/campaign.ts:141` | ok |
-| Complete the mission | `src/ui/screens/campaign.ts:147` | ok |
-| Finish above {hpStarThreshold * }% HP | `src/ui/screens/campaign.ts:148` | ok |
-| Clear {chapter}-{index} {name} to unlock | `src/ui/screens/campaign.ts:152` | ok |
-| Locked | `src/ui/screens/campaign.ts:152` | ok |
-| Replay | `src/ui/screens/campaign.ts:154` | ok |
-| Start | `src/ui/screens/campaign.ts:154` | ok |
-| Reward:  | `src/ui/screens/campaign.ts:158` | ok |
-| {tutorialChest)} (guaranteed) | `src/ui/screens/campaign.ts:158` | ok |
-| First clear:  | `src/ui/screens/campaign.ts:161` | ok |
-| Victory Chest • chance at  | `src/ui/screens/campaign.ts:163` | ok |
-| {itemId)} {chance ?? 0)} | `src/ui/screens/campaign.ts:163` | ok |
-| Guaranteed:  | `src/ui/screens/campaign.ts:164` | ok |
-| Stars {nStars}/3 | `src/ui/screens/campaign.ts:167` | ok |
-| kind k-{kind} | `src/ui/screens/campaign.ts:171` | ok |
-| Challenges | `src/ui/screens/campaign.ts:208` | ok |
-| Boss challenges: {cleared} of {length} cleared, {ready} unlocked | `src/ui/screens/campaign.ts:209` | ok |
-| Boss challenges | `src/ui/screens/campaign.ts:220` | ok |
-| Close | `src/ui/screens/campaign.ts:220` | ok |
-| Optional rematches with set rules and a fixed loadout. HP is full on entry and nothing is spent. | `src/ui/screens/campaign.ts:221` | ok |
-| Mastered | `src/ui/screens/campaign.ts:274` | ok |
-| Cleared | `src/ui/screens/campaign.ts:274` | ok |
-| New | `src/ui/screens/campaign.ts:274` | ok |
-| bc-state st-{toLowerCase} | `src/ui/screens/campaign.ts:278` | ok |
-| Personal best:  | `src/ui/screens/campaign.ts:283` | ok |
-| {bestTurns} turns | `src/ui/screens/campaign.ts:284` | ok |
-|  · {bestHp} HP left | `src/ui/screens/campaign.ts:284` | ok |
-| Rules | `src/ui/screens/campaign.ts:293` | ok |
-| Loaner loadout | `src/ui/screens/campaign.ts:294` | ok |
-| {hero} · {weapon} | `src/ui/screens/campaign.ts:298` | ok |
-| {maxHp} HP · {family) : ''} | `src/ui/screens/campaign.ts:299` | ok |
-| Rewards | `src/ui/screens/campaign.ts:300` | ok |
-| First clear | `src/ui/screens/campaign.ts:303` | ok |
-| Claimed | `src/ui/screens/campaign.ts:303` | ok |
-| Mastery: {text} | `src/ui/screens/campaign.ts:306` | ok |
-| {rewardText} (cosmetic) | `src/ui/screens/campaign.ts:306` | ok |
-| Replays record personal bests only — no repeat rewards | `src/ui/screens/campaign.ts:307` | ok |
-| Play again | `src/ui/screens/campaign.ts:308` | ok |
-| Greatsword | `src/ui/screens/campaign.ts:312` | ok |
-| Twin blades | `src/ui/screens/campaign.ts:312` | ok |
-| Hammer | `src/ui/screens/campaign.ts:312` | ok |
-| Spear | `src/ui/screens/campaign.ts:312` | ok |
-| Bow | `src/ui/screens/campaign.ts:312` | ok |
+| Mission | `src/ui/screens/campaign.ts:34` | ok |
+| Challenge | `src/ui/screens/campaign.ts:34` | ok |
+| Boss | `src/ui/screens/campaign.ts:34` | ok |
+| Previous chapter | `src/ui/screens/campaign.ts:90` | ok |
+| Next chapter | `src/ui/screens/campaign.ts:91` | ok |
+| Campaign | `src/ui/screens/campaign.ts:97` | ok |
+| Chapter {chapter} | `src/ui/screens/campaign.ts:99` | ok |
+| Goal reached | `src/ui/screens/campaign.ts:108` | ok |
+| Next goal | `src/ui/screens/campaign.ts:108` | ok |
+| Collection goal: {itemId)}. {source} | `src/ui/screens/campaign.ts:110` | ok |
+| {chapter}-{index} {name}${cleared ?  | `src/ui/screens/campaign.ts:124` | ok |
+| Chest | `src/ui/screens/campaign.ts:152` | ok |
+| New weapon | `src/ui/screens/campaign.ts:152` | ok |
+| Complete the mission | `src/ui/screens/campaign.ts:158` | ok |
+| Finish above {hpStarThreshold * }% HP | `src/ui/screens/campaign.ts:159` | ok |
+| Clear {chapter}-{index} {name} to unlock | `src/ui/screens/campaign.ts:163` | ok |
+| Locked | `src/ui/screens/campaign.ts:163` | ok |
+| Replay | `src/ui/screens/campaign.ts:165` | ok |
+| Start | `src/ui/screens/campaign.ts:165` | ok |
+| Reward:  | `src/ui/screens/campaign.ts:169` | ok |
+| {tutorialChest)} (guaranteed) | `src/ui/screens/campaign.ts:169` | ok |
+| First clear:  | `src/ui/screens/campaign.ts:172` | ok |
+| Victory Chest • chance at  | `src/ui/screens/campaign.ts:174` | ok |
+| {itemId)} {chance ?? 0)} | `src/ui/screens/campaign.ts:174` | ok |
+| Guaranteed:  | `src/ui/screens/campaign.ts:175` | ok |
+| Stars {nStars}/3 | `src/ui/screens/campaign.ts:178` | ok |
+| kind k-{kind} | `src/ui/screens/campaign.ts:182` | ok |
+| Challenges | `src/ui/screens/campaign.ts:221` | ok |
+| Boss challenges: {cleared} of {length} cleared, {ready} unlocked | `src/ui/screens/campaign.ts:222` | ok |
+| Boss challenges | `src/ui/screens/campaign.ts:233` | ok |
+| Close | `src/ui/screens/campaign.ts:233` | ok |
+| Optional rematches with set rules and a fixed loadout. HP is full on entry and nothing is spent. | `src/ui/screens/campaign.ts:234` | ok |
+| Mastered | `src/ui/screens/campaign.ts:287` | ok |
+| Cleared | `src/ui/screens/campaign.ts:287` | ok |
+| New | `src/ui/screens/campaign.ts:287` | ok |
+| bc-state st-{toLowerCase} | `src/ui/screens/campaign.ts:291` | ok |
+| Personal best:  | `src/ui/screens/campaign.ts:296` | ok |
+|  · {bestHp} HP left | `src/ui/screens/campaign.ts:297` | ok |
+| Rules | `src/ui/screens/campaign.ts:306` | ok |
+| Loaner loadout | `src/ui/screens/campaign.ts:307` | ok |
+| {hero} · {weapon} | `src/ui/screens/campaign.ts:311` | ok |
+| {maxHp} HP · {family) : ''} | `src/ui/screens/campaign.ts:312` | ok |
+| Rewards | `src/ui/screens/campaign.ts:313` | ok |
+| First clear | `src/ui/screens/campaign.ts:316` | ok |
+| Claimed | `src/ui/screens/campaign.ts:316` | ok |
+| Mastery: {text} | `src/ui/screens/campaign.ts:319` | ok |
+| {rewardText} (cosmetic) | `src/ui/screens/campaign.ts:319` | ok |
+| Replays record personal bests only — no repeat rewards | `src/ui/screens/campaign.ts:320` | ok |
+| Play again | `src/ui/screens/campaign.ts:321` | ok |
+| Greatsword | `src/ui/screens/campaign.ts:325` | ok |
+| Twin blades | `src/ui/screens/campaign.ts:325` | ok |
+| Hammer | `src/ui/screens/campaign.ts:325` | ok |
+| Spear | `src/ui/screens/campaign.ts:325` | ok |
+| Bow | `src/ui/screens/campaign.ts:325` | ok |
 
 ## Mission preview
 
@@ -248,80 +247,81 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Trials | `src/ui/screens/journal.ts:35` | ok |
 | Crests | `src/ui/screens/journal.ts:35` | ok |
 | {0$/, '')}% | `src/ui/screens/journal.ts:47` | ok |
-| Back | `src/ui/screens/journal.ts:70` | ok |
-| Journal | `src/ui/screens/journal.ts:71` | ok |
-| {tokens} tokens | `src/ui/screens/journal.ts:72` | ok |
-| {claimable} ready to claim | `src/ui/screens/journal.ts:79` | ok — screen-reader label |
-| Owned | `src/ui/screens/journal.ts:98` | ok |
-| Ready to buy | `src/ui/screens/journal.ts:98` | ok |
-| {tokensNeeded} more tokens | `src/ui/screens/journal.ts:98` | ok |
-| Earned, not sold | `src/ui/screens/journal.ts:98` | ok |
-| Your goal | `src/ui/screens/journal.ts:103` | ok |
-| Suggested goal | `src/ui/screens/journal.ts:103` | ok |
-| {name ?? ''} skin | `src/ui/screens/journal.ts:105` | ok |
-| Catalog price | `src/ui/screens/journal.ts:109` | ok |
-|  {tokenPrice} once unlocked | `src/ui/screens/journal.ts:109` | ok |
-| {chestChance)} per Victory Chest now | `src/ui/screens/journal.ts:110` | ok |
-|  Owned | `src/ui/screens/journal.ts:112` | ok |
-|  Affordable | `src/ui/screens/journal.ts:112` | ok |
-|  {tokenPrice)} / {tokenPrice} | `src/ui/screens/journal.ts:112` | ok |
-| Token progress | `src/ui/screens/journal.ts:113` | ok |
-| Equip | `src/ui/screens/journal.ts:123` | ok |
-| {name} equipped | `src/ui/screens/journal.ts:125` | ok |
-| Buy for {tokenPrice} | `src/ui/screens/journal.ts:128` | ok |
-| {name} added to your collection | `src/ui/screens/journal.ts:130` | ok |
-| Try weapon | `src/ui/screens/journal.ts:133` | edited — was “Try Weapon” |
-| Close list | `src/ui/screens/journal.ts:134` | ok |
-| Change goal | `src/ui/screens/journal.ts:134` | ok |
-| Where to get it | `src/ui/screens/journal.ts:136` | ok — screen-reader label |
-| Joins the catalog and chests after its boss is defeated. | `src/ui/screens/journal.ts:137` | ok |
-| Your goal never changes chest odds or prices. | `src/ui/screens/journal.ts:138` | ok |
-| Equipped | `src/ui/screens/journal.ts:146` | ok |
-| ATK {0$/, '')} | `src/ui/screens/journal.ts:146` | ok |
-| Goal | `src/ui/screens/journal.ts:148` | ok |
-| ATK {baseAttack} | `src/ui/screens/journal.ts:148` | ok |
-| Appearance only. It never changes stats. | `src/ui/screens/journal.ts:153` | ok |
-| Choose a goal | `src/ui/screens/journal.ts:161` | ok — screen-reader label |
-| You own everything in the regions you have discovered. | `src/ui/screens/journal.ts:162` | ok |
-| Skin | `src/ui/screens/journal.ts:166` | ok |
-| {title} progress | `src/ui/screens/journal.ts:183` | ok |
-| {n} / {of} | `src/ui/screens/journal.ts:183` | ok |
-| Claim | `src/ui/screens/journal.ts:184` | ok |
-| Goals | `src/ui/screens/journal.ts:189` | ok — screen-reader label |
-| Next | `src/ui/screens/journal.ts:190` | ok |
-| This chapter | `src/ui/screens/journal.ts:190` | ok |
-| Collection | `src/ui/screens/journal.ts:190` | ok |
-| Boss crests | `src/ui/screens/journal.ts:197` | ok |
-| Master a Boss Challenge to earn its crest. Pick one to show on your profile. Crests are decoration only. | `src/ui/screens/journal.ts:198` | ok |
-| Master {title}: {text} | `src/ui/screens/journal.ts:205` | ok |
-| Earned | `src/ui/screens/journal.ts:210` | ok |
-| Challenge cleared. Mastery goal still open. | `src/ui/screens/journal.ts:211` | ok |
-| Shown | `src/ui/screens/journal.ts:214` | ok |
-| Show | `src/ui/screens/journal.ts:215` | ok |
-| Hide profile crest | `src/ui/screens/journal.ts:219` | ok |
-| One fight | `src/ui/screens/journal.ts:230` | ok |
-| Across missions | `src/ui/screens/journal.ts:230` | ok |
-| {target)} / {target} | `src/ui/screens/journal.ts:232` | ok |
-| +{amount} tokens | `src/ui/screens/journal.ts:243` | ok |
-| Victory Chest added | `src/ui/screens/journal.ts:243` | ok |
-| {id)} unlocked | `src/ui/screens/journal.ts:243` | ok |
-| Claimed | `src/ui/screens/journal.ts:247` | ok |
-| Discover this chapter | `src/ui/screens/journal.ts:249` | ok |
-| Chapter {ch} · {region} | `src/ui/screens/journal.ts:260` | ok |
-| Three tasks for this chapter. They never expire or reset. | `src/ui/screens/journal.ts:260` | ok |
-| Ready from earlier chapters | `src/ui/screens/journal.ts:264` | ok |
-| Open chest • {length} | `src/ui/screens/journal.ts:265` | ok |
-| Weapon mastery trials | `src/ui/screens/journal.ts:272` | ok |
-| Short set challenges. Clear one once for its badge and mastery reward. Replays and Try weapon give no rewards. | `src/ui/screens/journal.ts:272` | ok |
-| {name} · {family)}${unlocked ?  | `src/ui/screens/journal.ts:282` | ok |
-| Reward claimed | `src/ui/screens/journal.ts:284` | ok |
-| Reward: +{mastery} mastery, +{tokens} tokens, {badge} badge | `src/ui/screens/journal.ts:284` | ok |
-| Replay | `src/ui/screens/journal.ts:286` | ok |
-| Start | `src/ui/screens/journal.ts:286` | ok |
-| Find {name} | `src/ui/screens/journal.ts:287` | ok |
-| Bell crest | `src/ui/screens/journal.ts:311` | ok |
-| Briar crest | `src/ui/screens/journal.ts:311` | ok |
-| Anchor crest | `src/ui/screens/journal.ts:311` | ok |
+| Back | `src/ui/screens/journal.ts:72` | ok |
+| Journal | `src/ui/screens/journal.ts:73` | ok |
+| {tokens} tokens | `src/ui/screens/journal.ts:74` | ok |
+| {claimable} ready to claim | `src/ui/screens/journal.ts:81` | ok — screen-reader label |
+| Owned | `src/ui/screens/journal.ts:100` | ok |
+| Ready to buy | `src/ui/screens/journal.ts:100` | ok |
+| {tokensNeeded} more tokens | `src/ui/screens/journal.ts:100` | ok |
+| Earned, not sold | `src/ui/screens/journal.ts:100` | ok |
+| Your goal | `src/ui/screens/journal.ts:105` | ok |
+| Suggested goal | `src/ui/screens/journal.ts:105` | ok |
+| {name ?? ''} skin | `src/ui/screens/journal.ts:107` | ok |
+| Catalog price | `src/ui/screens/journal.ts:111` | ok |
+|  {tokenPrice} once unlocked | `src/ui/screens/journal.ts:111` | ok |
+| {chestChance)} per Victory Chest now | `src/ui/screens/journal.ts:112` | ok |
+|  Owned | `src/ui/screens/journal.ts:114` | ok |
+|  Affordable | `src/ui/screens/journal.ts:114` | ok |
+|  {tokenPrice)} / {tokenPrice} | `src/ui/screens/journal.ts:114` | ok |
+| Token progress | `src/ui/screens/journal.ts:115` | ok |
+| Equip | `src/ui/screens/journal.ts:125` | ok |
+| {name} equipped | `src/ui/screens/journal.ts:127` | ok |
+| Buy for {tokenPrice} | `src/ui/screens/journal.ts:130` | ok |
+| {name} added to your collection | `src/ui/screens/journal.ts:132` | ok |
+| Try weapon | `src/ui/screens/journal.ts:135` | edited — was “Try Weapon” |
+| Close list | `src/ui/screens/journal.ts:136` | ok |
+| Change goal | `src/ui/screens/journal.ts:136` | ok |
+| Where to get it | `src/ui/screens/journal.ts:138` | ok — screen-reader label |
+| Joins the catalog and chests after its boss is defeated. | `src/ui/screens/journal.ts:139` | ok |
+| Your goal never changes chest odds or prices. | `src/ui/screens/journal.ts:140` | ok |
+| Equipped | `src/ui/screens/journal.ts:148` | ok |
+| ATK {0$/, '')} | `src/ui/screens/journal.ts:148` | ok |
+| Goal | `src/ui/screens/journal.ts:150` | ok |
+| ATK {baseAttack} | `src/ui/screens/journal.ts:150` | ok |
+| Appearance only. It never changes stats. | `src/ui/screens/journal.ts:155` | ok |
+| Choose a goal | `src/ui/screens/journal.ts:163` | ok — screen-reader label |
+| You own everything in the regions you have discovered. | `src/ui/screens/journal.ts:164` | ok |
+| Skin | `src/ui/screens/journal.ts:168` | ok |
+| {title} progress | `src/ui/screens/journal.ts:185` | ok |
+| {n} / {of} | `src/ui/screens/journal.ts:185` | ok |
+| Claim | `src/ui/screens/journal.ts:186` | ok |
+| Goals | `src/ui/screens/journal.ts:191` | ok — screen-reader label |
+| Next | `src/ui/screens/journal.ts:192` | ok |
+| This chapter | `src/ui/screens/journal.ts:192` | ok |
+| Collection | `src/ui/screens/journal.ts:192` | ok |
+| Boss crests | `src/ui/screens/journal.ts:199` | ok |
+| Master a Boss Challenge to earn its crest. Pick one to show on your profile. Crests are decoration only. | `src/ui/screens/journal.ts:200` | ok |
+| Master {title}: {text} | `src/ui/screens/journal.ts:207` | ok |
+| Earned | `src/ui/screens/journal.ts:212` | ok |
+| Challenge cleared. Mastery goal still open. | `src/ui/screens/journal.ts:213` | ok |
+| Shown | `src/ui/screens/journal.ts:216` | ok |
+| Show | `src/ui/screens/journal.ts:217` | ok |
+| Hide profile crest | `src/ui/screens/journal.ts:221` | ok |
+| One fight | `src/ui/screens/journal.ts:232` | ok |
+| Across missions | `src/ui/screens/journal.ts:232` | ok |
+| {target)} / {target} | `src/ui/screens/journal.ts:234` | ok |
+| +{amount} tokens | `src/ui/screens/journal.ts:245` | ok |
+| Victory Chest added | `src/ui/screens/journal.ts:245` | ok |
+| {id)} unlocked | `src/ui/screens/journal.ts:245` | ok |
+| Claimed | `src/ui/screens/journal.ts:249` | ok |
+| Discover this chapter | `src/ui/screens/journal.ts:251` | ok |
+| Chapter {ch} · {region} | `src/ui/screens/journal.ts:262` | ok |
+| Three tasks for this chapter. They never expire or reset. | `src/ui/screens/journal.ts:262` | ok |
+| Ready from earlier chapters | `src/ui/screens/journal.ts:266` | ok |
+| Open chest • {length} | `src/ui/screens/journal.ts:267` | ok |
+| Weapon mastery trials | `src/ui/screens/journal.ts:274` | ok |
+| Short set challenges. Clear one once for its badge and mastery reward. Replays and Try weapon give no rewards. | `src/ui/screens/journal.ts:274` | ok |
+| {name} · {family)}${unlocked ?  | `src/ui/screens/journal.ts:284` | ok |
+| Reward claimed | `src/ui/screens/journal.ts:286` | ok |
+| Reward: +{mastery} mastery, +{tokens} tokens, {badge} badge | `src/ui/screens/journal.ts:286` | ok |
+| Replay | `src/ui/screens/journal.ts:288` | ok |
+| Start | `src/ui/screens/journal.ts:288` | ok |
+| Find {name} | `src/ui/screens/journal.ts:289` | ok |
+| {length > 1} | `src/ui/screens/journal.ts:311` | ok |
+| Bell crest | `src/ui/screens/journal.ts:317` | ok |
+| Briar crest | `src/ui/screens/journal.ts:317` | ok |
+| Anchor crest | `src/ui/screens/journal.ts:317` | ok |
 
 ## Shared components: settings, calibration, cards, perks
 
@@ -497,7 +497,7 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Defeated. Goal: {goal} {tip} | `src/ui/screens/combat.ts:1285` | owner |
 | Trial Complete | `src/ui/screens/combat.ts:1287` | owner |
 | Trial Failed | `src/ui/screens/combat.ts:1287` | owner |
-| Best: {bestTurns ?? '–'} turns, {bestHp ?? '–'} HP left | `src/ui/screens/combat.ts:1300` | owner |
+| Best: {bestTurns) : '– tu}, {bestHp ?? '–'} HP left | `src/ui/screens/combat.ts:1300` | owner |
 | Not cleared yet | `src/ui/screens/combat.ts:1300` | owner |
 | {title} rules | `src/ui/screens/combat.ts:1301` | owner |
 | Loaner loadout | `src/ui/screens/combat.ts:1305` | owner |
@@ -517,7 +517,7 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | New personal best | `src/ui/screens/combat.ts:1334` | owner |
 | Personal best | `src/ui/screens/combat.ts:1334` | owner |
 | {turn, 'turn')} • {hp} HP left | `src/ui/screens/combat.ts:1335` | owner |
-| was {bestTurns ?? '–'} turns • {bestHp ?? '–'} HP | `src/ui/screens/combat.ts:1336` | owner |
+| was {bestTurns) : '– tu} • {bestHp ?? '–'} HP | `src/ui/screens/combat.ts:1336` | owner |
 | Defeated on turn {turn}. {$/, '')}. Retry starts fresh at full HP. | `src/ui/screens/combat.ts:1337` | owner |
 | Challenge Cleared | `src/ui/screens/combat.ts:1339` | owner |
 | Challenge Failed | `src/ui/screens/combat.ts:1339` | owner |
