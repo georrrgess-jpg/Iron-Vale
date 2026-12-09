@@ -277,6 +277,11 @@ export function challengeEncounter(id: string, save: SaveState): ChallengeSessio
   return { challengeId: id, encounter, loadout: { hero, weapon: c.loadout.weapon, skin }, maxHp, board: boardFromCells(encounter.startCells) };
 }
 
+/** Player copy for a turn count: '1 turn', '12 turns' (use for personal bests and results). */
+export function turnsText(n: number): string {
+  return `${n} ${n === 1 ? 'turn' : 'turns'}`;
+}
+
 // ---------------------------------------------------------------- completion
 
 export interface ChallengeResult {

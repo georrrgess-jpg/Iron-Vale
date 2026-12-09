@@ -170,6 +170,22 @@ describe("Warden's Edge: bank unused natural guard into next turn's attack", () 
     expect(labels(events)).toContain("Warden's bank: +2 Attack next turn if you clear");
   });
 
+  it('counts a no-damage intent (gather, charge) as 0 incoming, and a small attack by its announced total', () => {
+    const gather = enemy({ pattern: [{ name: 'Gather', damage: 0, hits: 1 }] });
+    const { state, ctx } = setup({ enemy: gather, weapon: WARDEN, board: THREE_ROWS, tray: ['I3v', 'M1', 'M1'] });
+    let r = ok(place(state, ctx, 0, idx(5, 0)));
+    r = ok(place(r.state, ctx, 1, idx(0, 0)));
+    r = ok(place(r.state, ctx, 2, idx(0, 7)));
+    r = ok(resolveStrike(r.state, ctx, 'miss'));
+    expect(r.state.phase).toBe('enemyResolve');
+    r = ok(resolveDefense(r.state, ctx, []));
+    expect(r.state.wardenBank).toEqual({ units: 2, turn: 2 });
+    const small = banked(enemy({ pattern: [{ name: 'Nip', damage: 4, hits: 2 }] }));
+    expect(small.s.wardenBank).toEqual({ units: 1, turn: 2 }); // 9 - 4 = 5 unused -> 1
+    // timing does not matter: the announced total is used before mitigation
+    expect(banked(enemy({ pattern: [{ name: 'Jab', damage: 7, hits: 1 }] })).s.wardenBank ?? null).toBeNull();
+  });
+
   it('ignores Brace and bonus guard (natural guard only, before timing)', () => {
     const { state, ctx } = setup({ enemy: tap, weapon: WARDEN, board: ['', '', '', '', '', '', '', '.#######'], tray: ['M1', 'M1', 'M1'] });
     let r = ok(useAbility(state, ctx));

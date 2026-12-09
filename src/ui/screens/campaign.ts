@@ -61,7 +61,7 @@ register('campaign', () => {
     const belowNode = imgH * (1 - NODE_POS[0][1]);
     map.style.paddingBottom = `${Math.max(0, Math.round(el.clientHeight - drawer.offsetTop + 46 - belowNode))}px`;
   };
-  if ('ResizeObserver' in window) new ResizeObserver(fitMapEnd).observe(drawer);
+  if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(fitMapEnd)).observe(drawer);
   /** Which challenge card is expanded in the panel (kept while the screen lives). */
   let chalOpen: string | null = null;
 

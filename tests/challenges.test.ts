@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ANCHOR_SOLUTION, BELL_SOLUTION, BRIAR_SOLUTION, CHALLENGES, IRONBOUND_SKIN, challengeEncounter, challengeGoalStatus, challengeLockText,
-  challengeRecord, challengeUnlocked, completeChallenge, setProfileCrest, type ChallengeResult,
+  challengeRecord, challengeUnlocked, completeChallenge, setProfileCrest, turnsText, type ChallengeResult,
 } from '../src/core/challenges';
 import { createCombat, endTurn, place, resolveDefense, resolveStrike, type CombatContext } from '../src/core/combat';
 import { findSequence } from '../src/core/solver';
@@ -187,6 +187,13 @@ describe('completeChallenge', () => {
     const evs = [{ id: 'chal_bell:0:w', kind: 'encounter_won' as const, missionId: 'chal_bell', chapter: 1, weapon: 'gatekeeper', hero: 'garrick' as const },
       { id: 'chal_bell:0:b', kind: 'armor_break' as const, missionId: 'chal_bell', chapter: 1, weapon: 'gatekeeper', hero: 'garrick' as const }];
     expect(recordProgressEvents(s, evs)).toBe(s);
+  });
+});
+
+describe('turnsText', () => {
+  it('uses singular and plural correctly', () => {
+    expect(turnsText(1)).toBe('1 turn');
+    expect(turnsText(12)).toBe('12 turns');
   });
 });
 

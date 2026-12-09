@@ -174,7 +174,7 @@ function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
 // ---------------------------------------------------------------- encounter / mission runner
 
 export interface EncounterResult { interrupts?: number; cross?: number; armorBreaks?: number; goodGuards?: number; won: boolean; turns: number; hp: number; reason?: 'hp' | 'jam' | 'cap'; illegal: number; phases: number; jams: number; breakouts: number; diag: Diag }
-export interface Diag { trays: number; units: number; zeroTrays: number; dealt: number; taken: number }
+export interface Diag { trays: number; units: number; zeroTrays: number; dealt: number; taken: number; banks?: number; banksUsed?: number; banksExpired?: number }
 
 export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: number, seed: number, policy: PolicyId, timing: { perfect: number; good: number }, rng: Prng): EncounterResult {
   const h = getHero(hero)!;
@@ -182,7 +182,15 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
   simCross = enc.crossBonus ?? 0;
   let s = createCombat(enc, { hero, weapon: w, maxHp: h.maxHp, hp, seed });
   let illegal = 0, phases = 0, jams = 0, breakouts = 0;
-  const diag: Diag = { trays: 0, units: 0, zeroTrays: 0, dealt: 0, taken: 0 };
+  const diag: Diag = { trays: 0, units: 0, zeroTrays: 0, dealt: 0, taken: 0, banks: 0, banksUsed: 0, banksExpired: 0 };
+  const countBank = (evs: Array<{ type: string; label?: string }>) => {
+    for (const e of evs) {
+      if (e.type !== 'perk' || !e.label?.startsWith("Warden's bank")) continue;
+      if (e.label.endsWith('if you clear')) diag.banks!++;
+      else if (e.label.endsWith('expired')) diag.banksExpired!++;
+      else diag.banksUsed!++;
+    }
+  };
   const mstat = { cross: 0, armorBreaks: 0, goodGuards: 0, interrupts: 0 };
   let plan: Plan = [];
   for (let guard = 0; guard < 2000; guard++) {
@@ -213,6 +221,7 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
         if (r.error) { illegal++; plan = []; if (illegal > 50) throw new Error('policy keeps proposing illegal moves: ' + r.error); break; }
         s = r.state;
         for (const e of r.events) if (e.type === 'cleared' && e.rows.length && e.cols.length) mstat.cross++;
+        countBank(r.events);
         const done = r.events.find((e) => e.type === 'trayDone') as { strikeUnits: number } | undefined;
         if (done) { diag.trays++; diag.units += done.strikeUnits; if (!done.strikeUnits) diag.zeroTrays++; }
         if (policy === 'greedy') plan = [];
@@ -228,12 +237,13 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
       case 'defenseCue': case 'defense': {
         const g = Array.from({ length: s.enemy.intent.hits }, () => grade(rng, timing));
         const r = resolveDefense(s, ctx, g);
+        countBank(r.events);
         for (const e of r.events) if (e.type === 'enemyAttack') { diag.taken += e.damage; mstat.goodGuards += e.grades.filter((x) => x !== 'miss').length; }
         s = r.state;
         break;
       }
-      case 'enemyResolve': s = resolveDefense(s, ctx, []).state; break;
-      case 'transition': s = endTurn(s, ctx).state; plan = []; break;
+      case 'enemyResolve': { const r = resolveDefense(s, ctx, []); countBank(r.events); s = r.state; break; }
+      case 'transition': { const r = endTurn(s, ctx); countBank(r.events); s = r.state; plan = []; break; }
       default: throw new Error('unexpected phase ' + s.phase);
     }
   }
@@ -355,9 +365,15 @@ if (isMain) {
     const hammer = gear.filter(isHammer);
     const weapons = weaponList ?? [nonHammer[nonHammer.length - 1], ...(hammer.length ? [hammer[hammer.length - 1]] : [])];
     for (const weapon of weapons) for (const policy of policies) for (const timing of timings) {
+      const bk = { enc: 0, banks: 0, used: 0, expired: 0, turns: 0 };
+      setDiagSink((r) => { bk.enc++; bk.banks += r.diag.banks ?? 0; bk.used += r.diag.banksUsed ?? 0; bk.expired += r.diag.banksExpired ?? 0; bk.turns += r.turns; });
       const c = runCell(mid, weapon, policy, timing, n, seedBase);
+      setDiagSink(null);
       cells.push(c);
-      console.log(`${mid.padEnd(5)} ${weapon.padEnd(15)} ${policy.padEnd(7)} ${timing.padEnd(10)} win ${(100 * c.wins / c.n).toFixed(0).padStart(3)}%  turns ${String(c.medianTurns).padStart(3)}  ~${c.medianMin.toFixed(1)} min  hp ${(c.meanHpWin * 100).toFixed(0)}%  jamLoss ${c.jamLoss} illegal ${c.illegal}`);
+      const bankText = getWeapon(weapon)!.trait === 'warden_bank'
+        ? `  banks/enc ${(bk.banks / bk.enc).toFixed(2)} used/enc ${(bk.used / bk.enc).toFixed(2)} expired/enc ${(bk.expired / bk.enc).toFixed(2)} (banks per turn ${(bk.banks / Math.max(1, bk.turns)).toFixed(3)})`
+        : '';
+      console.log(`${mid.padEnd(5)} ${weapon.padEnd(15)} ${policy.padEnd(7)} ${timing.padEnd(10)} win ${(100 * c.wins / c.n).toFixed(0).padStart(3)}%  turns ${String(c.medianTurns).padStart(3)}  ~${c.medianMin.toFixed(1)} min  hp ${(c.meanHpWin * 100).toFixed(0)}%  jamLoss ${c.jamLoss} illegal ${c.illegal}${bankText}`);
     }
   }
   console.log(`done in ${((Date.now() - t0) / 1000).toFixed(0)} s`);

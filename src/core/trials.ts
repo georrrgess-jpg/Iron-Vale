@@ -218,7 +218,7 @@ export function trialGoalStatus(id: string, runStats: RunStats, turn: number): T
       label: `Turn ${used} / ${m.max}`,
       impossible: over,
       done: !over,
-      unmet: over ? `It took ${used} turns; the goal was ${m.max} or fewer.` : r.won ? null : 'The enemy was not defeated.',
+      unmet: over ? `It took ${used} ${used === 1 ? 'turn' : 'turns'}; the goal was ${m.max} or fewer.` : r.won ? null : 'The enemy was not defeated.',
     };
   }
   const have = Number(r[m.stat] ?? 0);

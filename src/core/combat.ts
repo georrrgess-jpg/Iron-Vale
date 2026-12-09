@@ -152,7 +152,11 @@ function touchesEdge(rows: readonly number[], cols: readonly number[]): boolean 
   return rows.includes(0) || rows.includes(last) || cols.includes(0) || cols.includes(last);
 }
 
-/** Warden's Edge strike units a nonlethal, non-interrupted response would bank (natural guard only). */
+/**
+ * Warden's Edge strike units a nonlethal, non-interrupted response would bank (natural guard only):
+ * min(2, floor(max(0, naturalGuard - announced) / 3)), where `announced` is the incoming damage announced for
+ * this response (an intent that deals no damage, such as a gather or charge turn, counts as 0).
+ */
 export function wardenBankFor(naturalGuard: number, announcedDamage: number): number {
   const unused = Math.max(0, naturalGuard - Math.max(0, announcedDamage));
   return Math.min(WARDEN_BANK_MAX, Math.floor(unused / WARDEN_GUARD_PER_UNIT));
