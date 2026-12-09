@@ -63,7 +63,7 @@ export const BURN_DAMAGE = 2;
 export const BURN_TURNS = 2;
 export const SEAL_COOLDOWN = 2;
 export const RESERVED_CAP = 2;
-export const HAMMER_MAX_CHARGES = 2;
+export const HAMMER_MAX_CHARGES = 1;
 export const BOW_MIN_EMPTY = 32;
 export const DAWN_HEAL = 2;
 
@@ -407,7 +407,8 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
       s.bank.chain++;
       if (s.bank.chain >= 2) addPerk(s, events, 'twin', 1, `Chain ×${s.bank.chain}: +1 strike`);
     }
-    if (fam === 'hammer' && s.hammerCharges > 0) {
+    if (fam === 'hammer' && s.hammerCharges > 0 && !s.bank.hammerReleased) {
+      s.bank.hammerReleased = true;
       const n = s.hammerCharges;
       s.hammerCharges = 0;
       addPerk(s, events, 'hammer', n, `Release ${n} charge${n > 1 ? 's' : ''}: +${n} strike`);

@@ -172,6 +172,8 @@ export interface TurnBank {
   spearRow: boolean;
   spearCol: boolean;
   spearAwarded: boolean;
+  /** hammer charges release at most once per tray */
+  hammerReleased?: boolean;
   timingWiden: number; // Kite: 0.4 when active
   /** bonus units already attributed to perks, for UI breakdown. */
   perkUnits: number;

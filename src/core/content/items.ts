@@ -35,7 +35,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   {
     id: 'cindermaul', name: 'Cindermaul', family: 'hammer', rarity: 'rare', baseAttack: 11, region: 1,
-    description: 'An ember-headed hammer. Non-clearing placements bank a charge (max 2); your next clear releases them.',
+    description: 'An ember-headed hammer. Non-clearing placements bank a charge (max 1); your next clear releases it, once per tray.',
   },
   {
     id: 'riftbreaker', name: 'Riftbreaker', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,

@@ -128,5 +128,5 @@ export const BOSS_HP_FACTOR = 0.9;
 export const BOSS_DAMAGE_FACTOR = 0.9;
 /** Weapon base attack overrides by id (tuning; the authored value in content/items.ts is the default). */
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
-  cindermaul: 8, anchorfall: 9, kingsforge: 9, thunderpeal: 9,
+  cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,
 };

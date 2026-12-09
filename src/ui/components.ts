@@ -37,7 +37,7 @@ export const familyLabel = (f: string) => FAMILY_LABEL[f] ?? f;
 export const FAMILY_PERK: Record<string, string> = {
   greatsword: 'Clear 2+ lines with one piece: that placement breaks armor twice as hard.',
   twin: 'Clear on back-to-back placements: the 2nd and 3rd clears add +1 strike each.',
-  hammer: 'Each non-clearing placement banks a charge (max 2); your next clear releases them as strikes.',
+  hammer: 'Each non-clearing placement banks a charge (max 1); your next clear releases it as a strike, once per tray.',
   spear: 'Clear a row and a column in the same tray for +1 strike.',
   bow: 'Clear a line and keep 32+ cells empty after your last piece for +1 strike.',
 };

@@ -316,21 +316,21 @@ describe('weapon family perks (natural clears only)', () => {
     expect(r.events.some((e) => e.type === 'perk')).toBe(false);
   });
 
-  it('hammer: non-clears bank charges (max 2), consumed once by the next natural clear', () => {
+  it('hammer: non-clears bank a charge (max 1), released once per tray by the next natural clear', () => {
     const { state, ctx } = setup({ weapon: weapon('hammer'), enemy: enemy({ pattern: [POKE] }), board: ['#######.', '#######.'], tray: ['M1', 'M1', 'M1'] });
     let r = placeAll(state, ctx, [[0, idx(4, 4)], [1, idx(5, 5)], [2, idx(6, 6)]]);
-    expect(r.events.filter((e) => e.type === 'hammerCharge').map((e) => (e as { charges: number }).charges)).toEqual([1, 2, 2]);
+    expect(r.events.filter((e) => e.type === 'hammerCharge').map((e) => (e as { charges: number }).charges)).toEqual([1, 1, 1]);
     let s = r.state;
-    expect(s.hammerCharges).toBe(2);
+    expect(s.hammerCharges).toBe(1);
     expect(s.phase).toBe('defenseCue');
     s = ok(resolveDefense(s, ctx, ['miss'])).state;
     s = ok(endTurn(s, ctx)).state;
-    expect(s.hammerCharges).toBe(2); // persists across turns within the encounter
+    expect(s.hammerCharges).toBe(1); // persists across turns within the encounter
     s.tray = trayOf(['M1', 'M1', 'M1'], s.turn);
     s.reserved = [];
     r = placeAll(s, ctx, [[0, idx(0, 7)], [1, idx(1, 7)]]);
-    expect(r.state.bank.strikeUnits).toBe(1 + 2 + 1);
-    expect(r.state.bank.perkUnits).toBe(2);
+    expect(r.state.bank.strikeUnits).toBe(1 + 1 + 1);
+    expect(r.state.bank.perkUnits).toBe(1);
     expect(r.state.hammerCharges).toBe(0);
     expect(r.events.filter((e) => e.type === 'perk').length).toBe(1);
   });
