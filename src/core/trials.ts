@@ -77,9 +77,16 @@ export interface TrialDef {
   /** badge name shown in the journal and on the weapon once earned */
   badge: string;
   check: (s: RunStats) => boolean;
+  /** what the on-screen goal chip counts (must agree with `check`) */
+  measure: GoalMeasure;
   startCells: Array<[number, Exclude<TileColor, 0>]>;
   authoredTrays?: string[][];
 }
+
+/** Turn budget ("win in N turns or fewer") or a counter that must reach `need` before the win. */
+export type GoalMeasure =
+  | { kind: 'turns'; max: number }
+  | { kind: 'count'; stat: 'maxLinesOnePlacement' | 'armorBreaks' | 'goodGuards' | 'perfectStrikes'; need: number; noun: string };
 
 const rows = (rs: number[], skip: number[], color: Exclude<TileColor, 0> = 2): Array<[number, Exclude<TileColor, 0>]> => {
   const out: Array<[number, Exclude<TileColor, 0>]> = [];
@@ -93,6 +100,7 @@ const DEFS: Array<Omit<TrialDef, 'reward'>> = [
     goal: 'Clear 2 or more lines with a single piece, then win.',
     tip: 'The two bottom rows share one gap. One vertical piece fills both and doubles your armor break.',
     check: (s) => s.won && s.maxLinesOnePlacement >= 2,
+    measure: { kind: 'count', stat: 'maxLinesOnePlacement', need: 2, noun: 'Lines in one piece' },
     startCells: rows([6, 7], [6], 3), authoredTrays: [['I2v', 'L3a', 'M1']],
   },
   {
@@ -100,6 +108,7 @@ const DEFS: Array<Omit<TrialDef, 'reward'>> = [
     goal: 'Win in 7 turns or fewer.',
     tip: 'Clear on back-to-back placements: each chained clear adds +1 Attack.',
     check: (s) => s.won && s.turns <= 7,
+    measure: { kind: 'turns', max: 7 },
     startCells: [...rows([7], [2, 3]), ...rows([0], [5, 6], 4)],
   },
   {
@@ -107,6 +116,7 @@ const DEFS: Array<Omit<TrialDef, 'reward'>> = [
     goal: 'Win in 6 turns or fewer.',
     tip: 'A placement that does not clear banks 1 charge; your next clear releases it for +1 Attack, once per tray.',
     check: (s) => s.won && s.turns <= 6,
+    measure: { kind: 'turns', max: 6 },
     startCells: rows([7], [0, 1, 2]),
   },
   {
@@ -114,6 +124,7 @@ const DEFS: Array<Omit<TrialDef, 'reward'>> = [
     goal: 'Break armor 2 times, then win.',
     tip: 'The Warden re-armors at half health. Each armor break adds +1 Attack from Bellbreaker.',
     check: (s) => s.won && s.armorBreaks >= 2,
+    measure: { kind: 'count', stat: 'armorBreaks', need: 2, noun: 'Armor breaks' },
     startCells: rows([7], [4]),
   },
   {
@@ -121,6 +132,7 @@ const DEFS: Array<Omit<TrialDef, 'reward'>> = [
     goal: 'Win in 7 turns or fewer.',
     tip: 'Clear a row and a column in the same tray for +1 Attack every turn.',
     check: (s) => s.won && s.turns <= 7,
+    measure: { kind: 'turns', max: 7 },
     startCells: [...rows([7], [3]), [3, 1], [11, 1], [19, 1], [27, 1], [35, 1], [43, 1], [51, 1]],
   },
   {
@@ -128,6 +140,7 @@ const DEFS: Array<Omit<TrialDef, 'reward'>> = [
     goal: 'Make 3 Good or Perfect guards, then win.',
     tip: 'Keep 32 or more cells empty after a clear for +1 Attack, and watch each attack.',
     check: (s) => s.won && s.goodGuards >= 3,
+    measure: { kind: 'count', stat: 'goodGuards', need: 3, noun: 'Good guards' },
     startCells: rows([7], [5]),
   },
   {
@@ -135,6 +148,7 @@ const DEFS: Array<Omit<TrialDef, 'reward'>> = [
     goal: 'Land 2 Perfect strikes, then win.',
     tip: 'Tap when the cursor reaches the bright center band. Perfect strikes also heal 2 HP.',
     check: (s) => s.won && s.perfectStrikes >= 2,
+    measure: { kind: 'count', stat: 'perfectStrikes', need: 2, noun: 'Perfect strikes' },
     startCells: rows([7], [6, 7]),
   },
 ];
@@ -176,6 +190,43 @@ export function trialUnlocked(save: Pick<SaveState, 'ownedWeapons'>, id: string)
 /** Mastery badges earned (one per completed trial). */
 export function earnedBadges(save: Pick<SaveState, 'entitlements'>): Array<{ trialId: string; weaponId: string; badge: string }> {
   return TRIALS.filter((t) => trialCompleted(save, t.id)).map((t) => ({ trialId: t.id, weaponId: t.weaponId, badge: t.badge }));
+}
+
+export interface TrialGoalStatus {
+  /** short chip text, e.g. "Turn 5 / 7" or "Armor breaks 1/2" */
+  label: string;
+  /** the goal can no longer be met in this run (a turn budget already exceeded) */
+  impossible: boolean;
+  /** the goal's requirement other than winning is already satisfied */
+  done: boolean;
+  /** why the goal is not met at this point (for the result), or null when it is met */
+  unmet: string | null;
+}
+
+/** Live goal progress for the on-screen chip and the result text. `turn` is the current turn number. */
+export function trialGoalStatus(id: string, runStats: RunStats, turn: number): TrialGoalStatus | null {
+  const t = byId.get(id);
+  if (!t) return null;
+  const r = { ...EMPTY_RUN_STATS, ...runStats };
+  const m = t.measure;
+  if (m.kind === 'turns') {
+    const used = Math.max(turn, r.turns);
+    const over = used > m.max;
+    return {
+      label: `Turn ${used} / ${m.max}`,
+      impossible: over,
+      done: !over,
+      unmet: over ? `It took ${used} turns; the goal was ${m.max} or fewer.` : r.won ? null : 'The enemy was not defeated.',
+    };
+  }
+  const have = Number(r[m.stat] ?? 0);
+  const done = have >= m.need;
+  return {
+    label: `${m.noun} ${Math.min(have, m.need)}/${m.need}`,
+    impossible: false,
+    done,
+    unmet: !done ? `${m.noun}: ${have} of ${m.need}.` : r.won ? null : 'The enemy was not defeated.',
+  };
 }
 
 export function trialGoalMet(id: string, runStats: RunStats): boolean {

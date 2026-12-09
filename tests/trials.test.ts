@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNewSave } from '../src/core/save';
 import {
-  EMPTY_RUN_STATS, TRIALS, completeTrial, earnedBadges, getTrial, tallyRunStats, trialEncounter, trialGoalMet, trialUnlocked,
+  EMPTY_RUN_STATS, TRIALS, completeTrial, earnedBadges, getTrial, tallyRunStats, trialEncounter, trialGoalMet, trialGoalStatus, trialUnlocked,
 } from '../src/core/trials';
 import { createCombat } from '../src/core/combat';
 import { getWeapon } from '../src/core/content/items';
@@ -63,5 +63,34 @@ describe('weapon mastery trials', () => {
       perfectStrikes: 1, goodStrikes: 0, goodGuards: 2, perfectGuards: 1, maxLinesOnePlacement: 2, multiClears: 1,
       turns: 4, armorBreaks: 1, abilityUses: 1, won: true,
     });
+  });
+});
+
+describe('trial goal chip (F-14)', () => {
+  it('turn budgets show Turn N / max and become impossible past the budget', () => {
+    expect(trialGoalStatus('twin_chain', run({}), 5)).toMatchObject({ label: 'Turn 5 / 7', impossible: false });
+    expect(trialGoalStatus('twin_chain', run({}), 7)).toMatchObject({ impossible: false });
+    const over = trialGoalStatus('twin_chain', run({ won: true, turns: 9 }), 9)!;
+    expect(over.impossible).toBe(true);
+    expect(over.unmet).toContain('9 turns');
+    expect(over.unmet).toContain('7 or fewer');
+    expect(trialGoalStatus('hammer_release', run({}), 7)!.impossible).toBe(true);
+  });
+
+  it('counter goals show progress and name the shortfall; status agrees with trialGoalMet', () => {
+    expect(trialGoalStatus('bell_toll', run({ armorBreaks: 1 }), 3)).toMatchObject({ label: 'Armor breaks 1/2', impossible: false, done: false });
+    expect(trialGoalStatus('bell_toll', run({ won: true, armorBreaks: 1 }), 5)!.unmet).toBe('Armor breaks: 1 of 2.');
+    expect(trialGoalStatus('dawn_perfect', run({ perfectStrikes: 3 }), 2)!.label).toBe('Perfect strikes 2/2');
+    for (const t of TRIALS) {
+      for (const rs of [run({ won: true }), run({ won: true, turns: 5, armorBreaks: 2, goodGuards: 3, perfectStrikes: 2, maxLinesOnePlacement: 2 }), run({ won: true, turns: 8, armorBreaks: 3, goodGuards: 4, perfectStrikes: 2, maxLinesOnePlacement: 3 })]) {
+        const st = trialGoalStatus(t.id, rs, rs.turns)!;
+        expect(st.unmet === null, `${t.id} ${JSON.stringify(rs)}`).toBe(trialGoalMet(t.id, rs));
+      }
+    }
+    expect(trialGoalStatus('nope', run({}), 1)).toBeNull();
+  });
+
+  it('hammer trial tip matches the one-charge rule', () => {
+    expect(getTrial('hammer_release')!.tip).not.toMatch(/2 charges/);
   });
 });

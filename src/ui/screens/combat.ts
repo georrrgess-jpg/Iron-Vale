@@ -180,8 +180,8 @@ register('combat', (params) => {
   el.append(top, arena, bank, lower);
   const board = new BoardView();
   mid.appendChild(board.el);
+  // The coach sits at the bottom of the arena, above the bank and the board, so it never covers board rows.
   const coach = h('div', { class: 'coach', role: 'status' });
-  mid.appendChild(coach);
   const timingPanel = h('div', { class: 'timing-panel hidden' });
   lower.appendChild(timingPanel);
   const fx = h('div', { class: 'fx-layer' });
@@ -197,7 +197,7 @@ register('combat', (params) => {
   const coreGlow = h('div', { class: 'core-glow' });
   foeBox.append(foeImg, coreGlow, crack);
   const plates = h('div', { class: 'cb-plates' });
-  arena.append(heroBox, foeBox, plates);
+  arena.append(heroBox, foeBox, plates, coach);
 
   let busy = false;
   let committing = false;
@@ -219,31 +219,40 @@ register('combat', (params) => {
   };
 
   // ---------------------------------------------------------------- layout
+  /**
+   * Fit everything to the available height: top bar, arena, bank, board, tray and footer. The fixed
+   * rows (top, bank, footer) are measured; the board and tray are sized from what is left after a
+   * minimum arena, and the arena takes the rest (capped). The footer is never pushed off-screen.
+   */
   const layout = () => {
     const W = el.clientWidth, H = el.clientHeight;
     if (!W || !H) return;
-    const topH = top.offsetHeight || 54;
-    const bankH = 46, footH = (foot.offsetHeight || 62);
+    el.classList.toggle('short', H < 680);
+    el.classList.toggle('narrow', W < 380);
+    const fixed = top.offsetHeight + bank.offsetHeight + foot.offsetHeight;
+    const midPad = 6;
+    const minArena = H < 620 ? 104 : H < 760 ? 132 : 150;
+    const trayFor = (b: number) => Math.max(H < 620 ? 64 : 82, Math.round(b * (H < 620 ? 0.24 : 0.27)));
+    const room = H - fixed - midPad; // for arena + board + tray
     let boardPx = Math.min(W - 40, 430);
-    const trayH = Math.max(82, Math.round(boardPx * 0.27));
-    let arenaPx = H - topH - bankH - boardPx - trayH - footH - 16;
-    const minArena = 150;
-    if (arenaPx < minArena) { boardPx = Math.max(250, boardPx - (minArena - arenaPx)); arenaPx = H - topH - bankH - boardPx - trayH - footH - 16; }
-    arenaPx = Math.max(120, Math.min(arenaPx, 330));
+    while (boardPx > 180 && boardPx + trayFor(boardPx) + minArena > room) boardPx -= 2;
+    let trayH = trayFor(boardPx);
+    let arenaPx = Math.min(330, Math.max(80, room - boardPx - trayH));
     const apply = () => {
       arenaH = arenaPx;
       arena.style.height = `${arenaPx}px`;
       board.setSize(boardPx);
-      mid.style.height = `${boardPx + 6}px`;
+      mid.style.height = `${boardPx + midPad}px`;
       trayEl.style.height = `${trayH}px`;
     };
     apply();
+    // correct against the real rendered heights (fonts, safe areas)
     const used = top.offsetHeight + arena.offsetHeight + bank.offsetHeight + mid.offsetHeight + trayEl.offsetHeight + foot.offsetHeight;
     let over = used - H;
     if (over > 0) {
-      const a = Math.min(over, Math.max(0, arenaPx - minArena));
+      const a = Math.min(over, Math.max(0, arenaPx - 80));
       arenaPx -= a; over -= a;
-      if (over > 0) boardPx = Math.max(240, boardPx - over);
+      if (over > 0) { const b = Math.min(over, Math.max(0, boardPx - 170)); boardPx -= b; over -= b; trayH = Math.max(56, trayH - over); }
       apply();
     }
     st.layout();
@@ -296,15 +305,16 @@ register('combat', (params) => {
   const renderPlates = () => {
     const e = state.enemy;
     const it = e.intent;
+    // order: damage and pulse count first (always readable), then the attack name (wraps), then modifiers
+    const hitsTag = it.hits > 1 ? h('span', { class: 'tag', 'aria-label': `${it.hits} hits` }, h('span', { class: 'rhythm' }, ...Array.from({ length: it.hits }, () => h('i'))), `×${it.hits}`) : null;
     const tags: Node[] = [];
-    if (it.hits > 1) tags.push(h('span', { class: 'tag', 'aria-label': `${it.hits} hits` }, h('span', { class: 'rhythm' }, ...Array.from({ length: it.hits }, () => h('i'))), `×${it.hits}`));
     if (it.interruptible) tags.push(h('span', { class: 'tag int' }, svg(ICONS.bolt, 'ico'), 'Interruptible'));
     if (it.status) tags.push(h('span', { class: `tag st-${it.status}` }, STATUS_LABEL[it.status]));
     if (it.tempo && it.tempo > 1.05) tags.push(h('span', { class: 'tag' }, 'Slow'));
     if (it.tempo && it.tempo < 0.95) tags.push(h('span', { class: 'tag' }, 'Fast'));
     const intentText = it.damage > 0 ? `${it.damage} damage after tray` : 'no attack';
     const intent = h('div', { class: 'intent' + (it.interruptible ? ' interruptible' : ''), 'aria-label': `Enemy intent: ${it.name}, ${intentText}` },
-      svg(ICONS.swords, 'ico'), h('b', null, it.name), it.damage > 0 ? h('span', { class: 'dmg num' }, String(it.damage)) : h('span', { class: 'muted' }, 'no attack'), ...tags);
+      svg(ICONS.swords, 'ico'), it.damage > 0 ? h('span', { class: 'dmg num' }, String(it.damage)) : h('span', { class: 'muted' }, 'no attack'), hitsTag, h('b', null, it.name), ...tags);
     const extras: Node[] = [];
     if (e.shielded) extras.push(h('span', { class: 'tag shield' }, svg(ICONS.shield, 'ico'), 'Shielded −50%'));
     if (e.stance) extras.push(h('span', { class: 'tag stance' }, `Favors ${e.stance}`));
@@ -386,7 +396,12 @@ register('combat', (params) => {
     const pauseBtn = iconBtn('pause', 'Pause', () => openPause(), 'sm');
     const title = practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def.title}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
     const sub = !sandbox && mission && mission.encounters.length > 1 ? `Fight ${encIndex + 1}/${mission.encounters.length} • Turn ${state.turn}` : `Turn ${state.turn}`;
-    top.replaceChildren(h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, h('div', { class: 'ribbon small' }, 'Battle'), h('small', null, title, ' • ', sub)), pauseBtn);
+    // trials: a persistent goal chip (turn budget or counter) replaces the plain turn count
+    const goal = trial ? trialGoalStatus(trial.id, runStats, state.turn) : null;
+    const line = goal
+      ? h('small', { class: 'cb-sub' }, trial!.def.title, ' ', h('span', { class: 'trial-goal' + (goal.impossible ? ' lost' : goal.done ? ' met' : ''), role: 'status', 'aria-label': `Trial goal: ${trial!.def.goal} ${goal.label}` }, goal.label))
+      : h('small', { class: 'cb-sub' }, title, ' • ', sub);
+    top.replaceChildren(h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, h('div', { class: 'ribbon small' }, 'Battle'), line), pauseBtn);
   };
 
   // ---------------------------------------------------------------- coach (tutorial)
@@ -404,7 +419,11 @@ register('combat', (params) => {
       if (state.turn === 2) return 'Lines can be columns too. Clearing 2+ lines with one piece earns a bonus Attack.';
       if (state.turn === 3) return 'Stuck? If no piece fits, Breakout clears a 2×2 area once per fight for 15% HP.';
     }
-    if (t === 'twin' && !f['tut:twin']) return 'Twin Fangs: clear on back-to-back placements. The 2nd and 3rd clears add +1 Attack.';
+    if (t === 'twin' && !f['tut:twin']) {
+      // the twin lesson only makes sense with a twin weapon; otherwise teach the equipped weapon's perk
+      if (weapon.family === 'twin') return `${weapon.name}: clear on back-to-back placements. The 2nd and 3rd clears add +1 Attack.`;
+      if (state.turn === 1) return `${weapon.name}: ${weapon.description.replace(/^[^.]*\.\s*/, '')}`;
+    }
     if (t === 'defense' && !f['tut:defense'] && state.turn === 1) return 'Armored foes take less damage. Clear lines to break their armor meter.';
     return '';
   };
@@ -926,6 +945,12 @@ register('combat', (params) => {
     }
     if (prev.enemy.phase !== state.enemy.phase) drawFoe();
     renderAll();
+    if (state.phase === 'placement' && trial && !goalLostOffered && trialGoalStatus(trial.id, runStats, state.turn)?.impossible) {
+      goalLostOffered = true;
+      busy = false;
+      offerTrialRetry();
+      return;
+    }
     if (state.phase === 'placement') {
       sfx('whoosh');
       if (!reduced()) trayEl.querySelectorAll('.slot').forEach((s, i) => void anim(s, [{ transform: 'translateY(26px) scale(.85)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: i * 40, easing: 'cubic-bezier(.34,1.56,.64,1)' }));
@@ -1143,17 +1168,34 @@ register('combat', (params) => {
     app.replace('victory', { missionId: mission.id, summary: r.summary, hp: state.hp, maxHp: state.maxHp });
   };
 
+  /** The trial goal can no longer be met: offer Retry right away (the fight may continue as practice). */
+  let goalLostOffered = false;
+  const offerTrialRetry = () => {
+    if (!trial) return;
+    const g = trialGoalStatus(trial.id, runStats, state.turn);
+    const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', textAlign: 'center' } },
+      ribbon('Goal Missed', true),
+      h('p', { style: { margin: '0' } }, `${trial.def.goal} ${g?.unmet ?? ''}`.trim()),
+      h('p', { style: { margin: '0', fontSize: '14px', color: 'var(--ivory-dim)' } }, trial.def.tip),
+      h('div', { style: { display: 'grid', gap: '10px' } },
+        button('Retry', 'wide', () => { closeModal(); exiting = true; app.replace('combat', { trial: trial.id }); }),
+        button('Keep Playing', 'plum wide', () => { closeModal(); }),
+        button('Exit Trial', 'plum wide', () => { closeModal(); exitCombat(); })));
+    openModal(box, { dismissable: false });
+  };
+
   const finishTrial = (won: boolean) => {
     if (!trial) return;
     runStats = { ...runStats, won, turns: Math.max(runStats.turns, state.turn) };
     const met = won && trialGoalMet(trial.id, runStats);
+    const unmet = trialGoalStatus(trial.id, runStats, state.turn)?.unmet ?? '';
     let msg = `${trial.def.title}: ${trial.def.goal}`;
     if (met) {
       const out = completeTrial(store.save, trial.id, runStats);
       if (out.ok) { store.set(out.save); msg = `Badge earned: ${out.badge ?? trial.def.badge}. +${out.masteryGain} mastery, +${out.tokenGain} tokens.`; }
       else msg = 'Goal met again. Rewards were already claimed.';
-    } else if (won) msg = `Enemy defeated, but the goal was not met. ${trial.def.tip}`;
-    else msg = `${trial.def.tip}`;
+    } else if (won) msg = `Enemy defeated, but the goal was not met. ${unmet} ${trial.def.tip}`;
+    else msg = `Defeated. Goal: ${trial.def.goal} ${trial.def.tip}`;
     const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', textAlign: 'center' } },
       ribbon(met ? 'Trial Complete' : 'Trial Failed', true), h('p', { style: { margin: '0' } }, msg),
       h('div', { style: { display: 'grid', gap: '10px' } },

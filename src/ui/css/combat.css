@@ -84,7 +84,8 @@
 .pause-panel .ribbon { font-size: 30px; }
 .pause-sep { height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); margin: 4px 0; }
 
-.intent { max-width: 62%; }
+/* the intent row spans both plate columns so max-width is a share of the arena, not of one column */
+.intent { grid-column: 1 / -1; max-width: 62%; }
 .intent .dmg { min-width: 22px; padding: 0 6px; border-radius: 99px; background: #c8423f; color: #fff; font-weight: 800; text-align: center; }
 .intent .muted { color: var(--ivory-dim); font-size: 12px; }
 .intent .rhythm { display: inline-flex; gap: 3px; align-items: center; }
@@ -123,10 +124,9 @@
 .slot .piece { transition: opacity 80ms; }
 
 /* ---------- coach / tutorial hint ---------- */
-.coach { position: absolute; left: 50%; top: -52px; transform: translate(-50%, -100%); z-index: 6; width: min(92%, 360px); padding: 8px 12px; border-radius: 12px; font-size: 15px; line-height: 1.25; text-align: center;
+.coach { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 6; width: min(94%, 360px); padding: 7px 12px; border-radius: 12px; font-size: 15px; line-height: 1.25; text-align: center;
   background: linear-gradient(#fff3d9, #f0dcb4); color: #3a2440; border: 2px solid var(--gold); box-shadow: 0 6px 14px rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .25s; }
 .coach.show { opacity: 1; }
-.coach::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 14px; height: 14px; background: #f0dcb4; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: translateX(-50%) rotate(45deg); }
 
 /* ---------- timing: green success scale ---------- */
 .timing-panel { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; padding: 8px 14px calc(10px + var(--safe-b));
@@ -160,7 +160,8 @@
 .tbracket span { position: absolute; left: 50%; top: 7px; transform: translateX(-50%); white-space: nowrap; }
 .tbracket.perfect { top: 0; border-color: #a6ec5e; color: #c9f88f; }
 .tbracket.good { top: 16px; border-color: #2fbf7f; color: #8fe7bd; }
-.tcursor { position: absolute; left: 10px; top: 0; width: 0; height: 64px; z-index: 3; will-change: transform; pointer-events: none; }
+/* left: 0 — the JS transform (trackX + cursor * trackW) already includes the scale's padding and the track border (F-01). */
+.tcursor { position: absolute; left: 0; top: 0; width: 0; height: 64px; z-index: 3; will-change: transform; pointer-events: none; }
 .tcursor svg { position: absolute; left: -12px; top: 0; width: 24px; height: 22px; overflow: visible; }
 .tcursor .stem { position: absolute; left: -2px; top: 20px; width: 4px; height: 38px; border-radius: 2px; background: #3d4553; box-shadow: 0 0 0 1px #f1b84f; }
 .tcursor.cue { opacity: .55; }
@@ -218,9 +219,8 @@
 .phase-banner small { font-size: 12px; color: var(--ivory-dim); }
 
 @media (max-height: 760px) {
-  .coach { top: 8px; transform: translate(-50%, 0); font-size: 14px; padding: 6px 10px; }
-  .intent { font-size: 11px; padding: 2px 7px; max-width: 58%; flex-wrap: nowrap; white-space: nowrap; }
-  .intent b { overflow: hidden; text-overflow: ellipsis; }
+  .coach { font-size: 14px; padding: 5px 10px; }
+  .intent { font-size: 12px; padding: 2px 8px; }
   .intent .muted { display: none; }
   .tlabel { font-size: 24px; }
   .tbtn { min-height: 68px; font-size: 32px; }
@@ -229,3 +229,46 @@
 .fxs.spark { display: none; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle, #fff 0 25%, #fff2b0 40%, rgba(255,220,120,0) 70%); }
 .fxs.screen-flash.perf { background: radial-gradient(circle, #fff6d0, rgba(255,240,200,0) 70%); }
 .fxs.screen-flash.hurt { background: radial-gradient(circle, rgba(255,60,60,0) 40%, rgba(255,60,60,.9)); }
+
+/* ---------- intent chip (F-07): damage and pulse count first, the attack name wraps instead of truncating ---------- */
+.intent b { white-space: normal; overflow-wrap: anywhere; text-align: right; }
+.intent .tag { flex: none; }
+
+/* ---------- narrow screens (< 380 px wide): compact plates, coach on the hero side ---------- */
+.combat-screen.narrow .cb-plates { gap: 3px 6px; }
+.combat-screen.narrow .pname { font-size: 11px; letter-spacing: 0; padding: 1px 6px; }
+.combat-screen.narrow .intent { max-width: 52%; font-size: 12px; line-height: 1.15; padding: 2px 8px; }
+/* the coach takes the hero (left) side so the enemy intent on the right stays visible */
+.combat-screen.narrow .coach { left: 6px; transform: none; width: 60%; text-align: left; }
+.combat-screen.narrow .tag { padding: 1px 5px; font-size: 10.5px; }
+
+/* ---------- short screens (< 680 px tall): compact fixed rows so the board, tray and footer fit (F-02) ---------- */
+.combat-screen.short .cb-top { padding: calc(3px + var(--safe-t)) 8px 2px; gap: 4px; }
+.combat-screen.short .cb-title { gap: 1px; }
+.combat-screen.short .cb-title .ribbon { font-size: 15px; padding: 3px 22px 4px; }
+.combat-screen.short .cb-title small { font-size: 11px; }
+.combat-screen.short .cb-bank { height: 40px; padding: 4px 8px; gap: 6px; }
+.combat-screen.short .pill { padding: 0 10px; font-size: 14px; gap: 4px; }
+.combat-screen.short .pill b { font-size: 17px; } .combat-screen.short .pill .ico { width: 17px; height: 17px; }
+.combat-screen.short .pill.mini { padding: 0 8px; font-size: 12px; } .combat-screen.short .pill.mini b { font-size: 14px; }
+.combat-screen.short .cb-foot { padding: 4px 12px calc(6px + var(--safe-b)); }
+.combat-screen.short .btn.ability { min-height: 46px; font-size: 17px; }
+.combat-screen.short .select-bar { inset: 4px 12px calc(6px + var(--safe-b)); } .combat-screen.short .select-bar .btn { min-height: 46px; }
+.combat-screen.short .coach { font-size: 13px; line-height: 1.2; padding: 4px 8px; bottom: 4px; }
+.combat-screen.short .timing-panel { padding: 4px 12px calc(6px + var(--safe-b)); }
+.combat-screen.short .tp-top { gap: 2px; padding-top: 0; }
+.combat-screen.short .tlabel { font-size: 21px; } .combat-screen.short .tlabel .ico { width: 21px; height: 21px; }
+.combat-screen.short .tsub { font-size: 13px; }
+.combat-screen.short .tscale { padding-top: 18px; margin-top: 2px; }
+.combat-screen.short .ttrack { height: 30px; }
+.combat-screen.short .tcursor { height: 58px; } .combat-screen.short .tcursor .stem { height: 34px; }
+.combat-screen.short .tlabels { height: 30px; margin-top: 6px; }
+.combat-screen.short .tresult { min-height: 30px; }
+.combat-screen.short .tresult .chip { font-size: 17px; padding: 3px 12px; }
+.combat-screen.short .tcoach { font-size: 13px; padding: 4px 8px; margin-top: 2px; }
+.combat-screen.short .tbtn { min-height: 58px; font-size: 28px; } .combat-screen.short .tbtn .ico { width: 28px; height: 28px; }
+
+/* ---------- trial goal chip (F-14); named trial-goal because .goal-chip belongs to the campaign screen ---------- */
+.trial-goal { display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 999px; font-weight: 800; color: #ffe3a1; background: rgba(30,20,40,.85); border: 1.5px solid var(--gold); }
+.trial-goal.met { color: #c9fff8; border-color: #5ff0e0; }
+.trial-goal.lost { color: #ffd0c8; border-color: #ef8479; }

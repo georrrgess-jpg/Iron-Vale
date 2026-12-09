@@ -18,6 +18,7 @@ import {
   isFinished,
   pause,
   phaseTime,
+  restorePulseGrades,
   resume,
   sessionGrades,
   tap,
@@ -414,5 +415,40 @@ describe('sequential defense prompts', () => {
     expect(computeIncoming(it2, 4, ['perfect', 'good'])).toBe(11);
     expect(computeIncoming(it2, 30, ['miss', 'miss'])).toBe(0);
     expect(computeIncoming({ name: 'y', damage: 10, hits: 1 }, 3, ['good'])).toBe(5); // 7*.75 = 5.25
+  });
+});
+
+describe('resume after a reload (F-03): committed pulse grades are never replayed', () => {
+  it('a defense restored with pulse 0 graded starts at pulse 1 with a fresh cue and keeps the saved grade', () => {
+    const fresh = createDefenseSession(5000, 2);
+    const s0 = restorePulseGrades(fresh, ['miss', null]);
+    expect(s0.cur).toBe(1);
+    expect(s0.done).toBe(false);
+    const v = timingView(s0, 5000);
+    expect(v.pulse).toBe(1);
+    expect(v.stage).toBe('cue');
+    expect(v.grades).toEqual(['miss', null]);
+    // a tap during the restored pulse 0's old cue window does nothing to it; pulse 1 is scored normally
+    let s = run(s0, 5000, 5000 + CUE + 450);
+    s = tap(s, 5000 + CUE + 450);
+    expect(sessionGrades(s)).toEqual(['miss', 'perfect']);
+    expect(s.done).toBe(true);
+  });
+
+  it('nothing saved leaves the session untouched; everything saved marks it done', () => {
+    const fresh = createStrikeSession(0);
+    expect(restorePulseGrades(fresh, [null])).toBe(fresh);
+    expect(restorePulseGrades(fresh, [])).toBe(fresh);
+    const all = restorePulseGrades(createDefenseSession(0, 2), ['good', 'miss']);
+    expect(all.done).toBe(true);
+    expect(sessionGrades(all)).toEqual(['good', 'miss']);
+    // a further tap cannot change a restored grade
+    expect(sessionGrades(tap(all, 400))).toEqual(['good', 'miss']);
+  });
+
+  it('a restored pulse is never re-graded by a timeout', () => {
+    let s = restorePulseGrades(createDefenseSession(0, 3), ['perfect', null, null]);
+    s = run(s, 0, 10000);
+    expect(sessionGrades(s)).toEqual(['perfect', 'miss', 'miss']);
   });
 });
