@@ -405,13 +405,13 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
     }
     if (fam === 'twin') {
       s.bank.chain++;
-      if (s.bank.chain >= 2) addPerk(s, events, 'twin', 1, `Chain ×${s.bank.chain}: +1 strike`);
+      if (s.bank.chain >= 2) addPerk(s, events, 'twin', 1, `Chain ×${s.bank.chain}: +1 Attack`);
     }
     if (fam === 'hammer' && s.hammerCharges > 0 && !s.bank.hammerReleased) {
       s.bank.hammerReleased = true;
       const n = s.hammerCharges;
       s.hammerCharges = 0;
-      addPerk(s, events, 'hammer', n, `Release ${n} charge${n > 1 ? 's' : ''}: +${n} strike`);
+      addPerk(s, events, 'hammer', n, `Release ${n} charge${n > 1 ? 's' : ''}: +${n} Attack`);
       events.push({ type: 'hammerCharge', charges: 0 });
     }
     if (fam === 'spear') {
@@ -419,12 +419,12 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
       if (res.cols.length > 0) s.bank.spearCol = true;
       if (s.bank.spearRow && s.bank.spearCol && !s.bank.spearAwarded) {
         s.bank.spearAwarded = true;
-        addPerk(s, events, 'spear', 1, 'Row and column: +1 strike');
+        addPerk(s, events, 'spear', 1, 'Row and column: +1 Attack');
       }
     }
     // ---- ch9 stance (encounter rule, not a weapon perk)
-    if (s.enemy.stance === 'rows' && res.rows.length > 0) addPerk(s, events, 'trait', res.rows.length, `Row stance: +${res.rows.length} strike`);
-    if (s.enemy.stance === 'cols' && res.cols.length > 0) addPerk(s, events, 'trait', res.cols.length, `Column stance: +${res.cols.length} strike`);
+    if (s.enemy.stance === 'rows' && res.rows.length > 0) addPerk(s, events, 'trait', res.rows.length, `Row stance: +${res.rows.length} Attack`);
+    if (s.enemy.stance === 'cols' && res.cols.length > 0) addPerk(s, events, 'trait', res.cols.length, `Column stance: +${res.cols.length} Attack`);
   } else {
     if (fam === 'twin') s.bank.chain = 0;
     if (fam === 'hammer') {
@@ -436,7 +436,7 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
   if (s.tray.every((p) => p === null)) {
     // ---- tray end
     if (fam === 'bow' && s.bank.clears.length > 0 && emptyCount(s.board) >= BOW_MIN_EMPTY) {
-      addPerk(s, events, 'bow', 1, 'Open field: +1 strike');
+      addPerk(s, events, 'bow', 1, 'Open field: +1 Attack');
     }
     s.bank.chain = 0;
     s.stats.maxLinesOneTray = Math.max(s.stats.maxLinesOneTray, trayLines(s.bank));
@@ -654,7 +654,7 @@ export function resolveStrike(state: CombatState, ctx: CombatContext, grade: Tim
   }
   if (r.bell) {
     s.bellBonusUsed = true;
-    events.push({ type: 'perk', source: 'trait', units: 1, label: 'Bellbreaker: +1 strike on armor break' });
+    events.push({ type: 'perk', source: 'trait', units: 1, label: 'Bellbreaker: +1 Attack on armor break' });
   }
   if (r.interrupts) s.interruptedThisTurn = true;
   e.hp = Math.max(0, e.hp - r.damage);

@@ -415,6 +415,27 @@ export function timingView(sess: TimingSession, now: number): TimingView {
   };
 }
 
+/**
+ * Resume support: a prompt interrupted by a reload restarts with the grades it had already committed.
+ * The leading resolved pulses keep their saved grade (they are never cued, swept or scored again);
+ * the first unresolved pulse starts with a fresh cue. Returns the session unchanged when nothing was
+ * saved. When every pulse was already resolved the session is marked done: callers should use the
+ * saved grades directly instead of running it.
+ */
+export function restorePulseGrades(sess: TimingSession, saved: ReadonlyArray<TimingGrade | null>): TimingSession {
+  let k = 0;
+  while (k < sess.pulses.length && saved[k]) k++;
+  if (k === 0) return sess;
+  const out = copy(sess);
+  for (let i = 0; i < out.pulses.length; i++) {
+    out.pulses[i] = i < k ? { start: null, grade: saved[i] as TimingGrade, tapT: null, resolvedAt: null } : { start: i === k ? 0 : null, grade: null, tapT: null, resolvedAt: null };
+  }
+  if (k >= out.pulses.length) { out.cur = out.pulses.length - 1; out.done = true; return out; }
+  out.cur = k;
+  log(out, 'resume', 0, `restored ${k}`);
+  return out;
+}
+
 /** Final grades (unresolved pulses count as 'miss'). */
 export function sessionGrades(sess: TimingSession): TimingGrade[] {
   return sess.pulses.map((p) => p.grade ?? 'miss');

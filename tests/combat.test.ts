@@ -342,7 +342,7 @@ describe('weapon family perks (natural clears only)', () => {
     expect(r.state.bank.strikeUnits).toBe(1);
     r = ok(place(r.state, ctx, 1, idx(0, 0)));
     expect(r.state.bank.strikeUnits).toBe(1 + 1 + 1);
-    expect(r.events).toContainEqual({ type: 'perk', source: 'spear', units: 1, label: 'Row and column: +1 strike' });
+    expect(r.events).toContainEqual({ type: 'perk', source: 'spear', units: 1, label: 'Row and column: +1 Attack' });
   });
 
   it('spear: a crossing awards it, later clears in the tray do not re-award', () => {

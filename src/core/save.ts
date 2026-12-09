@@ -20,7 +20,8 @@
  *  - owning the milestone's item (or holding its unopened tutorial chest) marks it fulfilled with no
  *    duplicate compensation; claim history, inventory, chests and pending reveals are preserved.
  * Migration is a pure function of the raw input, so an interrupted migration (the raw v3 save is still
- * in SAVE_KEY on next launch) migrates to the identical result; loadSave keeps the raw original in BACKUP_KEY.
+ * in SAVE_KEY on next launch) migrates to the identical result; loadSave keeps the raw original in
+ * premigrationKey(version), which writeSave never overwrites.
  */
 import type {
   CombatPhase, CombatState, ChestOutcome, HeroId, Intent, Piece, SaveState, Settings, TileColor, Tray, TurnBank,
@@ -35,6 +36,15 @@ export const SAVE_VERSION = 4;
 export const SAVE_KEY = 'ironvale.save';
 export const BACKUP_KEY = 'ironvale.save.backup';
 export const CORRUPT_KEY = 'ironvale.save.corrupt';
+/**
+ * Raw pre-migration original, one key per source version (e.g. `ironvale.save.premigration.v3`).
+ * Written once, the first time a save of that version is migrated; writeSave never touches it, so a
+ * migration bug can always be rolled back by hand.
+ */
+export const PREMIGRATION_KEY_PREFIX = 'ironvale.save.premigration.v';
+export const premigrationKey = (fromVersion: number) => `${PREMIGRATION_KEY_PREFIX}${fromVersion}`;
+/** One-time "your progress carried over" notice for a v1-v3 save upgraded to v4 (JSON MigrationNotice). */
+export const MIGRATION_NOTICE_KEY = 'ironvale.notice.migratedV4';
 
 export interface StorageAdapter {
   get(key: string): string | null;
@@ -42,7 +52,7 @@ export interface StorageAdapter {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  music: 0.6, sfx: 0.8, haptics: true, reducedMotion: false, flash: true, shake: true, timingAssist: false, latencyMs: 0,
+  music: 0.6, sfx: 0.8, haptics: true, reducedMotion: false, flash: true, shake: true, timingAssist: false, latencyMs: 0, muted: false,
 };
 
 export function createNewSave(now: number, seed: number): SaveState {
@@ -137,6 +147,36 @@ export function serializeSave(save: SaveState): string {
 
 export type LoadStatus = 'new' | 'loaded' | 'migrated' | 'recovered_backup' | 'reset_corrupt';
 
+/** What the v3 -> v4 reconciliation added, shown once to the player (F-22). */
+export interface MigrationNotice {
+  fromVersion: number;
+  /** bounty / compensation tokens added by the upgrade. */
+  tokens: number;
+  /** weapons and skins added (default skins of newly unlocked heroes excluded). */
+  items: string[];
+  heroes: HeroId[];
+}
+
+/**
+ * Diff the save just before the v4 step (pre is the v3 state, or the raw object for a v4+ source) against
+ * the migrated result. Returns null when the source was already v4 or nothing was added.
+ */
+export function migrationNotice(raw: Record<string, unknown>): MigrationNotice | null {
+  if (!isNum(raw.version) || raw.version >= SAVE_VERSION) return null;
+  let cur: any = raw;
+  while (cur.version < 3) cur = MIGRATIONS[cur.version](cur);
+  const before = normalizeSave({ ...(cur as SaveState), entitlements: [], contracts: emptyContractSave() });
+  const after = migrateV3toV4(cur);
+  const heroes = after.unlockedHeroes.filter((h) => !before.unlockedHeroes.includes(h));
+  const defaults = new Set(heroes.map((h) => DEFAULT_SKIN[h]));
+  const items = [
+    ...after.ownedWeapons.filter((w) => !before.ownedWeapons.includes(w)),
+    ...after.ownedSkins.filter((k) => !before.ownedSkins.includes(k) && !defaults.has(k)),
+  ];
+  const tokens = Math.max(0, after.tokens - before.tokens);
+  return { fromVersion: raw.version, tokens, items, heroes };
+}
+
 /** Parse + migrate + validate a raw string. Returns null when unusable. */
 export function parseSave(raw: string | null): { save: SaveState; migrated: boolean } | null {
   if (raw === null) return null;
@@ -160,8 +200,14 @@ export function loadSave(storage: StorageAdapter, now: number, seed: number): { 
   const main = parseSave(raw);
   if (main) {
     if (main.migrated) {
-      storage.set(BACKUP_KEY, raw!); // keep the pre-migration original
+      const from = (JSON.parse(raw!) as { version: number }).version;
+      // The raw original goes to its own key, written once and never overwritten by writeSave (F-10).
+      if (storage.get(premigrationKey(from)) === null) storage.set(premigrationKey(from), raw!);
+      storage.set(BACKUP_KEY, raw!);
       storage.set(SAVE_KEY, serializeSave(main.save));
+      let notice: MigrationNotice | null = null;
+      try { notice = migrationNotice(JSON.parse(raw!)); } catch { notice = null; }
+      if (notice) storage.set(MIGRATION_NOTICE_KEY, JSON.stringify(notice));
     }
     return { save: main.save, status: main.migrated ? 'migrated' : 'loaded' };
   }

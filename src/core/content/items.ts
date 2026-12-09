@@ -31,11 +31,11 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   {
     id: 'twin_fangs', name: 'Twin Fangs', family: 'twin', rarity: 'rare', baseAttack: 9, region: 1,
-    description: 'Hooked copper daggers. Clear on back-to-back placements: the 2nd and 3rd clears add +1 strike each.',
+    description: 'Hooked copper daggers. Clear on back-to-back placements: the 2nd and 3rd clears add +1 Attack each.',
   },
   {
     id: 'cindermaul', name: 'Cindermaul', family: 'hammer', rarity: 'rare', baseAttack: 11, region: 1,
-    description: 'An ember-headed hammer. Non-clearing placements bank a charge (max 1); your next clear releases it, once per tray.',
+    description: 'An ember-headed hammer. A non-clearing placement banks 1 charge (max 1); your next clear releases it for +1 Attack, once per tray.',
   },
   {
     id: 'riftbreaker', name: 'Riftbreaker', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,
@@ -45,57 +45,57 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   {
     id: 'bellbreaker', name: 'Bellbreaker', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,
     trait: 'bell_bonus_unit', signatureBoss: 1,
-    description: 'Forged from the Tyrant\'s bell. Breaking armor adds +1 strike once per turn.',
+    description: 'Forged from the Tyrant\'s bell. Breaking armor adds +1 Attack once per turn.',
   },
   {
     id: 'dawnspike', name: 'Dawnspike', family: 'spear', rarity: 'legendary', baseAttack: 10, region: 1,
     trait: 'dawn_perfect_heal',
-    description: 'A sunburst spear. Clear a row and a column in one tray for +1 strike; a Perfect strike heals 2 HP.',
+    description: 'A sunburst spear. Clear a row and a column in one tray for +1 Attack; a Perfect Strike heals 2 HP.',
   },
   // ---- Region 2: Thorn Market ----
   {
     id: 'briarbow', name: 'Briarbow', family: 'bow', rarity: 'rare', baseAttack: 9, region: 2,
-    description: 'A thorn-strung bow. Clear a line and leave 32+ cells empty for +1 strike.',
+    description: 'A thorn-strung bow. Clear a line and leave 32+ cells empty for +1 Attack.',
   },
   {
     id: 'rosethorn_pike', name: 'Rosethorn Pike', family: 'spear', rarity: 'epic', baseAttack: 11, region: 2,
     signatureBoss: 2,
-    description: 'The Duchess\'s rose-twined pike. Clear a row and a column in one tray for +1 strike.',
+    description: 'The Duchess\'s rose-twined pike. Clear a row and a column in one tray for +1 Attack.',
   },
   // ---- Region 3: Saltgrave Docks ----
   {
     id: 'harbor_hooks', name: 'Harbor Hooks', family: 'twin', rarity: 'common', baseAttack: 9, region: 3,
-    description: 'Salt-worn cargo hooks. Back-to-back clears add +1 strike each.',
+    description: 'Salt-worn cargo hooks. Back-to-back clears add +1 Attack each.',
   },
   {
     id: 'anchorfall', name: 'Anchorfall', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 3,
     signatureBoss: 3,
-    description: 'Anchorjaw\'s anchor, rehafted. Bank up to 2 charges, then release them on a clear.',
+    description: 'Anchorjaw\'s anchor, rehafted. A non-clearing placement banks 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
   // ---- Region 4: Lantern Marsh ----
   {
     id: 'wisplight', name: 'Wisplight', family: 'bow', rarity: 'common', baseAttack: 9, region: 4,
-    description: 'A marsh-reed bow with a glowing nock. Keep 32+ cells open after a clear for +1 strike.',
+    description: 'A marsh-reed bow with a glowing nock. Keep 32+ cells open after a clear for +1 Attack.',
   },
   {
     id: 'lantern_lance', name: 'Lantern Lance', family: 'spear', rarity: 'epic', baseAttack: 11, region: 4,
     signatureBoss: 4,
-    description: 'A lance that once fed the Lantern Eater. Row + column clears in one tray add +1 strike.',
+    description: 'A lance that once fed the Lantern Eater. Row + column clears in one tray add +1 Attack.',
   },
   // ---- Region 5: Cinder Foundry ----
   {
     id: 'slagfangs', name: 'Slagfangs', family: 'twin', rarity: 'rare', baseAttack: 10, region: 5,
-    description: 'Twin blades quenched in slag. Chain clears for +1 strike each.',
+    description: 'Twin blades quenched in slag. Chain clears for +1 Attack each.',
   },
   {
     id: 'kingsforge', name: 'Kingsforge', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 5,
     signatureBoss: 5,
-    description: 'The Furnace King\'s forging hammer. Build charges, then release them on a clear.',
+    description: 'The Furnace King\'s forging hammer. A non-clearing placement banks 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
   // ---- Region 6: Glass Peaks ----
   {
     id: 'glasswing', name: 'Glasswing', family: 'bow', rarity: 'rare', baseAttack: 10, region: 6,
-    description: 'A crystal bow. Keep the board open after a clear for +1 strike.',
+    description: 'A crystal bow. Keep the board open after a clear for +1 Attack.',
   },
   {
     id: 'mirrorbrand', name: 'Mirrorbrand', family: 'greatsword', rarity: 'epic', baseAttack: 11, region: 6,
@@ -104,37 +104,37 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   {
     id: 'skylark', name: 'Skylark', family: 'bow', rarity: 'legendary', baseAttack: 11, region: 6,
-    description: 'A white-gold longbow trailing light. Keep 32+ cells open after a clear for +1 strike.',
+    description: 'A white-gold longbow trailing light. Keep 32+ cells open after a clear for +1 Attack.',
   },
   // ---- Region 7: Hollow Menagerie ----
   {
     id: 'tamers_pike', name: 'Tamer\'s Pike', family: 'spear', rarity: 'rare', baseAttack: 10, region: 7,
-    description: 'A beast-tamer\'s hooked pike. Row + column clears in one tray add +1 strike.',
+    description: 'A beast-tamer\'s hooked pike. Row + column clears in one tray add +1 Attack.',
   },
   {
     id: 'crownmaw_fangs', name: 'Crownmaw Fangs', family: 'twin', rarity: 'epic', baseAttack: 11, region: 7,
     signatureBoss: 7,
-    description: 'Two fangs pried from Crownmaw. Chain clears for +1 strike each.',
+    description: 'Two fangs pried from Crownmaw. Chain clears for +1 Attack each.',
   },
   // ---- Region 8: Storm Belfry ----
   {
     id: 'stormstring', name: 'Stormstring', family: 'bow', rarity: 'rare', baseAttack: 10, region: 8,
-    description: 'A bow strung with storm wire. Keep the board open after a clear for +1 strike.',
+    description: 'A bow strung with storm wire. Keep the board open after a clear for +1 Attack.',
   },
   {
     id: 'thunderpeal', name: 'Thunderpeal', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 8,
     signatureBoss: 8,
-    description: 'The Choir\'s great clapper. Bank up to 2 charges, then release them on a clear.',
+    description: 'The Choir\'s great clapper. A non-clearing placement banks 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
   // ---- Region 9: Pale Court ----
   {
     id: 'courtly_pair', name: 'Courtly Pair', family: 'twin', rarity: 'common', baseAttack: 10, region: 9,
-    description: 'Matched dueling knives. Back-to-back clears add +1 strike each.',
+    description: 'Matched dueling knives. Back-to-back clears add +1 Attack each.',
   },
   {
     id: 'queens_kiss', name: 'Queen\'s Kiss', family: 'twin', rarity: 'epic', baseAttack: 11, region: 9,
     signatureBoss: 9,
-    description: 'The Queen of Knives\' favourite pair. Chain clears for +1 strike each.',
+    description: 'The Queen of Knives\' favourite pair. Chain clears for +1 Attack each.',
   },
   // ---- Region 10: The Broken Crown ----
   {

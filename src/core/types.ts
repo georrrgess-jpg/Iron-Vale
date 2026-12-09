@@ -351,6 +351,8 @@ export interface SaveState {
     runStats?: RunStats;
     /** v4: raw per-encounter tally written by the combat screen (survives reloads; reset on retry via `attempt`). */
     progressTally?: { enc: number; attempt: number; strikes: TimingGrade[]; guards: TimingGrade[]; armorBreaks: number; multiClears: number[]; abilities: number };
+    /** grades already committed in the open timing prompt (strike or defense pulses), so a reload never replays them. */
+    pendingTiming?: { kind: 'strike' | 'defense'; turn: number; grades: Array<TimingGrade | null> };
   };
   /** v4: stable, versioned entitlement ids already granted (fixed milestones, contract claims, trial completions). */
   entitlements: string[];
@@ -370,4 +372,6 @@ export interface Settings {
   shake: boolean;
   timingAssist: boolean;
   latencyMs: number; // input calibration offset
+  /** master mute (pause-menu Sound toggle); music/sfx keep the player's levels while muted. */
+  muted?: boolean;
 }

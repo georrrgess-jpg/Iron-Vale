@@ -45,6 +45,8 @@ Use the latest helmeted Ironvale concept sheet as the primary art reference. Smo
 
 Each cleared line banks one strike unit. A placement clearing two or more lines also earns one extra strike unit, regardless of how many lines it clears. Examples include a single row earning one unit, a row-column crossing earning three, and a three-line placement earning four. Preview this result explicitly.
 
+Player-facing copy (HUD, item text, floats, coach and trial tips) calls strike units **Attack**, for example "+1 Attack". "Strike" names only the timing input and its button.
+
 ### Piece generation and board recovery
 
 Generate a tray with at least one complete legal placement order from the current board, including clears during the sequence. Find a witness solution using a bounded search and retain it for diagnostics. A valid initial sequence does not guarantee that every player placement preserves solvability.
@@ -101,7 +103,7 @@ If the bounded tray solver reaches its budget without a solution, retry with a k
 | --- | --- | --- | --- |
 | Greatsword | Clear multiple lines with one placement | Double armor-break contribution on that placement | Requires space and setup |
 | Twin blades | Clear on consecutive placements within one tray | Second and third consecutive clearing placements add one strike unit each | Chain resets on a non-clear and at tray end |
-| Hammer | Build toward a planned release | Each non-clearing placement banks one charge; next natural clear adds banked strike units | Maximum two charges; expires at encounter end |
+| Hammer | Build toward a planned release | A non-clearing placement banks one charge; the next natural clear releases it for one strike unit | Maximum one charge (`HAMMER_MAX_CHARGES = 1`); released at most once per tray; expires at encounter end |
 | Spear | Clear both a row and column during one tray | Add one strike unit after both directions have occurred | Once per tray |
 | Bow | Keep the board open | Add one strike unit if a natural line was cleared this tray and at least 32 cells are empty after the final placement | Once per tray |
 
@@ -340,7 +342,7 @@ Pieces remain in their offered orientation during selection, dragging, and place
 
 Use the outer green zone for Good and a narrower marked ivory center for Perfect. Show labels and ticks so color is not the only cue. Retain the section 4 windows and multipliers. Defense uses its own shield icon and Guard label. HP damage is clamped to zero before multipliers. A zero-damage enemy action can skip defense timing unless a status explicitly depends on defense success.
 
-Natural clear events carry their source placement index. Compute family perks only from these events. Ability removals, Breakout, visual effects, and previously banked damage cannot fire extra clear triggers. Greatsword break bonuses affect only strike units from their qualifying placement. Hammer charges are consumed once on the next natural clear. Bow bonuses require at least one natural clear in the tray.
+Natural clear events carry their source placement index. Compute family perks only from these events. Ability removals, Breakout, visual effects, and previously banked damage cannot fire extra clear triggers. Greatsword break bonuses affect only strike units from their qualifying placement. The hammer charge (at most one) is consumed on the next natural clear, at most once per tray. Bow bonuses require at least one natural clear in the tray.
 
 Tutorial encounter starts with 14 authored occupied cells and a known first clear. Later encounters start with deterministic sparse layouts in a 12–18 cell range and solvable offers. Empty starts may be used in optional puzzle challenges, but must not force several unavoidable enemy attacks before the first clear. Carry HP between the two regular encounters in a mission, then restore HP at mission start. Refill HP for practice mode independently.
 
@@ -369,7 +371,7 @@ The first-clear tutorial chest replaces that run's normal chest. Label it as a g
 | --- | --- | --- | --- |
 | Gatekeeper | Common / greatsword | Straight steel blade, leather grip, brass guard | Standard greatsword family perk |
 | Twin Fangs | Rare / twin blades | Unequal copper-hooked daggers with teal grips | Standard consecutive-clear family perk |
-| Cindermaul | Rare / hammer | Dark iron square head, orange furnace slit | Standard two-charge hammer family perk |
+| Cindermaul | Rare / hammer | Dark iron square head, orange furnace slit | Standard one-charge hammer family perk |
 | Riftbreaker | Epic / greatsword | Split violet blade, compact angular gold guard | Qualifying multi-line placement has 3× baseline break contribution instead of the family's 2× |
 | Bellbreaker | Epic / greatsword | Broad bronze blade and bell guard | Standard family perk; armor-breaking attack gains one strike unit once per turn, after break is determined |
 | Dawnspike | Legendary / spear | Long bright steel spear, sunburst guard, short cream ribbon | Standard row-and-column family perk; a Perfect strike restores 2 HP, once per turn, capped at maximum HP |

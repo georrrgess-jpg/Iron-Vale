@@ -25,14 +25,14 @@ import { BoardView, pieceEl, pieceDims } from '../board';
 import { battleBgKey } from './preview';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
-  resolveStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, flatGuard, stanceForTurn, type CombatContext, type PlacementPreview,
+  resolveStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, flatGuard, stanceForTurn, type CombatContext, type PlacementPreview,
 } from '../../core/combat';
 import {
-  createStrikeSession, createDefenseSession, frame, tap, isFinished, pause as pauseSess, resume as resumeSess, timingView, sessionGrades,
+  createStrikeSession, createDefenseSession, frame, tap, isFinished, pause as pauseSess, resume as resumeSess, timingView, sessionGrades, restorePulseGrades,
   type TimingSession, type TimingView, type TimingHint,
 } from '../../core/timing';
 import { recordProgressEvents, type ProgressEvent } from '../../core/contracts';
-import { getTrial, trialEncounter, tallyRunStats, trialGoalMet, completeTrial, EMPTY_RUN_STATS, type RunStats } from '../../core/trials';
+import { getTrial, trialEncounter, tallyRunStats, trialGoalMet, trialGoalStatus, completeTrial, EMPTY_RUN_STATS, type RunStats } from '../../core/trials';
 import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
 import { getWeapon, getHero } from '../../core/content/items';
 import { allocateTx, completeMission, startPractice, masteryInfo } from '../../core/progression';
@@ -49,8 +49,11 @@ const STATUS_LABEL: Record<StatusId, string> = { burn: 'Burn', weaken: 'Weaken',
 const STATUS_TEXT: Record<StatusId, string> = { burn: '2 damage at the end of this turn and the next', weaken: 'Your guard from clears is halved', seal: 'Ability cooldown +2' };
 const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shell: 'shield', focus: 'eye', lantern: 'bolt', ward: 'heart', swap: 'dice' };
 
-/** Anchor hysteresis: keep the current snapped anchor until the piece is this far (cells) past the boundary. */
-const HYSTERESIS = 0.18;
+/**
+ * Anchor hysteresis: keep the current snapped anchor until the piece is this far (cells) past the
+ * boundary. Kept small so a piece that visibly sits mostly over the next cell never stays on the old one.
+ */
+const HYSTERESIS = 0.1;
 /** Animation budgets (ms), see the overhaul brief's table. */
 const T = { pickup: 75, snap: 90, invalidReturn: 130, cancelReturn: 110, clear: 170, counter: 220, handoff: 180, hitPause: 50 };
 
@@ -113,6 +116,9 @@ register('combat', (params) => {
   let prior: Stats = { ...ZERO };
   let state: CombatState;
   let tally: ProgressTally = freshTally(0);
+  /** Grades already committed in the open timing prompt; saved immediately so a reload never replays them. */
+  type PendingTiming = NonNullable<ActiveEnc['pendingTiming']>;
+  let pendingTiming: PendingTiming | null = null;
   const lo = practice ? practice.loadout : trial ? trial.sess.loadout : store.save.loadout;
   const resumeAe = (params?.resume || params?.retry) && store.save.activeEncounter && !sandbox ? (store.save.activeEncounter as ActiveEnc) : null;
   const weaponId = resumeAe ? resumeAe.combat.weapon : lo.weapon;
@@ -140,6 +146,7 @@ register('combat', (params) => {
     } else {
       state = ae.combat;
       tally = saved ?? freshTally(encIndex);
+      pendingTiming = ae.pendingTiming ?? null;
     }
   } else {
     mission = getMission(String(params?.missionId ?? store.save.selectedMission))!;
@@ -155,6 +162,7 @@ register('combat', (params) => {
   const persist = () => {
     if (sandbox || !mission) return;
     const ae: ActiveEnc = { missionId: mission.id, encounterIndex: encIndex, combat: state, hpCarry, txId, prior, progressTally: tally };
+    if (pendingTiming) ae.pendingTiming = pendingTiming;
     store.set({ ...store.save, activeEncounter: ae });
   };
   persist();
@@ -325,7 +333,11 @@ register('combat', (params) => {
     const atk = pill('swords', 'Attack', b.strikeUnits, pending?.strike ?? 0, 'atk');
     const grd = pill('shield', 'Guard', guard, pending?.guard ?? 0, 'grd');
     const kids: Node[] = [atk, grd];
-    if (weapon.family === 'hammer') kids.push(h('div', { class: 'pill mini', title: 'Hammer charges' }, svg(ICONS.bolt, 'ico'), h('b', { class: 'num' }, `${state.hammerCharges}/2`)));
+    if (weapon.family === 'hammer') {
+      const spent = b.hammerReleased && state.hammerCharges === 0;
+      kids.push(h('div', { class: 'pill mini' + (spent ? ' done' : ''), title: `Hammer charge: up to ${HAMMER_MAX_CHARGES}, released once per tray`, 'aria-label': `Hammer charge ${state.hammerCharges} of ${HAMMER_MAX_CHARGES}` },
+        svg(ICONS.bolt, 'ico'), h('b', { class: 'num' }, `${state.hammerCharges}/${HAMMER_MAX_CHARGES}`)));
+    }
     if (weapon.family === 'twin' && b.chain > 0) kids.push(h('div', { class: 'pill mini' }, h('span', null, 'Chain'), h('b', { class: 'num' }, String(b.chain))));
     if (weapon.family === 'spear') kids.push(h('div', { class: 'pill mini' + (b.spearAwarded ? ' done' : '') }, h('span', null, `${b.spearRow ? '✓' : '–'}Row ${b.spearCol ? '✓' : '–'}Col`)));
     bank.replaceChildren(...kids);
@@ -522,6 +534,7 @@ register('combat', (params) => {
     if (committing || busy) return;
     committing = true;
     const prevBoard = state.board.slice();
+    const prevCharges = state.hammerCharges;
     const color = state.tray[slot]?.color ?? 1;
     const res = place(state, ctx, slot, index);
     if (res.error) { committing = false; sfx('invalid'); renderTray(); return; }
@@ -542,7 +555,8 @@ register('combat', (params) => {
     }
     for (const e of res.events) {
       if (e.type === 'perk') floatText(e.label, board.el, 'perk');
-      if (e.type === 'hammerCharge') floatText(`Hammer charge ${e.charges}/2`, board.el, 'perk');
+      // the release itself is announced by its perk label ("Release 1 charge: +1 Attack")
+      if (e.type === 'hammerCharge' && e.charges > 0) floatText(e.charges > prevCharges ? `Hammer charged ${e.charges}/${HAMMER_MAX_CHARGES}` : `Hammer charge full ${e.charges}/${HAMMER_MAX_CHARGES}`, board.el, 'perk');
     }
     renderBank(); renderTray(); renderFoot(); renderPlates(); renderTop(); updateCoach();
     committing = false;
@@ -677,8 +691,15 @@ register('combat', (params) => {
   const runTiming = (kind: 'strike' | 'defense', onPulse?: (i: number, g: TimingGrade) => void): Promise<TimingGrade[]> => new Promise((resolve) => {
     const opts = { assist: store.save.settings.timingAssist, widen: state.bank.timingWiden, latencyMs: store.save.settings.latencyMs };
     const now = performance.now();
-    const sess = kind === 'strike' ? createStrikeSession(now, opts) : createDefenseSession(now, state.enemy.intent.hits, { ...opts, tempo: state.enemy.intent.tempo });
-    timing = { sess, raf: 0, shownAt: now, kind, seen: new Set(), onPulse };
+    let sess = kind === 'strike' ? createStrikeSession(now, opts) : createDefenseSession(now, state.enemy.intent.hits, { ...opts, tempo: state.enemy.intent.tempo });
+    // resumed after a reload: grades committed before it stay committed (never replayed)
+    const saved = pendingTiming && pendingTiming.kind === kind && pendingTiming.turn === state.turn && pendingTiming.grades.length === sess.pulses.length ? pendingTiming.grades : null;
+    if (!saved) pendingTiming = null;
+    if (saved && saved.every((g) => g)) { resolve(saved as TimingGrade[]); return; }
+    if (saved) sess = restorePulseGrades(sess, saved);
+    const seen = new Set<number>();
+    sess.pulses.forEach((p, i) => { if (p.grade) seen.add(i); });
+    timing = { sess, raf: 0, shownAt: now, kind, seen, onPulse };
     lastShown = { pulse: -1, stage: '' };
     timingEls = buildTimingPanel(kind, sess);
     lower.classList.add('dim');
@@ -687,6 +708,7 @@ register('combat', (params) => {
       if (!timing) return;
       const t = performance.now();
       timing.sess = frame(timing.sess, t); // frame-gap recovery is checked here, before the clock advances
+      commitPulseGrades();
       drawTiming(t);
       if (isFinished(timing.sess, t)) {
         const grades = sessionGrades(timing.sess);
@@ -701,6 +723,16 @@ register('combat', (params) => {
   });
   let lastTimingLog: unknown[] = [];
 
+  /** Save each pulse grade the moment the session resolves it (tap or timeout), before the prompt ends. */
+  const commitPulseGrades = () => {
+    if (!timing) return;
+    const grades = timing.sess.pulses.map((p) => p.grade);
+    const n = grades.filter((g) => g).length;
+    if (!n || n === (pendingTiming?.grades.filter((g) => g).length ?? 0)) return;
+    pendingTiming = { kind: timing.kind, turn: state.turn, grades };
+    persist();
+  };
+
   const onTimingTap = (ev: PointerEvent | KeyboardEvent) => {
     if (!timing || paused) return;
     ev.preventDefault();
@@ -708,6 +740,7 @@ register('combat', (params) => {
     const t = ev.timeStamp && ev.timeStamp > 1 ? ev.timeStamp : performance.now();
     if (t < timing.shownAt) return;
     timing.sess = tap(timing.sess, t); // checks the frame gap first; a late tap enters recovery unconsumed
+    commitPulseGrades();
     timingEls?.btn.classList.add('pressed');
     setTimeout(() => timingEls?.btn.classList.remove('pressed'), 90);
     drawTiming(performance.now());
@@ -729,6 +762,7 @@ register('combat', (params) => {
     const res = resolveStrike(state, ctx, grade);
     if (res.error) { busy = false; return; }
     state = res.state;
+    pendingTiming = null;
     track(res.events);
     tally.strikes.push(grade);
     const sEv = res.events.find((e) => e.type === 'strike') as Extract<CombatEvent, { type: 'strike' }> | undefined;
@@ -811,6 +845,7 @@ register('combat', (params) => {
     const res = resolveDefense(state, ctx, grades);
     if (res.error) { busy = false; return; }
     state = res.state;
+    pendingTiming = null;
     track(res.events);
     tally.guards.push(...(state.guardGrades.length ? state.guardGrades : grades));
     if (!store.save.flags['tut:defense'] && !sandbox) store.setFlag('tut:defense');
@@ -1059,7 +1094,10 @@ register('combat', (params) => {
   // ---------------------------------------------------------------- outcomes
   const onEncounterWon = async () => {
     busy = true;
-    sfx('victory'); buzz(60);
+    // between fights of one mission: a short accent that ducks (not stops) the battle loop; the
+    // full victory stinger is kept for the end of the mission (and of practice or a trial)
+    const missionContinues = !sandbox && !!mission && encIndex < mission.encounters.length - 1;
+    sfx(missionContinues ? 'encounterClear' : 'victory'); buzz(60);
     await anim(foeBox, [{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'translateY(20px) scale(.9)', filter: 'brightness(3)' }], { duration: 450, easing: 'ease-in', fill: 'forwards' });
     drawHero('victory');
     if (practice) {
@@ -1083,6 +1121,7 @@ register('combat', (params) => {
       ctx = ctxFor(encounter);
       state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex) });
       tally = freshTally(encIndex);
+      pendingTiming = null;
       crackStage = 0;
       persist();
       foeBox.style.opacity = ''; foeBox.style.transform = ''; foeBox.style.filter = '';
@@ -1330,7 +1369,8 @@ register('combat', (params) => {
         void document.fonts?.ready.then(() => { if (el.isConnected) layout(); });
         if (!started) {
           started = true;
-          // resumed mid-turn: continue the pending phase (timing prompts restart fresh; nothing is replayed)
+          // resumed mid-turn: continue the pending phase. A timing prompt restarts at its first
+          // unresolved pulse; grades committed before the reload are kept (activeEncounter.pendingTiming).
           if (state.phase !== 'placement') void afterAction();
           else if (mission?.kind === 'boss' && state.turn === 1 && !params?.resume) toast(`${encounter.enemy.name}: ${encounter.enemy.boss?.phases[0].notice ?? ''}`);
           else if (encounter.enemy.mechanics?.length && state.turn === 1) toast(mechanicNotice(encounter));
