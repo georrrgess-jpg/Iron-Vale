@@ -22,7 +22,9 @@ import { MUSIC_META, SFX_FILES } from './audio_meta';
 type Sfx =
   | 'tap' | 'back' | 'equip' | 'pick' | 'place' | 'invalid' | 'clear' | 'clear2' | 'cue' | 'strike' | 'good' | 'perfect'
   | 'guard' | 'guardPerfect' | 'hurt' | 'enemyHit' | 'armorBreak' | 'latch' | 'tick' | 'reveal' | 'fanfare'
-  | 'whoosh' | 'chestOpen' | 'encounterClear' | 'victory' | 'defeat' | 'ability' | 'phase' | 'glint' | 'coin';
+  | 'whoosh' | 'chestOpen' | 'encounterClear' | 'victory' | 'defeat' | 'ability' | 'phase' | 'glint' | 'coin'
+  // master update: sidegrade perk procs, cosmetic and mastery rewards
+  | 'perk' | 'skin' | 'crest' | 'mastery';
 export type Weapon = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
 export type MusicCue = 'title' | 'home' | 'battle' | 'battle_action' | 'boss' | 'boss_p2';
 export type Stinger = 'victory' | 'defeat' | 'discovery' | 'logo';
@@ -360,6 +362,14 @@ export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string } = {
     case 'defeat': stinger('defeat'); break;
     case 'glint': tone(2093, 0.4, 'sine', 0.05); tone(3136, 0.3, 'sine', 0.03, 0.05); break;
     case 'coin': tone(1318.5, 0.08, 'square', 0.06); tone(1760, 0.2, 'square', 0.06, 0.07); break;
+    // a weapon perk firing (edge break, two-line bonus guard, carried strike): bright metal ping over a low thud
+    case 'perk': tone(jitter(1568, 0.01), 0.18, 'triangle', 0.09); tone(2349, 0.14, 'sine', 0.05, 0.03); tone(196, 0.12, 'triangle', 0.14, 0, 150); break;
+    // a skin reveal or equip: cloth swish then a soft shimmer
+    case 'skin': noise(0.22, 0.16, 900, 0.7, 0, 'bandpass', 3200); [1318.5, 1567.98, 2093].forEach((f, i) => tone(f, 0.35, 'sine', 0.045, 0.12 + i * 0.06)); break;
+    // a boss crest: struck bell (partials) with a long tail
+    case 'crest': duck(1.2, -8); [[392, 0.16], [784, 0.08], [1175, 0.05], [1568, 0.03]].forEach(([f, v]) => tone(f, 1.4, 'sine', v)); noise(0.05, 0.18, 4000, 2); break;
+    // mastery goal met in a challenge: rising fifths into the discovery stinger
+    case 'mastery': [392, 587.33, 783.99, 1174.66].forEach((f, i) => tone(f, 0.28, 'triangle', 0.12, i * 0.08)); setTimeout(() => stinger('discovery'), 340); break;
   }
 }
 
