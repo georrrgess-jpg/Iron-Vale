@@ -12,6 +12,7 @@ import { img, preload, CRITICAL, preloadAllInBackground } from '../../game/asset
 import { buildRig } from '../rig';
 import { button, iconBtn, stage, openSettings } from '../components';
 import { getWeapon } from '../../core/content/items';
+import { highestUnlockedChapter } from '../../core/content/campaign';
 import { sfx, unlockAudio, playMusic } from '../../game/audio';
 
 let launchedOnce = false;
@@ -83,7 +84,7 @@ register('title', () => {
     scene.st.layout(); scene.build();
     ready = true;
     loading.remove();
-    preloadAllInBackground();
+    preloadAllInBackground(Math.min(10, highestUnlockedChapter(store.save) + 1));
     const reduced = store.reduced;
     if (reduced || skipped) { finish(); return; }
     if (launchedOnce) skip.textContent = 'Skip ›';
