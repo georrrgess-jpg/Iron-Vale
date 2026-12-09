@@ -1242,7 +1242,7 @@ register('combat', (params) => {
       button('Settings', 'plum wide', () => { keepPaused = true; closeModal(); openSettings(() => openPause(true)); }),
       button(sandbox ? (trial ? 'Exit Trial' : 'Exit Practice') : 'Save & Exit', 'plum wide', () => { closeModal(); exitCombat(); }),
       h('div', { class: 'pause-sep' }),
-      toggle('Sound', 'sound', s.sfx > 0 || s.music > 0, (v) => store.setSettings(v ? { sfx: Math.max(s.sfx, 0.8), music: Math.max(s.music, 0.6) } : { sfx: 0, music: 0 })),
+      toggle('Sound', 'sound', !store.muted, (v) => store.toggleMute(!v)),
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })));
     openModal(box, { onClose: () => { if (keepPaused) { keepPaused = false; return; } onUnpause(); } });
   };

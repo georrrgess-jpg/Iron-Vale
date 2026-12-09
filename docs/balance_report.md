@@ -184,3 +184,27 @@ After that fix, chapter scaling and `BOSS_*_FACTOR` should be re-run against non
 - These runs used the combat code as it stood at 21:05 UTC on 2026-12-09. Later combat changes would shift the numbers.
 - Minutes = turns × 15 s, which is an estimate, not a measurement.
 - The trial encounters (`TRIAL_ENEMIES`) were not run through the solver. They are tuned by hand to be short fights.
+
+## Update Two re-run (F-16): hammer rule and boss trims
+
+These runs use the current rules: `HAMMER_MAX_CHARGES = 1`, released at most once per tray; hammer attack
+Cindermaul 6, Anchorfall/Kingsforge/Thunderpeal 8; and `BOSS_HP_BY_CHAPTER` {7: 0.82, 8: 0.9, 10: 0.9}.
+30 runs per cell, seed base 20261209, `npx tsx scripts/sim_combat.ts 30 --missions …`. Policy is "planned" (pruned beam
+search) and timing is "mostlyGood". With 30 runs per cell, a figure near 50% has a margin of about ±18 points.
+
+| Boss | Weapon | Before (hammer max 2, no trim) | After |
+| --- | --- | --- | --- |
+| 1-8 Bell Tyrant | Twin Fangs | 73% | 73% |
+| 1-8 Bell Tyrant | Cindermaul (hammer) | 100% | **70%** (mixed timing 20%) |
+| 2-8 | Bellbreaker / Cindermaul | 60% / — | 53% / 47% |
+| 5-8 | Lantern Lance / Anchorfall | 43% / — | 43% / 73% |
+| 7-8 | Mirrorbrand / Kingsforge | 5% / — | **37%** / 87% |
+| 8-8 | Crownmaw Fangs / Kingsforge | 23% / — | **50%** / 83% |
+| 10-8 | Queen's Kiss / Thunderpeal | 38% / — | **57%** / 60% |
+
+**Probe:** the hammer's dominance came from its charge rule, not its attack value. With charges disabled, Cindermaul fell to
+10% on 1-8; one charge per tray at attack 8 still gave 100%; lowering its attack to 6 gave 70%.
+
+The chapter 1 boss is now inside the 60–80% band for both representative weapons. Bosses 2, 5 and 7 remain below
+60% for some non-hammer weapons. The sims use no mastery attack bonus (up to +10% in play), which narrows these gaps.
+They remain open balance items for playtesting, not defects.

@@ -14,7 +14,8 @@ import { mapKey } from './home';
 import {
   CHAPTERS, chapterMissions, getMission, isMissionCleared, isMissionUnlocked, highestUnlockedChapter, frontierMission, prevMission,
 } from '../../core/content/campaign';
-import { chapterStars, starFlags, selectMission, pursuitInfo } from '../../core/progression';
+import { chapterStars, starFlags, selectMission, pursuitInfo, missionRewardPreview } from '../../core/progression';
+import { oddsPct } from './rewards';
 import { itemName, itemRarity } from '../../core/content/items';
 import type { MissionDef } from '../../core/types';
 
@@ -121,10 +122,12 @@ register('campaign', () => {
     const flags = starFlags(store.save, m.id);
     const enemies = h('div', { class: 'dr-enemies' }, ...m.encounters.map((e) =>
       h('div', { class: 'dr-foe' + (unlocked ? '' : ' hidden') }, h('img', { src: img(enemyArtKey(e.enemy.id)), alt: e.enemy.name }))));
-    const featured = m.firstClearReward && !cleared ? m.firstClearReward.find((r) => r.kind !== 'hero')?.id ?? m.featuredLoot : (m.tutorialChest && !cleared ? m.tutorialChest : m.featuredLoot);
-    const r = itemRarity(featured) ?? 'common';
-    const loot = h('div', { class: `dr-loot r-${r}` }, itemArt(featured, 54), h('span', null, itemName(featured)));
-    const chest = h('div', { class: 'dr-chest' }, h('img', { src: img('chest_closed'), alt: '' }), h('span', null, m.tutorialChest && !cleared ? 'New weapon' : 'Chest'));
+    // honest reward line (F-12): guaranteed only when guaranteed, otherwise the real chance from the chest odds
+    const rp = missionRewardPreview(store.save, m.id);
+    const r = itemRarity(rp.itemId) ?? 'common';
+    const lootLabel = rp.kind === 'chest' ? `Chance at ${itemName(rp.itemId)} ${oddsPct(rp.chance ?? 0)}` : `${rp.kind === 'tutorial' ? 'Guaranteed' : 'First clear'}: ${itemName(rp.itemId)}`;
+    const loot = h('div', { class: `dr-loot r-${r}` }, itemArt(rp.itemId, 54), h('span', null, lootLabel));
+    const chest = h('div', { class: 'dr-chest' }, h('img', { src: img('chest_closed'), alt: '' }), h('span', null, rp.kind === 'chest' ? 'Chest' : 'New weapon'));
     const obj = (on: boolean, text: string) => {
       const s = svg(ICONS.star, 'star' + (on ? ' on' : '')); s.style.cssText = 'width:16px;height:16px';
       return h('li', { class: on ? 'done' : '' }, s, h('span', null, text));
@@ -146,7 +149,8 @@ register('campaign', () => {
       const hero = m.firstClearReward.find((x) => x.kind === 'hero');
       rewardLine.append('First clear: ', h('b', null, itemName(m.firstClearReward[0].id)), ' ', rarityTag(itemRarity(m.firstClearReward[0].id)!),
         hero ? ` + hero ${hero.id[0].toUpperCase()}${hero.id.slice(1)}` : '', m.kind === 'boss' ? ' + trophy' : '', ' + chest');
-    } else rewardLine.append('Victory Chest • featured ', h('b', null, itemName(featured)));
+    } else if (rp.kind === 'chest') rewardLine.append('Victory Chest • chance at ', h('b', null, `${itemName(rp.itemId)} ${oddsPct(rp.chance ?? 0)}`));
+    else rewardLine.append('Guaranteed: ', h('b', null, itemName(rp.itemId)));
     const nStars = flags.filter(Boolean).length;
     const more = h('button', { class: 'dr-more', type: 'button', 'aria-expanded': String(detailOpen) },
       h('span', null, `Stars ${nStars}/3`), starRow(nStars, 14), svg(ICONS.back, 'ico chev'));
