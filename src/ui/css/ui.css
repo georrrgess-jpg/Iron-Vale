@@ -398,3 +398,24 @@ button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
 .bc-rw.got { opacity: .8; }
 .bc-note { margin: 0; font: var(--t-secondary); color: var(--ivory); padding: 6px 8px; border-radius: var(--r-s); border: 1.5px dashed var(--line-hi); }
 @media (max-height: 620px) { .tier b { -webkit-line-clamp: 1; } .tiers-strip { padding: 6px 2px; } }
+
+/* ================= increased text size (root font size 125%) =================
+   Body, labels and controls scale with the root size. Short decorative headings and the bar's tab labels are
+   capped so the map window, the board-free menus and the five tab labels keep their room. */
+.tier { display: flex; flex-direction: column; gap: 3px; }
+.tier b { flex: 1 1 auto; }
+.cmp-region .subribbon { font-size: clamp(14px, 1.0625rem, 18px); }
+.cmp-meta { font-size: clamp(12px, .875rem, 15px); }
+.cmp-head .ribbon { font-size: clamp(20px, 1.625rem, 26px); }
+.nav-label { font-size: clamp(12px, var(--t-label-size), 14px); }
+@media (max-width: 340px) { .nav-label { font-size: clamp(11.5px, .75rem, 12.5px); } }
+.journal-screen .jr-tab { font-size: clamp(13px, .9375rem, 16px); padding: 0 2px; }
+.bc-chip { flex-wrap: wrap; column-gap: 6px; row-gap: 0; }
+.cat-text { min-width: 0; } .cat-text b { overflow-wrap: anywhere; }
+/* Flex-column modal panels never squeeze their rows (labels would spill out of their controls). */
+.modal > :not(.scroll-y):not(.carry-list) { flex-shrink: 0; }
+/* Home: with large text the action column scrolls under the top bar instead of covering it. */
+.home-body { max-height: calc(100% - var(--tabbar-h) - var(--safe-t) - 64px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.home-body::-webkit-scrollbar { display: none; }
+/* Campaign: when the drawer would take most of the screen, its art row folds away (reward line stays). */
+.cmp-drawer.compact .dr-row { display: none; }

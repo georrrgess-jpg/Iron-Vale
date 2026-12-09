@@ -50,7 +50,17 @@ register('campaign', () => {
   const chalBtn = h('button', { class: 'bc-chip', type: 'button' });
   el.append(scroller, header, goal, chalBtn, drawer);
   // The map always scrolls far enough for its lowest node to clear the drawer and the bottom bar.
-  const fitMapEnd = () => { if (el.clientHeight && drawer.offsetTop) map.style.paddingBottom = `${Math.max(330, el.clientHeight - drawer.offsetTop + 48)}px`; };
+  const fitMapEnd = () => {
+    if (!el.clientHeight) return;
+    // A drawer taller than ~half the screen (short phones, large text) folds its art row so the map keeps a window.
+    drawer.classList.remove('compact');
+    if (drawer.offsetHeight > el.clientHeight * 0.5) drawer.classList.add('compact');
+    if (!drawer.offsetTop) return;
+    // At maximum scroll the lowest node (index 1) sits just above the drawer, never under the header.
+    const imgH = (map.querySelector('.map-bg') as HTMLElement | null)?.clientHeight ?? 0;
+    const belowNode = imgH * (1 - NODE_POS[0][1]);
+    map.style.paddingBottom = `${Math.max(0, Math.round(el.clientHeight - drawer.offsetTop + 46 - belowNode))}px`;
+  };
   if ('ResizeObserver' in window) new ResizeObserver(fitMapEnd).observe(drawer);
   /** Which challenge card is expanded in the panel (kept while the screen lives). */
   let chalOpen: string | null = null;

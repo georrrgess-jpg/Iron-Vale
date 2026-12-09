@@ -208,3 +208,60 @@ search) and timing is "mostlyGood". With 30 runs per cell, a figure near 50% has
 The chapter 1 boss is now inside the 60–80% band for both representative weapons. Bosses 2, 5 and 7 remain below
 60% for some non-hammer weapons. The sims use no mastery attack bonus (up to +10% in play), which narrows these gaps.
 They remain open balance items for playtesting, not defects.
+
+## Master update (Dec 9): sidegrade weapons and Boss Challenges
+
+All runs use the solver-driven harness `scripts/sim_combat.ts` with legal placements only: every move goes through `place()`, and `illegal` was 0 in every cell. They use Garrick, mastery 0 and 40 runs per cell, with base seed `20261209` and per-run seeds `mixSeed(20261209, i*7919+13)` (i = 0..39). These are synthetic profiles, not player predictions. The new numbers are in `src/core/balance.ts` (`LANCE_EDGE_BREAK`, `MAUL_BONUS_GUARD`, `WARDEN_*`, `CHALLENGE_*`, `WEAPON_ATTACK`).
+
+Commands:
+`npx tsx scripts/sim_combat.ts 40 --missions c2m5,c2m6,c2m8 --weapons bastion_lance,wardens_edge,gatekeeper,bellbreaker,cindermaul --policies planned --timings mostlyGood` (and `mixed`), the same for `c3m5,c3m6,c3m8` with `keystone_maul,cindermaul,rosethorn_pike,bellbreaker`, and `npx tsx scripts/sim_combat.ts 40 --challenges chal_bell,chal_briar,chal_anchor --policies planned,greedy --timings mostlyGood,mixed`.
+
+### Sidegrades against the guaranteed gear of their region (planned policy, win %)
+
+Region 2 (Bastion Lance from 2-4; Warden's Edge from the Bell challenge). The guaranteed gear at that point is Gatekeeper, Twin Fangs, Cindermaul and Bellbreaker.
+
+| Mission | Timing | Bastion Lance (10) | Warden's Edge (9 → 10) | Gatekeeper | Bellbreaker | Cindermaul |
+| --- | --- | --- | --- | --- | --- | --- |
+| c2m5 | mostlyGood | 100 | 100 → – | 100 | 100 | 100 |
+| c2m5 | mixed | 98 | 95 → – | 100 | 100 | 95 |
+| c2m6 (elite) | mostlyGood | 83 | 45 → 75 | 75 | 85 | 63 |
+| c2m6 (elite) | mixed | 55 | 15 → 40 | 40 | 53 | 20 |
+| c2m8 (boss) | mostlyGood | 83 | 18 → 45 | 45 | 60 | 48 |
+| c2m8 (boss) | mixed | 35 | 0 → 13 | 13 | 33 | 3 |
+
+Region 3 (Keystone Maul from 3-4). The guaranteed gear adds Rosethorn Pike.
+
+| Mission | Timing | Keystone Maul (6) | Cindermaul (6) | Rosethorn Pike | Bellbreaker |
+| --- | --- | --- | --- | --- | --- |
+| c3m5 | mostlyGood | 100 | 100 | 100 | 100 |
+| c3m5 | mixed | 100 | 100 | 100 | 100 |
+| c3m6 (elite) | mostlyGood | 80 | 70 | 100 | 90 |
+| c3m6 (elite) | mixed | 33 | 23 | 83 | 58 |
+| c3m8 (boss) | mostlyGood | 93 | 90 | 98 | 85 |
+| c3m8 (boss) | mixed | 73 | 58 | 85 | 70 |
+
+Before and after: the only change made from measurement is Warden's Edge base attack, from 9 to 10. At 9 it was clearly worse than Gatekeeper (c2m6 45% vs 75%, c2m8 18% vs 45%). The other two kept their starting values.
+
+Reading:
+- **Bastion Lance** sits beside Bellbreaker, the epic signature weapon of the same point in the campaign: c2m6 83/55 vs 85/53. It does best on the armored boss (c2m8 83%) and gives no help against unarmored foes. Edge planning changes placements, but it is not a required upgrade.
+- **Keystone Maul** is a few points above Cindermaul, because it has the same hammer rule plus the two-line bonus guard. It stays below Rosethorn Pike, the guaranteed weapon of that region, on every mission. Its rules are a superset of Cindermaul's (same attack, same rarity), so against Cindermaul alone it is an upgrade. Against the region's guaranteed best it is a sidegrade.
+- **Warden's Edge** at 10 matches Gatekeeper exactly in every cell measured. **Finding for the lead:** under the contract formula a bank needs natural guard (max 9) to exceed the announced total by at least 3. That happens only against attacks of 6 or less. Regular attacks in chapters 1–3 are 8–18, so the bank fires almost only on 0-damage intents. In current content it is effectively a Gatekeeper. Making it a real choice needs a contract change, for example comparing against per-pulse damage or including Brace, which I have not made. The formula is implemented exactly as specified.
+
+### Boss Challenges (40 runs per cell; HP reset to 120 on entry; loaner loadout)
+
+| Challenge | Weapon | Policy | mostlyGood win % (mastery %) | mixed win % (mastery %) | Median turns / est. min (mostlyGood) |
+| --- | --- | --- | --- | --- | --- |
+| chal_bell | Gatekeeper | planned | 73 (45) | 25 (18) | 18 / 4.6 |
+| chal_bell | Gatekeeper | greedy | 0 | 0 | – |
+| chal_briar | Rosethorn Pike | planned | 78 (18) | 58 (18) | 15 / 3.8 |
+| chal_briar | Rosethorn Pike | greedy | 23 (3) | 10 (3) | 15 / 3.8 |
+| chal_anchor | Anchorfall | planned | 73 (70) | 23 (5) | 13 / 3.3 |
+| chal_anchor | Anchorfall | greedy | 5 (5) | 0 | 15 / 3.8 |
+
+Tuning history:
+- chal_bell went from HP 300 / damage ×1.0, which gave 30% planned+mostlyGood, to 250 / ×0.85 (100%), and finally to 280 / ×0.95 (73%).
+- chal_anchor went from damage ×1.0 (88%) to ×1.05 (73%).
+- chal_briar was unchanged (78%).
+- The mastery goals moved from "break armor 3 times" (met on every Bell win) to "cancel 2 Great Tolls", and from 8 to 12 to 15 Good guards on Anchor (met on most mostlyGood wins, 5% at mixed timing).
+
+All three planned+mostlyGood results land in the 60–85% target. Estimated durations are 3.3–4.6 minutes at 15 s per turn. Greedy play mostly fails: these encounters are meant to reward planning, and the greedy policy jams on the authored boards (2–6 jam losses per 40). Sample-size caveat: at 40 runs, a 95% interval is about ±14 points.

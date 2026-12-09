@@ -132,7 +132,7 @@ export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 7: 0.82, 8
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,
   // master update sidegrades (see docs/balance_report.md, "Master update")
-  bastion_lance: 10, keystone_maul: 6, wardens_edge: 9,
+  bastion_lance: 10, keystone_maul: 6, wardens_edge: 10,
 };
 
 // ---------------------------------------------------------------- Master update: sidegrade weapons
