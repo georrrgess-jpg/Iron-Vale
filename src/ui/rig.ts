@@ -52,7 +52,34 @@ export const POSES: Record<string, Record<Pose, PoseRig>> = {
     guard: { aspect: 710 / 720, figH: 0.95, ax: 0.93, ay: 0.36, rot: 20, fr: 0.065 },
     victory: { aspect: 616 / 900, figH: 1, ax: 0.30, ay: 0.50, rot: 180, fr: 0.08 },
   },
+  kite: idleOnly(525 / 900, 0.52, 0.435, 0.06),
+  vela: idleOnly(513 / 900, 0.43, 0.48, 0.06),
+  brann: idleOnly(599 / 900, 0.18, 0.47, 0.07),
+  nyx: idleOnly(573 / 900, 0.33, 0.47, 0.06),
 };
+
+function idleOnly(aspect: number, ax: number, ay: number, fr: number): Record<Pose, PoseRig> {
+  const idle: PoseRig = { aspect, figH: 1, ax, ay, rot: 180, fr };
+  return { idle, battle: idle, attack: idle, guard: idle, victory: idle };
+}
+
+/** Pose actually drawn for a hero/skin: missing poses fall back to battle, then idle. */
+export function resolvePose(hero: string, skin: string, pose: Pose): Pose {
+  const base = POSES[hero] ? hero : 'garrick';
+  const suffix = skinSuffix(skin);
+  const ok = (p: Pose) => !!img(suffix ? `${base}_${suffix}_${p}` : `${base}_${p}`);
+  if (ok(pose)) return pose;
+  if ((pose === 'attack' || pose === 'guard') && ok('battle')) return 'battle';
+  if (pose === 'victory' && ok('idle')) return 'idle';
+  if (ok('battle') && pose !== 'idle') return 'battle';
+  return 'idle';
+}
+
+function skinSuffix(skin: string): string {
+  if (!skin || skin.endsWith('_vanguard')) return '';
+  const suf = skin.replace(/^[a-z]+_/, '');
+  return suf;
+}
 
 export const WEAPON_RIGS: Record<string, WeaponRig> = {
   gatekeeper: { key: 'wpn_gatekeeper', gx: 0.5, gy: 0.845, len: 0.62, aspect: 125 / 512 },
@@ -80,10 +107,11 @@ const FAMILY_ROT: Record<string, Partial<Record<Pose, number>>> = {
 };
 
 export function bodyKey(hero: string, skin: string, pose: Pose): string {
-  const base = hero === 'garrick' || hero === 'bast' ? hero : 'garrick';
-  const suffix = skin && !skin.endsWith('_vanguard') && !skin.endsWith('_default') ? skin.replace(/^[a-z]+_/, '') : '';
+  const base = POSES[hero] ? hero : 'garrick';
+  const suffix = skinSuffix(skin);
   const k = suffix ? `${base}_${suffix}_${pose}` : `${base}_${pose}`;
-  return img(k) ? k : img(`${base}_${pose}`) ? `${base}_${pose}` : `${base}_battle`;
+  if (img(k)) return k;
+  return img(`${base}_${pose}`) ? `${base}_${pose}` : `${base}_idle`;
 }
 
 export interface RigOpts {
@@ -104,12 +132,13 @@ export interface RigOpts {
  */
 export function buildRig(o: RigOpts): HTMLDivElement {
   const heroRig = POSES[o.hero] ?? POSES.garrick;
-  const p = heroRig[o.pose] ?? heroRig.battle;
+  const pose = resolvePose(o.hero, o.skin, o.pose);
+  const p = heroRig[pose];
   const H = o.height * p.figH;
   const W = H * p.aspect;
-  const body = bodyKey(o.hero, o.skin, o.pose);
+  const body = bodyKey(o.hero, o.skin, pose);
   const root = h('div', { class: 'rig' + (o.breathe ? ' breath' : ''), style: { width: `${W}px`, height: `${H}px`, transform: o.flip ? 'scaleX(-1)' : '' } });
-  root.dataset.pose = o.pose;
+  root.dataset.pose = pose;
   const wr = o.weapon ? weaponRig(o.weapon, o.family) : null;
   const layers: HTMLElement[] = [];
   const bodyImg = h('img', { src: img(body), alt: '', draggable: 'false' });
@@ -127,7 +156,7 @@ export function buildRig(o: RigOpts): HTMLDivElement {
   };
 
   if (wr) {
-    const rot = FAMILY_ROT[o.family ?? '']?.[o.pose] ?? p.rot;
+    const rot = FAMILY_ROT[o.family ?? '']?.[pose] ?? p.rot;
     const main = placeWeapon(wr.key, wr.gx, wr.gy, wr.len, wr.aspect, p.ax, p.ay, rot);
     main.dataset.part = 'main';
     let off: HTMLElement | null = null;

@@ -13,6 +13,7 @@ import './ui/screens/home';
 import './ui/screens/campaign';
 import './ui/screens/heroes';
 import './ui/screens/collection';
+import './ui/screens/preview';
 import './ui/screens/rewards';
 import './ui/screens/combat';
 

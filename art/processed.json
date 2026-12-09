@@ -41,6 +41,13 @@
   "kind": "bg",
   "w": 1080
  },
+ "brann_idle": {
+  "alpha": true,
+  "bytes": 115956,
+  "h": 900,
+  "kind": "sprite",
+  "w": 599
+ },
  "chest_closed": {
   "alpha": true,
   "bytes": 54092,
@@ -80,6 +87,90 @@
   "alpha": true,
   "bytes": 69704,
   "h": 598,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c2_briar_peddler": {
+  "alpha": true,
+  "bytes": 88148,
+  "h": 600,
+  "kind": "sprite",
+  "w": 499
+ },
+ "enemy_c2_duchess_of_briars": {
+  "alpha": true,
+  "bytes": 131680,
+  "h": 760,
+  "kind": "sprite",
+  "w": 747
+ },
+ "enemy_c2_thornling": {
+  "alpha": true,
+  "bytes": 80156,
+  "h": 600,
+  "kind": "sprite",
+  "w": 527
+ },
+ "enemy_c3_anchorjaw": {
+  "alpha": true,
+  "bytes": 136472,
+  "h": 668,
+  "kind": "sprite",
+  "w": 760
+ },
+ "enemy_c3_drowned_dockhand": {
+  "alpha": true,
+  "bytes": 79866,
+  "h": 600,
+  "kind": "sprite",
+  "w": 547
+ },
+ "enemy_c3_gull_harrier": {
+  "alpha": true,
+  "bytes": 83080,
+  "h": 544,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c4_bog_wisp": {
+  "alpha": true,
+  "bytes": 50938,
+  "h": 600,
+  "kind": "sprite",
+  "w": 508
+ },
+ "enemy_c4_lantern_eater": {
+  "alpha": true,
+  "bytes": 121074,
+  "h": 670,
+  "kind": "sprite",
+  "w": 760
+ },
+ "enemy_c4_mire_stalker": {
+  "alpha": true,
+  "bytes": 87762,
+  "h": 557,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c5_bellows_imp": {
+  "alpha": true,
+  "bytes": 80796,
+  "h": 575,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c5_furnace_king": {
+  "alpha": true,
+  "bytes": 137642,
+  "h": 760,
+  "kind": "sprite",
+  "w": 715
+ },
+ "enemy_c5_slag_golem": {
+  "alpha": true,
+  "bytes": 74388,
+  "h": 587,
   "kind": "sprite",
   "w": 600
  },
@@ -230,12 +321,40 @@
   "kind": "sprite",
   "w": 511
  },
+ "kite_idle": {
+  "alpha": true,
+  "bytes": 106012,
+  "h": 900,
+  "kind": "sprite",
+  "w": 525
+ },
  "logo": {
   "alpha": true,
   "bytes": 58822,
   "h": 365,
   "kind": "sprite",
   "w": 820
+ },
+ "nyx_idle": {
+  "alpha": true,
+  "bytes": 90658,
+  "h": 900,
+  "kind": "sprite",
+  "w": 573
+ },
+ "trophy_bell": {
+  "alpha": true,
+  "bytes": 45314,
+  "h": 512,
+  "kind": "sprite",
+  "w": 372
+ },
+ "vela_idle": {
+  "alpha": true,
+  "bytes": 103064,
+  "h": 900,
+  "kind": "sprite",
+  "w": 513
  },
  "wpn_bellbreaker": {
   "alpha": true,

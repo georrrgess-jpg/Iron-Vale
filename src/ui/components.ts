@@ -160,3 +160,21 @@ export function statPill(icon: IconName, text: Child, cls = ''): HTMLElement {
   const ic = svg(ICONS[icon]); ic.style.cssText = 'width:24px;height:24px;color:var(--gold-hi);flex:none';
   return h('div', { class: 'pill ' + cls }, ic, h('span', { class: 'num' }, text));
 }
+
+/** Art key for an enemy (elite/novice variants share their base art). */
+export function enemyArtKey(id: string): string {
+  const base = id.replace(/_(elite|novice)$/, '');
+  if (has('enemy_' + base)) return 'enemy_' + base;
+  return id === 'practice_dummy' ? 'enemy_practice_dummy' : 'enemy_c1_ward_cultist';
+}
+
+/** Three-star row; filled stars use gold, empty ones a dim socket. */
+export function starRow(n: number, size = 18): HTMLElement {
+  const row = h('span', { class: 'stars', 'aria-label': `${n} of 3 stars` });
+  for (let i = 0; i < 3; i++) {
+    const s = svg(ICONS.star, 'star' + (i < n ? ' on' : ''));
+    s.style.width = s.style.height = `${size}px`;
+    row.appendChild(s);
+  }
+  return row;
+}

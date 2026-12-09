@@ -149,5 +149,56 @@
  "garrick_duskguard_guard": {
   "max": 720,
   "like": "garrick_guard"
+ },
+ "kite_idle": {
+  "max": 900
+ },
+ "vela_idle": {
+  "max": 900
+ },
+ "brann_idle": {
+  "max": 900
+ },
+ "nyx_idle": {
+  "max": 900
+ },
+ "trophy_bell": {
+  "max": 512
+ },
+ "enemy_c5_bellows_imp": {
+  "max": 600
+ },
+ "enemy_c3_drowned_dockhand": {
+  "max": 600
+ },
+ "enemy_c3_gull_harrier": {
+  "max": 600
+ },
+ "enemy_c4_lantern_eater": {
+  "max": 760
+ },
+ "enemy_c2_thornling": {
+  "max": 600
+ },
+ "enemy_c5_slag_golem": {
+  "max": 600
+ },
+ "enemy_c4_mire_stalker": {
+  "max": 600
+ },
+ "enemy_c2_briar_peddler": {
+  "max": 600
+ },
+ "enemy_c4_bog_wisp": {
+  "max": 600
+ },
+ "enemy_c2_duchess_of_briars": {
+  "max": 760
+ },
+ "enemy_c5_furnace_king": {
+  "max": 760
+ },
+ "enemy_c3_anchorjaw": {
+  "max": 760
  }
 }

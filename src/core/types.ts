@@ -312,6 +312,8 @@ export interface SaveState {
     hpCarry: number;
     practice?: boolean;
     txId: string;
+    /** stats summed/maxed over the mission's already-won encounters (star objectives). */
+    prior?: { perfectStrikes: number; perfectGuards: number; maxLinesOneTray: number; maxLinesOnePlacement: number; damageTaken: number; turns: number };
   };
   settings: Settings;
   flags: Record<string, boolean>;
