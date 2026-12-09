@@ -1075,5 +1075,50 @@
    "eaa07dca-0007-4fd8-babb-c5dca14eb65b"
   ],
   "background": "transparent"
+ },
+ "c8f494b3-356d-4aa9-b0af-5a77757a2d47": {
+  "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance, clothing and wings whipping behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "3:2",
+  "refs": [
+   "361f0042-6bd6-410a-ab6e-3aaa3d367b59"
+  ],
+  "background": "transparent"
+ },
+ "b98992e2-3f3e-420e-8d9d-887c71754f79": {
+  "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance, tabard whipping behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "3:2",
+  "refs": [
+   "47de5ef6-f44f-46b5-8ef8-c9042812306c"
+  ],
+  "background": "transparent"
+ },
+ "ef77e9da-880a-46d1-8147-43706e3b6ec2": {
+  "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance, cloak and tail whipping behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "3:2",
+  "refs": [
+   "cb9c5d89-806e-4eac-8e0b-7282eb0cc1de"
+  ],
+  "background": "transparent"
+ },
+ "c764c44f-e100-48b2-ab7a-014dc7d260bd": {
+  "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance, scarf and tail feathers whipping behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "3:2",
+  "refs": [
+   "55400149-79f4-40e7-9c13-0b209e67ece3"
+  ],
+  "background": "transparent"
+ },
+ "79b2f0ef-8614-43b1-a769-c9113ca91184": {
+  "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "3:2",
+  "refs": [
+   "f6882318-761b-419f-a5ba-e2ea145bb155"
+  ],
+  "background": "transparent"
  }
 }

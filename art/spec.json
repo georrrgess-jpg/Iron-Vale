@@ -405,5 +405,20 @@
  },
  "nyx_ashen_exile_idle": {
   "max": 900
+ },
+ "vela_attack": {
+  "max": 720
+ },
+ "brann_attack": {
+  "max": 720
+ },
+ "nyx_attack": {
+  "max": 720
+ },
+ "kite_attack": {
+  "max": 720
+ },
+ "bast_attack": {
+  "max": 720
  }
 }

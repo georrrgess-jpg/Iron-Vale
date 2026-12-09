@@ -14,7 +14,7 @@ sheets.
 | Menus (from the concept sheets) | **Implemented as live UI.** Includes title with startup animation, Home, campaign map, mission preview, Heroes (heroes and skins, with swing preview), Collection (filters, detail, catalog), Settings and calibration, and pause. |
 | Combat screen | **Implemented.** Drag with lift and snap, ghost preview with pending Attack/Guard gains, clear sweep, the strike and guard timing bar, enemy attacks, abilities, breakout from a jammed board, tutorial coaching, pause, and resume. |
 | Rewards | **Implemented.** The Victory screen shows stars and unlocks. The chest reel follows the §7 timing, settles on the committed item, offers Skip and odds, and plays a shorter reel for duplicates. The tutorial chest uses a direct reveal. The item result offers Try Weapon / Equip & Play / Keep Current, and the Defeat screen offers Retry (same seed) or Change Loadout. |
-| Art | **Generated and integrated.** All 121 images come from Higgsfield; see `docs/asset_manifest.md`. Every enemy, all 24 weapons, 10 maps, 10 battle backdrops, 6 heroes with idle and battle stances, all 15 skins, chest, trophy, logo, and app icon. |
+| Art | **Generated and integrated.** All 126 images come from Higgsfield; see `docs/asset_manifest.md`. Every enemy, all 24 weapons, 10 maps, 10 battle backdrops, 6 heroes with idle, battle and attack stances, all 15 skins, chest, trophy, logo, and app icon. |
 | Audio | **Implemented.** 3 generated music loops (menu, battle, boss), synthesised Web Audio SFX with pitch jitter, haptics, and separate volume and toggle settings. |
 | Accessibility | **Implemented.** Reduced motion (follows the system setting unless overridden), toggles for screen flash and shake, shape glyphs on tiles for colour-blind players, timing assist (wider windows, same loot), a latency offset and tap-along calibration, 44 px minimum targets, and ARIA labels and roles on controls. |
 
@@ -34,10 +34,9 @@ sheets.
 
 - **Fun, balance and retention are unproven.** The brief (§12, §18) calls for playtests with 5–8 target players. Enemy HP and
   damage curves for chapters 3–10 are tuned on paper and by simulation, not by human play.
-- **Hero stances.** Garrick has bespoke idle, battle, attack, guard and victory art, and Bast has idle and battle. The other
-  four heroes have idle and battle stances. Their attack and guard animations reuse the battle stance with a lunge and weapon
-  swing done in code, and their victory pose reuses idle. Non-default skins for those heroes have idle art only, so in combat
-  they hold the idle stance.
+- **Hero stances.** Every hero has bespoke idle, battle and attack art. Garrick also has bespoke guard and victory poses.
+  The other heroes' guard reuses the battle stance with the weapon raised in code, and their victory pose reuses idle.
+  Non-default skins have idle art only, so in combat they hold the idle stance.
 - **Twin-blade weapons after chapter 1** reuse one dagger sprite in both hands. Twin Fangs has distinct main and off-hand art.
 - **Bows** are held like a one-handed weapon, with no draw animation.
 - **Campaign map nodes** use one layout for all 10 maps. The later maps were generated to follow the chapter 1 path, so the

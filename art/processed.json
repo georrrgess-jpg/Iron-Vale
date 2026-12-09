@@ -6,6 +6,13 @@
   "kind": "bg",
   "w": 512
  },
+ "bast_attack": {
+  "alpha": true,
+  "bytes": 76144,
+  "h": 463,
+  "kind": "sprite",
+  "w": 720
+ },
  "bast_battle": {
   "alpha": true,
   "bytes": 118208,
@@ -180,6 +187,13 @@
   "h": 1910,
   "kind": "bg",
   "w": 1080
+ },
+ "brann_attack": {
+  "alpha": true,
+  "bytes": 71082,
+  "h": 476,
+  "kind": "sprite",
+  "w": 720
  },
  "brann_battle": {
   "alpha": true,
@@ -587,6 +601,13 @@
   "kind": "sprite",
   "w": 511
  },
+ "kite_attack": {
+  "alpha": true,
+  "bytes": 80748,
+  "h": 457,
+  "kind": "sprite",
+  "w": 720
+ },
  "kite_battle": {
   "alpha": true,
   "bytes": 133326,
@@ -622,6 +643,13 @@
   "kind": "sprite",
   "w": 508
  },
+ "nyx_attack": {
+  "alpha": true,
+  "bytes": 68206,
+  "h": 423,
+  "kind": "sprite",
+  "w": 720
+ },
  "nyx_battle": {
   "alpha": true,
   "bytes": 114498,
@@ -642,6 +670,13 @@
   "h": 512,
   "kind": "sprite",
   "w": 372
+ },
+ "vela_attack": {
+  "alpha": true,
+  "bytes": 81286,
+  "h": 472,
+  "kind": "sprite",
+  "w": 720
  },
  "vela_battle": {
   "alpha": true,

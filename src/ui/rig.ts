@@ -49,14 +49,14 @@ export const POSES: Record<string, Record<Pose, PoseRig>> = {
   bast: {
     idle: { aspect: 616 / 900, figH: 1, ax: 0.30, ay: 0.50, rot: 180, fr: 0.08 },
     battle: { aspect: 710 / 720, figH: 0.95, ax: 0.93, ay: 0.36, rot: 62, bx: 0.33, by: 0.50, brot: 120, fr: 0.065 },
-    attack: { aspect: 710 / 720, figH: 0.95, ax: 0.93, ay: 0.36, rot: 88, fr: 0.065 },
+    attack: { aspect: 720 / 463, figH: 0.66, ax: 0.96, ay: 0.36, rot: 88, fr: 0.045 },
     guard: { aspect: 710 / 720, figH: 0.95, ax: 0.93, ay: 0.36, rot: 20, fr: 0.065 },
     victory: { aspect: 616 / 900, figH: 1, ax: 0.30, ay: 0.50, rot: 180, fr: 0.08 },
   },
-  kite: { ...idleOnly(525 / 900, 0.52, 0.435, 0.06), battle: { aspect: 890 / 900, figH: 0.95, ax: 0.95, ay: 0.33, rot: 62, bx: 0.40, by: 0.50, brot: 120, fr: 0.045 } },
-  vela: { ...idleOnly(513 / 900, 0.43, 0.48, 0.06), battle: { aspect: 856 / 900, figH: 0.95, ax: 0.955, ay: 0.355, rot: 62, fr: 0.045 } },
-  brann: { ...idleOnly(599 / 900, 0.18, 0.47, 0.07), battle: { aspect: 867 / 900, figH: 0.95, ax: 0.95, ay: 0.31, rot: 62, fr: 0.05 } },
-  nyx: { ...idleOnly(573 / 900, 0.33, 0.47, 0.06), battle: { aspect: 900 / 870, figH: 0.92, ax: 0.955, ay: 0.35, rot: 62, fr: 0.045 } },
+  kite: { ...idleOnly(525 / 900, 0.52, 0.435, 0.06), battle: { aspect: 890 / 900, figH: 0.95, ax: 0.95, ay: 0.33, rot: 62, bx: 0.40, by: 0.50, brot: 120, fr: 0.045 }, attack: { aspect: 720 / 457, figH: 0.66, ax: 0.96, ay: 0.35, rot: 88, bx: 0.32, by: 0.55, brot: 200, fr: 0.045 } },
+  vela: { ...idleOnly(513 / 900, 0.43, 0.48, 0.06), battle: { aspect: 856 / 900, figH: 0.95, ax: 0.955, ay: 0.355, rot: 62, fr: 0.045 }, attack: { aspect: 720 / 472, figH: 0.65, ax: 0.96, ay: 0.44, rot: 88, fr: 0.045 } },
+  brann: { ...idleOnly(599 / 900, 0.18, 0.47, 0.07), battle: { aspect: 867 / 900, figH: 0.95, ax: 0.95, ay: 0.31, rot: 62, fr: 0.05 }, attack: { aspect: 720 / 476, figH: 0.65, ax: 0.96, ay: 0.36, rot: 88, fr: 0.045 } },
+  nyx: { ...idleOnly(573 / 900, 0.33, 0.47, 0.06), battle: { aspect: 900 / 870, figH: 0.92, ax: 0.955, ay: 0.35, rot: 62, fr: 0.045 }, attack: { aspect: 720 / 423, figH: 0.6, ax: 0.96, ay: 0.35, rot: 88, fr: 0.045 } },
 };
 
 function idleOnly(aspect: number, ax: number, ay: number, fr: number): Record<Pose, PoseRig> {
