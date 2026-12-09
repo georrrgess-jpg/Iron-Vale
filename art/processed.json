@@ -1,0 +1,296 @@
+{
+ "bast_battle": {
+  "alpha": true,
+  "bytes": 118208,
+  "h": 720,
+  "kind": "sprite",
+  "w": 710
+ },
+ "bast_idle": {
+  "alpha": true,
+  "bytes": 123238,
+  "h": 900,
+  "kind": "sprite",
+  "w": 616
+ },
+ "bg_battle_c1": {
+  "alpha": false,
+  "bytes": 108008,
+  "h": 850,
+  "kind": "bg",
+  "w": 1280
+ },
+ "bg_hall": {
+  "alpha": false,
+  "bytes": 136856,
+  "h": 1910,
+  "kind": "bg",
+  "w": 1080
+ },
+ "bg_map_c1": {
+  "alpha": false,
+  "bytes": 304616,
+  "h": 1910,
+  "kind": "bg",
+  "w": 1080
+ },
+ "bg_title": {
+  "alpha": false,
+  "bytes": 159738,
+  "h": 1910,
+  "kind": "bg",
+  "w": 1080
+ },
+ "chest_closed": {
+  "alpha": true,
+  "bytes": 54092,
+  "h": 453,
+  "kind": "sprite",
+  "w": 560
+ },
+ "chest_open": {
+  "alpha": true,
+  "bytes": 61430,
+  "h": 560,
+  "kind": "sprite",
+  "w": 514
+ },
+ "enemy_c1_bell_tyrant": {
+  "alpha": true,
+  "bytes": 72122,
+  "h": 720,
+  "kind": "sprite",
+  "w": 666
+ },
+ "enemy_c1_bell_tyrant_p2": {
+  "alpha": true,
+  "bytes": 97942,
+  "h": 720,
+  "kind": "sprite",
+  "w": 635
+ },
+ "enemy_c1_iron_sentry": {
+  "alpha": true,
+  "bytes": 63404,
+  "h": 478,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c1_ward_cultist": {
+  "alpha": true,
+  "bytes": 69704,
+  "h": 598,
+  "kind": "sprite",
+  "w": 600
+ },
+ "garrick_attack": {
+  "alpha": true,
+  "bytes": 60770,
+  "h": 484,
+  "kind": "sprite",
+  "w": 720
+ },
+ "garrick_battle": {
+  "alpha": true,
+  "bytes": 83478,
+  "h": 720,
+  "kind": "sprite",
+  "w": 718
+ },
+ "garrick_blackguard_attack": {
+  "alpha": true,
+  "bytes": 54690,
+  "h": 484,
+  "kind": "sprite",
+  "w": 720
+ },
+ "garrick_blackguard_battle": {
+  "alpha": true,
+  "bytes": 66016,
+  "h": 720,
+  "kind": "sprite",
+  "w": 718
+ },
+ "garrick_blackguard_guard": {
+  "alpha": true,
+  "bytes": 65234,
+  "h": 720,
+  "kind": "sprite",
+  "w": 657
+ },
+ "garrick_blackguard_idle": {
+  "alpha": true,
+  "bytes": 66608,
+  "h": 900,
+  "kind": "sprite",
+  "w": 511
+ },
+ "garrick_duskguard_attack": {
+  "alpha": true,
+  "bytes": 61582,
+  "h": 484,
+  "kind": "sprite",
+  "w": 720
+ },
+ "garrick_duskguard_battle": {
+  "alpha": true,
+  "bytes": 77932,
+  "h": 720,
+  "kind": "sprite",
+  "w": 718
+ },
+ "garrick_duskguard_guard": {
+  "alpha": true,
+  "bytes": 70558,
+  "h": 720,
+  "kind": "sprite",
+  "w": 657
+ },
+ "garrick_duskguard_idle": {
+  "alpha": true,
+  "bytes": 68828,
+  "h": 900,
+  "kind": "sprite",
+  "w": 511
+ },
+ "garrick_guard": {
+  "alpha": true,
+  "bytes": 73822,
+  "h": 720,
+  "kind": "sprite",
+  "w": 657
+ },
+ "garrick_idle": {
+  "alpha": true,
+  "bytes": 78750,
+  "h": 900,
+  "kind": "sprite",
+  "w": 511
+ },
+ "garrick_kingsguard_attack": {
+  "alpha": true,
+  "bytes": 71164,
+  "h": 484,
+  "kind": "sprite",
+  "w": 720
+ },
+ "garrick_kingsguard_battle": {
+  "alpha": true,
+  "bytes": 95786,
+  "h": 720,
+  "kind": "sprite",
+  "w": 718
+ },
+ "garrick_kingsguard_guard": {
+  "alpha": true,
+  "bytes": 94264,
+  "h": 720,
+  "kind": "sprite",
+  "w": 657
+ },
+ "garrick_kingsguard_idle": {
+  "alpha": true,
+  "bytes": 92682,
+  "h": 900,
+  "kind": "sprite",
+  "w": 511
+ },
+ "garrick_victory": {
+  "alpha": true,
+  "bytes": 73712,
+  "h": 900,
+  "kind": "sprite",
+  "w": 538
+ },
+ "garrick_wayfarer_attack": {
+  "alpha": true,
+  "bytes": 85884,
+  "h": 484,
+  "kind": "sprite",
+  "w": 720
+ },
+ "garrick_wayfarer_battle": {
+  "alpha": true,
+  "bytes": 104972,
+  "h": 720,
+  "kind": "sprite",
+  "w": 718
+ },
+ "garrick_wayfarer_guard": {
+  "alpha": true,
+  "bytes": 106482,
+  "h": 720,
+  "kind": "sprite",
+  "w": 657
+ },
+ "garrick_wayfarer_idle": {
+  "alpha": true,
+  "bytes": 112978,
+  "h": 900,
+  "kind": "sprite",
+  "w": 511
+ },
+ "logo": {
+  "alpha": true,
+  "bytes": 58822,
+  "h": 365,
+  "kind": "sprite",
+  "w": 820
+ },
+ "wpn_bellbreaker": {
+  "alpha": true,
+  "bytes": 12806,
+  "h": 512,
+  "kind": "sprite",
+  "w": 126
+ },
+ "wpn_cindermaul": {
+  "alpha": true,
+  "bytes": 16680,
+  "h": 512,
+  "kind": "sprite",
+  "w": 188
+ },
+ "wpn_dawnspike": {
+  "alpha": true,
+  "bytes": 11922,
+  "h": 560,
+  "kind": "sprite",
+  "w": 92
+ },
+ "wpn_gatekeeper": {
+  "alpha": true,
+  "bytes": 9320,
+  "h": 512,
+  "kind": "sprite",
+  "w": 125
+ },
+ "wpn_riftbreaker": {
+  "alpha": true,
+  "bytes": 15510,
+  "h": 512,
+  "kind": "sprite",
+  "w": 151
+ },
+ "wpn_twin_fangs_pair": {
+  "alpha": true,
+  "bytes": 37646,
+  "h": 512,
+  "kind": "sprite",
+  "w": 390
+ },
+ "wpn_twin_main": {
+  "alpha": true,
+  "bytes": 21692,
+  "h": 512,
+  "kind": "sprite",
+  "w": 215
+ },
+ "wpn_twin_off": {
+  "alpha": true,
+  "bytes": 22142,
+  "h": 512,
+  "kind": "sprite",
+  "w": 211
+ }
+}

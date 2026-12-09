@@ -1,0 +1,244 @@
+/**
+ * IRONVALE — campaign: 10 chapters x 8 missions = 80 missions (brief §8, §9, §16).
+ *
+ * Mission ids: `c{chapter}m{index}` e.g. 'c1m1' .. 'c10m8'.
+ * Per chapter: m1-m5 standard (two short encounters), m6-m7 challenge (two elite encounters),
+ * m8 boss (one longer encounter, 2-3 phases).
+ *
+ * Unlock rule (documented, deliberately simple): the campaign is one linear chain.
+ * 'c1m1' is always unlocked; every other mission unlocks when the previous mission in the chain
+ * (nextMission order) has been cleared. Challenge missions therefore unlock after the chapter's
+ * previous mission, and the next chapter's first mission unlocks after the boss. Replays are always
+ * allowed for unlocked missions. Progression requires completion only; stars never gate.
+ */
+import type { EncounterDef, MissionDef, SaveState, TileColor, WeaponFamily } from '../types';
+import { C1_NOVICE_CULTIST, PRACTICE_DUMMY, ROSTER, elite } from './enemies';
+import type { HeroId } from '../types';
+
+export interface ChapterMeta {
+  id: number;
+  region: string;
+  boss: string;
+  bossEnemyId: string;
+  demand: string;
+  /** colour theme hint for the map / battle backgrounds. */
+  theme: { primary: string; accent: string; mood: string };
+  signatureWeapon: string;
+  heroUnlock: HeroId | null;
+}
+
+export const CHAPTERS: readonly ChapterMeta[] = [
+  { id: 1, region: 'Crooked Ward', boss: 'Bell Tyrant', bossEnemyId: 'c1_bell_tyrant', demand: 'Learn armor breaks and clearly announced heavy swings', theme: { primary: '#9D85C4', accent: '#D9AC5C', mood: 'sunset lavender ward, leaning bell towers' }, signatureWeapon: 'bellbreaker', heroUnlock: 'bast' },
+  { id: 2, region: 'Thorn Market', boss: 'Duchess of Briars', bossEnemyId: 'c2_duchess_of_briars', demand: 'Choose when to clear marked thorn cells before their deadline', theme: { primary: '#6E9A5B', accent: '#E07A8A', mood: 'overgrown rose bazaar, striped awnings' }, signatureWeapon: 'rosethorn_pike', heroUnlock: 'kite' },
+  { id: 3, region: 'Saltgrave Docks', boss: 'Anchorjaw', bossEnemyId: 'c3_anchorjaw', demand: 'React to slow and fast single guard rhythms', theme: { primary: '#4F7E95', accent: '#E8D6A8', mood: 'foggy teal harbor, lantern-lit piers' }, signatureWeapon: 'anchorfall', heroUnlock: null },
+  { id: 4, region: 'Lantern Marsh', boss: 'The Lantern Eater', bossEnemyId: 'c4_lantern_eater', demand: 'Plan around two clearly marked cells reserved for the next tray', theme: { primary: '#3E5E57', accent: '#F1D36B', mood: 'night swamp, floating lantern lights' }, signatureWeapon: 'lantern_lance', heroUnlock: 'vela' },
+  { id: 5, region: 'Cinder Foundry', boss: 'Furnace King', bossEnemyId: 'c5_furnace_king', demand: 'Alternate shielded and exposed turns', theme: { primary: '#6B3B3B', accent: '#F28B3C', mood: 'glowing forges, ember haze' }, signatureWeapon: 'kingsforge', heroUnlock: null },
+  { id: 6, region: 'Glass Peaks', boss: 'Mirror Knight', bossEnemyId: 'c6_mirror_knight', demand: 'Read two-hit attacks and separate guard inputs', theme: { primary: '#A9C9E3', accent: '#B98CF0', mood: 'crystal mountains, prismatic light' }, signatureWeapon: 'mirrorbrand', heroUnlock: 'brann' },
+  { id: 7, region: 'Hollow Menagerie', boss: 'Crownmaw', bossEnemyId: 'c7_crownmaw', demand: 'Save ability use for a telegraphed status attack', theme: { primary: '#5A4A3A', accent: '#C9A24A', mood: 'abandoned royal zoo, rusted cages' }, signatureWeapon: 'crownmaw_fangs', heroUnlock: null },
+  { id: 8, region: 'Storm Belfry', boss: 'The Thunder Choir', bossEnemyId: 'c8_thunder_choir', demand: 'Handle alternating enemy rhythms across phases', theme: { primary: '#3B4A6B', accent: '#7FD6F0', mood: 'rain-lashed bell tower, lightning' }, signatureWeapon: 'thunderpeal', heroUnlock: 'nyx' },
+  { id: 9, region: 'Pale Court', boss: 'Queen of Knives', bossEnemyId: 'c9_queen_of_knives', demand: 'Recognize announced stance switches favoring different setups', theme: { primary: '#D8D2E6', accent: '#8C6BB1', mood: 'ivory palace, masked ballroom' }, signatureWeapon: 'queens_kiss', heroUnlock: null },
+  { id: 10, region: 'The Broken Crown', boss: 'The Dread Regent', bossEnemyId: 'c10_dread_regent', demand: 'Combine previously taught rules in three distinct phases', theme: { primary: '#2E2440', accent: '#D9AC5C', mood: 'shattered throne citadel under a violet storm' }, signatureWeapon: 'crownfall', heroUnlock: null },
+];
+
+const MISSION_NAMES: readonly string[][] = [
+  ['Training Yard', 'Gatehouse', 'Ash Steps', 'Banner Walk', 'Broken Bridge', 'Tower Ascent', 'Bell Court', 'Bell Tyrant'],
+  ['Market Gate', 'Rosewater Stalls', 'Spice Row', 'Bramble Alley', 'Hanging Gardens', 'Thornwall Bazaar', 'Duchess\'s Terrace', 'Duchess of Briars'],
+  ['Fog Pier', 'Net Lofts', 'Gull Wharf', 'Brine Cellars', 'Wreck Yard', 'Lighthouse Steps', 'Drowned Customs', 'Anchorjaw'],
+  ['Reed Path', 'Wisp Hollow', 'Sunken Shrine', 'Ferryman\'s Rest', 'Mire Bridge', 'Lantern Grove', 'Eater\'s Pool', 'The Lantern Eater'],
+  ['Slag Gate', 'Bellows Hall', 'Crucible Walk', 'Ash Conveyor', 'Anvil Yard', 'Molten Stair', 'Throne Furnace', 'Furnace King'],
+  ['Frost Trail', 'Prism Pass', 'Shard Cave', 'Mirror Lake', 'Glass Bridge', 'Hall of Echoes', 'Summit Gate', 'Mirror Knight'],
+  ['Iron Gates', 'Feeding Hall', 'Aviary Ruins', 'Bone Garden', 'Keeper\'s Walk', 'The Great Cage', 'Royal Kennels', 'Crownmaw'],
+  ['Rain Steps', 'Rope Gallery', 'Lightning Loft', 'Chime Hall', 'Bellrope Climb', 'Choir Stalls', 'The Spire', 'The Thunder Choir'],
+  ['Ivory Gate', 'Masked Ballroom', 'Mirror Gallery', 'Silent Garden', 'Duelists\' Ring', 'Hall of Knives', 'Queen\'s Antechamber', 'Queen of Knives'],
+  ['Shattered Causeway', 'Fallen Keep', 'Throne Approach', 'Hall of Banners', 'Regent\'s Bastion', 'Crown Vault', 'Last Stair', 'The Dread Regent'],
+];
+
+// ---------------- Tutorial (Training Yard, encounter 1) ----------------
+
+/**
+ * Shape cells assumed by the authored tutorial ([row, col] offsets). The lead reconciles these ids
+ * with the combat agent's published piece pool; the solution below relies only on these cells.
+ */
+export const TUTORIAL_SHAPES: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>> = {
+  I3h: [[0, 0], [0, 1], [0, 2]],
+  I3v: [[0, 0], [1, 0], [2, 0]],
+  O4: [[0, 0], [0, 1], [1, 0], [1, 1]],
+  L3a: [[0, 0], [1, 0], [1, 1]],
+  I2h: [[0, 0], [0, 1]],
+  I2v: [[0, 0], [1, 0]],
+  M1: [[0, 0]],
+};
+
+/**
+ * 14 authored occupied cells (index = row*8+col):
+ *  - row 7, cols 0-4 (5 cells)  -> I3h at (7,5) completes row 7
+ *  - row 6, cols 0-5 (6 cells)  -> I2h at (6,6) completes row 6
+ *  - col 7, rows 0-2 (3 cells)  -> I3v at (3,7) + I2v at (6,7) complete column 7 in tray 2
+ */
+export const TUTORIAL_START: Array<[number, Exclude<TileColor, 0>]> = [
+  [56, 1], [57, 2], [58, 3], [59, 4], [60, 1],
+  [48, 3], [49, 4], [50, 1], [51, 2], [52, 3], [53, 4],
+  [7, 2], [15, 2], [23, 2],
+];
+
+/**
+ * Authored opening trays with known solutions (anchor = top-left of the shape's bounding box):
+ *  Tray 1 ['I3h','I2h','M1']: I3h@(7,5) clears row 7 (1 unit); I2h@(6,6) clears row 6 (1 unit);
+ *          M1@(0,0) anywhere off column 7. Teaches place + clear, then the first Strike.
+ *  Tray 2 ['I3v','I2v','O4']: I3v@(3,7) then I2v@(6,7) completes column 7 (1 unit);
+ *          O4@(4,0) anywhere. Second Strike; first announced enemy attack -> Guard.
+ *  Tray 3 ['L3a','O4','M1']: open board, any legal placement (e.g. L3a@(0,2), O4@(2,2), M1@(0,6)).
+ * Afterwards the generator deals normal solvable trays.
+ */
+export const TUTORIAL_TRAYS: string[][] = [
+  ['I3h', 'I2h', 'M1'],
+  ['I3v', 'I2v', 'O4'],
+  ['L3a', 'O4', 'M1'],
+];
+
+/** Intended solution for TUTORIAL_TRAYS as [shapeId, row, col] per tray (used by tests). */
+export const TUTORIAL_SOLUTION: Array<Array<[string, number, number]>> = [
+  [['I3h', 7, 5], ['I2h', 6, 6], ['M1', 0, 0]],
+  [['I3v', 3, 7], ['I2v', 6, 7], ['O4', 4, 0]],
+  [['L3a', 0, 2], ['O4', 2, 2], ['M1', 0, 6]],
+];
+
+// ---------------- Mission builder ----------------
+
+const FAMILY_CHALLENGE: readonly WeaponFamily[] = ['twin', 'hammer', 'spear', 'hammer', 'spear', 'hammer', 'greatsword', 'twin', 'hammer', 'twin'];
+const FAMILY_LABEL: Record<WeaponFamily, string> = { greatsword: 'a greatsword', twin: 'twin blades', hammer: 'a hammer', spear: 'a spear', bow: 'a bow' };
+
+function skillFor(ch: number, idx: number): MissionDef['skill'] {
+  const hard = ch >= 4 ? 1 : 0;
+  switch (idx) {
+    case 1: return { id: 'multi_line', target: 2, text: 'Clear 2 lines with a single piece' };
+    case 2: return { id: 'perfect_strikes', target: 1 + hard, text: `Land ${1 + hard} Perfect strike${hard ? 's' : ''}` };
+    case 3: return { id: 'perfect_guards', target: 1 + hard, text: `Make ${1 + hard} Perfect guard${hard ? 's' : ''}` };
+    case 4: return { id: 'turns_under', target: 12, text: 'Win in 12 turns or fewer' };
+    case 5: return { id: 'three_line', target: 3, text: 'Clear 3 lines in one tray' };
+    case 6: return { id: 'perfect_guards', target: 2 + hard, text: `Make ${2 + hard} Perfect guards` };
+    case 7: {
+      const fam = FAMILY_CHALLENGE[ch - 1];
+      return { id: 'family', target: 1, family: fam, text: `Win using ${FAMILY_LABEL[fam]}` };
+    }
+    default: return { id: 'perfect_strikes', target: ch === 1 ? 2 : 3, text: `Land ${ch === 1 ? 2 : 3} Perfect strikes` };
+  }
+}
+
+function featuredFor(ch: number, idx: number): string {
+  if (ch === 1) {
+    return ['twin_fangs', 'dawnspike', 'cindermaul', 'garrick_blackguard', 'bellbreaker', 'riftbreaker', 'garrick_duskguard', 'bellbreaker'][idx - 1];
+  }
+  const sig = CHAPTERS[ch - 1].signatureWeapon;
+  const regionNew: Record<number, string[]> = {
+    2: ['briarbow', 'bast_bronzeshell'], 3: ['harbor_hooks', 'kite_stormfeather'], 4: ['wisplight', 'dawnspike'],
+    5: ['slagfangs', 'vela_moonwing'], 6: ['glasswing', 'skylark'], 7: ['tamers_pike', 'brann_ironbristle'],
+    8: ['stormstring', 'skylark'], 9: ['courtly_pair', 'nyx_ashen_exile'], 10: ['skylark', 'dawnspike'],
+  };
+  const [a, b] = regionNew[ch];
+  return idx === 1 || idx === 3 ? a : idx === 2 || idx === 6 ? b : sig;
+}
+
+function buildMission(ch: number, idx: number): MissionDef {
+  const roster = ROSTER[ch - 1];
+  const [A, B] = roster.regulars;
+  const kind: MissionDef['kind'] = idx <= 5 ? 'standard' : idx <= 7 ? 'challenge' : 'boss';
+  let encounters: EncounterDef[];
+  if (kind === 'boss') encounters = [{ enemy: roster.boss, startCells: [] }];
+  else if (kind === 'challenge') encounters = idx === 6
+    ? [{ enemy: elite(A), startCells: [] }, { enemy: elite(B), startCells: [] }]
+    : [{ enemy: elite(B), startCells: [] }, { enemy: elite(A), startCells: [] }];
+  else encounters = idx % 2 === 1 ? [{ enemy: A, startCells: [] }, { enemy: B, startCells: [] }] : [{ enemy: B, startCells: [] }, { enemy: A, startCells: [] }];
+
+  const m: MissionDef = {
+    id: `c${ch}m${idx}`,
+    chapter: ch,
+    index: idx,
+    name: MISSION_NAMES[ch - 1][idx - 1],
+    kind,
+    encounters,
+    hpStarThreshold: kind === 'boss' ? 0.4 : kind === 'challenge' ? 0.6 : 0.5,
+    skill: skillFor(ch, idx),
+    featuredLoot: featuredFor(ch, idx),
+  };
+
+  if (kind === 'boss') {
+    const meta = CHAPTERS[ch - 1];
+    m.firstClearReward = [{ kind: 'weapon', id: meta.signatureWeapon }];
+    if (meta.heroUnlock) m.firstClearReward.push({ kind: 'hero', id: meta.heroUnlock });
+  }
+
+  // Chapter 1 reward ladder (brief §16) and tutorial flow (brief §9).
+  if (ch === 1 && idx === 1) {
+    m.tutorialChest = 'twin_fangs';
+    m.encounters = [
+      { enemy: C1_NOVICE_CULTIST, startCells: TUTORIAL_START.map(([i, c]) => [i, c]), authoredTrays: TUTORIAL_TRAYS.map((t) => [...t]), tutorial: 'place' },
+      { enemy: A, startCells: [], tutorial: 'strike' },
+    ];
+  }
+  if (ch === 1 && idx === 2) {
+    m.encounters = [{ enemy: A, startCells: [], tutorial: 'twin' }, { enemy: B, startCells: [], tutorial: 'defense' }];
+  }
+  if (ch === 1 && idx === 3) m.firstClearReward = [{ kind: 'weapon', id: 'cindermaul' }];
+  if (ch === 1 && idx === 4) m.firstClearReward = [{ kind: 'skin', id: 'garrick_blackguard' }];
+  return m;
+}
+
+export const MISSIONS: readonly MissionDef[] = (() => {
+  const out: MissionDef[] = [];
+  for (let ch = 1; ch <= 10; ch++) for (let i = 1; i <= 8; i++) out.push(buildMission(ch, i));
+  return out;
+})();
+
+const missionById = new Map(MISSIONS.map((m) => [m.id, m]));
+const orderIndex = new Map(MISSIONS.map((m, i) => [m.id, i]));
+
+export const FIRST_MISSION = 'c1m1';
+
+/** Isolated Try Weapon / practice encounter (grants nothing). */
+export const PRACTICE_ENCOUNTER: EncounterDef = { enemy: PRACTICE_DUMMY, startCells: [] };
+
+export function getMission(id: string): MissionDef | undefined {
+  return missionById.get(id);
+}
+/** Next mission in the linear campaign chain, or null after the final boss. */
+export function nextMission(id: string): string | null {
+  const i = orderIndex.get(id);
+  if (i === undefined || i + 1 >= MISSIONS.length) return null;
+  return MISSIONS[i + 1].id;
+}
+export function prevMission(id: string): string | null {
+  const i = orderIndex.get(id);
+  if (i === undefined || i === 0) return null;
+  return MISSIONS[i - 1].id;
+}
+/** Chapter number of a mission id ('c3m5' -> 3), or 0 for unknown ids. */
+export function chapterOf(id: string): number {
+  return missionById.get(id)?.chapter ?? 0;
+}
+export function bossMissionId(chapter: number): string {
+  return `c${chapter}m8`;
+}
+export function chapterMissions(chapter: number): MissionDef[] {
+  return MISSIONS.filter((m) => m.chapter === chapter);
+}
+export function isMissionCleared(save: Pick<SaveState, 'progress'>, id: string): boolean {
+  return !!save.progress[id]?.cleared;
+}
+/** See header: linear chain, completion only. */
+export function isMissionUnlocked(save: Pick<SaveState, 'progress'>, id: string): boolean {
+  if (!missionById.has(id)) return false;
+  const prev = prevMission(id);
+  return prev === null || isMissionCleared(save, prev);
+}
+/** Highest chapter whose missions are reachable (its first mission unlocked). Discovered regions = 1..this. */
+export function highestUnlockedChapter(save: Pick<SaveState, 'progress'>): number {
+  let ch = 1;
+  for (let c = 2; c <= 10; c++) if (isMissionCleared(save, bossMissionId(c - 1))) ch = c;
+  return ch;
+}
+/** First unlocked-but-uncleared mission in chain order (the campaign frontier), or the final boss. */
+export function frontierMission(save: Pick<SaveState, 'progress'>): string {
+  for (const m of MISSIONS) if (!isMissionCleared(save, m.id)) return m.id;
+  return MISSIONS[MISSIONS.length - 1].id;
+}

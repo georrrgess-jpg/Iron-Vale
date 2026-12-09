@@ -1,0 +1,153 @@
+{
+ "garrick_idle": {
+  "max": 900
+ },
+ "garrick_battle": {
+  "max": 720
+ },
+ "garrick_attack": {
+  "max": 720
+ },
+ "garrick_guard": {
+  "max": 720
+ },
+ "garrick_victory": {
+  "max": 900
+ },
+ "wpn_gatekeeper": {
+  "max": 512
+ },
+ "wpn_twin_fangs": {
+  "max": 512,
+  "out": "wpn_twin_fangs_pair"
+ },
+ "wpn_cindermaul": {
+  "max": 512
+ },
+ "wpn_riftbreaker": {
+  "max": 512
+ },
+ "wpn_bellbreaker": {
+  "max": 512
+ },
+ "wpn_dawnspike": {
+  "max": 560
+ },
+ "boss_bell_tyrant": {
+  "max": 720,
+  "out": "enemy_c1_bell_tyrant"
+ },
+ "boss_bell_tyrant_p2": {
+  "max": 720,
+  "out": "enemy_c1_bell_tyrant_p2"
+ },
+ "enemy_c1_cultist": {
+  "max": 600,
+  "out": "enemy_c1_ward_cultist"
+ },
+ "enemy_c1_sentry": {
+  "max": 600,
+  "out": "enemy_c1_iron_sentry"
+ },
+ "chest_closed": {
+  "max": 560
+ },
+ "chest_open": {
+  "max": 560
+ },
+ "logo": {
+  "max": 820
+ },
+ "bg_title": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_battle_c1": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c1": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_hall": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bast_idle": {
+  "max": 900
+ },
+ "bast_battle": {
+  "max": 720
+ },
+ "wpn_twin_main": {
+  "max": 512
+ },
+ "wpn_twin_off": {
+  "max": 512
+ },
+ "garrick_blackguard_idle": {
+  "max": 900,
+  "like": "garrick_idle"
+ },
+ "garrick_blackguard_battle": {
+  "max": 720,
+  "like": "garrick_battle"
+ },
+ "garrick_blackguard_attack": {
+  "max": 720,
+  "like": "garrick_attack"
+ },
+ "garrick_blackguard_guard": {
+  "max": 720,
+  "like": "garrick_guard"
+ },
+ "garrick_kingsguard_idle": {
+  "max": 900,
+  "like": "garrick_idle"
+ },
+ "garrick_kingsguard_battle": {
+  "max": 720,
+  "like": "garrick_battle"
+ },
+ "garrick_kingsguard_attack": {
+  "max": 720,
+  "like": "garrick_attack"
+ },
+ "garrick_kingsguard_guard": {
+  "max": 720,
+  "like": "garrick_guard"
+ },
+ "garrick_wayfarer_idle": {
+  "max": 900,
+  "like": "garrick_idle"
+ },
+ "garrick_wayfarer_battle": {
+  "max": 720,
+  "like": "garrick_battle"
+ },
+ "garrick_wayfarer_attack": {
+  "max": 720,
+  "like": "garrick_attack"
+ },
+ "garrick_wayfarer_guard": {
+  "max": 720,
+  "like": "garrick_guard"
+ },
+ "garrick_duskguard_idle": {
+  "max": 900,
+  "like": "garrick_idle"
+ },
+ "garrick_duskguard_battle": {
+  "max": 720,
+  "like": "garrick_battle"
+ },
+ "garrick_duskguard_attack": {
+  "max": 720,
+  "like": "garrick_attack"
+ },
+ "garrick_duskguard_guard": {
+  "max": 720,
+  "like": "garrick_guard"
+ }
+}

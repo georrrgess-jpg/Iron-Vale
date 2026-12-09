@@ -22,9 +22,14 @@
   "homepage": "https://github.com/georrrgess-jpg/Iron-Vale#readme",
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1"
+  }
 }

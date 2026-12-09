@@ -1,0 +1,314 @@
+/**
+ * IRONVALE — Victory Chest economy (brief §7, §16). Pure, deterministic, immutable updates.
+ *
+ * - Normal odds: Common 55 / Rare 30 / Epic 12 / Legendary 3.
+ * - Guarantee: after nine consecutive normal openings without Epic+, the tenth (pity >= 9) uses
+ *   Epic 80 / Legendary 20. Any Epic/Legendary resets pity to 0. Tutorial chests, fixed unlocks and
+ *   boss gifts never touch the counter.
+ * - Rarity first, then uniform among eligible items of that tier.
+ * - Eligible = chest's chapter snapshot pool, minus owned skins and skins of locked heroes
+ *   (recomputed at opening). Duplicate weapons stay eligible. If a tier is somehow empty its weight
+ *   is redistributed proportionally over non-empty tiers (cannot happen with shipped content).
+ * - Duplicates (economy tuning v2, lead decision): mastery Common 1 / Rare 2 / Epic 4 / Legendary 8
+ *   AND the same amount in collection tokens. Thresholds 5 / 15 / 30 -> x1.03 / x1.06 / x1.10.
+ *   Points past 30 (a fully mastered weapon, or the overflow of a gain that reaches 30) convert at
+ *   2 tokens per mastery point instead. Owned skins never drop, so they have no duplicate rule.
+ * - openChest is one atomic transaction returning a NEW save with pendingReveal set; persist it
+ *   before animating. Calling again while pendingReveal exists returns the same outcome, no reroll.
+ */
+import type { ChestOutcome, HeroId, Rarity, SaveState } from './types';
+import { SKINS, WEAPONS, getSkin, getWeapon, itemKind, itemRarity, tokenPrice } from './content/items';
+import { bossMissionId, highestUnlockedChapter, isMissionCleared } from './content/campaign';
+import { createPrng, mixSeed } from './prng';
+
+export const RARITIES: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+export const NORMAL_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 55, rare: 30, epic: 12, legendary: 3 };
+export const PITY_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 0, rare: 0, epic: 80, legendary: 20 };
+/** Openings per guarantee cycle: the 10th opening after nine low-tier results is Epic+. */
+export const PITY_LIMIT = 10;
+export const MASTERY_POINTS: Readonly<Record<Rarity, number>> = { common: 1, rare: 2, epic: 4, legendary: 8 };
+export const MASTERY_THRESHOLDS = [5, 15, 30] as const;
+export const MASTERY_MULTIPLIERS = [1, 1.03, 1.06, 1.1] as const;
+export const MASTERY_MAX = 30;
+/** Tokens per mastery point on every duplicate, and per point once the weapon is mastered. */
+export const DUPLICATE_TOKEN_RATE = 1;
+export const MASTERED_TOKEN_RATE = 2;
+/** Player-facing exchange-rate text for duplicate reveals / the catalog screen. */
+export const TOKEN_RATE_TEXT = 'Duplicates grant mastery points and the same number of tokens. Mastered duplicates convert at 2 tokens per mastery point.';
+
+export type ChestEntry = SaveState['chests'][number];
+
+const isHigh = (r: Rarity) => r === 'epic' || r === 'legendary';
+
+// ---------------- Mastery ----------------
+
+export function masteryLevel(points: number): 0 | 1 | 2 | 3 {
+  return points >= 30 ? 3 : points >= 15 ? 2 : points >= 5 ? 1 : 0;
+}
+export function masteryMultiplier(points: number): number {
+  return MASTERY_MULTIPLIERS[masteryLevel(points)];
+}
+
+// ---------------- Pools & eligibility ----------------
+
+/**
+ * Chapter-n Victory Chest pool (snapshot stored on the chest when awarded): every weapon and chest
+ * skin whose region <= n; boss signature weapons only after that boss's first clear.
+ */
+export function chapterPool(save: Pick<SaveState, 'progress'>, chapter: number): string[] {
+  const pool: string[] = [];
+  for (const w of WEAPONS) {
+    if (w.region > chapter) continue;
+    if (w.signatureBoss !== undefined && !isMissionCleared(save, bossMissionId(w.signatureBoss))) continue;
+    pool.push(w.id);
+  }
+  for (const s of SKINS) if (s.source === 'chest' && (s.region ?? 99) <= chapter) pool.push(s.id);
+  return pool;
+}
+
+/** Items that can actually drop from `pool` for this save right now. */
+export function eligibleItems(save: Pick<SaveState, 'ownedSkins' | 'unlockedHeroes'>, pool: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const id of pool) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const kind = itemKind(id);
+    if (kind === 'weapon') out.push(id);
+    else if (kind === 'skin') {
+      const s = getSkin(id)!;
+      if (s.source !== 'chest') continue;
+      if (save.ownedSkins.includes(id)) continue;
+      if (!save.unlockedHeroes.includes(s.hero as HeroId)) continue;
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+export function tiers(eligible: readonly string[]): Record<Rarity, string[]> {
+  const t: Record<Rarity, string[]> = { common: [], rare: [], epic: [], legendary: [] };
+  for (const id of eligible) t[itemRarity(id)!].push(id);
+  return t;
+}
+
+export function makeChest(save: Pick<SaveState, 'progress'>, id: string, chapter: number, source: string): ChestEntry {
+  return { id, chapter, pool: chapterPool(save, chapter), source };
+}
+export function makeTutorialChest(id: string, weaponId: string, source: string): ChestEntry {
+  return { id, chapter: 1, pool: [weaponId], tutorial: weaponId, source };
+}
+
+// ---------------- Odds (for the odds screen) ----------------
+
+export interface ChestOdds {
+  tutorial: boolean;
+  /** true when this opening is the guaranteed Epic+ draw. */
+  guaranteedDraw: boolean;
+  /** progress toward ten (e.g. pity 4 -> "5/10" for the next opening). */
+  pity: number;
+  pityLimit: number;
+  rarity: Record<Rarity, number>; // probabilities 0..1, sum 1
+  items: Array<{ id: string; kind: 'weapon' | 'skin'; rarity: Rarity; chance: number }>;
+}
+
+function effectiveRarityWeights(save: Pick<SaveState, 'pity'>, t: Record<Rarity, string[]>): Record<Rarity, number> {
+  const base = save.pity >= PITY_LIMIT - 1 ? PITY_WEIGHTS : NORMAL_WEIGHTS;
+  let total = 0;
+  for (const r of RARITIES) if (t[r].length) total += base[r];
+  const out = { common: 0, rare: 0, epic: 0, legendary: 0 } as Record<Rarity, number>;
+  if (total === 0) {
+    // Guaranteed draw with no Epic+ eligible (impossible with shipped content): fall back to normal.
+    let t2 = 0;
+    for (const r of RARITIES) if (t[r].length) t2 += NORMAL_WEIGHTS[r];
+    for (const r of RARITIES) if (t[r].length) out[r] = NORMAL_WEIGHTS[r] / t2;
+    return out;
+  }
+  for (const r of RARITIES) if (t[r].length) out[r] = base[r] / total;
+  return out;
+}
+
+export function computeOdds(save: SaveState, chest: ChestEntry): ChestOdds {
+  if (chest.tutorial) {
+    const id = chest.tutorial;
+    const rarity = itemRarity(id) ?? 'rare';
+    const r = { common: 0, rare: 0, epic: 0, legendary: 0 } as Record<Rarity, number>;
+    r[rarity] = 1;
+    return { tutorial: true, guaranteedDraw: true, pity: save.pity, pityLimit: PITY_LIMIT, rarity: r, items: [{ id, kind: 'weapon', rarity, chance: 1 }] };
+  }
+  const t = tiers(eligibleItems(save, chest.pool));
+  const rw = effectiveRarityWeights(save, t);
+  const items: ChestOdds['items'] = [];
+  for (const r of RARITIES) for (const id of t[r]) items.push({ id, kind: itemKind(id)!, rarity: r, chance: rw[r] / t[r].length });
+  return { tutorial: false, guaranteedDraw: save.pity >= PITY_LIMIT - 1, pity: save.pity, pityLimit: PITY_LIMIT, rarity: rw, items };
+}
+
+// ---------------- Awarding ----------------
+
+export interface AwardResult {
+  save: SaveState;
+  duplicate: boolean;
+  masteryGain: number;
+  tokenGain: number;
+}
+
+/**
+ * Grant a weapon or skin (also used by progression for fixed first-clear rewards).
+ * Owned weapon -> duplicate conversion (mastery + equal tokens; 2 tokens/point once mastered). Owned skin -> no-op.
+ */
+export function awardItem(save: SaveState, itemId: string): AwardResult {
+  const kind = itemKind(itemId);
+  if (kind === 'skin') {
+    if (save.ownedSkins.includes(itemId)) return { save, duplicate: true, masteryGain: 0, tokenGain: 0 };
+    return {
+      save: { ...save, ownedSkins: [...save.ownedSkins, itemId], newItems: addUnique(save.newItems, itemId) },
+      duplicate: false, masteryGain: 0, tokenGain: 0,
+    };
+  }
+  const w = getWeapon(itemId);
+  if (!w) return { save, duplicate: false, masteryGain: 0, tokenGain: 0 };
+  if (!save.ownedWeapons.includes(itemId)) {
+    return {
+      save: { ...save, ownedWeapons: [...save.ownedWeapons, itemId], newItems: addUnique(save.newItems, itemId) },
+      duplicate: false, masteryGain: 0, tokenGain: 0,
+    };
+  }
+  const gain = MASTERY_POINTS[w.rarity];
+  const before = save.mastery[itemId] ?? 0;
+  const after = Math.min(MASTERY_MAX, before + gain);
+  const masteryGain = Math.max(0, after - before);
+  const tokenGain = masteryGain * DUPLICATE_TOKEN_RATE + (gain - masteryGain) * MASTERED_TOKEN_RATE;
+  return {
+    save: { ...save, mastery: { ...save.mastery, [itemId]: Math.max(before, after) }, tokens: save.tokens + tokenGain },
+    duplicate: true, masteryGain, tokenGain,
+  };
+}
+
+function addUnique(list: readonly string[], id: string): string[] {
+  return list.includes(id) ? [...list] : [...list, id];
+}
+
+/** Default deterministic seed for the next chest opening. */
+export function chestSeed(save: Pick<SaveState, 'rngSeed' | 'nextTx'>): number {
+  return mixSeed(save.rngSeed, save.nextTx);
+}
+
+export interface OpenResult {
+  save: SaveState;
+  outcome: ChestOutcome | null;
+  /** true when the returned outcome is a previously committed pending reveal (no new roll). */
+  resumed: boolean;
+  error?: 'no_such_chest' | 'empty_pool';
+}
+
+/**
+ * Atomic chest opening. Consumes the chest, rolls, applies award/duplicate conversion and pity,
+ * assigns txId from save.nextTx, sets pendingReveal. Returns a new save object.
+ */
+export function openChest(save: SaveState, chestId: string, seed: number = chestSeed(save)): OpenResult {
+  if (save.pendingReveal) return { save, outcome: save.pendingReveal, resumed: true };
+  const chest = save.chests.find((c) => c.id === chestId);
+  if (!chest) return { save, outcome: null, resumed: false, error: 'no_such_chest' };
+
+  const txId = `tx${save.nextTx}`;
+  let itemId: string;
+  let rarity: Rarity;
+  let guaranteed = false;
+  let pityAfter = save.pity;
+
+  if (chest.tutorial) {
+    itemId = chest.tutorial;
+    rarity = itemRarity(itemId) ?? 'rare';
+    guaranteed = true;
+  } else {
+    const t = tiers(eligibleItems(save, chest.pool));
+    const rw = effectiveRarityWeights(save, t);
+    const rng = createPrng(seed);
+    const roll = rng.next();
+    let acc = 0;
+    rarity = RARITIES.filter((r) => t[r].length > 0).slice(-1)[0];
+    if (rarity === undefined) return { save, outcome: null, resumed: false, error: 'empty_pool' };
+    for (const r of RARITIES) {
+      if (!t[r].length) continue;
+      acc += rw[r];
+      if (roll < acc) { rarity = r; break; }
+    }
+    const tier = t[rarity];
+    itemId = tier[rng.int(tier.length)];
+    guaranteed = save.pity >= PITY_LIMIT - 1;
+    pityAfter = isHigh(rarity) ? 0 : save.pity + 1;
+  }
+
+  const consumed: SaveState = { ...save, chests: save.chests.filter((c) => c !== chest), nextTx: save.nextTx + 1, pity: pityAfter };
+  const award = awardItem(consumed, itemId);
+  const outcome: ChestOutcome = {
+    txId,
+    itemKind: itemKind(itemId) ?? 'weapon',
+    itemId,
+    rarity,
+    guaranteed,
+    tutorial: !!chest.tutorial,
+    duplicate: award.duplicate,
+    masteryGain: award.masteryGain,
+    tokenGain: award.tokenGain,
+    pityBefore: save.pity,
+    pityAfter,
+  };
+  return { save: { ...award.save, pendingReveal: outcome }, outcome, resumed: false };
+}
+
+/** Reveal finished (or skipped to the end): clear the pending outcome. */
+export function acknowledgeReveal(save: SaveState): SaveState {
+  return save.pendingReveal ? { ...save, pendingReveal: null } : save;
+}
+
+// ---------------- Token catalog ----------------
+
+export interface CatalogEntry {
+  id: string;
+  kind: 'weapon' | 'skin';
+  rarity: Rarity;
+  price: number;
+  region: number;
+  owned: boolean;
+  /** true when buy() would succeed right now (affordability included). */
+  purchasable: boolean;
+  reason?: 'owned' | 'region_locked' | 'hero_locked' | 'not_in_pool' | 'insufficient_tokens';
+}
+
+/** Permanent catalog of weapons and chest skins. Only discovered regions are purchasable. */
+export function catalog(save: SaveState): CatalogEntry[] {
+  const discovered = highestUnlockedChapter(save);
+  const out: CatalogEntry[] = [];
+  for (const w of WEAPONS) {
+    const price = tokenPrice(w.id)!;
+    const owned = save.ownedWeapons.includes(w.id);
+    let reason: CatalogEntry['reason'];
+    if (owned) reason = 'owned';
+    else if (w.region > discovered) reason = 'region_locked';
+    else if (w.signatureBoss !== undefined && !isMissionCleared(save, bossMissionId(w.signatureBoss))) reason = 'not_in_pool';
+    else if (save.tokens < price) reason = 'insufficient_tokens';
+    out.push({ id: w.id, kind: 'weapon', rarity: w.rarity, price, region: w.region, owned, purchasable: !reason, reason });
+  }
+  for (const s of SKINS) {
+    if (s.source !== 'chest') continue;
+    const price = tokenPrice(s.id)!;
+    const owned = save.ownedSkins.includes(s.id);
+    const region = s.region ?? 1;
+    let reason: CatalogEntry['reason'];
+    if (owned) reason = 'owned';
+    else if (region > discovered) reason = 'region_locked';
+    else if (!save.unlockedHeroes.includes(s.hero as HeroId)) reason = 'hero_locked';
+    else if (save.tokens < price) reason = 'insufficient_tokens';
+    out.push({ id: s.id, kind: 'skin', rarity: s.rarity, price, region, owned, purchasable: !reason, reason });
+  }
+  return out;
+}
+
+export function buy(save: SaveState, itemId: string): { save: SaveState; ok: boolean; error?: CatalogEntry['reason'] | 'unknown_item' } {
+  const entry = catalog(save).find((e) => e.id === itemId);
+  if (!entry) return { save, ok: false, error: 'unknown_item' };
+  if (!entry.purchasable) return { save, ok: false, error: entry.reason };
+  const paid: SaveState = { ...save, tokens: save.tokens - entry.price, nextTx: save.nextTx + 1 };
+  return { save: awardItem(paid, itemId).save, ok: true };
+}

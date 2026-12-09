@@ -1,0 +1,39 @@
+/* ---------- title ---------- */
+.title-screen .logo { position: absolute; left: 50%; top: calc(2.5% + var(--safe-t)); width: min(86%, 380px); transform: translateX(-50%); filter: drop-shadow(0 6px 10px rgba(30,10,40,.55)); z-index: 2; }
+.title-screen .continue { position: absolute; left: 50%; bottom: calc(10% + var(--safe-b)); transform: translateX(-50%); min-width: 72%; z-index: 3; }
+.title-screen .settings { position: absolute; right: 16px; bottom: calc(18px + var(--safe-b)); z-index: 3; }
+.title-screen .skip { position: absolute; right: 14px; top: calc(14px + var(--safe-t)); z-index: 4; border-color: var(--gold); font-family: var(--font-display); font-weight: 900; }
+.title-screen .loading { position: absolute; left: 50%; bottom: calc(9% + var(--safe-b)); transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; font-family: var(--font-display); font-weight: 900; font-size: 20px; z-index: 3; text-shadow: 0 2px 0 #2a1630; }
+.title-screen .loading .bar { width: 240px; height: 16px; border-radius: 9px; border: 2px solid var(--gold); background: #2a1f36; overflow: hidden; }
+.title-screen .loading .bar i { display: block; height: 100%; width: 0; background: linear-gradient(#6ff0e2, var(--teal)); transition: width .15s; }
+.title-screen::after { content: ''; position: absolute; inset: auto 0 0; height: 30%; background: linear-gradient(transparent, rgba(38,35,55,.55)); pointer-events: none; z-index: -1; }
+
+.clouds { position: absolute; inset: 0 0 55% 0; pointer-events: none; overflow: hidden; z-index: -1; }
+.clouds i { position: absolute; left: -40%; width: 46%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,226,240,.55), rgba(255,210,230,0)); animation: drift linear infinite; filter: blur(2px); }
+@keyframes drift { to { left: 110%; } }
+.reduced .clouds i { animation: none; left: 20%; }
+
+.glint { position: absolute; width: 10px; pointer-events: none; z-index: 5; border-radius: 6px; mix-blend-mode: screen;
+  background: linear-gradient(to bottom, transparent 0%, rgba(214,170,255,0) 30%, rgba(235,210,255,.95) 50%, rgba(214,170,255,0) 70%, transparent);
+  background-size: 100% 300%; animation: glintrun .8s ease-out both; }
+@keyframes glintrun { from { background-position: 0 100%; opacity: .2; } 40% { opacity: 1; } to { background-position: 0 0%; opacity: 0; } }
+
+/* ---------- home ---------- */
+.home-screen .logo.small { position: absolute; left: 50%; top: calc(54px + var(--safe-t)); width: min(64%, 270px); transform: translateX(-50%); filter: drop-shadow(0 6px 10px rgba(30,10,40,.55)); }
+.home-top { position: absolute; top: calc(10px + var(--safe-t)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; z-index: 3; }
+.equip-chip { display: flex; flex-direction: column; padding: 6px 14px; border-radius: 12px; background: rgba(38,28,52,.72); border: 2px solid #8c6a9f; line-height: 1.15; }
+.equip-chip b { font-family: var(--font-display); font-size: 14px; color: var(--gold-hi); } .equip-chip span { font-size: 14px; color: var(--ivory-dim); }
+.home-body { position: absolute; left: 0; right: 0; bottom: calc(86px + var(--safe-b)); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 14px; }
+.home-screen .tabbar { position: absolute; left: 0; right: 0; bottom: 0; }
+.home-screen::after { content: ''; position: absolute; inset: auto 0 0; height: 46%; background: linear-gradient(transparent, rgba(38,30,52,.85) 40%, #2f2440); pointer-events: none; z-index: -1; }
+.mission-card { width: 100%; display: grid; grid-template-columns: 96px 1fr 76px; align-items: center; gap: 10px; padding: 8px; text-align: left; }
+.mission-card .thumb { height: 76px; border-radius: 10px; background-size: 260%; background-position: 62% 6%; border: 2px solid #b4864a; }
+.mission-card .mc-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.mission-card .mc-region { font-size: 21px; line-height: 1.05; }
+.subribbon.small { font-size: 13px; padding: 4px 12px; text-transform: none; letter-spacing: .02em; }
+.mission-card .loot { height: 76px; border-radius: 10px; display: grid; place-items: center; background: radial-gradient(circle, #8c64b4, #4a3a5c 70%); border: 2px solid #b4864a; overflow: hidden; }
+.chest-pill { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 4px 22px 4px 8px; border-radius: 999px; font-family: var(--font-display); font-weight: 900; font-size: 18px;
+  background: linear-gradient(#5d4a70, #3f304f); border: 2px solid var(--gold); box-shadow: 0 3px 0 #1d1526; color: var(--ivory); }
+.chest-pill img { height: 40px; width: auto; }
+.chest-pill.empty { font-family: var(--font-ui); font-weight: 700; font-size: 15px; color: var(--ivory-dim); border-color: #7d6290; opacity: .95; }
+.chest-pill.empty img { filter: grayscale(.6) brightness(.8); }

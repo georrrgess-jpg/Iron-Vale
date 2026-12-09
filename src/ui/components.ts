@@ -1,0 +1,162 @@
+import { h, svg, type Child } from './dom';
+import { ICONS, type IconName } from './icons';
+import { img, has } from '../game/assets';
+import { sfx, buzz, unlockAudio } from '../game/audio';
+import type { Rarity } from '../core/types';
+import { getWeapon, getSkin, itemKind, itemName, itemRarity } from '../core/content/items';
+import { store } from '../app/store';
+import { openModal, closeModal } from '../app/app';
+
+export function ribbon(text: string, small = false): HTMLElement {
+  return h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon' + (small ? ' small' : '') }, text));
+}
+
+export function button(label: Child, cls: string, onClick: (e: MouseEvent) => void, icon?: IconName): HTMLButtonElement {
+  const b = h('button', { class: 'btn ' + cls, type: 'button' });
+  if (icon) b.appendChild(svg(ICONS[icon]));
+  if (label != null) b.append(typeof label === 'string' ? h('span', null, label) : (label as Node));
+  b.addEventListener('click', (e) => { unlockAudio(); sfx('tap'); buzz(10); onClick(e); });
+  return b;
+}
+
+export function iconBtn(name: IconName, label: string, onClick: () => void, cls = ''): HTMLButtonElement {
+  const b = h('button', { class: 'icon-btn ' + cls, 'aria-label': label, type: 'button' });
+  b.innerHTML = ICONS[name];
+  b.style.color = 'var(--gold-hi)';
+  b.addEventListener('click', () => { unlockAudio(); sfx('tap'); buzz(8); onClick(); });
+  return b;
+}
+
+export function rarityTag(r: Rarity): HTMLElement {
+  return h('span', { class: 'rarity ' + r }, r);
+}
+
+const FAMILY_LABEL: Record<string, string> = { greatsword: 'Greatsword', twin: 'Twin blades', hammer: 'Hammer', spear: 'Spear', bow: 'Bow' };
+export const familyLabel = (f: string) => FAMILY_LABEL[f] ?? f;
+
+export const FAMILY_PERK: Record<string, string> = {
+  greatsword: 'Clear 2+ lines with one piece: that placement breaks armor twice as hard.',
+  twin: 'Clear on back-to-back placements: the 2nd and 3rd clears add +1 strike each.',
+  hammer: 'Each non-clearing placement banks a charge (max 2); your next clear releases them as strikes.',
+  spear: 'Clear a row and a column in the same tray for +1 strike.',
+  bow: 'Clear a line and keep 32+ cells empty after your last piece for +1 strike.',
+};
+export const FAMILY_SHORT: Record<string, string> = {
+  greatsword: 'Double clears break armor',
+  twin: 'Chain clears for extra strikes',
+  hammer: 'Charge up, then release',
+  spear: 'Row + column = extra strike',
+  bow: 'Keep the board open',
+};
+
+/** Art key for an item's icon/reveal render. */
+export function itemArtKey(id: string): string {
+  if (id === 'twin_fangs') return 'wpn_twin_fangs_pair';
+  if (itemKind(id) === 'weapon') {
+    if (has('wpn_' + id)) return 'wpn_' + id;
+    const fam = getWeapon(id)?.family;
+    return ({ greatsword: 'wpn_gatekeeper', twin: 'wpn_twin_fangs_pair', hammer: 'wpn_cindermaul', spear: 'wpn_dawnspike', bow: 'wpn_gatekeeper' } as Record<string, string>)[fam ?? ''] ?? 'wpn_gatekeeper';
+  }
+  const skin = getSkin(id);
+  if (skin) {
+    const hero = skin.hero;
+    const suffix = id.replace(/^[a-z]+_/, '');
+    const k = `${hero}_${suffix}_idle`;
+    if (has(k)) return k;
+    return has(`${hero}_idle`) ? `${hero}_idle` : 'garrick_idle';
+  }
+  return 'wpn_gatekeeper';
+}
+
+/** Item picture sized to a box; weapons are drawn diagonally like the concept cards. */
+export function itemArt(id: string, box: number, opts: { diagonal?: boolean; locked?: boolean } = {}): HTMLElement {
+  const key = itemArtKey(id);
+  const wrap = h('div', { class: 'item-art', style: { position: 'relative', width: `${box}px`, height: `${box}px`, display: 'grid', placeItems: 'center' } });
+  const im = h('img', { src: img(key), alt: '', draggable: 'false' });
+  const isWeapon = itemKind(id) === 'weapon';
+  if (isWeapon && key !== 'wpn_twin_fangs_pair' && opts.diagonal !== false) {
+    Object.assign(im.style, { height: `${box * 1.18}px`, width: 'auto', transform: 'rotate(45deg)', filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.45))' });
+  } else if (isWeapon) {
+    Object.assign(im.style, { maxHeight: `${box * 0.92}px`, maxWidth: `${box * 0.92}px`, filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.45))' });
+  } else {
+    Object.assign(im.style, { height: `${box * 0.98}px`, width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.45))' });
+  }
+  if (opts.locked) im.style.filter = 'brightness(.25) saturate(0)';
+  wrap.appendChild(im);
+  return wrap;
+}
+
+export function itemCard(id: string, o: { selected?: boolean; locked?: boolean; isNew?: boolean; size?: number; label?: string; onClick?: () => void; lockText?: string }): HTMLElement {
+  const r = itemRarity(id) ?? 'common';
+  const size = o.size ?? 96;
+  const card = h('button', { class: `card r-${r}` + (o.selected ? ' sel' : '') + (o.locked ? ' locked' : ''), type: 'button', 'aria-pressed': o.selected ? 'true' : 'false' });
+  card.appendChild(itemArt(id, size, { locked: o.locked }));
+  if (o.lockText) {
+    const lt = h('div', { style: { position: 'absolute', inset: '30% 8% auto', display: 'grid', placeItems: 'center', gap: '2px', fontSize: '13px', fontWeight: '800', textAlign: 'center', lineHeight: '1.1', textShadow: '0 1px 2px #000' } });
+    lt.appendChild(svg(ICONS.lock, 'ico'));
+    (lt.firstChild as HTMLElement).style.cssText = 'width:22px;height:22px;color:var(--gold)';
+    lt.appendChild(h('span', null, o.lockText));
+    card.appendChild(lt);
+  }
+  card.appendChild(h('span', { class: 'name' }, o.label ?? itemName(id)));
+  if (o.selected) { const c = h('span', { class: 'check' }); c.innerHTML = ICONS.check; card.appendChild(c); }
+  if (o.isNew) card.appendChild(h('span', { class: 'new' }, 'NEW'));
+  if (o.onClick) card.addEventListener('click', () => { sfx('tap'); buzz(8); o.onClick!(); });
+  return card;
+}
+
+/** Background "stage" that keeps a fixed-aspect painting covering the screen, so props can be placed in painting coordinates. */
+export function stage(bgKey: string, aspect: number): { el: HTMLElement; layout: () => void } {
+  const el = h('div', { class: 'stage', style: { position: 'absolute', left: '50%', top: '50%', zIndex: '-2' } });
+  const bg = h('img', { src: img(bgKey), alt: '', style: { position: 'absolute', inset: '0', width: '100%', height: '100%' } });
+  el.appendChild(bg);
+  const layout = () => {
+    const p = el.parentElement;
+    if (!p) return;
+    const W = p.clientWidth, H = p.clientHeight;
+    let w = W, hh = W / aspect;
+    if (hh < H) { hh = H; w = H * aspect; }
+    Object.assign(el.style, { width: `${w}px`, height: `${hh}px`, marginLeft: `${-w / 2}px`, marginTop: `${-hh / 2}px` });
+  };
+  return { el, layout };
+}
+
+// ---------------- settings ----------------
+export function openSettings(onClose?: () => void): void {
+  const s = store.save.settings;
+  const toggle = (label: string, icon: IconName, on: boolean, set: (v: boolean) => void) => {
+    const t = h('button', { class: 'toggle' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(on), 'aria-label': label });
+    t.addEventListener('click', () => { const v = !t.classList.contains('on'); t.classList.toggle('on', v); t.setAttribute('aria-checked', String(v)); set(v); sfx('tap'); });
+    const ic = svg(ICONS[icon]); ic.style.cssText = 'width:24px;height:24px;color:var(--gold-hi)';
+    return h('div', { class: 'toggle-row' }, h('span', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, ic, label), t);
+  };
+  const slider = (label: string, icon: IconName, v: number, set: (v: number) => void) => {
+    const r = h('input', { type: 'range', min: '0', max: '100', value: String(Math.round(v * 100)), 'aria-label': label });
+    r.addEventListener('input', () => set(+r.value / 100));
+    r.addEventListener('change', () => sfx('tick'));
+    const ic = svg(ICONS[icon]); ic.style.cssText = 'width:24px;height:24px;color:var(--gold-hi)';
+    return h('div', { class: 'toggle-row' }, h('span', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, ic, label), r);
+  };
+  const latency = h('span', { class: 'num' }, `${s.latencyMs} ms`);
+  const adj = (d: number) => { const v = Math.max(-120, Math.min(200, store.save.settings.latencyMs + d)); store.setSettings({ latencyMs: v }); latency.textContent = `${v} ms`; };
+  const minus = h('button', { class: 'chip', 'aria-label': 'Less offset', onclick: () => adj(-10) }, '−');
+  const plus = h('button', { class: 'chip', 'aria-label': 'More offset', onclick: () => adj(10) }, '+');
+  const panel = h('div', { class: 'panel', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+    ribbon('Settings', true),
+    slider('Music', 'sound', s.music, (v) => store.setSettings({ music: v })),
+    slider('Effects', 'sound', s.sfx, (v) => store.setSettings({ sfx: v })),
+    toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })),
+    toggle('Reduced motion', 'eye', s.reducedMotion, (v) => { store.setFlag('motionChosen'); store.setSettings({ reducedMotion: v }); }),
+    toggle('Screen flash', 'bolt', s.flash, (v) => store.setSettings({ flash: v })),
+    toggle('Screen shake', 'swords', s.shake, (v) => store.setSettings({ shake: v })),
+    toggle('Timing assist (wider windows, same loot)', 'hourglass', s.timingAssist, (v) => store.setSettings({ timingAssist: v })),
+    h('div', { class: 'toggle-row' }, h('span', null, 'Tap latency offset'), h('span', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, minus, latency, plus)),
+    button('Done', 'wide', () => closeModal()),
+  );
+  openModal(panel, { onClose });
+}
+
+export function statPill(icon: IconName, text: Child, cls = ''): HTMLElement {
+  const ic = svg(ICONS[icon]); ic.style.cssText = 'width:24px;height:24px;color:var(--gold-hi);flex:none';
+  return h('div', { class: 'pill ' + cls }, ic, h('span', { class: 'num' }, text));
+}

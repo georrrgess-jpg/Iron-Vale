@@ -1,0 +1,157 @@
+/**
+ * Screen router. Main tabs (Home, Campaign, Heroes, Collection) are roots; other screens push on
+ * top and pop back, preserving the previous screen's DOM (selection + scroll position survive).
+ */
+import { h, clear } from '../ui/dom';
+import { ICONS } from '../ui/icons';
+import { sfx, buzz } from '../game/audio';
+import { store } from './store';
+
+export interface Screen {
+  el: HTMLElement;
+  /** called when shown (first time and on return) */
+  onShow?: () => void;
+  onHide?: () => void;
+  onDestroy?: () => void;
+  /** hardware back / Escape; return true if handled */
+  onBack?: () => boolean;
+  tab?: Tab;
+}
+export type Tab = 'home' | 'campaign' | 'heroes' | 'collection';
+export type ScreenFactory = (params?: Record<string, unknown>) => Screen;
+
+const registry = new Map<string, ScreenFactory>();
+export function register(name: string, f: ScreenFactory): void { registry.set(name, f); }
+
+class App {
+  root!: HTMLElement;
+  stack: Array<{ name: string; screen: Screen }> = [];
+  modalLayer: HTMLElement | null = null;
+
+  mount(root: HTMLElement): void {
+    this.root = root;
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); });
+  }
+
+  get top(): Screen | undefined { return this.stack[this.stack.length - 1]?.screen; }
+  get topName(): string | undefined { return this.stack[this.stack.length - 1]?.name; }
+
+  private create(name: string, params?: Record<string, unknown>): Screen {
+    const f = registry.get(name);
+    if (!f) throw new Error('no screen ' + name);
+    const s = f(params);
+    s.el.classList.add('screen');
+    return s;
+  }
+
+  /** Replace the whole stack with one screen (used for tabs and major transitions). */
+  reset(name: string, params?: Record<string, unknown>): void {
+    const old = this.stack.slice();
+    this.stack = [];
+    const s = this.create(name, params);
+    this.stack.push({ name, screen: s });
+    this.show(s, old.map((o) => o.screen));
+  }
+
+  push(name: string, params?: Record<string, unknown>): void {
+    const prev = this.top;
+    const s = this.create(name, params);
+    this.stack.push({ name, screen: s });
+    if (prev) { prev.onHide?.(); prev.el.style.display = 'none'; }
+    this.root.appendChild(s.el);
+    s.el.classList.add('screen-enter');
+    s.onShow?.();
+  }
+
+  /** Replace the top screen. */
+  replace(name: string, params?: Record<string, unknown>): void {
+    const old = this.stack.pop();
+    const s = this.create(name, params);
+    this.stack.push({ name, screen: s });
+    this.show(s, old ? [old.screen] : []);
+  }
+
+  pop(): void {
+    if (this.stack.length <= 1) return;
+    const old = this.stack.pop()!;
+    this.exit(old.screen);
+    const prev = this.top!;
+    prev.el.style.display = '';
+    prev.el.classList.remove('screen-enter');
+    void prev.el.offsetWidth;
+    prev.el.classList.add('screen-enter');
+    prev.onShow?.();
+  }
+
+  back(): void {
+    if (this.modalLayer) { closeModal(); return; }
+    if (this.top?.onBack?.()) return;
+    this.pop();
+  }
+
+  private show(s: Screen, olds: Screen[]): void {
+    olds.forEach((o) => this.exit(o));
+    this.root.appendChild(s.el);
+    s.el.classList.add('screen-enter');
+    s.onShow?.();
+  }
+
+  private exit(s: Screen): void {
+    s.onHide?.();
+    s.onDestroy?.();
+    if (s.el.style.display === 'none') { s.el.remove(); return; }
+    s.el.classList.remove('screen-enter');
+    s.el.classList.add('screen-exit');
+    setTimeout(() => s.el.remove(), 230);
+  }
+}
+
+export const app = new App();
+
+// ---------------- tab bar ----------------
+const TABS: Array<{ id: Tab; label: string; icon: keyof typeof ICONS; screen: string }> = [
+  { id: 'home', label: 'Home', icon: 'home', screen: 'home' },
+  { id: 'campaign', label: 'Campaign', icon: 'campaign', screen: 'campaign' },
+  { id: 'heroes', label: 'Heroes', icon: 'heroes', screen: 'heroes' },
+  { id: 'collection', label: 'Collection', icon: 'collection', screen: 'collection' },
+];
+
+export function tabBar(active: Tab): HTMLElement {
+  const s = store.save;
+  const dots: Partial<Record<Tab, boolean>> = {
+    home: s.chests.length > 0,
+    heroes: s.newItems.some((i) => i.includes('_') ? i.split('_')[0] && s.ownedSkins.includes(i) : s.unlockedHeroes.includes(i as never)),
+    collection: s.newItems.some((i) => s.ownedWeapons.includes(i)),
+  };
+  return h('nav', { class: 'tabbar', 'aria-label': 'Main' },
+    ...TABS.map((t) => {
+      const b = h('button', { class: 'tab' + (t.id === active ? ' on' : ''), 'aria-current': t.id === active ? 'page' : null,
+        onclick: () => { if (t.id === active) return; sfx('tap'); buzz(8); app.reset(t.screen); } });
+      b.innerHTML = ICONS[t.icon];
+      b.appendChild(h('span', null, t.label));
+      if (dots[t.id] && t.id !== active) b.appendChild(h('i', { class: 'dot' }));
+      b.style.position = 'relative';
+      return b;
+    }));
+}
+
+// ---------------- modal ----------------
+export function openModal(content: HTMLElement, opts: { dismissable?: boolean; onClose?: () => void } = {}): void {
+  closeModal();
+  const back = h('div', { class: 'modal-back', role: 'dialog', 'aria-modal': 'true' });
+  back.appendChild(content);
+  content.classList.add('modal');
+  if (opts.dismissable !== false) back.addEventListener('click', (e) => { if (e.target === back) closeModal(); });
+  (back as HTMLElement & { _onClose?: () => void })._onClose = opts.onClose;
+  app.root.appendChild(back);
+  app.modalLayer = back;
+}
+export function closeModal(): void {
+  const m = app.modalLayer as (HTMLElement & { _onClose?: () => void }) | null;
+  if (!m) return;
+  app.modalLayer = null;
+  m.remove();
+  m._onClose?.();
+}
+
+export function clearEl(el: HTMLElement): void { clear(el); }
