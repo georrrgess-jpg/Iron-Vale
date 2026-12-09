@@ -1,3 +1,4 @@
+import { BOSS_DAMAGE_FACTOR, BOSS_HP_FACTOR } from '../src/core/balance';
 import { describe, expect, it } from 'vitest';
 import {
   CHAPTERS, FIRST_MISSION, MISSIONS, TUTORIAL_SHAPES, TUTORIAL_SOLUTION, TUTORIAL_START, TUTORIAL_TRAYS,
@@ -127,12 +128,12 @@ describe('chest pools per chapter', () => {
 describe('enemies', () => {
   it('Bell Tyrant is tutorial-friendly with two phases', () => {
     const bt = ENEMIES.c1_bell_tyrant;
-    expect(bt.maxHp).toBe(300);
+    expect(bt.maxHp).toBe(Math.round(300 * BOSS_HP_FACTOR)); // tuned in balance.ts (sim_combat)
     expect(bt.armor).toBe(6);
     expect(bt.boss!.thresholds).toEqual([0.6]);
     expect(bt.boss!.phases).toHaveLength(2);
     expect(bt.boss!.phases[1].notice.length).toBeGreaterThan(0);
-    expect(bt.boss!.phases[0].pattern.some((i) => i.interruptible && i.damage === 18)).toBe(true);
+    expect(bt.boss!.phases[0].pattern.some((i) => i.interruptible && i.damage === Math.round(18 * BOSS_DAMAGE_FACTOR))).toBe(true);
   });
 
   it('later bosses have 3 phases at 60% / 25%', () => {

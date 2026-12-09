@@ -5,6 +5,7 @@ import '@fontsource/barlow-semi-condensed/latin-700.css';
 import '@fontsource/barlow-semi-condensed/latin-800.css';
 import './ui/styles.css';
 import './ui/screens.css';
+import './ui/css/ui.css';
 import { app } from './app/app';
 import { store } from './app/store';
 import { suspendAudio, resumeAudio } from './game/audio';

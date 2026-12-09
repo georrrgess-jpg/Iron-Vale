@@ -17,6 +17,7 @@
  *   text-over-control  text that does not belong to a control overlaps it
  *   control-overlap    two unrelated controls overlap
  *   list-end-covered   the last item of a scroll list is covered at maximum scroll (fixed nav, drawers)
+ *   text-overflow      a control's own label spills outside the control
  *   truncated          (warning) text shortened with an ellipsis
  * Safe areas are simulated on notched sizes by overriding --safe-t / --safe-b.
  * Intentional layering is permitted only through the ALLOW list below, each entry with a reason.
@@ -201,7 +202,16 @@ function pageAudit(allow) {
       if (scrY) scrolledY = true;
       if (clipX && (r.left < cl.left - 1.5 || r.right > cl.right + 1.5)) { add('clipped-text', owner, p, `x by ${Math.round(Math.max(cl.left - r.left, r.right - cl.right))}px`); break; }
       if (clipY && (r.top < cl.top - 3 || r.bottom > cl.bottom + 3)) { add('clipped-text', owner, p, `y by ${Math.round(Math.max(cl.top - r.top, r.bottom - cl.bottom))}px`); break; }
-      if (cs.clipPath && cs.clipPath !== 'none' && p !== owner) { /* shaped plaques: checked by overlap tests */ }
+      if (cs.clipPath && cs.clipPath !== 'none') {
+        // Shaped plaques (ribbons) cut their corners: text must stay inside the padded content box.
+        const pl = parseFloat(cs.paddingLeft) * 0.6, prr = parseFloat(cs.paddingRight) * 0.6;
+        if (r.left < cl.left + pl - 1 || r.right > cl.right - prr + 1) { add('clipped-text', owner, p, 'past clip-path plaque edge'); break; }
+      }
+    }
+    const ctl = owner.closest(CTRL);
+    if (ctl && scope.contains(ctl)) {
+      const cr = ctl.getBoundingClientRect();
+      if (r.left < cr.left - 1 || r.right > cr.right + 1 || r.top < cr.top - 2 || r.bottom > cr.bottom + 2) add('text-overflow', owner, ctl, 'label spills out of its control');
     }
     const cs = getComputedStyle(owner);
     if (cs.textOverflow === 'ellipsis' && owner.scrollWidth > owner.clientWidth + 1) add('truncated', owner, null, 'ellipsis', 'warn');

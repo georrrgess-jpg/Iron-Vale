@@ -11,7 +11,7 @@
  *    (Gatekeeper / Twin Fangs + Cindermaul / Riftbreaker / Dawnspike) and pools are cumulative.
  */
 import type { HeroDef, HeroId, Rarity, SkinDef, WeaponDef } from '../types';
-import { SKIN_TOKEN_PRICE, WEAPON_TOKEN_PRICE } from '../balance';
+import { SKIN_TOKEN_PRICE, WEAPON_ATTACK, WEAPON_TOKEN_PRICE } from '../balance';
 
 export interface WeaponContent extends WeaponDef {
   /** chapter whose boss awards this weapon directly; it joins chest pools only after that clear. */
@@ -23,7 +23,7 @@ export interface SkinContent extends SkinDef {
   region?: number;
 }
 
-export const WEAPONS: readonly WeaponContent[] = [
+const WEAPON_DATA: readonly WeaponContent[] = [
   // ---- Region 1: Crooked Ward (brief §16 initial pool) ----
   {
     id: 'gatekeeper', name: 'Gatekeeper', family: 'greatsword', rarity: 'common', baseAttack: 10, region: 1,
@@ -143,6 +143,9 @@ export const WEAPONS: readonly WeaponContent[] = [
     description: 'The Regent\'s shattered crown, forged into a blade. Multi-line placements double armor break.',
   },
 ];
+
+/** Weapons with tuned attack values from balance.ts applied. */
+export const WEAPONS: readonly WeaponContent[] = WEAPON_DATA.map((w) => (WEAPON_ATTACK[w.id] !== undefined ? { ...w, baseAttack: WEAPON_ATTACK[w.id] } : w));
 
 export const HEROES: readonly HeroDef[] = [
   {

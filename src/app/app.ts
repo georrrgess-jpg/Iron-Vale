@@ -15,6 +15,8 @@ export interface Screen {
   onDestroy?: () => void;
   /** hardware back / Escape; return true if handled */
   onBack?: () => boolean;
+  /** a cached tab screen re-opened with new params (e.g. Collection focused on an item) */
+  onParams?: (params: Record<string, unknown>) => void;
   tab?: Tab;
 }
 export type Tab = 'home' | 'campaign' | 'heroes' | 'collection';
@@ -23,14 +25,24 @@ export type ScreenFactory = (params?: Record<string, unknown>) => Screen;
 const registry = new Map<string, ScreenFactory>();
 export function register(name: string, f: ScreenFactory): void { registry.set(name, f); }
 
+type Enter = 'tab' | 'push' | 'pop' | 'plain';
+
 class App {
   root!: HTMLElement;
   stack: Array<{ name: string; screen: Screen }> = [];
   modalLayer: HTMLElement | null = null;
+  /**
+   * Main tab roots are kept alive while hidden, so switching tabs keeps selection, filters and scroll
+   * position and does not rebuild scene art. Hidden screens are display:none, which also stops their
+   * CSS loops; screens stop their own timers in onHide.
+   */
+  private tabCache = new Map<string, Screen>();
 
   mount(root: HTMLElement): void {
     this.root = root;
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); });
+    // iOS only applies :active (press compression) when a touch listener exists.
+    document.addEventListener('touchstart', () => undefined, { passive: true });
   }
 
   get top(): Screen | undefined { return this.stack[this.stack.length - 1]?.screen; }
@@ -44,23 +56,36 @@ class App {
     return s;
   }
 
+  /** Cacheable = a main tab opened as a root (not a pushed variant such as Collection from the preview). */
+  private cacheable(name: string, params?: Record<string, unknown>): boolean {
+    return ['home', 'campaign', 'heroes', 'collection'].includes(name) && !params?.pushed;
+  }
+
   /** Replace the whole stack with one screen (used for tabs and major transitions). */
   reset(name: string, params?: Record<string, unknown>): void {
+    if (this.stack.length === 1 && this.topName === name && this.cacheable(name, params)) {
+      if (params) this.top!.onParams?.(params);
+      return;
+    }
     const old = this.stack.slice();
     this.stack = [];
-    const s = this.create(name, params);
+    let s = this.cacheable(name, params) ? this.tabCache.get(name) : undefined;
+    const reused = !!s;
+    if (!s) {
+      s = this.create(name, params);
+      if (this.cacheable(name, params)) this.tabCache.set(name, s);
+    } else if (params) s.onParams?.(params);
     this.stack.push({ name, screen: s });
-    this.show(s, old.map((o) => o.screen));
+    const fromTab = old.length > 0 && old.every((o) => !!o.screen.tab);
+    this.show(s, old.map((o) => o.screen), fromTab || reused ? 'tab' : 'plain');
   }
 
   push(name: string, params?: Record<string, unknown>): void {
     const prev = this.top;
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });
-    if (prev) { prev.onHide?.(); prev.el.style.display = 'none'; }
-    this.root.appendChild(s.el);
-    s.el.classList.add('screen-enter');
-    s.onShow?.();
+    if (prev) this.hide(prev);
+    this.attach(s, 'push');
   }
 
   /** Replace the top screen. */
@@ -68,41 +93,74 @@ class App {
     const old = this.stack.pop();
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });
-    this.show(s, old ? [old.screen] : []);
+    this.show(s, old ? [old.screen] : [], 'plain');
   }
 
   pop(): void {
     if (this.stack.length <= 1) return;
     const old = this.stack.pop()!;
     this.exit(old.screen);
-    const prev = this.top!;
-    prev.el.style.display = '';
-    prev.el.classList.remove('screen-enter');
-    void prev.el.offsetWidth;
-    prev.el.classList.add('screen-enter');
-    prev.onShow?.();
+    this.attach(this.top!, 'pop');
   }
 
   back(): void {
     if (this.modalLayer) { closeModal(); return; }
     if (this.top?.onBack?.()) return;
+    if (this.stack.length > 1) sfx('back');
     this.pop();
   }
 
-  private show(s: Screen, olds: Screen[]): void {
-    olds.forEach((o) => this.exit(o));
-    this.root.appendChild(s.el);
+  /** Drop cached tab screens (e.g. after a save wipe). */
+  clearCache(): void {
+    for (const [, s] of this.tabCache) if (!this.stack.some((x) => x.screen === s)) { s.onDestroy?.(); s.el.remove(); }
+    this.tabCache.clear();
+  }
+
+  private attach(s: Screen, how: Enter): void {
+    s.el.style.display = '';
+    if (!s.el.isConnected) this.root.appendChild(s.el);
+    s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'screen-exit');
+    void s.el.offsetWidth;
     s.el.classList.add('screen-enter');
+    if (how !== 'plain') s.el.classList.add(how + '-enter');
+    if (s.tab) {
+      // Tab bar is rebuilt on every show so its NEW dots reflect the current save.
+      const fresh = tabBar(s.tab);
+      const cur = s.el.querySelector(':scope > .tabbar');
+      if (cur) cur.replaceWith(fresh);
+      else if (!s.el.classList.contains('pushed')) s.el.appendChild(fresh);
+    }
     s.onShow?.();
   }
 
-  private exit(s: Screen): void {
+  private hide(s: Screen): void {
     s.onHide?.();
+    s.el.style.display = 'none';
+  }
+
+  private show(s: Screen, olds: Screen[], how: Enter): void {
+    olds.filter((o) => o !== s).forEach((o) => this.exit(o));
+    this.attach(s, how);
+  }
+
+  private exit(s: Screen): void {
+    const cached = [...this.tabCache.values()].includes(s);
+    if (s.el.style.display === 'none') {
+      if (!cached) { s.onDestroy?.(); s.el.remove(); }
+      return;
+    }
+    s.onHide?.();
+    if (cached) {
+      // Cross-fade out quickly, then park the screen hidden.
+      s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter');
+      s.el.classList.add('screen-exit');
+      window.setTimeout(() => { if (!this.stack.some((x) => x.screen === s)) { s.el.style.display = 'none'; s.el.classList.remove('screen-exit'); } }, 120);
+      return;
+    }
     s.onDestroy?.();
-    if (s.el.style.display === 'none') { s.el.remove(); return; }
-    s.el.classList.remove('screen-enter');
+    s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter');
     s.el.classList.add('screen-exit');
-    setTimeout(() => s.el.remove(), 230);
+    window.setTimeout(() => s.el.remove(), 130);
   }
 }
 
@@ -130,7 +188,6 @@ export function tabBar(active: Tab): HTMLElement {
       b.innerHTML = ICONS[t.icon];
       b.appendChild(h('span', null, t.label));
       if (dots[t.id] && t.id !== active) b.appendChild(h('i', { class: 'dot' }));
-      b.style.position = 'relative';
       return b;
     }));
 }

@@ -32,6 +32,7 @@ import {
   type TimingSession, type TimingView, type TimingHint,
 } from '../../core/timing';
 import { recordProgressEvents, type ProgressEvent } from '../../core/contracts';
+import { getTrial, trialEncounter, tallyRunStats, trialGoalMet, completeTrial, EMPTY_RUN_STATS, type RunStats } from '../../core/trials';
 import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
 import { getWeapon, getHero } from '../../core/content/items';
 import { allocateTx, completeMission, startPractice, masteryInfo } from '../../core/progression';
@@ -52,17 +53,6 @@ const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shel
 const HYSTERESIS = 0.18;
 /** Animation budgets (ms), see the overhaul brief's table. */
 const T = { pickup: 75, snap: 90, invalidReturn: 130, cancelReturn: 110, clear: 170, counter: 220, handoff: 180, hitPause: 50 };
-
-// ---------------------------------------------------------------- mastery trials (guarded import)
-interface TrialInfo { id?: string; name?: string; title?: string; goal?: string; description?: string; weapon?: string; hero?: HeroId }
-interface TrialsModule {
-  getTrial?: (id: string) => TrialInfo | null | undefined;
-  trialEncounter?: (id: string) => EncounterDef | null | undefined;
-  completeTrial?: (save: SaveState, id: string, stats: unknown) => SaveState | { save: SaveState };
-}
-// The trials module is owned by the progression workstream; an eager glob keeps this compiling before it lands.
-const trialModules = import.meta.glob('../../core/trials.ts', { eager: true }) as Record<string, TrialsModule>;
-const trialsApi = (): TrialsModule | null => Object.values(trialModules)[0] ?? null;
 
 // ---------------------------------------------------------------- per-encounter progress tally
 interface ProgressTally {
@@ -102,15 +92,17 @@ register('combat', (params) => {
   const practiceId = params?.practice ? String(params.practice) : null;
   const practice = practiceId ? startPractice(store.save, practiceId) : null;
   const trialId = !practice && params?.trial ? String(params.trial) : null;
-  const tApi = trialId ? trialsApi() : null;
-  const trialDef = trialId && tApi?.getTrial ? tApi.getTrial(trialId) ?? null : null;
-  const trialEnc = trialId && tApi?.trialEncounter ? tApi.trialEncounter(trialId) ?? null : null;
-  if (trialId && !trialEnc) {
-    // Contract not available: leave cleanly instead of starting a broken fight.
+  const trialDef = trialId ? getTrial(trialId) ?? null : null;
+  const trialSess = trialId ? trialEncounter(trialId, store.save) : null;
+  if (trialId && (!trialDef || !trialSess)) {
+    // Unknown trial id: leave cleanly instead of starting a broken fight.
     const stub = h('div', { class: 'combat-screen' });
-    return { el: stub, onShow: () => { toast('This trial is not available yet'); setTimeout(() => app.back(), 0); } };
+    return { el: stub, onShow: () => { toast('This trial is not available'); setTimeout(() => app.back(), 0); } };
   }
-  const trial = trialId && trialEnc ? { id: trialId, def: trialDef, enc: trialEnc } : null;
+  const trial = trialId && trialDef && trialSess ? { id: trialId, def: trialDef, sess: trialSess } : null;
+  let runStats: RunStats = { ...EMPTY_RUN_STATS };
+  /** Trials fold every combat-core event list into their run tally. */
+  const track = (events: readonly CombatEvent[]) => { if (trial) runStats = tallyRunStats(runStats, events, state); };
   const sandbox = !!practice || !!trial;
 
   let mission: MissionDef | undefined;
@@ -121,11 +113,11 @@ register('combat', (params) => {
   let prior: Stats = { ...ZERO };
   let state: CombatState;
   let tally: ProgressTally = freshTally(0);
-  const lo = practice ? practice.loadout : store.save.loadout;
+  const lo = practice ? practice.loadout : trial ? trial.sess.loadout : store.save.loadout;
   const resumeAe = (params?.resume || params?.retry) && store.save.activeEncounter && !sandbox ? (store.save.activeEncounter as ActiveEnc) : null;
-  const weaponId = resumeAe ? resumeAe.combat.weapon : (trial?.def?.weapon && getWeapon(trial.def.weapon) ? trial.def.weapon : lo.weapon);
+  const weaponId = resumeAe ? resumeAe.combat.weapon : lo.weapon;
   const weapon = getWeapon(weaponId)!;
-  const heroId: HeroId = resumeAe ? resumeAe.combat.hero : (trial?.def?.hero && getHero(trial.def.hero) ? trial.def.hero : lo.hero);
+  const heroId: HeroId = resumeAe ? resumeAe.combat.hero : lo.hero;
   const heroDef = getHero(heroId)!;
   const skin = heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
   const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier });
@@ -134,8 +126,8 @@ register('combat', (params) => {
     encounter = PRACTICE_ENCOUNTER;
     state = createCombat(encounter, { hero: heroId, weapon, maxHp: practice.maxHp, seed: (Date.now() >>> 0) });
   } else if (trial) {
-    encounter = trial.enc;
-    state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, seed: (Date.now() >>> 0) });
+    encounter = trial.sess.encounter;
+    state = createCombat(encounter, { hero: heroId, weapon, maxHp: trial.sess.maxHp, seed: (Date.now() >>> 0) });
   } else if (resumeAe) {
     const ae = resumeAe;
     mission = getMission(ae.missionId)!;
@@ -380,7 +372,7 @@ register('combat', (params) => {
 
   const renderTop = () => {
     const pauseBtn = iconBtn('pause', 'Pause', () => openPause(), 'sm');
-    const title = practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def?.name ?? trial.def?.title ?? weapon.name}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
+    const title = practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def.title}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
     const sub = !sandbox && mission && mission.encounters.length > 1 ? `Fight ${encIndex + 1}/${mission.encounters.length} • Turn ${state.turn}` : `Turn ${state.turn}`;
     top.replaceChildren(h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, h('div', { class: 'ribbon small' }, 'Battle'), h('small', null, title, ' • ', sub)), pauseBtn);
   };
@@ -393,7 +385,7 @@ register('combat', (params) => {
     if (selectMode?.kind === 'lantern') return 'Lantern: tap up to 2 tiles to remove them, then confirm.';
     if (selectMode?.kind === 'swap') return 'Swap: tap a piece in your tray to replace it with a 2-cell bar.';
     if (state.phase !== 'placement') return '';
-    if (trial && state.turn === 1 && state.bank.placements === 0) return trial.def?.goal ?? trial.def?.description ?? '';
+    if (trial && state.turn <= 2) return `Goal: ${trial.def.goal}`;
     if (t === 'place' && !f['tut:place']) {
       if (state.turn === 1 && state.bank.placements === 0) return 'Drag a piece onto the board. Fill a whole row to clear it.';
       if (state.turn === 1) return 'Each cleared line banks an Attack. Place all three pieces to strike.';
@@ -534,6 +526,7 @@ register('combat', (params) => {
     const res = place(state, ctx, slot, index);
     if (res.error) { committing = false; sfx('invalid'); renderTray(); return; }
     state = res.state;
+    track(res.events);
     persist();
     const placed = res.events.find((e) => e.type === 'placed') as Extract<CombatEvent, { type: 'placed' }> | undefined;
     const clears = res.events.filter((e) => e.type === 'cleared') as Array<Extract<CombatEvent, { type: 'cleared' }>>;
@@ -736,6 +729,7 @@ register('combat', (params) => {
     const res = resolveStrike(state, ctx, grade);
     if (res.error) { busy = false; return; }
     state = res.state;
+    track(res.events);
     tally.strikes.push(grade);
     const sEv = res.events.find((e) => e.type === 'strike') as Extract<CombatEvent, { type: 'strike' }> | undefined;
     if (sEv?.armorBroken && !before.enemy.armorBroken) tally.armorBreaks++;
@@ -817,6 +811,7 @@ register('combat', (params) => {
     const res = resolveDefense(state, ctx, grades);
     if (res.error) { busy = false; return; }
     state = res.state;
+    track(res.events);
     tally.guards.push(...(state.guardGrades.length ? state.guardGrades : grades));
     if (!store.save.flags['tut:defense'] && !sandbox) store.setFlag('tut:defense');
     persist();
@@ -887,6 +882,7 @@ register('combat', (params) => {
     if (res.error) { busy = false; return; }
     const prev = state;
     state = res.state;
+    track(res.events);
     persist();
     for (const e of res.events) {
       if (e.type === 'thornBurst') { lastHit = { kind: 'thorns', name: 'Thorns' }; board.cells[e.index]?.classList.add('burst'); floatNumber(`−${e.damage}`, heroBox, 'dmg hurt'); sfx('hurt'); buzz(30); await wait(reduced() ? 20 : 200); }
@@ -1026,6 +1022,7 @@ register('combat', (params) => {
     const res = useAbility(state, ctx, args);
     if (res.error) { toast(res.error.includes('status') ? 'No status to cancel this turn' : 'Ability not available'); return; }
     state = res.state;
+    track(res.events);
     tally.abilities++;
     persist();
     sfx('ability'); buzz(25);
@@ -1109,14 +1106,17 @@ register('combat', (params) => {
 
   const finishTrial = (won: boolean) => {
     if (!trial) return;
-    if (won && tApi?.completeTrial) {
-      const runStats = { ...state.stats, won: true, hp: state.hp, maxHp: state.maxHp, hpFraction: state.hp / state.maxHp, weapon: weapon.id, hero: heroId };
-      const out = tApi.completeTrial(store.save, trial.id, runStats);
-      store.set(out && 'save' in out && (out as { save?: SaveState }).save ? (out as { save: SaveState }).save : (out as SaveState));
-    }
-    const name = trial.def?.name ?? trial.def?.title ?? 'Trial';
+    runStats = { ...runStats, won, turns: Math.max(runStats.turns, state.turn) };
+    const met = won && trialGoalMet(trial.id, runStats);
+    let msg = `${trial.def.title}: ${trial.def.goal}`;
+    if (met) {
+      const out = completeTrial(store.save, trial.id, runStats);
+      if (out.ok) { store.set(out.save); msg = `Badge earned: ${out.badge ?? trial.def.badge}. +${out.masteryGain} mastery, +${out.tokenGain} tokens.`; }
+      else msg = 'Goal met again. Rewards were already claimed.';
+    } else if (won) msg = `Enemy defeated, but the goal was not met. ${trial.def.tip}`;
+    else msg = `${trial.def.tip}`;
     const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', textAlign: 'center' } },
-      ribbon(won ? 'Trial Complete' : 'Trial Failed', true), h('p', { style: { margin: '0' } }, won ? `${name} cleared.` : `${name}: try again with a fresh board.`),
+      ribbon(met ? 'Trial Complete' : 'Trial Failed', true), h('p', { style: { margin: '0' } }, msg),
       h('div', { style: { display: 'grid', gap: '10px' } },
         button('Retry', 'plum', () => { closeModal(); exiting = true; app.replace('combat', { trial: trial.id }); }),
         button('Done', 'wide', () => { closeModal(); exitCombat(); })));

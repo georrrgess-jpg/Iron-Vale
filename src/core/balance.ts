@@ -122,4 +122,11 @@ export const ENEMY_HP_PER_CHAPTER = 0.06;
 export const ENEMY_DAMAGE_PER_CHAPTER = 0.07;
 /** Challenge-mission ("Veteran") copies. */
 export const ELITE_HP_FACTOR = 1.2;
-export const ELITE_DAMAGE_FACTOR = 1.1;
+export const ELITE_DAMAGE_FACTOR = 1.2;
+/** Applied to every chapter boss's authored HP and intent damage (tuned with scripts/sim_combat.ts). */
+export const BOSS_HP_FACTOR = 0.9;
+export const BOSS_DAMAGE_FACTOR = 0.9;
+/** Weapon base attack overrides by id (tuning; the authored value in content/items.ts is the default). */
+export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
+  cindermaul: 8, anchorfall: 9, kingsforge: 9, thunderpeal: 9,
+};
