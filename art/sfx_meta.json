@@ -1,0 +1,121 @@
+{
+ "sfx_ui_back": {
+  "group": "ui",
+  "duration": 0.14,
+  "gainDb": -8.7,
+  "srcPeakRmsDb": -10.4,
+  "bytes": 2552
+ },
+ "sfx_equip": {
+  "group": "ui",
+  "duration": 0.25,
+  "gainDb": -0.2,
+  "srcPeakRmsDb": -19.0,
+  "bytes": 3806
+ },
+ "sfx_place": {
+  "group": "tile",
+  "duration": 0.25,
+  "gainDb": 6.8,
+  "srcPeakRmsDb": -26.0,
+  "bytes": 3806
+ },
+ "sfx_invalid": {
+  "group": "tile",
+  "duration": 0.14,
+  "gainDb": 1.8,
+  "srcPeakRmsDb": -21.2,
+  "bytes": 2552
+ },
+ "sfx_clear": {
+  "group": "clear",
+  "duration": 0.29,
+  "gainDb": -2.4,
+  "srcPeakRmsDb": -12.2,
+  "bytes": 4433
+ },
+ "sfx_combo": {
+  "group": "clear",
+  "duration": 1.61,
+  "gainDb": 4.5,
+  "srcPeakRmsDb": -18.6,
+  "bytes": 20107
+ },
+ "sfx_hit_greatsword": {
+  "group": "hit",
+  "duration": 1.01,
+  "gainDb": -2.6,
+  "srcPeakRmsDb": -3.8,
+  "bytes": 12897
+ },
+ "sfx_hit_twin": {
+  "group": "hit",
+  "duration": 0.43,
+  "gainDb": 8.5,
+  "srcPeakRmsDb": -20.9,
+  "bytes": 6000
+ },
+ "sfx_hit_hammer": {
+  "group": "hit",
+  "duration": 0.87,
+  "gainDb": -1.4,
+  "srcPeakRmsDb": -6.8,
+  "bytes": 11329
+ },
+ "sfx_hit_spear": {
+  "group": "hit",
+  "duration": 0.71,
+  "gainDb": -2.4,
+  "srcPeakRmsDb": -7.7,
+  "bytes": 9449
+ },
+ "sfx_hit_bow": {
+  "group": "hit",
+  "duration": 0.96,
+  "gainDb": -2.7,
+  "srcPeakRmsDb": -5.9,
+  "bytes": 12270
+ },
+ "sfx_enemy_hurt": {
+  "group": "hit",
+  "duration": 0.61,
+  "gainDb": -1.8,
+  "srcPeakRmsDb": -7.1,
+  "bytes": 8195
+ },
+ "sfx_guard_perfect": {
+  "group": "guard",
+  "duration": 1.41,
+  "gainDb": -2.5,
+  "srcPeakRmsDb": -7.9,
+  "bytes": 17599
+ },
+ "sfx_armor_break": {
+  "group": "hit",
+  "duration": 1.41,
+  "gainDb": 1.0,
+  "srcPeakRmsDb": -10.1,
+  "bytes": 17599
+ },
+ "sfx_latch": {
+  "group": "reward",
+  "duration": 0.44,
+  "gainDb": -2.7,
+  "srcPeakRmsDb": -15.3,
+  "bytes": 6000
+ },
+ "sfx_chest_open": {
+  "group": "reward",
+  "duration": 1.01,
+  "gainDb": -4.7,
+  "srcPeakRmsDb": -9.6,
+  "bytes": 12897
+ },
+ "sfx_reveal_rare": {
+  "group": "reward",
+  "duration": 0.99,
+  "gainDb": -1.9,
+  "srcPeakRmsDb": -8.3,
+  "bytes": 12583
+ }
+}
