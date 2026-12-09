@@ -155,9 +155,15 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
       const st = await page.evaluate(() => ({ cb: !!(window.__cb && document.querySelector('.board .cell')), tabs: (() => { const n = [...document.querySelectorAll('nav.tabbar, nav[aria-label=Main]')].find((e) => e.getBoundingClientRect().height > 0); if (!n || document.querySelector('.modal-back')) return false; const r = n.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && n.contains(hit); })() }));
       if (st.cb) { again = true; break; }
       if (st.tabs && k > 0) break;
+      const before = await page.evaluate(() => document.body.innerText.length + '|' + document.body.innerText.slice(0, 400));
       const clicked = await clickText(page, PRIMARY);
       if (!clicked) await page.mouse.click(VP.width / 2, VP.height * 0.55);
       await page.waitForTimeout(1700);
+      // a screen that ignores the tap would repeat the same still: try the secondary link once, then stop
+      if ((await page.evaluate(() => document.body.innerText.length + '|' + document.body.innerText.slice(0, 400))) === before && k > 0) {
+        if (!(await clickText(page, /^(Keep current|Later|Skip|Not now|Close|Continue)\b/i, 'a, button, .link'))) break;
+        await page.waitForTimeout(1500);
+      }
       if (await page.evaluate(() => !!(window.__cb && document.querySelector('.board .cell')))) { again = true; break; }
       await shot(page, `after_${fights}_${k + 1}`);
     }
