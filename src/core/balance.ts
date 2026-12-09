@@ -126,6 +126,8 @@ export const ELITE_DAMAGE_FACTOR = 1.2;
 /** Applied to every chapter boss's authored HP and intent damage (tuned with scripts/sim_combat.ts). */
 export const BOSS_HP_FACTOR = 0.9;
 export const BOSS_DAMAGE_FACTOR = 0.9;
+/** Extra per-chapter boss HP multiplier for bosses whose mechanics the sims found too punishing. */
+export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 7: 0.82, 8: 0.9, 10: 0.9 };
 /** Weapon base attack overrides by id (tuning; the authored value in content/items.ts is the default). */
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,

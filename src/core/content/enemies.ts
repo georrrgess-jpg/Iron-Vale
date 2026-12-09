@@ -16,7 +16,7 @@
  * Challenge missions use `elite()` copies (id suffix `_elite`); art can key off `baseEnemyId()`.
  */
 import type { EnemyDef, EncounterMechanic, Intent, StatusId } from '../types';
-import { BOSS_DAMAGE_FACTOR, BOSS_HP_FACTOR, ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
+import { BOSS_DAMAGE_FACTOR, BOSS_HP_BY_CHAPTER, BOSS_HP_FACTOR, ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
 
 const hpScale = (ch: number) => 1 + ENEMY_HP_PER_CHAPTER * (ch - 1);
 const dmgScale = (ch: number) => 1 + ENEMY_DAMAGE_PER_CHAPTER * (ch - 1);
@@ -54,7 +54,7 @@ function boss(
   const scaled = phases.map((ph) => ({ ...ph, pattern: ph.pattern.map((i) => ({ ...i, damage: Math.round(i.damage * BOSS_DAMAGE_FACTOR) })) }));
   phases = scaled;
   const e: EnemyDef = {
-    id, name, maxHp: Math.round(hp * hpScale(ch) * BOSS_HP_FACTOR), armor, pattern: phases[0].pattern,
+    id, name, maxHp: Math.round(hp * hpScale(ch) * BOSS_HP_FACTOR * (BOSS_HP_BY_CHAPTER[ch] ?? 1)), armor, pattern: phases[0].pattern,
     boss: { phases, thresholds },
   };
   if (mechanics?.length) e.mechanics = mechanics;
