@@ -265,3 +265,22 @@ Tuning history:
 - The mastery goals moved from "break armor 3 times" (met on every Bell win) to "cancel 2 Great Tolls", and from 8 to 12 to 15 Good guards on Anchor (met on most mostlyGood wins, 5% at mixed timing).
 
 All three planned+mostlyGood results land in the 60–85% target. Estimated durations are 3.3–4.6 minutes at 15 s per turn. Greedy play mostly fails: these encounters are meant to reward planning, and the greedy policy jams on the authored boards (2–6 jam losses per 40). Sample-size caveat: at 40 runs, a 95% interval is about ±14 points.
+
+### Addendum: Warden's Edge rule confirmation (lead decision, Dec 9)
+
+The lead specified `unused = max(0, naturalGuard − announced incoming)`, with a no-damage intent counting as 0. That is the rule already implemented (`resolveDefense` passes `intent.damage`, which is 0 for gather or charge intents), so combat behaviour is unchanged. New tests cover the 0-damage and small-attack cases. The harness now counts bank events (`banks/enc`, `used/enc`, `expired/enc`).
+
+Re-run (40 runs, planned, seeds as above, Warden's Edge attack 10):
+
+| Mission | Timing | Warden's Edge | Gatekeeper | Bastion Lance | Banks per encounter (used / expired) |
+| --- | --- | --- | --- | --- | --- |
+| c2m5 | mostlyGood | 100 | 100 | 100 | 0.00 (0 / 0) |
+| c2m5 | mixed | 100 | 100 | 98 | 0.00 |
+| c2m6 | mostlyGood | 75 | 75 | 83 | 0.00 |
+| c2m6 | mixed | 40 | 40 | 55 | 0.00 |
+| c2m8 | mostlyGood | 45 | 45 | 83 | 0.00 |
+| c2m8 | mixed | 13 | 13 | 35 | 0.00 |
+
+chal_bell (Gatekeeper loaner) is unchanged: 73% / 25% for planned with mostlyGood / mixed timing.
+
+The bank fired 0 times in 240 chapter 2 mission runs (480 encounters). As a check, the counter works: against the practice dummy, whose "Wobble" deals 0, it records 3.3 banks per encounter, all used. The cause is the content. The announced attacks in chapters 1–3 are {0, 5, 6, 8–19}, and the 0, 5 and 6 values occur only on the chapter 1 tutorial Novice Cultist. No chapter 2 intent is ≤ 6, which is what 9 natural guard needs to leave 3 unused. The lead's targets hold (within ±15 of Gatekeeper, below Bastion Lance on c2m8), so the attack stays at 10. In practice, though, Warden's Edge is Gatekeeper with a dormant trait until content adds low-damage or no-damage intents (gather, armor-up or charge turns).

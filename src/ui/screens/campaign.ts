@@ -48,13 +48,13 @@ register('campaign', () => {
   const goal = h('button', { class: 'goal-chip', type: 'button' });
   const drawer = h('div', { class: 'cmp-drawer panel' });
   const chalBtn = h('button', { class: 'bc-chip', type: 'button' });
-  el.append(scroller, header, goal, chalBtn, drawer);
+  el.append(scroller, header, goal, drawer);
   // The map always scrolls far enough for its lowest node to clear the drawer and the bottom bar.
   const fitMapEnd = () => {
     if (!el.clientHeight) return;
     // A drawer taller than ~half the screen (short phones, large text) folds its art row so the map keeps a window.
     drawer.classList.remove('compact');
-    if (drawer.offsetHeight > el.clientHeight * 0.5) drawer.classList.add('compact');
+    if (drawer.offsetHeight > el.clientHeight * 0.45) drawer.classList.add('compact');
     if (!drawer.offsetTop) return;
     // At maximum scroll the lowest node (index 1) sits just above the drawer, never under the header.
     const imgH = (map.querySelector('.map-bg') as HTMLElement | null)?.clientHeight ?? 0;
@@ -184,6 +184,8 @@ register('campaign', () => {
       more,
       h('div', { class: 'dr-detail' }, objectives),
       action,
+      // The Boss Challenge entry rides on the drawer's top edge (right side), clear of the lowest map node.
+      chalBtn,
     );
   };
 
@@ -205,7 +207,7 @@ register('campaign', () => {
   map.appendChild(nodeLayer);
 
   /** Keep the goal and challenge chips just under the header, whose height varies with the region name. */
-  const placeGoal = () => { const t = `${Math.max(0, header.offsetHeight - 10)}px`; goal.style.top = t; chalBtn.style.top = t; };
+  const placeGoal = () => { goal.style.top = `${Math.max(0, header.offsetHeight - 10)}px`; };
 
   const renderChalBtn = () => {
     const s = store.save;
@@ -253,7 +255,7 @@ register('campaign', () => {
       renderDrawer();
       // Layout reads wait for the frame (before paint), so a switch does not force an early synchronous layout.
       requestAnimationFrame(() => { placeGoal(); fitMapEnd(); });
-      if (firstShow) document.fonts?.ready.then(placeGoal);
+      if (firstShow) document.fonts?.ready.then(() => { placeGoal(); fitMapEnd(); });
       if (firstShow) { firstShow = false; requestAnimationFrame(() => centerOn(selected)); }
     },
   };
