@@ -128,8 +128,42 @@ describe('selected pursuit', () => {
     const p = pursuitInfo(s);
     expect(p).toMatchObject({ itemId: 'garrick_duskguard', chosen: true, tokenPrice: 60, tokensNeeded: 45, tokenProgress: 0.25, purchasable: false });
     expect(p.routes).toEqual(['Victory Chests from Crooked Ward onward', 'Token catalog: 60 tokens']);
-    expect(p.chestChance).toBeCloseTo(0.12 / 2, 6); // epic tier: Riftbreaker + Duskguard
+    // epic tier: Riftbreaker + Duskguard; the owned starter is the only Common, so its 55% is redistributed (F-12)
+    expect(p.chestChance).toBeCloseTo((0.12 / 0.45) / 2, 6);
     const wayfarer = pursuitInfo(setPursuit(s, 'garrick_wayfarer'));
     expect(wayfarer.routes).toContain('Chapter 1 contract reward');
+  });
+});
+
+describe('pre-migration original is kept (F-10) and the upgrade is announced once (F-22)', () => {
+  it('writeSave never overwrites the raw v3 original; the notice lists what the upgrade added', async () => {
+    const { premigrationKey, writeSave, MIGRATION_NOTICE_KEY } = await import('../src/core/save');
+    const played = clearThrough(createNewSave(1, 2), 'c1m8');
+    const v3raw = JSON.stringify({ ...asV3(played), tokens: 33, entitlements: undefined });
+    const st = memStorage({ [SAVE_KEY]: v3raw });
+    const r = loadSave(st, 0, 1);
+    expect(r.status).toBe('migrated');
+    expect(st.data.get(premigrationKey(3))).toBe(v3raw);
+    // what store.init() does next, then ordinary play: the backup rotates, the original stays
+    writeSave(st, r.save);
+    writeSave(st, { ...r.save, tokens: r.save.tokens + 5 });
+    expect(JSON.parse(st.data.get(BACKUP_KEY)!).version).toBe(4);
+    expect(st.data.get(premigrationKey(3))).toBe(v3raw);
+    // a second launch (already v4) neither rewrites the original nor raises a new notice
+    st.data.set(MIGRATION_NOTICE_KEY, '');
+    expect(loadSave(st, 0, 1).status).toBe('loaded');
+    expect(st.data.get(premigrationKey(3))).toBe(v3raw);
+    expect(st.data.get(MIGRATION_NOTICE_KEY)).toBe('');
+  });
+
+  it('the notice reports the bounty tokens and nothing for a fresh v3 save', async () => {
+    const { MIGRATION_NOTICE_KEY, migrationNotice } = await import('../src/core/save');
+    const played = clearThrough(createNewSave(1, 2), 'c1m8');
+    const st = memStorage({ [SAVE_KEY]: JSON.stringify(asV3(played)) });
+    loadSave(st, 0, 1);
+    const n = JSON.parse(st.data.get(MIGRATION_NOTICE_KEY)!);
+    expect(n).toMatchObject({ fromVersion: 3, tokens: CHAPTER_BOUNTY_TOKENS[0], items: [], heroes: [] });
+    expect(migrationNotice(asV3(createNewSave(1, 2)))).toMatchObject({ tokens: 0, items: [], heroes: [] });
+    expect(migrationNotice({ ...createNewSave(1, 2) } as unknown as Record<string, unknown>)).toBeNull();
   });
 });

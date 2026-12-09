@@ -20,7 +20,9 @@ function fill(el: HTMLElement): void {
   const pct = Math.round((p.owned ? 1 : p.tokenProgress) * 100);
   const goalLine = p.owned
     ? 'Owned. Choose a new goal'
-    : p.tokenPrice !== null
+    : p.unlockText
+      ? p.unlockText
+      : p.tokenPrice !== null
       ? (p.purchasable ? 'Ready to buy' : `${p.tokensHave} / ${p.tokenPrice} tokens`)
       : p.source;
   const contract = c
@@ -32,7 +34,8 @@ function fill(el: HTMLElement): void {
     h('span', { class: `ps-art r-${p.rarity}` }, itemArt(p.itemId, 44)),
     h('span', { class: 'ps-main' },
       h('span', { class: 'ps-goal' }, h('small', null, p.chosen ? 'Goal' : 'Next goal'), h('b', null, p.name)),
-      h('span', { class: 'ps-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct) }, h('i', { style: { width: `${pct}%` } })),
+      p.unlockText && !p.owned ? null
+        : h('span', { class: 'ps-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct) }, h('i', { style: { width: `${pct}%` } })),
       h('span', { class: 'ps-sub' }, goalLine)),
     contract,
   );

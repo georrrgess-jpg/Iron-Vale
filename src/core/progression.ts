@@ -9,7 +9,7 @@
  * grants nothing; it only claims the txId (retries cannot later claim it) and clears the active
  * encounter. Owned gear, unlocks and committed rewards are untouched.
  */
-import type { EncounterDef, HeroId, Loadout, MissionDef, SaveState, SkinId, WeaponFamily, WeaponId } from './types';
+import type { EncounterDef, HeroId, Loadout, MissionDef, Rarity, SaveState, SkinId, WeaponFamily, WeaponId } from './types';
 import { DEFAULT_SKIN, getHero, getSkin, getWeapon, itemKind, itemName, itemRarity, tokenPrice } from './content/items';
 import {
   CHAPTERS, MISSIONS, PRACTICE_ENCOUNTER, bossMissionId, chapterMissions, chapterOf, frontierMission, getMission, highestUnlockedChapter,
@@ -17,6 +17,7 @@ import {
 } from './content/campaign';
 import { awardItem, catalog, computeOdds, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_THRESHOLDS } from './chest';
 import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS } from './balance';
+import { abandonProgressEvents, recordProgressEvents } from './contracts';
 
 export const KINGSGUARD_SKIN = 'garrick_kingsguard';
 
@@ -277,6 +278,26 @@ export function failMission(save: SaveState, missionId: string, txId: string): S
   return s.activeEncounter && s.activeEncounter.missionId === missionId ? { ...s, activeEncounter: null } : s;
 }
 
+/**
+ * Abandon the campaign encounter in progress (the player starts a different mission and confirms):
+ * its cumulative contract tally is recorded first (F-25), then the transaction is failed and the
+ * encounter cleared (F-09). No-op without an active campaign encounter. Idempotent.
+ */
+export function abandonEncounter(save: SaveState): SaveState {
+  const ae = save.activeEncounter;
+  if (!ae || ae.practice) return save;
+  const s = recordProgressEvents(save, abandonProgressEvents(ae));
+  const out = failMission(s, ae.missionId, ae.txId);
+  return out.activeEncounter ? { ...out, activeEncounter: null } : out;
+}
+
+/** The mission Home should feature: the encounter in progress (Resume), else the selection. */
+export function homeMission(save: SaveState): string {
+  const ae = save.activeEncounter;
+  if (ae && !ae.practice && getMission(ae.missionId)) return ae.missionId;
+  return save.selectedMission || frontierMission(save);
+}
+
 export function selectMission(save: SaveState, missionId: string): SaveState {
   return isMissionUnlocked(save, missionId) ? { ...save, selectedMission: missionId } : save;
 }
@@ -423,20 +444,45 @@ export interface PursuitInfo {
   tokensHave: number;
   /** tokens still missing (0 when affordable or not sold). */
   tokensNeeded: number;
-  /** min(1, tokens / price); 0 when not sold. */
+  /** min(1, tokens / price); 0 when not sold or blocked. */
   tokenProgress: number;
   /** buy() would succeed right now. */
   purchasable: boolean;
   /** why it cannot be bought yet ('not_in_pool' = its boss is not defeated). */
   blocked?: string;
+  /** player-facing reason for a blocked item, e.g. 'Unlocks after Bell Tyrant (1-8)'; no token bar then. */
+  unlockText?: string;
   /** chance per Victory Chest of the current chapter, at the current guarantee state (null: not in chests). */
   chestChance: number | null;
 }
 
-/** Default goal: the next uncleared boss's signature weapon (all bosses cleared: the cheapest unowned item). */
+/** True when a not-yet-cleared mission hands this item out for free (tutorial chest or first-clear reward). */
+function freeFromUpcomingClear(save: SaveState, itemId: string): boolean {
+  return MISSIONS.some((m) => !isMissionCleared(save, m.id)
+    && (m.tutorialChest === itemId || !!m.firstClearReward?.some((r) => r.id === itemId)));
+}
+
+/**
+ * Default goal (F-11): the first pursuable item (campaign order) that can be bought now or can drop from
+ * the current Victory Chest, skipping items a mission still in front of the player grants for free
+ * (boss signature weapons, the tutorial chest, first-clear skins). Falls back to any pursuable item.
+ */
 export function suggestedPursuit(save: SaveState): string {
-  for (const c of CHAPTERS) if (!save.progress[bossMissionId(c.id)]?.cleared) return c.signatureWeapon;
-  return pursuitCandidates(save)[0] ?? 'dawnspike';
+  const cands = pursuitCandidates(save);
+  const cat = new Map(catalog(save).map((e) => [e.id, e]));
+  const odds = computeOdds(save, makeChest(save, 'suggest_probe', currentChestChapter(save), 'probe'));
+  const drops = new Set(odds.items.filter((i) => i.chance > 0).map((i) => i.id));
+  const reachable = (id: string) => {
+    const e = cat.get(id);
+    const sold = !!e && (e.purchasable || e.reason === 'insufficient_tokens');
+    return (sold || drops.has(id)) && !freeFromUpcomingClear(save, id);
+  };
+  return cands.find(reachable) ?? cands[0] ?? 'dawnspike';
+}
+
+/** Chapter of the Victory Chest the player is earning now (frontier chapter, capped at discovered). */
+function currentChestChapter(save: SaveState): number {
+  return Math.max(1, Math.min(chapterOf(frontierMission(save)) || 1, highestUnlockedChapter(save)));
 }
 
 export function pursuitInfo(save: SaveState): PursuitInfo {
@@ -476,10 +522,15 @@ export function pursuitInfo(save: SaveState): PursuitInfo {
   const entry = catalog(save).find((e) => e.id === itemId);
   const purchasable = !!entry?.purchasable;
   const blocked = entry && !entry.purchasable && entry.reason !== 'insufficient_tokens' && entry.reason !== 'owned' ? entry.reason : undefined;
+  let unlockText: string | undefined;
+  if (blocked === 'not_in_pool' && w?.signatureBoss !== undefined) {
+    const c = CHAPTERS[w.signatureBoss - 1];
+    unlockText = `Unlocks after ${c.boss} (${c.id}-8)`;
+  } else if (blocked === 'region_locked') unlockText = `Unlocks in ${CHAPTERS[(entry?.region ?? 1) - 1]?.region ?? 'a later region'}`;
+  else if (blocked === 'hero_locked') unlockText = `Unlocks with ${getHero(skin?.hero ?? '')?.name ?? 'its hero'}`;
   let chestChance: number | null = null;
   if (!owned) {
-    const ch = Math.max(1, Math.min(chapterOf(frontierMission(save)) || 1, highestUnlockedChapter(save)));
-    const odds = computeOdds(save, makeChest(save, 'pursuit_probe', ch, 'probe'));
+    const odds = computeOdds(save, makeChest(save, 'pursuit_probe', currentChestChapter(save), 'probe'));
     const it = odds.items.find((x) => x.id === itemId);
     chestChance = it ? it.chance : null;
   }
@@ -487,9 +538,41 @@ export function pursuitInfo(save: SaveState): PursuitInfo {
     itemId, kind, name: itemName(itemId), rarity: itemRarity(itemId) ?? 'common', owned, chosen, source, routes,
     tokenPrice: price, tokensHave: save.tokens,
     tokensNeeded: price === null ? 0 : Math.max(0, price - save.tokens),
-    tokenProgress: price ? Math.min(1, save.tokens / price) : 0,
-    purchasable, blocked, chestChance,
+    tokenProgress: price && !blocked ? Math.min(1, save.tokens / price) : 0,
+    purchasable, blocked, unlockText, chestChance,
   };
+}
+
+// ---------------- Mission reward preview (honest odds, F-12) ----------------
+
+export interface RewardPreview {
+  /** tutorial: guaranteed tutorial chest item; first_clear: guaranteed fixed reward (+ a chest); chest: Victory Chest only. */
+  kind: 'tutorial' | 'first_clear' | 'chest';
+  /** the guaranteed item, or the chest item to name with its real chance. */
+  itemId: string;
+  /** chance of itemId per Victory Chest at the current guarantee state; null for guaranteed items. */
+  chance: number | null;
+  /** rarity spread of the mission's Victory Chest right now. */
+  rarity: Record<Rarity, number>;
+}
+
+/**
+ * What a mission's reward panel may show without implying false odds: a guaranteed item only when it
+ * is guaranteed; otherwise the chest's featured item (or its rarest eligible item) with its disclosed
+ * chance, plus the rarity spread.
+ */
+export function missionRewardPreview(save: SaveState, missionId: string): RewardPreview {
+  const m = getMission(missionId);
+  const chapter = m?.chapter ?? 1;
+  const odds = computeOdds(save, makeChest(save, 'preview_probe', chapter, 'probe'));
+  const cleared = m ? isMissionCleared(save, m.id) : false;
+  if (m?.tutorialChest && !cleared) return { kind: 'tutorial', itemId: m.tutorialChest, chance: null, rarity: odds.rarity };
+  const fixed = m && !cleared ? m.firstClearReward?.find((r) => r.kind !== 'hero')?.id : undefined;
+  if (fixed) return { kind: 'first_clear', itemId: fixed, chance: null, rarity: odds.rarity };
+  const order: Rarity[] = ['legendary', 'epic', 'rare', 'common'];
+  const featured = odds.items.find((i) => i.id === m?.featuredLoot && i.chance > 0)
+    ?? odds.items.slice().sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity))[0];
+  return { kind: 'chest', itemId: featured?.id ?? m?.featuredLoot ?? 'gatekeeper', chance: featured?.chance ?? 0, rarity: odds.rarity };
 }
 
 // ---------------- Practice / Try Weapon ----------------

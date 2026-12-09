@@ -5,7 +5,8 @@ import { itemRarity } from '../src/core/content/items';
 import type { Rarity } from '../src/core/types';
 
 describe('reveal reel strip', () => {
-  const save = createNewSave(0, 9);
+  // Starter not owned, so the pool keeps a Common tier (an owned starter never drops, F-12).
+  const save = { ...createNewSave(0, 9), ownedWeapons: [] as string[] };
   const odds = computeOdds(save, makeChest(save, 'c', 1, 't'));
 
   it('puts the committed item at the target and is deterministic per tx', () => {

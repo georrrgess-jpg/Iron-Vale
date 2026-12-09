@@ -53,7 +53,10 @@ export function toast(msg: string): void {
   const app = document.getElementById('app')!;
   app.querySelectorAll('.toast').forEach((t) => t.remove());
   const t = h('div', { class: 'toast', role: 'status' }, msg);
+  // Long notices (boss mechanics) stay up longer: 2.7 s base, up to 5 s by length (F-06/F-21).
+  const ms = Math.round(Math.min(5000, Math.max(2700, 1200 + msg.length * 45)));
+  if (ms > 2700) t.style.animationDuration = `${ms - 100}ms`;
   app.appendChild(t);
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => t.remove(), 2700);
+  toastTimer = window.setTimeout(() => t.remove(), ms);
 }

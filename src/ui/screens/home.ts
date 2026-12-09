@@ -5,14 +5,16 @@
  * column never covers the figure on short screens.
  */
 import { h } from '../dom';
-import { register, app } from '../../app/app';
+import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
-import { button, iconBtn, itemArt, openSettings, rarityTag } from '../components';
+import { button, iconBtn, itemArt, openSettings, rarityTag, ribbon } from '../components';
 import { vista } from './title';
 import { pursuitStrip } from '../journal';
-import { getMission, CHAPTERS, frontierMission } from '../../core/content/campaign';
-import { getWeapon, itemName, getHero } from '../../core/content/items';
+import { getMission, CHAPTERS } from '../../core/content/campaign';
+import { homeMission, missionRewardPreview } from '../../core/progression';
+import { oddsPct } from './rewards';
+import { getWeapon, itemName, itemRarity, getHero } from '../../core/content/items';
 import { playMusic } from '../../game/audio';
 
 export function mapKey(chapter: number): string {
@@ -54,20 +56,30 @@ register('home', () => {
       h('b', null, getHero(lo.hero)?.name ?? ''), h('span', null, w ? w.name : ''));
     top.replaceChildren(equip, iconBtn('gear', 'Settings', () => openSettings(), 'round'));
 
-    const missionId = s.selectedMission || frontierMission(s);
+    // The card always shows the mission Play/Resume will open: the encounter in progress first (F-09).
+    const missionId = homeMission(s);
     const m = getMission(missionId)!;
     const ch = CHAPTERS[m.chapter - 1];
+    const resuming = !!s.activeEncounter && !s.activeEncounter.practice && s.activeEncounter.missionId === missionId;
     const thumb = h('div', { class: 'thumb', style: { backgroundImage: `url(${img(mapKey(m.chapter))})` } });
-    const loot = h('div', { class: 'loot' }, itemArt(m.featuredLoot, 58));
-    const card = h('button', { class: 'mission-card panel', type: 'button', 'aria-label': `Next mission: ${ch.region}, ${missionLabel(missionId)}. Open campaign` },
+    // Reward: a guaranteed item only when guaranteed, otherwise the chest with a real chance (F-12).
+    const rp = missionRewardPreview(s, missionId);
+    const loot = rp.kind === 'chest'
+      ? h('div', { class: 'loot chest' }, h('img', { src: img('chest_closed'), alt: '' }))
+      : h('div', { class: 'loot' }, itemArt(rp.itemId, 58));
+    const oddsText = rp.kind === 'tutorial' ? h('span', { class: 'mc-odds' }, 'Guaranteed: ', h('b', null, itemName(rp.itemId)))
+      : rp.kind === 'first_clear' ? h('span', { class: 'mc-odds' }, 'First clear: ', h('b', null, itemName(rp.itemId)))
+        : h('span', { class: 'mc-odds' }, 'Chance at ', h('b', null, `${itemName(rp.itemId)} ${oddsPct(rp.chance ?? 0)}`));
+    const fight = resuming && m.encounters.length > 1 ? ` • Fight ${s.activeEncounter!.encounterIndex + 1}/${m.encounters.length}` : '';
+    const card = h('button', { class: 'mission-card panel', type: 'button', 'aria-label': `${resuming ? 'Mission in progress' : 'Next mission'}: ${ch.region}, ${missionLabel(missionId)}. Open campaign` },
       thumb,
       h('div', { class: 'mc-text' },
         h('div', { class: 'mc-region display' }, ch.region),
-        h('span', { class: 'subribbon small' }, `${m.chapter}-${m.index} • ${m.name}`)),
+        h('span', { class: 'subribbon small' }, `${m.chapter}-${m.index} • ${m.name}${fight}`),
+        oddsText),
       loot);
     card.addEventListener('click', () => app.reset('campaign'));
 
-    const resuming = s.activeEncounter && !s.activeEncounter.practice;
     const play = button(resuming ? 'Resume' : 'Play', 'big wide glow', () => {
       if (resuming) app.push('combat', { resume: true });
       else app.push('preview', { missionId });
@@ -96,9 +108,29 @@ register('home', () => {
       window.addEventListener('resize', onResize);
       // A committed chest result that was never shown resumes its reveal.
       if (store.save.pendingReveal) setTimeout(() => app.push('reveal', { resume: true }), 250);
+      else if (store.migrationNotice) showMigrationNotice();
     },
     onHide: () => window.removeEventListener('resize', onResize),
   };
 });
+
+/** One-time panel after a save upgrade (F-22): says what the update added, so a token jump is explained. */
+function showMigrationNotice(): void {
+  const n = store.migrationNotice;
+  if (!n || app.modalLayer) return;
+  const lines: HTMLElement[] = [];
+  if (n.tokens > 0) lines.push(h('li', null, h('span', { class: 'coin' }), h('span', null, `+${n.tokens} tokens (chapter bounties for bosses you already beat)`)));
+  for (const id of n.items) lines.push(h('li', { class: `r-${itemRarity(id) ?? 'common'}` }, itemArt(id, 36), h('span', null, `${itemName(id)} added to your collection`)));
+  for (const hero of n.heroes) lines.push(h('li', null, h('img', { src: img(`${hero}_idle`), alt: '' }), h('span', null, `${getHero(hero)?.name ?? hero} joins your party`)));
+  const panel = h('div', { class: 'panel carry-panel' },
+    ribbon('Welcome back', true),
+    h('h2', null, 'Your progress carried over'),
+    h('p', null, lines.length
+      ? 'Everything you earned is still here. This update also gave you rewards you had already qualified for:'
+      : 'Everything you earned is still here: heroes, gear, stars, chests and tokens.'),
+    lines.length ? h('ul', { class: 'carry-list scroll-y' }, ...lines) : null,
+    button('Continue', 'gold wide', () => closeModal()));
+  openModal(panel, { onClose: () => store.dismissMigrationNotice() });
+}
 
 export { rarityTag, itemName };

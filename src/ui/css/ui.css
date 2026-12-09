@@ -229,3 +229,75 @@ input[type=range] { height: var(--hit); }
   .hs-card .name { font-size: 10px; }
   .hs-card { width: 96px; } .hs-art { width: 82px; }
 }
+
+/* F-19: the whole settings row is the switch (>= 52 px tall, full width). */
+button.toggle-row.toggle-btn { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.toggle-row.toggle-btn:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
+.toggle-row .toggle-label { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.toggle-btn .toggle { display: block; pointer-events: none; }
+.toggle-btn .toggle::before { content: none; }
+
+/* F-12: honest chest preview (chance + rarity spread + Odds), never a lone featured legendary. */
+.pv-reward { grid-template-columns: 60px 1fr 60px; }
+.pv-reward .pv-chance { color: var(--gold-hi); font-weight: 800; white-space: nowrap; }
+.pv-spread { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 3px; font-size: 12px; line-height: 1.25; }
+.pv-spread .rarity { padding: 0; background: none; border: 0; box-shadow: none; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 700; gap: 4px; }
+.pv-spread .rarity::before { width: 5px; height: 5px; }
+.pv-chest-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pv-chest-col .pv-chest { width: 52px; }
+.pv-odds-btn { min-height: var(--hit); min-width: 56px; padding: 0 8px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; color: var(--gold-hi); background: rgba(30,20,40,.55); border: 1.5px solid #7d6290; }
+@media (max-width: 380px) {
+  .pv-reward { grid-template-columns: 48px 1fr 56px; }
+  .pv-chest-col .pv-chest { width: 44px; }
+}
+.mission-card .mc-odds { font-size: 13px; line-height: 1.2; color: #e9dcf5; }
+.mission-card .mc-odds b { color: var(--gold-hi); }
+.mission-card .loot.chest img { width: 88%; height: auto; }
+
+/* F-09: abandon-in-progress confirmation */
+.confirm-panel { display: flex; flex-direction: column; gap: 10px; max-width: min(360px, calc(100vw - 32px)); }
+.confirm-panel h2 { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.confirm-panel p { font-size: 15px; line-height: 1.35; }
+.confirm-actions { display: grid; gap: 8px; }
+.confirm-actions .link-btn { min-height: var(--hit); }
+
+/* F-22: one-time "progress carried over" panel */
+.carry-panel { display: flex; flex-direction: column; gap: 10px; max-width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); }
+.carry-panel h2 { font-size: 20px; text-align: center; }
+.carry-panel p { font-size: 15px; line-height: 1.35; }
+.carry-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-height: 0; }
+.carry-list li { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 10px; background: rgba(30,20,40,.45); font-size: 14px; line-height: 1.25; }
+.carry-list li > img { width: 36px; height: 36px; object-fit: contain; flex: none; }
+.carry-list .coin { width: 28px; height: 28px; flex: none; }
+
+/* F-15: reveal hero preview on the right half of the art stage, whole figure scaled to fit (rewards.ts drawRig) */
+.rs-art.has-hero .item-art { position: absolute !important; left: 29%; top: 50%; translate: -50% -50%; scale: .78; }
+.rs-art.has-hero .rs-swish { inset: 10% 50% 10% 6%; }
+.rs-art .rs-hero { position: absolute; right: 1%; top: 2%; bottom: 0; width: 48%; min-height: 0; flex: none; overflow: visible; display: block; }
+.rs-art .rs-hero .rs-rig-fit { position: absolute; transform-origin: 0 0; }
+.rs-art .rs-hero .rs-rig-fit > .rig { position: absolute; }
+
+/* F-17: Collection title ribbon never clipped (laurels drop below 360 px, text keeps its padding) */
+.col-head .ribbon-wrap { min-width: 0; }
+.col-head .ribbon { font-size: clamp(17px, 5.4vw, 22px); padding-inline: 28px; max-width: 100%; }
+@media (max-width: 359px) {
+  .col-head .ribbon-wrap::before, .col-head .ribbon-wrap::after { display: none; }
+  .col-head .ribbon { font-size: 18px; padding: 6px 24px 7px; }
+}
+
+/* F-20: defeat screen fits Retry, Practice, Change Loadout and Home on short phones */
+.df-scene { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; align-self: stretch; }
+.df-scene .df-hero { position: absolute; left: 50%; bottom: 0; translate: -50% 0; transform-origin: 50% 100%; }
+.df-actions .btn:not(.big) { min-height: var(--hit); }
+@media (max-height: 760px) {
+  .defeat-screen { overflow-y: auto; }
+  .df-panel { padding: 10px 12px; }
+  .df-panel h2 { font-size: 21px; margin-bottom: 2px; }
+  .df-panel p { font-size: 15px; }
+  .df-tip { margin-top: 6px !important; padding: 6px 8px; font-size: 13px !important; line-height: 1.25; }
+  .df-actions { gap: 6px; margin-top: 8px; }
+  .df-actions .btn.big { min-height: 52px; font-size: 24px; }
+  .df-actions .link-btn { min-height: var(--hit); }
+}
+@media (min-height: 761px) { .rs-view:has(.rs-compare) .rs-art.has-hero { height: min(25vh, 210px); } }

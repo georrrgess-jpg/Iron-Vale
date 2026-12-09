@@ -78,7 +78,7 @@ register('journal', (params) => {
     const sk = getSkin(p.itemId);
     const out: HTMLElement[] = [];
 
-    const status = p.owned ? 'Owned' : p.purchasable ? 'Ready to buy' : p.blocked === 'not_in_pool' ? 'Not in the catalog yet' : p.tokenPrice !== null && p.tokensNeeded > 0 ? `${p.tokensNeeded} more tokens` : 'Earned, not sold';
+    const status = p.owned ? 'Owned' : p.purchasable ? 'Ready to buy' : p.unlockText ? p.unlockText : p.tokenPrice !== null && p.tokensNeeded > 0 ? `${p.tokensNeeded} more tokens` : 'Earned, not sold';
     const card = h('section', { class: `panel jr-goal r-${p.rarity}` },
       h('div', { class: 'jr-goal-top' },
         h('div', { class: `jr-goal-art r-${p.rarity}` }, itemArt(p.itemId, 92)),
@@ -87,8 +87,12 @@ register('journal', (params) => {
           h('h2', null, p.name),
           h('div', { class: 'jr-tags' }, rarityTag(p.rarity as Rarity), h('span', { class: 'jr-kind' }, w ? familyLabel(w.family) : `${getHero(sk?.hero ?? '')?.name ?? ''} skin`)))),
     );
-    if (p.tokenPrice !== null) {
-      card.append(h('div', { class: 'jr-row' }, h('span', null, 'Catalog price'), h('b', { class: 'num' }, h('span', { class: 'coin sm' }), p.owned ? ' Owned' : p.purchasable || (p.tokenPrice !== null && p.tokensHave >= p.tokenPrice) ? ' Affordable' : ` ${Math.min(p.tokensHave, p.tokenPrice)} / ${p.tokenPrice}`)),
+    if (p.tokenPrice !== null && p.unlockText && !p.owned) {
+      // Blocked (e.g. a boss signature weapon): no token bar and never "Affordable" (F-11).
+      card.append(h('div', { class: 'jr-row' }, h('span', null, 'Catalog price'), h('b', { class: 'num' }, h('span', { class: 'coin sm' }), ` ${p.tokenPrice} once unlocked`)),
+        h('div', { class: 'jr-row dim' }, h('span', null, status), p.chestChance !== null ? h('span', null, `${pct(p.chestChance)} per Victory Chest now`) : null));
+    } else if (p.tokenPrice !== null) {
+      card.append(h('div', { class: 'jr-row' }, h('span', null, 'Catalog price'), h('b', { class: 'num' }, h('span', { class: 'coin sm' }), p.owned ? ' Owned' : p.purchasable ? ' Affordable' : ` ${Math.min(p.tokensHave, p.tokenPrice)} / ${p.tokenPrice}`)),
         bar(p.owned ? p.tokenPrice : p.tokensHave, p.tokenPrice, 'Token progress'),
         h('div', { class: 'jr-row dim' }, h('span', null, status), p.chestChance !== null ? h('span', null, `${pct(p.chestChance)} per Victory Chest now`) : null));
     } else {

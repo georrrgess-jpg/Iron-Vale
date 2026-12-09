@@ -20,14 +20,18 @@ import { computeOdds, openChest, acknowledgeReveal, makeChest, revealStrip, MAST
 import { equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, type CompletionSummary } from '../../core/progression';
 import { highestUnlockedChapter } from '../../core/content/campaign';
 import { FAMILY_SHORT } from '../components';
+import { attackCauseLine, guardTip } from '../defeat_copy';
 import type { ChestOutcome, Rarity } from '../../core/types';
 
 const RARITY_LABEL: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
 
 function rays(cls = ''): HTMLElement { return h('div', { class: 'rw-rays ' + cls }); }
 
-function oddsModal(odds: ChestOdds): void {
-  const pct = (v: number) => (v * 100 >= 10 ? (v * 100).toFixed(0) : (v * 100).toFixed(1)).replace(/\.0$/, '') + '%';
+/** Percent for odds copy: whole numbers from 10%, one decimal below (6.7%, 3%). */
+export const oddsPct = (v: number) => (v * 100 >= 10 ? (v * 100).toFixed(0) : (v * 100).toFixed(1)).replace(/\.0$/, '') + '%';
+
+export function oddsModal(odds: ChestOdds): void {
+  const pct = oddsPct;
   const rows = odds.items.slice().sort((a, b) => b.chance - a.chance || a.id.localeCompare(b.id)).map((it) =>
     h('div', { class: `odds-row r-${it.rarity}` }, itemArt(it.id, 34), h('span', { class: 'n' }, itemName(it.id), it.kind === 'skin' ? h('small', null, ' skin') : null), h('b', { class: 'num' }, pct(it.chance))));
   const tiers = (['common', 'rare', 'epic', 'legendary'] as Rarity[]).map((r) => h('div', { class: `odds-tier r-${r}` }, h('span', null, RARITY_LABEL[r]), h('b', { class: 'num' }, pct(odds.rarity[r]))));
@@ -374,8 +378,8 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
     reached
       ? h('b', null, pi.itemId === id ? 'Goal reached! Pick your next goal' : 'Goal owned. Pick your next goal')
       : h('b', null, pi.name),
-    !reached && pi.tokenPrice !== null ? h('span', { class: 'ps-bar' }, h('i', { style: { width: `${pi.tokenProgress * 100}%` } })) : null,
-    !reached ? h('span', { class: 'num' }, pi.tokenPrice !== null ? `${pi.tokensHave}/${pi.tokenPrice}` : pi.source) : null);
+    !reached && pi.tokenPrice !== null && !pi.unlockText ? h('span', { class: 'ps-bar' }, h('i', { style: { width: `${pi.tokenProgress * 100}%` } })) : null,
+    !reached ? h('span', { class: 'num' }, pi.unlockText ?? (pi.tokenPrice !== null ? `${pi.tokensHave}/${pi.tokenPrice}` : pi.source)) : null);
   pursuitRow.addEventListener('click', () => { sfx('tap'); app.push('journal', { tab: 'pursuit' }); });
 
   // Hero preview: new weapons swing once; skins show on the hero.
@@ -384,11 +388,26 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   const heroId = sk ? sk.hero : lo.hero;
   const skinId = sk ? sk.id : lo.skin;
   const weaponId = w ? w.id : (sk && sk.hero !== lo.hero ? s.heroLoadouts?.[sk.hero]?.weapon ?? lo.weapon : lo.weapon);
+  // Fit the WHOLE figure (plume, raised weapon) inside the preview box: measure the rig's real bounds
+  // (the weapon layers overhang the body box) and scale them to fit, bottom-centred (F-15).
   const drawRig = (pose: 'battle' | 'attack') => {
     const fam = getWeapon(weaponId)?.family;
-    const hgt = Math.max(110, Math.min(260, (preview.clientHeight || 200) * 0.98));
-    const r = buildRig({ hero: heroId, skin: skinId, weapon: weaponId, family: fam, pose, height: hgt, breathe: pose === 'battle' });
-    preview.replaceChildren(r);
+    const r = buildRig({ hero: heroId, skin: skinId, weapon: weaponId, family: fam, pose, height: 200, breathe: pose === 'battle' });
+    const holder = h('div', { class: 'rs-rig-fit' }, r);
+    preview.replaceChildren(holder);
+    const W = preview.clientWidth, H = preview.clientHeight;
+    if (!W || !H) return;
+    const box = r.getBoundingClientRect();
+    let L = box.left, T = box.top, R = box.right, B = box.bottom;
+    r.querySelectorAll('img').forEach((im) => {
+      const b = im.getBoundingClientRect();
+      if (b.width && b.height) { L = Math.min(L, b.left); T = Math.min(T, b.top); R = Math.max(R, b.right); B = Math.max(B, b.bottom); }
+    });
+    const bw = R - L, bh = B - T;
+    if (bw <= 0 || bh <= 0) return;
+    const k = Math.min((W - 8) / bw, (H - 4) / bh, 1.5);
+    Object.assign(r.style, { left: `${box.left - L}px`, top: `${box.top - T}px` });
+    Object.assign(holder.style, { width: `${bw}px`, height: `${bh}px`, left: `${(W - bw * k) / 2}px`, top: `${H - bh * k - 2}px`, transform: `scale(${k})` });
   };
   const actions = h('div', { class: 'rs-actions' });
   const isEquipped = (w && lo.weapon === w.id) || (sk && lo.skin === sk.id);
@@ -410,7 +429,10 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
     if (remaining) actions.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); leaveReveal(); } }, 'Later'));
   }
 
-  view.append(head, art, perk, ...(compare ? [compare] : []), progress, ...(sk ? [] : [preview]), pursuitRow, actions);
+  // The hero preview shares the art stage (right half) so it gets the stage's full height on every
+  // screen instead of a leftover strip that clipped the helmet (F-15).
+  if (!sk) { art.classList.add('has-hero'); art.append(preview); }
+  view.append(head, art, perk, ...(compare ? [compare] : []), progress, pursuitRow, actions);
   // Fade out the chest stage, bring in the result.
   el.querySelectorAll('.rv-chest, .rv-reel, .rv-skip, .rv-odds, .rw-top').forEach((n) => n.remove());
   el.append(view);
@@ -418,7 +440,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   if (!sk) drawRig('battle');
   if (!store.reduced) {
     anim(art, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
-    [perk, ...(compare ? [compare] : []), progress, preview, pursuitRow, actions].forEach((n, i) => anim(n, [{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 220 + i * 90, easing: 'ease-out', fill: 'backwards' }));
+    [perk, ...(compare ? [compare] : []), progress, pursuitRow, actions].forEach((n, i) => anim(n, [{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 220 + i * 90, easing: 'ease-out', fill: 'backwards' }));
     if (!out.duplicate && !sk) {
       setTimeout(() => { sfx('whoosh'); drawRig('attack'); }, 900);
       setTimeout(() => drawRig('battle'), 1550);
@@ -447,14 +469,15 @@ register('defeat', (params) => {
     ? `No piece in the tray fit the board, and the breakout was not taken. ${enemy} holds the field.`
     : causeKind === 'burn' ? `The burn wore you down. ${enemy} outlasted you.`
     : causeKind === 'thorns' ? `A thorn burst landed the final blow. ${enemy} holds the field.`
-    : cause && cause !== enemy ? `${enemy}'s ${cause} broke through your guard.`
-    : `${enemy} broke through your guard.`;
+    : attackCauseLine(enemy, cause, s.activeEncounter?.missionId === missionId ? s.activeEncounter.combat : null);
   const tip = reason === 'jam'
     ? 'Tip: keep an open 3×3 pocket, and use Breakout or your hero ability before the board locks up.'
     : causeKind === 'burn' ? 'Tip: burn hurts at the end of every turn for a while. Guard the attacks that set it, and press the fight before it adds up.'
     : causeKind === 'thorns' ? 'Tip: thorn cells burst after a few turns. Clear a line through them before they go off.'
-    : 'Tip: tap in the shield zones to guard — a Perfect guard blocks nearly everything. Watch the enemy intent.';
+    : guardTip(s.activeEncounter?.combat.hero ?? lo.hero);
   const ae = s.activeEncounter;
+  // Practice the weapon that just lost, without menu travel (F-20). Exit Practice returns here.
+  const practiceWeapon = getWeapon(ae && ae.missionId === missionId ? ae.combat.weapon : lo.weapon) ?? getWeapon(lo.weapon);
   const canRetry = !!ae && ae.missionId === missionId;
   const abandon = () => { if (ae && ae.missionId === missionId) store.set(failMission(store.save, missionId, ae.txId)); };
 
@@ -468,13 +491,21 @@ register('defeat', (params) => {
       h('p', { class: 'df-tip' }, tip)),
     h('div', { class: 'df-actions' },
       canRetry ? button('Retry', 'gold big wide', () => app.replace('combat', { retry: true })) : null,
+      practiceWeapon ? button(`Practice ${practiceWeapon.name}`, 'plum wide', () => app.push('combat', { practice: practiceWeapon.id }), 'swords') : null,
       button('Change Loadout', 'wide', () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); }),
       h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); abandon(); app.reset('home'); } }, 'Home')));
 
-  const onResize = () => st.layout();
+  // Keep the fallen hero inside its scene so the four actions fit on short screens.
+  const scene = el.querySelector<HTMLElement>('.df-scene')!;
+  const fitHero = () => {
+    rig.style.scale = '';
+    const room = scene.clientHeight - 4, tall = rig.getBoundingClientRect().height;
+    if (room > 0 && tall > room) rig.style.scale = String(Math.max(0.3, room / tall));
+  };
+  const onResize = () => { st.layout(); fitHero(); };
   return {
     el,
-    onShow: () => { playMusic('menu'); requestAnimationFrame(() => st.layout()); window.addEventListener('resize', onResize); },
+    onShow: () => { playMusic('menu'); requestAnimationFrame(() => { st.layout(); fitHero(); }); window.addEventListener('resize', onResize); },
     onHide: () => window.removeEventListener('resize', onResize),
     onBack: () => { abandon(); app.reset('home'); return true; },
   };

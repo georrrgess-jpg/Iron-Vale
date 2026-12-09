@@ -5,6 +5,7 @@ import { sfx, buzz, unlockAudio } from '../game/audio';
 import type { Rarity } from '../core/types';
 import { getWeapon, getSkin, itemKind, itemName, itemRarity } from '../core/content/items';
 import { store } from '../app/store';
+import { HAMMER_MAX_CHARGES } from '../core/combat';
 import { openModal, closeModal } from '../app/app';
 
 export function ribbon(text: string, small = false): HTMLElement {
@@ -36,14 +37,14 @@ export const familyLabel = (f: string) => FAMILY_LABEL[f] ?? f;
 
 export const FAMILY_PERK: Record<string, string> = {
   greatsword: 'Clear 2+ lines with one piece: that placement breaks armor twice as hard.',
-  twin: 'Clear on back-to-back placements: the 2nd and 3rd clears add +1 strike each.',
-  hammer: 'Each non-clearing placement banks a charge (max 1); your next clear releases it as a strike, once per tray.',
-  spear: 'Clear a row and a column in the same tray for +1 strike.',
-  bow: 'Clear a line and keep 32+ cells empty after your last piece for +1 strike.',
+  twin: 'Clear on back-to-back placements: the 2nd and 3rd clears add +1 Attack each.',
+  hammer: `Each non-clearing placement banks a charge (max ${HAMMER_MAX_CHARGES}); your next clear releases it as +1 Attack, once per tray.`,
+  spear: 'Clear a row and a column in the same tray for +1 Attack.',
+  bow: 'Clear a line and keep 32+ cells empty after your last piece for +1 Attack.',
 };
 export const FAMILY_SHORT: Record<string, string> = {
   greatsword: 'Double clears break armor',
-  twin: 'Chain clears for extra strikes',
+  twin: 'Chain clears for extra Attack',
   hammer: 'Charge up, then release',
   spear: 'Row + column = extra strike',
   bow: 'Keep the board open',
@@ -120,14 +121,26 @@ export function stage(bgKey: string, aspect: number): { el: HTMLElement; layout:
 }
 
 // ---------------- settings ----------------
+/**
+ * A settings switch whose whole row (label + switch, at least 52 px tall) is the hit target (F-19).
+ * The row is the role=switch button; the pill on the right is decoration.
+ */
+export function toggleRow(label: string, icon: IconName, on: boolean, set: (v: boolean) => void): HTMLElement {
+  const knob = h('span', { class: 'toggle' + (on ? ' on' : ''), 'aria-hidden': 'true' });
+  const ic = svg(ICONS[icon]); ic.style.cssText = 'width:24px;height:24px;color:var(--gold-hi);flex:none';
+  const row = h('button', { class: 'toggle-row toggle-btn', type: 'button', role: 'switch', 'aria-checked': String(on) },
+    h('span', { class: 'toggle-label' }, ic, h('span', null, label)), knob);
+  row.addEventListener('click', () => {
+    const v = row.getAttribute('aria-checked') !== 'true';
+    row.setAttribute('aria-checked', String(v)); knob.classList.toggle('on', v);
+    set(v); sfx('tap');
+  });
+  return row;
+}
+
 export function openSettings(onClose?: () => void): void {
   const s = store.save.settings;
-  const toggle = (label: string, icon: IconName, on: boolean, set: (v: boolean) => void) => {
-    const t = h('button', { class: 'toggle' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(on), 'aria-label': label });
-    t.addEventListener('click', () => { const v = !t.classList.contains('on'); t.classList.toggle('on', v); t.setAttribute('aria-checked', String(v)); set(v); sfx('tap'); });
-    const ic = svg(ICONS[icon]); ic.style.cssText = 'width:24px;height:24px;color:var(--gold-hi)';
-    return h('div', { class: 'toggle-row' }, h('span', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, ic, label), t);
-  };
+  const toggle = toggleRow;
   const slider = (label: string, icon: IconName, v: number, set: (v: number) => void) => {
     const r = h('input', { type: 'range', min: '0', max: '100', value: String(Math.round(v * 100)), 'aria-label': label });
     r.addEventListener('input', () => set(+r.value / 100));
@@ -141,6 +154,7 @@ export function openSettings(onClose?: () => void): void {
   const plus = h('button', { class: 'chip', 'aria-label': 'More offset', onclick: () => adj(10) }, '+');
   const panel = h('div', { class: 'panel', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
     ribbon('Settings', true),
+    toggle('Sound', 'sound', !store.muted, (v) => store.toggleMute(!v)),
     slider('Music', 'sound', s.music, (v) => store.setSettings({ music: v })),
     slider('Effects', 'sound', s.sfx, (v) => store.setSettings({ sfx: v })),
     toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })),

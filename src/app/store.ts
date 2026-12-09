@@ -3,7 +3,7 @@
  * and notifies listeners. All mutations go through pure core functions.
  */
 import type { SaveState, Settings } from '../core/types';
-import { loadSave, writeSave, type StorageAdapter, type LoadStatus } from '../core/save';
+import { loadSave, writeSave, MIGRATION_NOTICE_KEY, type StorageAdapter, type LoadStatus, type MigrationNotice } from '../core/save';
 import { setVolumes, setHaptics } from '../game/audio';
 
 const memory = new Map<string, string>();
@@ -28,6 +28,14 @@ class Store {
     this.persist();
   }
 
+  /** One-time "progress carried over" notice left by a v1-v3 -> v4 migration (F-22); null once seen. */
+  get migrationNotice(): MigrationNotice | null {
+    const raw = storage.get(MIGRATION_NOTICE_KEY);
+    if (!raw) return null;
+    try { return JSON.parse(raw) as MigrationNotice; } catch { return null; }
+  }
+  dismissMigrationNotice(): void { storage.set(MIGRATION_NOTICE_KEY, ''); }
+
   /** Commit a new save: persisted synchronously before the caller animates anything. */
   set(next: SaveState): void {
     this.save = next;
@@ -38,8 +46,22 @@ class Store {
   update(fn: (s: SaveState) => SaveState): void { this.set(fn(this.save)); }
 
   setSettings(patch: Partial<Settings>): void {
-    this.set({ ...this.save, settings: { ...this.save.settings, ...patch } });
+    const next = { ...this.save.settings, ...patch };
+    // Raising a volume slider while muted means the player wants sound back.
+    if (next.muted && patch.muted === undefined && ((patch.music ?? 0) > 0 || (patch.sfx ?? 0) > 0)) next.muted = false;
+    this.set({ ...this.save, settings: next });
     this.applySettings();
+  }
+
+  get muted(): boolean { return !!this.save.settings.muted; }
+
+  /**
+   * Master mute (pause-menu Sound toggle). Music/effects levels are never touched, so un-muting restores
+   * exactly what the player set (including a deliberate 0). Pass a value to set it, omit to flip.
+   */
+  toggleMute(muted: boolean = !this.muted): void {
+    if (muted === this.muted) return;
+    this.setSettings({ muted });
   }
 
   setFlag(k: string, v = true): void {
@@ -49,7 +71,7 @@ class Store {
 
   applySettings(): void {
     const s = this.save.settings;
-    setVolumes(s.music, s.sfx);
+    setVolumes(s.muted ? 0 : s.music, s.muted ? 0 : s.sfx);
     setHaptics(s.haptics);
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const reduced = s.reducedMotion || (prefersReduced && this.save.flags.followSystemMotion !== false && !this.save.flags.motionChosen);

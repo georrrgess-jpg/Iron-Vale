@@ -298,6 +298,33 @@ export function encounterProgressEvents(
   return out;
 }
 
+/**
+ * Events for an encounter that is being abandoned (Save & Exit, then another mission started): the
+ * persisted per-encounter tally (`activeEncounter.progressTally`) becomes the same batch the combat screen
+ * would emit, with the same ids (`${txId}:${enc}:${attempt * 1000 + n}`), so anything already emitted is
+ * not counted twice. A final `encounter_lost` drops that run's single-fight counters (F-25).
+ */
+export function abandonProgressEvents(ae: SaveState['activeEncounter']): ProgressEvent[] {
+  if (!ae || ae.practice) return [];
+  const m = getMission(ae.missionId);
+  const t = ae.progressTally;
+  if (!m) return [];
+  const base = { missionId: m.id, chapter: m.chapter, weapon: ae.combat.weapon, hero: ae.combat.hero };
+  const out: ProgressEvent[] = [];
+  const enc = t && t.enc === ae.encounterIndex ? t : null;
+  let seq = (enc?.attempt ?? 0) * 1000;
+  const push = (kind: ProgressEventKind, extra: Partial<ProgressEvent> = {}) => out.push({ id: `${ae.txId}:${ae.encounterIndex}:${seq++}`, kind, ...base, ...extra });
+  if (enc) {
+    for (const g of enc.strikes) push('strike', { grade: g });
+    for (const g of enc.guards) push('guard', { grade: g });
+    for (let i = 0; i < enc.armorBreaks; i++) push('armor_break');
+    for (const n of enc.multiClears) push('multi_clear', { value: n });
+    for (let i = 0; i < enc.abilities; i++) push('ability_used');
+  }
+  out.push({ id: `${ae.txId}:${ae.encounterIndex}:abandoned`, kind: 'encounter_lost', ...base });
+  return out;
+}
+
 // ---------------------------------------------------------------- claiming
 
 export interface ClaimResult {

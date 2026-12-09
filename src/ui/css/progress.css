@@ -129,10 +129,7 @@
 /* reveal result with the comparison block: compact art and preview so actions stay on screen */
 .rs-view:has(.rs-compare) .rs-art { height: min(20vh, 160px); }
 .rs-view:has(.rs-compare) .rs-art .item-art { position: absolute !important; left: 50%; top: 50%; translate: -50% -50%; scale: .7; }
-.rs-view:has(.rs-compare) .rs-hero { min-height: 0; }
-.rs-view:has(.rs-compare) .rs-hero .rig { transform: scale(.78); transform-origin: 50% 100%; }
 @media (max-height: 760px) {
-  .rs-view:has(.rs-compare) .rs-hero { display: none; }
   .rs-view:has(.rs-compare) { gap: 8px; }
 }
 @media (max-height: 640px) {

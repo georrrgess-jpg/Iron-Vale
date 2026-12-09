@@ -40,6 +40,7 @@ class App {
 
   mount(root: HTMLElement): void {
     this.root = root;
+    this.watchToasts(root);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); });
     // iOS only applies :active (press compression) when a touch listener exists.
     document.addEventListener('touchstart', () => undefined, { passive: true });
@@ -133,7 +134,49 @@ class App {
     requestAnimationFrame(put);
   }
 
+  // ---------------- toasts (F-21) ----------------
+  /**
+   * Toasts belong to the screen that raised them. A toast is stamped (in a microtask) once the task that
+   * created it is over; on the next screen change every stamped toast is removed. A toast raised in the
+   * same task as the navigation (e.g. "Practice ended" then replace) is not stamped yet and survives.
+   * Each toast is placed just below the visible screen's header ribbon / top bar instead of over it.
+   */
+  private watchToasts(root: HTMLElement): void {
+    new MutationObserver((recs) => {
+      for (const r of recs) r.addedNodes.forEach((n) => {
+        if (!(n instanceof HTMLElement) || !n.classList.contains('toast')) return;
+        n.dataset.stamped = '1';
+        this.placeToast(n);
+      });
+    }).observe(root, { childList: true });
+  }
+
+  private clearToasts(): void {
+    this.root?.querySelectorAll<HTMLElement>(':scope > .toast[data-stamped]').forEach((t) => t.remove());
+  }
+
+  /** Bottom of the visible screen's header (ribbon, title bar, combat top bar) in root coordinates. */
+  private headerBottom(): number {
+    const scr = this.top?.el;
+    if (!scr || !this.root) return 0;
+    const rootTop = this.root.getBoundingClientRect().top;
+    const limit = Math.min(200, window.innerHeight * 0.3);
+    let bottom = 0;
+    scr.querySelectorAll<HTMLElement>('.ribbon-wrap, .ribbon, .rw-top, .jr-head, .jr-tabs, .col-head, .col-filters, .pv-head, .cb-top, .home-top, .hs-head, .cmp-head, header').forEach((e) => {
+      const b = e.getBoundingClientRect();
+      if (!b.height || b.top - rootTop > limit) return;
+      bottom = Math.max(bottom, Math.min(b.bottom - rootTop, limit));
+    });
+    return bottom;
+  }
+
+  private placeToast(t: HTMLElement): void {
+    const y = this.headerBottom();
+    if (y > 0) t.style.top = `${Math.round(y + 8)}px`;
+  }
+
   private attach(s: Screen, how: Enter): void {
+    this.clearToasts();
     s.el.style.display = '';
     if (!s.el.isConnected) this.root.appendChild(s.el);
     s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'screen-exit');

@@ -60,6 +60,33 @@ Per chapter, the median number of attempts per meaningful unlock:
 - **Chapters 9–10 are thin in both versions.** By then the player owns about 37 of 39 items, so little is left to unlock. A future content or reward pass would need new late-game items or sinks; balance numbers alone cannot fix this.
 - Chest odds, pity (`PITY_LIMIT`), prices and duplicate conversion are unchanged from v3. A pursuit never changes odds.
 
+### Update: owned starter excluded from chests (critic finding F-12)
+
+**Change** (`src/core/chest.ts`, `STARTER_WEAPONS`). An owned starter weapon (Gatekeeper) is no longer eligible in Victory Chests. In chapters 1 and 2 it was the only Common item, so 55% of chest opens were a Gatekeeper duplicate while Home advertised a legendary. With no eligible Common, the existing empty-tier rule moves the Common weight proportionally onto the other tiers. Chapter 1–2 chests now roll Rare 66.7%, Epic 26.7% and Legendary 6.7%. From chapter 3, Harbor Hooks is the Common, so the published 55 / 30 / 12 / 3 weights apply unchanged. The weights in `balance.ts`, the pity rule, prices and duplicate conversion are unchanged, and no item or art was added. The odds screen and the mission previews read the same `computeOdds`, so the disclosed numbers already include this change. Home and the preview now say, for example, "Chance at Dawnspike 6.7%" instead of featuring the legendary alone.
+
+**Chapter 1 chest opens.** This is a direct measurement with Twin Fangs and Gatekeeper owned, 20,000 accounts × 7 opens, measured with the script in the WP-B scratchpad.
+
+| | Before | After |
+| --- | --- | --- |
+| Opens that are the starter (Gatekeeper) | 55.6% | **0%** |
+| Opens that are any duplicate | 71.0% | 50.4% |
+| Rare / Epic / Legendary share | 29.4 / 12.0 / 3.0% | 67.3 / 26.2 / 6.5% |
+
+**Economy simulation.** The command was `npx tsx scripts/sim_economy.ts 2000`, run before and after the change on the same working tree and seeds. Medians are shown, with lucky / unlucky in brackets where they moved.
+
+| Metric | v3 before → after | v4 before → after |
+| --- | --- | --- |
+| Meaningful unlocks over the campaign | 52 → 54 | 67 → 68 |
+| Attempts to 5th meaningful unlock | 8 (5–10) → 5 (4–7) | 2 → 2 |
+| Attempts to 15th meaningful unlock | 18 (16–22) → 18 (16–20) | 9 (8–10) → 8 (6–10) |
+| Longest dead-chest streak | 12 → 12 | 16 (12–22) → 15 (11–21) |
+| Chapter 1 attempts per unlock | 1.1 → 0.9 | 0.5 → 0.5 |
+| Catalog purchases | 11 → 11 | 16 → 15 |
+| Duplicate share of chest results | 90.9% → 90.7% | 96.1% → 95.5% |
+| Campaign hours, items owned at end | unchanged | unchanged |
+
+The effect is small and front-loaded: early chests stop paying out Gatekeeper mastery and start paying out chapter 1 items, so the first unlocks arrive sooner. Later chapters are within run-to-run noise. Over the whole campaign, Epic+ results come slightly sooner in chapters 1–2, so the ten-opening guarantee triggers less often there.
+
 ---
 
 ## Part B: Combat simulation

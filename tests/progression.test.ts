@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   allocateTx, chapterStars, completeMission, endPractice, equip, equipAndPlay, failMission, KINGSGUARD_SKIN, markSeen,
   masteryInfo, pursuitInfo, setPursuit, startPractice, suggestedPursuit, weaponAttack, type MissionStats,
+  abandonEncounter, homeMission, missionRewardPreview,
 } from '../src/core/progression';
-import { acknowledgeReveal, openChest } from '../src/core/chest';
+import { acknowledgeReveal, computeOdds, makeChest, openChest } from '../src/core/chest';
+import { abandonProgressEvents, recordProgressEvents } from '../src/core/contracts';
 import { createNewSave } from '../src/core/save';
 import { MISSIONS, PRACTICE_ENCOUNTER } from '../src/core/content/campaign';
 import { HEROES, WEAPONS } from '../src/core/content/items';
@@ -200,13 +202,94 @@ describe('practice and pursuit', () => {
     expect(after.ownedWeapons).not.toContain('dawnspike');
   });
 
-  it('pursuit defaults to the next boss weapon and can be set', () => {
+  it('pursuit defaults to an item the player can actually buy or win from a chest, and can be set', () => {
     const s = createNewSave(0, 1);
-    expect(suggestedPursuit(s)).toBe('bellbreaker');
-    expect(pursuitInfo(s)).toMatchObject({ itemId: 'bellbreaker', owned: false, source: 'Defeat Bell Tyrant (1-8)' });
+    const id = suggestedPursuit(s);
+    // never the boss signature weapon (granted free on the first clear) or the tutorial chest's weapon
+    expect(['bellbreaker', 'twin_fangs']).not.toContain(id);
+    const info = pursuitInfo(s);
+    expect(info.itemId).toBe(id);
+    expect(info.blocked).toBeUndefined();
+    expect(info.unlockText).toBeUndefined();
+    expect(info.tokenPrice !== null || (info.chestChance ?? 0) > 0).toBe(true);
+    // a chosen signature weapon is shown as blocked: no token bar, no "affordable", an unlock line
+    const bell = pursuitInfo({ ...setPursuit(s, 'bellbreaker'), tokens: 999 });
+    expect(bell).toMatchObject({ itemId: 'bellbreaker', purchasable: false, blocked: 'not_in_pool', tokenProgress: 0, unlockText: 'Unlocks after Bell Tyrant (1-8)', source: 'Defeat Bell Tyrant (1-8)' });
     const p = setPursuit(s, 'dawnspike');
     expect(pursuitInfo(p)).toMatchObject({ itemId: 'dawnspike', tokenPrice: 120, source: 'Victory Chests or 120 tokens' });
     expect(pursuitInfo(setPursuit(s, 'cindermaul')).source).toContain('1-3 Ash Steps');
     expect(setPursuit(s, 'bogus')).toBe(s);
+  });
+});
+
+describe('suggested pursuit across the campaign (F-11)', () => {
+  it('is never a blocked item: buyable (perhaps later) or chest-droppable, and not a free upcoming reward', () => {
+    let s = createNewSave(0, 3);
+    for (const m of MISSIONS) {
+      const t = allocateTx(s);
+      s = completeMission(t.save, m.id, { txId: t.txId, hpFraction: 1, stats: BASIC }).save;
+      const p = pursuitInfo({ ...s, tokens: 500 });
+      if (p.owned) continue; // everything discovered is owned
+      expect(p.blocked, `${m.id}: ${p.itemId}`).toBeUndefined();
+      expect(p.purchasable || (p.chestChance ?? 0) > 0, `${m.id}: ${p.itemId}`).toBe(true);
+    }
+  });
+});
+
+describe('abandoning an encounter in progress (F-09, F-25)', () => {
+  const start = (): SaveState => {
+    const t = allocateTx(createNewSave(0, 5));
+    const s = completeMission(t.save, 'c1m1', { txId: t.txId, hpFraction: 1, stats: BASIC }).save;
+    const t2 = allocateTx(s);
+    const combat = { ...({} as SaveState['activeEncounter'] & object).combat, weapon: 'gatekeeper', hero: 'garrick' } as NonNullable<SaveState['activeEncounter']>['combat'];
+    return {
+      ...t2.save,
+      activeEncounter: {
+        missionId: 'c1m3', encounterIndex: 0, combat, hpCarry: 100, txId: t2.txId,
+        progressTally: { enc: 0, attempt: 0, strikes: ['perfect', 'good'], guards: ['good'], armorBreaks: 2, multiClears: [], abilities: 1 },
+      },
+    };
+  };
+
+  it('records the cumulative tally, fails the transaction and clears the encounter', () => {
+    const s = start();
+    const tx = s.activeEncounter!.txId;
+    const out = abandonEncounter(s);
+    expect(out.activeEncounter).toBeNull();
+    expect(out.claimedTx).toContain(tx);
+    expect(out.contracts.progress['c1.armor_break']).toBe(2);
+    // single-fight tasks never complete from an abandoned fight, and no run counters are left behind
+    expect(out.contracts.progress['c1.good_guards3'] ?? 0).toBe(0);
+    expect(Object.keys(out.contracts.runs).filter((k) => k.startsWith(tx))).toEqual([]);
+    expect(out.chests.length).toBe(s.chests.length);
+    expect(abandonEncounter(out)).toBe(out);
+  });
+
+  it('does not double count events the combat screen already emitted', () => {
+    const s = start();
+    const once = recordProgressEvents(s, abandonProgressEvents(s.activeEncounter).filter((e) => e.kind !== 'encounter_lost'));
+    expect(once.contracts.progress['c1.armor_break']).toBe(2);
+    expect(abandonEncounter(once).contracts.progress['c1.armor_break']).toBe(2);
+  });
+
+  it('Home features the encounter in progress, not the selection', () => {
+    const s = { ...start(), selectedMission: 'c1m1' };
+    expect(homeMission(s)).toBe('c1m3');
+    expect(homeMission(abandonEncounter(s))).toBe('c1m1');
+  });
+});
+
+describe('mission reward preview (F-12)', () => {
+  it('names a chest item only with its real chance; guaranteed items only when guaranteed', () => {
+    const s0 = createNewSave(0, 1);
+    expect(missionRewardPreview(s0, 'c1m1')).toMatchObject({ kind: 'tutorial', itemId: 'twin_fangs', chance: null });
+    const t = allocateTx(s0);
+    const s = completeMission(t.save, 'c1m1', { txId: t.txId, hpFraction: 1, stats: BASIC }).save;
+    const p = missionRewardPreview(s, 'c1m2');
+    expect(p.kind).toBe('chest');
+    const odds = computeOdds(s, makeChest(s, 'x', 1, 'x'));
+    expect(p.chance).toBeCloseTo(odds.items.find((i) => i.id === p.itemId)!.chance, 10);
+    expect(p.chance!).toBeLessThan(0.1);
+    expect(p.rarity).toEqual(odds.rarity);
   });
 });

@@ -3,15 +3,18 @@
  * weapon (with Change shortcuts), featured reward, Start. Start loads the encounter.
  */
 import { h, svg } from '../dom';
-import { register, app } from '../../app/app';
+import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, itemArt, enemyArtKey, rarityTag, familyLabel, FAMILY_SHORT, stage } from '../components';
 import { buildRig } from '../rig';
-import { CHAPTERS, getMission, isMissionCleared } from '../../core/content/campaign';
-import { starFlags, weaponAttack, masteryInfo } from '../../core/progression';
+import { CHAPTERS, getMission } from '../../core/content/campaign';
+import { abandonEncounter, starFlags, weaponAttack, masteryInfo, missionRewardPreview } from '../../core/progression';
+import { computeOdds, makeChest } from '../../core/chest';
+import { oddsModal, oddsPct } from './rewards';
+import type { Rarity } from '../../core/types';
 import { getWeapon, getHero, getSkin, itemName, itemRarity } from '../../core/content/items';
 
 export function battleBgKey(chapter: number): string {
@@ -78,16 +81,21 @@ register('preview', (params) => {
       h('div', { class: 'pv-load-text' }, h('small', null, `${familyLabel(w.family)} • ATK ${weaponAttack(s, w.id).toFixed(1).replace(/\.0$/, '')}${mi.level ? ` • M${mi.level}` : ''}`), h('b', null, w.name), h('span', null, FAMILY_SHORT[w.family]), h('em', null, 'Change')));
     const ability = h('div', { class: 'pv-ability' }, svg(ICONS.shield, 'ico'), h('span', null, h('b', null, hero.ability.name), ' — ', hero.ability.description));
 
-    // ---- reward ----
-    const cleared = isMissionCleared(s, m.id);
-    const rewardId = m.tutorialChest && !cleared ? m.tutorialChest : (m.firstClearReward && !cleared ? m.firstClearReward.find((r) => r.kind !== 'hero')?.id ?? m.featuredLoot : m.featuredLoot);
-    const rr = itemRarity(rewardId) ?? 'common';
-    const rewardLine = m.tutorialChest && !cleared ? 'Tutorial chest: guaranteed new weapon'
-      : m.firstClearReward && !cleared ? 'First-clear reward + Victory Chest' : 'Victory Chest • featured loot';
-    const reward = h('div', { class: 'pv-reward' },
-      h('div', { class: `pv-load-art r-${rr}` }, itemArt(rewardId, 56)),
-      h('div', { class: 'pv-load-text' }, h('small', null, rewardLine), h('b', null, itemName(rewardId)), rarityTag(rr)),
-      h('img', { class: 'pv-chest', src: img('chest_closed'), alt: '' }));
+    // ---- reward: guaranteed items only when guaranteed; chest items with their real chance (F-12) ----
+    const rp = missionRewardPreview(s, m.id);
+    const rr = itemRarity(rp.itemId) ?? 'common';
+    const rewardLine = rp.kind === 'tutorial' ? 'Tutorial chest: guaranteed new weapon'
+      : rp.kind === 'first_clear' ? 'First-clear reward + Victory Chest' : 'Victory Chest • chance at';
+    const spread = h('span', { class: 'pv-spread' }, ...(['common', 'rare', 'epic', 'legendary'] as Rarity[]).filter((r) => rp.rarity[r] > 0)
+      .map((r) => h('span', { class: `rarity ${r}` }, `${r[0].toUpperCase()}${r.slice(1)} ${oddsPct(rp.rarity[r])}`)));
+    const oddsBtn = h('button', { class: 'pv-odds-btn', type: 'button', 'aria-label': 'Victory Chest odds' }, 'Odds');
+    oddsBtn.addEventListener('click', () => oddsModal(computeOdds(store.save, makeChest(store.save, 'preview_probe', m.chapter, 'probe'))));
+    const reward = h('div', { class: 'pv-reward' + (rp.kind === 'chest' ? ' chest' : '') },
+      h('div', { class: `pv-load-art r-${rr}` }, itemArt(rp.itemId, 56)),
+      h('div', { class: 'pv-load-text' }, h('small', null, rewardLine),
+        h('b', null, itemName(rp.itemId), rp.chance !== null ? h('span', { class: 'num pv-chance' }, ` ${oddsPct(rp.chance)}`) : null),
+        rp.kind === 'chest' ? spread : rarityTag(rr)),
+      h('div', { class: 'pv-chest-col' }, h('img', { class: 'pv-chest', src: img('chest_closed'), alt: '' }), oddsBtn));
 
     const sec = (title: string, ...kids: Node[]) => h('section', { class: 'pv-sec' }, h('h3', null, title), ...kids);
     body.replaceChildren(
@@ -98,13 +106,36 @@ register('preview', (params) => {
     );
     const resuming = s.activeEncounter?.missionId === m.id && !s.activeEncounter.practice;
     foot.replaceChildren(button(resuming ? 'Resume' : 'Start', 'big wide glow', () => {
-      if (resuming) app.replace('combat', { resume: true });
-      else app.replace('combat', { missionId: m.id });
+      if (resuming) { app.replace('combat', { resume: true }); return; }
+      const other = store.save.activeEncounter;
+      if (other && !other.practice && getMission(other.missionId)) { confirmAbandon(other.missionId, m.id); return; }
+      app.replace('combat', { missionId: m.id });
     }, 'swords'));
   };
 
   return { el, onShow: () => { playMusic('home'); render(); } };
 });
+
+/**
+ * Starting a different mission while one is in progress (F-09): ask first. Confirming records the old
+ * encounter's contract tally and fails its transaction (abandonEncounter), then starts the new mission.
+ */
+function confirmAbandon(activeId: string, nextId: string): void {
+  const a = getMission(activeId)!;
+  const label = `${a.chapter}-${a.index} ${a.name}`;
+  const box = h('div', { class: 'panel confirm-panel', role: 'alertdialog', 'aria-label': `Abandon ${label} in progress?` },
+    h('h2', null, `Abandon ${label} in progress?`),
+    h('p', null, 'That fight ends as a loss. Contract progress you already earned in it still counts.'),
+    h('div', { class: 'confirm-actions' },
+      button('Abandon & Start', 'gold wide', () => {
+        closeModal();
+        store.set(abandonEncounter(store.save));
+        app.replace('combat', { missionId: nextId });
+      }),
+      button(`Resume ${a.chapter}-${a.index}`, 'plum wide', () => { closeModal(); app.replace('combat', { resume: true }); }),
+      h('button', { class: 'link-btn', type: 'button', onclick: () => closeModal() }, 'Cancel')));
+  openModal(box);
+}
 
 export function bodyThumb(hero: string, skin: string): string {
   const suffix = skin.replace(/^[a-z]+_/, '');

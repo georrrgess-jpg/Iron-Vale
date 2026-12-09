@@ -6,9 +6,10 @@
  *   Epic 80 / Legendary 20. Any Epic/Legendary resets pity to 0. Tutorial chests, fixed unlocks and
  *   boss gifts never touch the counter.
  * - Rarity first, then uniform among eligible items of that tier.
- * - Eligible = chest's chapter snapshot pool, minus owned skins and skins of locked heroes
- *   (recomputed at opening). Duplicate weapons stay eligible. If a tier is somehow empty its weight
- *   is redistributed proportionally over non-empty tiers (cannot happen with shipped content).
+ * - Eligible = chest's chapter snapshot pool, minus owned skins, skins of locked heroes and the owned
+ *   starter weapon (recomputed at opening). Other duplicate weapons stay eligible. If a tier is somehow empty its weight
+ *   is redistributed proportionally over non-empty tiers. This happens in chapters 1-2, whose only
+ *   Common is the owned starter: their chests roll Rare 66.7 / Epic 26.7 / Legendary 6.7.
  * - Duplicates (economy tuning v2, lead decision): mastery Common 1 / Rare 2 / Epic 4 / Legendary 8
  *   AND the same amount in collection tokens. Thresholds 5 / 15 / 30 -> x1.03 / x1.06 / x1.10.
  *   Points past 30 (a fully mastered weapon, or the overflow of a gain that reaches 30) convert at
@@ -65,15 +66,25 @@ export function chapterPool(save: Pick<SaveState, 'progress'>, chapter: number):
   return pool;
 }
 
+/**
+ * Starter weapons every save owns from the first launch. An owned starter never drops from a Victory
+ * Chest: in chapters 1-2 it was the only Common, so 55% of openings were a starter duplicate (F-12).
+ * With no Common eligible, that tier's weight is redistributed over the other tiers (see below).
+ */
+export const STARTER_WEAPONS: readonly string[] = ['gatekeeper'];
+
 /** Items that can actually drop from `pool` for this save right now. */
-export function eligibleItems(save: Pick<SaveState, 'ownedSkins' | 'unlockedHeroes'>, pool: readonly string[]): string[] {
+export function eligibleItems(save: Pick<SaveState, 'ownedSkins' | 'unlockedHeroes'> & Partial<Pick<SaveState, 'ownedWeapons'>>, pool: readonly string[]): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const id of pool) {
     if (seen.has(id)) continue;
     seen.add(id);
     const kind = itemKind(id);
-    if (kind === 'weapon') out.push(id);
+    if (kind === 'weapon') {
+      if (STARTER_WEAPONS.includes(id) && save.ownedWeapons?.includes(id)) continue;
+      out.push(id);
+    }
     else if (kind === 'skin') {
       const s = getSkin(id)!;
       if (s.source !== 'chest') continue;

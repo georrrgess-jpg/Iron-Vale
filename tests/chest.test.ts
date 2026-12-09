@@ -9,6 +9,12 @@ import { mixSeed } from '../src/core/prng';
 import type { SaveState } from '../src/core/types';
 
 const high = (r: string) => r === 'epic' || r === 'legendary';
+/**
+ * A save that does not own the starter. With the starter owned (every real save), chapter 1-2 chests have
+ * no eligible Common and the weights are redistributed (F-12); tests of the published 55/30/12/3 weights
+ * and of the guarantee model a pool with a Common tier this way.
+ */
+const noStarter = (s: SaveState): SaveState => ({ ...s, ownedWeapons: s.ownedWeapons.filter((w) => w !== 'gatekeeper') });
 
 function withChests(save: SaveState, n: number, chapter = 1): SaveState {
   const chests = [...save.chests];
@@ -25,8 +31,8 @@ function openNext(save: SaveState, seed: number) {
 describe('rarity guarantee (pity)', () => {
   it('after nine low-tier openings the tenth is Epic+ (searched over many accounts)', () => {
     let found = 0;
-    for (let acct = 0; acct < 400 && found < 20; acct++) {
-      let s = withChests(createNewSave(0, acct), 10);
+    for (let acct = 0; acct < 3000 && found < 20; acct++) {
+      let s = withChests(noStarter(createNewSave(0, acct)), 10);
       const rarities: string[] = [];
       for (let i = 0; i < 10; i++) {
         const o = openNext(s, mixSeed(acct, i));
@@ -94,7 +100,7 @@ describe('rarity guarantee (pity)', () => {
 
 describe('odds display', () => {
   it('normal odds total 100% and match the published weights', () => {
-    const s = withChests(createNewSave(0, 1), 1);
+    const s = withChests(noStarter(createNewSave(0, 1)), 1);
     const odds = computeOdds(s, s.chests[0]);
     expect(odds.rarity).toEqual({ common: 0.55, rare: 0.3, epic: 0.12, legendary: 0.03 });
     expect(odds.items.reduce((a, b) => a + b.chance, 0)).toBeCloseTo(1, 10);
@@ -105,7 +111,7 @@ describe('odds display', () => {
   });
 
   it('reflects the guarantee at pity 9', () => {
-    const s = { ...withChests(createNewSave(0, 1), 1), pity: 9 };
+    const s = { ...withChests(noStarter(createNewSave(0, 1)), 1), pity: 9 };
     const odds = computeOdds(s, s.chests[0]);
     expect(odds.guaranteedDraw).toBe(true);
     expect(odds.rarity).toEqual({ common: 0, rare: 0, epic: 0.8, legendary: 0.2 });
@@ -117,7 +123,7 @@ describe('odds display', () => {
 
 describe('skin eligibility', () => {
   it('owned skins are excluded and odds update; tier stays valid via weapons', () => {
-    const base = withChests(createNewSave(0, 1), 1);
+    const base = withChests(noStarter(createNewSave(0, 1)), 1);
     const owned = { ...base, ownedSkins: [...base.ownedSkins, 'garrick_wayfarer', 'garrick_duskguard'] };
     const odds = computeOdds(owned, owned.chests[0]);
     expect(odds.items.map((i) => i.id)).not.toContain('garrick_wayfarer');
@@ -184,16 +190,16 @@ describe('duplicates, mastery and tokens', () => {
   });
 
   it('tokens from a chest duplicate are applied atomically with the reveal', () => {
-    const s0 = { ...createNewSave(0, 1), tokens: 3 };
+    const s0 = { ...createNewSave(0, 1), tokens: 3, ownedWeapons: ['gatekeeper', 'twin_fangs'] };
     let found = false;
-    for (let seed = 0; seed < 50 && !found; seed++) {
+    for (let seed = 0; seed < 200 && !found; seed++) {
       const s = { ...s0, chests: [makeChest(s0, 'd', 1, 't')] };
       const r = openChest(s, 'd', seed);
-      if (r.outcome!.itemId === 'gatekeeper') {
+      if (r.outcome!.itemId === 'twin_fangs') {
         found = true;
-        expect(r.outcome).toMatchObject({ duplicate: true, masteryGain: 1, tokenGain: 1 });
-        expect(r.save.tokens).toBe(4);
-        expect(r.save.mastery.gatekeeper).toBe(1);
+        expect(r.outcome).toMatchObject({ duplicate: true, masteryGain: 2, tokenGain: 2 });
+        expect(r.save.tokens).toBe(5);
+        expect(r.save.mastery.twin_fangs).toBe(2);
       }
     }
     expect(found).toBe(true);
@@ -266,5 +272,27 @@ describe('token catalog', () => {
     expect(buy(b.save, 'riftbreaker')).toMatchObject({ ok: false, error: 'insufficient_tokens' });
     expect(buy(b.save, 'dawnspike')).toMatchObject({ ok: false, error: 'owned' });
     expect(itemRarity('dawnspike')).toBe('legendary');
+  });
+});
+
+describe('owned starter is not a chest drop (F-12)', () => {
+  it('a chapter 1 chest never rolls the owned starter; its weight moves to the other tiers', () => {
+    const s = withChests(createNewSave(0, 1), 1);
+    const odds = computeOdds(s, s.chests[0]);
+    expect(odds.items.map((i) => i.id)).not.toContain('gatekeeper');
+    expect(odds.rarity.common).toBe(0);
+    expect(odds.rarity.rare).toBeCloseTo(0.3 / 0.45, 10);
+    expect(odds.rarity.epic).toBeCloseTo(0.12 / 0.45, 10);
+    expect(odds.rarity.legendary).toBeCloseTo(0.03 / 0.45, 10);
+    expect(odds.items.reduce((a, b) => a + b.chance, 0)).toBeCloseTo(1, 10);
+    for (let seed = 0; seed < 300; seed++) expect(openChest(s, s.chests[0].id, seed).outcome!.itemId).not.toBe('gatekeeper');
+  });
+
+  it('later chapters keep a real Common tier (Harbor Hooks from chapter 3)', () => {
+    const s = withChests(createNewSave(0, 1), 1, 3);
+    const odds = computeOdds(s, s.chests[0]);
+    expect(odds.rarity.common).toBeCloseTo(0.55, 10);
+    expect(odds.items.find((i) => i.id === 'harbor_hooks')!.chance).toBeCloseTo(0.55, 10);
+    expect(odds.items.map((i) => i.id)).not.toContain('gatekeeper');
   });
 });

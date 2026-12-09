@@ -83,7 +83,7 @@ describe('new save', () => {
     expect(s.ownedWeapons).toEqual(['gatekeeper']);
     expect(s.unlockedHeroes).toEqual(['garrick']);
     expect(s.chests).toEqual([]);
-    expect(s.settings).toEqual({ music: 0.6, sfx: 0.8, haptics: true, reducedMotion: false, flash: true, shake: true, timingAssist: false, latencyMs: 0 });
+    expect(s.settings).toEqual({ music: 0.6, sfx: 0.8, haptics: true, reducedMotion: false, flash: true, shake: true, timingAssist: false, latencyMs: 0, muted: false });
     expect(validateSave(s)).toEqual([]);
   });
 });
