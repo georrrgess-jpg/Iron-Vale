@@ -159,7 +159,7 @@ describe('pursuitTiers', () => {
     const t = pursuitTiers(createNewSave(0, 1));
     expect(t.short.title).toBeTruthy();
     expect(t.short.action?.route).toBe('journal');
-    expect(t.chapter).toMatchObject({ title: 'Chapter 1 stars', progress: [0, 24] });
+    expect(t.chapter).toMatchObject({ title: 'Earn stars', progress: [0, 24] });
     expect(t.chapter.detail).toContain('Lanternguard');
     expect(t.long).toMatchObject({ title: 'Ironbound armor', progress: [0, 3] });
     expect(t.long.detail).toBe('Defeat the Bell Tyrant (1-8) to open Boss Challenges.');
@@ -173,7 +173,7 @@ describe('pursuitTiers', () => {
     expect(t.chapter).toMatchObject({ title: 'Boss Challenge: Iron Peal', progress: [0, 1], action: { route: 'campaign', params: { challenge: 'chal_bell' } } });
     const won = completeChallenge(s, 'chal_bell', { won: true, stats: {}, turns: 12, hpLeft: 30 }).save;
     const t2 = pursuitTiers(won);
-    expect(t2.chapter.title).toMatch(/^Chapter 2 stars/);
+    expect(t2.chapter).toMatchObject({ title: 'Earn stars', action: { params: { chapter: 2 } } });
     expect(t2.long).toMatchObject({ title: 'Ironbound armor', progress: [1, 3] });
   });
 

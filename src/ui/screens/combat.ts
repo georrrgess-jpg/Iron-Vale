@@ -903,7 +903,7 @@ register('combat', (params) => {
         sfx('armorBreak'); buzz(40);
         playFx('fx_armor_shatter', foeCenter(0.45), Math.min(foeImg.clientHeight, arenaH) * 0.75, 0, 420, 'shatter');
         armorShards();
-        floatText('Armor Broken!', foeBox, 'armor');
+        floatText('Armor broken!', foeBox, 'armor');
       }
       if (s.interrupted) floatText('Interrupted!', foeBox, 'int');
       if (grade !== 'perfect' && grade !== 'good' && s.damage > 0) floatText('Base damage', heroBox, 'block');
@@ -1047,7 +1047,7 @@ register('combat', (params) => {
     sfx('phase'); buzz(50);
     const flag = `seen:phase:${encounter.enemy.id}:${phase}`;
     const skippable = !!store.save.flags[flag];
-    const b = h('div', { class: 'phase-banner', role: 'status' }, h('b', { class: 'display' }, 'New Phase'), h('span', null, notice),
+    const b = h('div', { class: 'phase-banner', role: 'status' }, h('b', { class: 'display' }, 'New phase'), h('span', null, notice),
       armorRestored ? h('em', null, 'Armor restored') : null, skippable ? h('small', null, 'Tap to continue') : null);
     el.appendChild(b);
     // silhouette / core change happens under the banner
@@ -1078,7 +1078,7 @@ register('combat', (params) => {
     const opts = breakoutOptions(state);
     if (state.breakoutUsed || !opts.length) return;
     const box = h('div', { class: 'panel', style: { display: 'grid', gap: '10px', textAlign: 'center' } },
-      ribbon('No Moves', true),
+      ribbon('No moves', true),
       h('p', { style: { margin: '0' } }, `No remaining piece fits. Breakout clears one 2×2 area for ${breakoutCost(state)} HP. It grants no Attack or Guard, and can be used once per fight. Jamming again ends the fight.`),
       button('Choose area', 'wide', () => { closeModal(); selectMode = { kind: 'breakout', picks: [] }; highlightOptions(opts); updateCoach(); }));
     openModal(box, { dismissable: false });
@@ -1213,7 +1213,7 @@ register('combat', (params) => {
     drawHero('victory');
     if (practice) {
       const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', textAlign: 'center' } },
-        ribbon('Practice Done', true), h('p', { style: { margin: '0' } }, `${weapon.name}: ${weapon.description}`),
+        ribbon('Practice done', true), h('p', { style: { margin: '0' } }, `${weapon.name}: ${weapon.description}`),
         h('div', { style: { display: 'grid', gap: '10px' } },
           button('Again', 'plum', () => { closeModal(); app.replace('combat', { practice: weapon.id }); }),
           button('Done', 'wide', () => { closeModal(); exitCombat(); })));
@@ -1261,13 +1261,13 @@ register('combat', (params) => {
     if (!trial) return;
     const g = trialGoalStatus(trial.id, runStats, state.turn);
     const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', textAlign: 'center' } },
-      ribbon('Goal Missed', true),
+      ribbon('Goal missed', true),
       h('p', { style: { margin: '0' } }, `${trial.def.goal} ${g?.unmet ?? ''}`.trim()),
       h('p', { style: { margin: '0', fontSize: '14px', color: 'var(--ivory-dim)' } }, trial.def.tip),
       h('div', { style: { display: 'grid', gap: '10px' } },
         button('Retry', 'wide', () => { closeModal(); exiting = true; app.replace('combat', { trial: trial.id }); }),
-        button('Keep Playing', 'plum wide', () => { closeModal(); }),
-        button('Exit Trial', 'plum wide', () => { closeModal(); exitCombat(); })));
+        button('Keep playing', 'plum wide', () => { closeModal(); }),
+        button('Exit trial', 'plum wide', () => { closeModal(); exitCombat(); })));
     openModal(box, { dismissable: false });
   };
 
@@ -1284,7 +1284,7 @@ register('combat', (params) => {
     } else if (won) msg = `Enemy defeated, but the goal was not met. ${unmet} ${trial.def.tip}`;
     else msg = `Defeated. Goal: ${trial.def.goal} ${trial.def.tip}`;
     const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', textAlign: 'center' } },
-      ribbon(met ? 'Trial Complete' : 'Trial Failed', true), h('p', { style: { margin: '0' } }, msg),
+      ribbon(met ? 'Trial complete' : 'Trial failed', true), h('p', { style: { margin: '0' } }, msg),
       h('div', { style: { display: 'grid', gap: '10px' } },
         button('Retry', 'plum', () => { closeModal(); exiting = true; app.replace('combat', { trial: trial.id }); }),
         button('Done', 'wide', () => { closeModal(); exitCombat(); })));
@@ -1336,7 +1336,7 @@ register('combat', (params) => {
         pb && before.cleared ? h('em', { class: 'num' }, `was ${before.bestTurns !== undefined ? turnsText(before.bestTurns) : '– turns'} • ${before.bestHp ?? '–'} HP`) : null));
     } else kids.push(h('p', { class: 'chal-note' }, `Defeated on turn ${state.turn}. ${challenge.def.lesson.replace(/\.$/, '')}. Retry starts fresh at full HP.`));
     const box = h('div', { class: 'panel chal-card result', role: 'dialog' },
-      ribbon(won ? 'Challenge Cleared' : 'Challenge Failed', true), ...kids,
+      ribbon(won ? 'Challenge cleared' : 'Challenge failed', true), ...kids,
       h('div', { class: 'chal-actions two' },
         button('Retry', won ? 'plum wide' : 'gold wide', () => { closeModal(); exiting = true; app.replace('combat', { challenge: challenge.id }); }),
         button('Exit', won ? 'gold wide' : 'plum wide', () => { closeModal(); exitCombat(); })));
@@ -1381,7 +1381,7 @@ register('combat', (params) => {
       ribbon('Paused'),
       button('Resume', 'wide', () => closeModal()),
       button('Settings', 'plum wide', () => { keepPaused = true; closeModal(); openSettings(() => openPause(true)); }),
-      button(sandbox ? (trial ? 'Exit Trial' : challenge ? 'Exit Challenge' : 'Exit Practice') : 'Save & Exit', 'plum wide', () => { closeModal(); exitCombat(); }),
+      button(sandbox ? (trial ? 'Exit trial' : challenge ? 'Exit challenge' : 'Exit practice') : 'Save and exit', 'plum wide', () => { closeModal(); exitCombat(); }),
       h('div', { class: 'pause-sep' }),
       toggle('Sound', 'sound', !store.muted, (v) => store.toggleMute(!v)),
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })));

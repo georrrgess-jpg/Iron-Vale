@@ -222,3 +222,17 @@
   .vs-grouped .vc-actions .btn.big { min-height: 54px; font-size: 24px; }
   .vs-grouped .vc-actions { margin-top: 6px; }
 }
+
+/* Chest-only victory (Home chest pill): compress the scene first, then scroll as a fallback so Open and
+   Later stay reachable at large root text sizes (layout audit --text 125, 320 and 390). */
+.victory-screen:not(.vs-grouped) { overflow-y: auto; overscroll-behavior: contain; }
+.victory-screen:not(.vs-grouped) .vc-scene { min-height: 130px; }
+.victory-screen:not(.vs-grouped) .vc-info, .victory-screen:not(.vs-grouped) .vc-actions, .victory-screen .rw-top { flex: none; }
+.victory-screen:not(.vs-grouped) .vc-banner { font-size: clamp(1.125rem, 4.2vh, 1.375rem); padding: 7px 20px; overflow-wrap: anywhere; }
+@media (max-height: 640px) {
+  .victory-screen:not(.vs-grouped) .vc-actions { gap: 6px; margin-top: 8px; }
+  .victory-screen:not(.vs-grouped) .vc-hint { padding: 6px 12px; min-height: var(--hit); }
+}
+/* grouped victory: the summary card scrolls and yields height before the actions do */
+.vs-grouped .vc-actions { flex: none; }
+.vs-grouped .vs-card { min-height: 96px; }

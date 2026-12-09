@@ -49,10 +49,10 @@
 .home-screen { background: var(--deep); }
 .home-screen::after { content: ''; position: absolute; inset: auto 0 0; height: 52%; background: linear-gradient(rgba(38,30,52,0), rgba(38,30,52,.82) 38%, #2b2140 70%); pointer-events: none; z-index: -1; }
 .home-top { position: absolute; top: calc(8px + var(--safe-t)); left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); z-index: 3; }
-.equip-chip { display: flex; flex-direction: column; justify-content: center; min-height: var(--hit); max-width: 62%; padding: 4px 12px; border-radius: var(--r-m); text-align: left;
+.equip-chip { display: flex; flex-direction: column; justify-content: center; min-height: var(--hit); max-width: 62%; padding: 5px 12px 6px; border-radius: var(--r-m); text-align: left;
   background: rgba(38,28,52,.72); border: var(--outline-w) solid var(--line-hi); line-height: 1.15; transition: transform var(--dur-fast) var(--ease-out); }
 .equip-chip:active { transform: scale(.97); }
-.equip-chip b { font: 900 var(--fs-s)/1.15 var(--font-display); color: var(--gold-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.equip-chip b { font: 900 var(--fs-s)/1.4 var(--font-display); padding-top: 1px; color: var(--gold-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .equip-chip span { font-size: var(--fs-s); color: var(--ivory-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-screen .logo.small { position: absolute; left: 50%; top: calc(62px + var(--safe-t)); width: min(58%, 250px); translate: -50% 0; filter: drop-shadow(0 6px 10px rgba(30,10,40,.55)); }
 .home-body { position: absolute; left: 0; right: 0; bottom: var(--tabbar-h); display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 0 12px 12px; z-index: 2; }

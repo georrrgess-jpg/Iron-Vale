@@ -691,7 +691,7 @@ export function pursuitTiers(save: SaveState): PursuitTiers {
     chapter = { title: `Boss Challenge: ${openChal.title}`, detail: openChal.lesson, progress: [0, 1], action: { label: 'View challenge', route: 'campaign', params: { challenge: openChal.id } } };
   } else if (stars < 24) {
     const prize = ch === 1 ? ' All 24 earn Lanternguard armor.' : ch === 2 ? ' All 24 earn Kingsguard armor.' : '';
-    chapter = { title: `Chapter ${ch} stars`, detail: `Earn every star in ${CHAPTERS[ch - 1].region}.${prize}`, progress: [stars, 24], action: { label: 'Campaign', route: 'campaign', params: { chapter: ch } } };
+    chapter = { title: 'Earn stars', detail: `Earn every star in ${CHAPTERS[ch - 1].region}.${prize}`, progress: [stars, 24], action: { label: 'Campaign', route: 'campaign', params: { chapter: ch } } };
   } else {
     const cs = contractsForChapter(save, ch);
     const done = cs.filter((c) => c.status === 'claimed').length;

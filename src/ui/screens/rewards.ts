@@ -44,7 +44,7 @@ export function oddsModal(odds: ChestOdds): void {
       ? 'This chest is a guaranteed Epic or Legendary.'
       : `Epic or better guaranteed within ${odds.pityLimit} chests • ${odds.pity}/${odds.pityLimit - 1} without one.`;
   openModal(h('div', { class: 'panel odds-panel' },
-    ribbon('Chest Odds', true),
+    ribbon('Chest odds', true),
     h('div', { class: 'odds-tiers' }, ...tiers),
     h('p', { class: 'odds-note' }, pity),
     h('div', { class: 'odds-list scroll-y' }, ...rows),
@@ -169,7 +169,7 @@ register('victory', (params) => {
     const equipBtn = equipButton(summary);
     if (chest) {
       const count = store.save.chests.length;
-      actions.append(button('Open Chest', 'gold big wide glow', openChest, 'chest'));
+      actions.append(button('Open chest', 'gold big wide glow', openChest, 'chest'));
       const row = h('div', { class: 'vs-sub-actions' });
       if (equipBtn) row.append(equipBtn);
       row.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, count > 1 ? `Continue • ${count} chests wait` : 'Continue'));
@@ -361,7 +361,7 @@ register('reveal', (params) => {
 
   const st = stage(battleBgKey(chapter), 3 / 2);
   st.el.classList.add('rw-dim');
-  const top = h('div', { class: 'rw-top' }, ribbon(out.tutorial ? 'New Weapon' : 'Victory Chest'));
+  const top = h('div', { class: 'rw-top' }, ribbon(out.tutorial ? 'New weapon' : 'Victory Chest'));
   const chestBox = h('div', { class: 'rv-chest' });
   const chestImg = h('img', { src: img('chest_closed'), alt: '' });
   const burst = rays('rv-rays');
@@ -584,10 +584,10 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   const actions = h('div', { class: 'rs-actions' });
   const isEquipped = (w && lo.weapon === w.id) || (sk && lo.skin === sk.id);
   const remaining = store.save.chests.length;
-  if (w && !out.duplicate) actions.append(button('Try Weapon', 'sm', () => app.push('combat', { practice: w.id }), 'swords'));
+  if (w && !out.duplicate) actions.append(button('Try weapon', 'sm', () => app.push('combat', { practice: w.id }), 'swords'));
   const openNext = () => app.replace('reveal', { chestId: store.save.chests[0].id });
   if (!out.duplicate && !isEquipped) {
-    actions.append(button('Equip & Play', 'gold big wide glow', () => {
+    actions.append(button('Equip and play', 'gold big wide glow', () => {
       const r = equipAndPlay(store.save, id);
       store.set(r.save);
       sfx('glint');
@@ -595,9 +595,9 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
       app.push('preview', { missionId: r.missionId });
     }));
     actions.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); remaining ? openNext() : leaveReveal(); } },
-      remaining ? `Keep current • Open next (${remaining})` : 'Keep Current'));
+      remaining ? `Keep current • Open next (${remaining})` : 'Keep current'));
   } else {
-    actions.append(button(remaining ? `Open Next • ${remaining}` : 'Continue', 'gold big wide', () => remaining ? openNext() : leaveReveal()));
+    actions.append(button(remaining ? `Open next • ${remaining}` : 'Continue', 'gold big wide', () => remaining ? openNext() : leaveReveal()));
     if (remaining) actions.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); leaveReveal(); } }, 'Later'));
   }
 
@@ -675,7 +675,7 @@ register('defeat', (params) => {
     h('div', { class: 'df-actions' },
       canRetry ? button('Retry', 'gold big wide', () => app.replace('combat', { retry: true })) : null,
       practiceWeapon ? button(`Practice ${practiceWeapon.name}`, 'plum wide', () => app.push('combat', { practice: practiceWeapon.id }), 'swords') : null,
-      button('Change Loadout', 'wide', () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); }),
+      button('Change loadout', 'wide', () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); }),
       h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); abandon(); app.reset('home'); } }, 'Home')));
 
   // Keep the fallen hero inside its scene so the four actions fit on short screens.

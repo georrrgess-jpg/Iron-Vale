@@ -284,3 +284,27 @@ Re-run (40 runs, planned, seeds as above, Warden's Edge attack 10):
 chal_bell (Gatekeeper loaner) is unchanged: 73% / 25% for planned with mostlyGood / mixed timing.
 
 The bank fired 0 times in 240 chapter 2 mission runs (480 encounters). As a check, the counter works: against the practice dummy, whose "Wobble" deals 0, it records 3.3 banks per encounter, all used. The cause is the content. The announced attacks in chapters 1–3 are {0, 5, 6, 8–19}, and the 0, 5 and 6 values occur only on the chapter 1 tutorial Novice Cultist. No chapter 2 intent is ≤ 6, which is what 9 natural guard needs to leave 3 unused. The lead's targets hold (within ±15 of Gatekeeper, below Bastion Lance on c2m8), so the attack stays at 10. In practice, though, Warden's Edge is Gatekeeper with a dormant trait until content adds low-damage or no-damage intents (gather, armor-up or charge turns).
+
+### Addendum 2: Warden's Edge Perfect-guard rule (lead decision, Dec 9; supersedes the figures above)
+
+New rule (`combat.ts` `wardenBankFor`, constants `WARDEN_PERFECT_UNITS` = 1, `WARDEN_BANK_MAX` = 2 and `WARDEN_STRONG_GUARD` = 6 in `balance.ts`):
+- A guard graded Perfect banks 1 Attack, or 2 when that turn's natural guard was at least 6. On a two-pulse attack, one Perfect pulse is enough.
+- Good, Miss and 0-damage intents (no prompt) bank nothing.
+- The lifecycle is unchanged.
+
+Guard grades in the harness are drawn per pulse from the timing profile: Perfect is 15% for mostlyGood and 8% for mixed. The runs use 40 games, the planned policy and the same seeds as above.
+
+| Mission | Timing | Warden's Edge @10 | Warden's Edge @9 (final) | Gatekeeper | Bastion Lance | Banks per encounter @9 (used / expired) |
+| --- | --- | --- | --- | --- | --- | --- |
+| c2m5 | mostlyGood | 100 | 100 | 100 | 100 | 0.99 (0.97 / 0.01) |
+| c2m5 | mixed | 100 | 100 | 100 | 98 | 0.61 (0.59 / 0.03) |
+| c2m6 | mostlyGood | 98 | 75 | 75 | 83 | 1.18 (1.16 / 0.01) |
+| c2m6 | mixed | 58 | 30 | 40 | 55 | 0.76 (0.76 / 0.00) |
+| c2m8 | mostlyGood | 75 | 48 | 45 | 83 | 2.20 (2.13 / 0.05) |
+| c2m8 | mixed | 35 | 5 | 13 | 35 | 1.18 (1.13 / 0.05) |
+
+At attack 10 it was 18–22 points above Gatekeeper with mixed timing, outside the ±15 target, so base attack went back to 9 (`WEAPON_ATTACK.wardens_edge`) for the one allowed re-run.
+
+At 9 it sits within ±15 of Gatekeeper everywhere and below Bastion Lance on c2m8. It is slightly behind with mixed timing (−10 and −8) and level or slightly ahead with mostlyGood timing (0 and +3). That makes it a timing-skill sidegrade, not a straight upgrade.
+
+The bank fires about once per regular encounter and about twice in the boss fight (roughly 0.07–0.13 per turn). Almost every bank is used; fewer than 0.05 expire per encounter.

@@ -105,7 +105,7 @@ function computeTiers(save: SaveState): PursuitTiers {
   const ch = Math.min(currentContractChapter(save), highestUnlockedChapter(save));
   const stars = chapterStars(save, ch);
   const done = contractsForChapter(save, ch).filter((v) => v.status === 'claimed').length;
-  const chapter: Goal = { title: `Chapter ${ch} stars`, detail: `${CHAPTERS[ch - 1].region} · ${done}/3 contracts claimed`, progress: [stars, 24],
+  const chapter: Goal = { title: 'Earn stars', detail: `${CHAPTERS[ch - 1].region} · ${done}/3 contracts claimed`, progress: [stars, 24],
     action: { label: 'Play', route: 'campaign' } };
   // long: collection (weapons + skins) and crests
   const owned = save.ownedWeapons.length + save.ownedSkins.length;
