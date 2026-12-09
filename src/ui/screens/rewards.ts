@@ -45,6 +45,9 @@ function oddsModal(odds: ChestOdds): void {
 
 /** Leave the reward flow: back to the map with the next mission selected. */
 function toCampaign(): void { app.reset('campaign'); }
+/** Where the reveal flow returns to: Home when chests were opened from Home's chest pill. */
+let revealFrom: 'home' | 'campaign' = 'campaign';
+function leaveReveal(): void { if (revealFrom === 'home') app.reset('home'); else toCampaign(); }
 
 // ---------------------------------------------------------------- Victory
 register('victory', (params) => {
@@ -107,7 +110,7 @@ register('victory', (params) => {
       ic, h('span', null, chest.tutorial ? 'Guaranteed new weapon' : odds.guaranteedDraw ? 'Epic or better inside!' : 'Weapon or skin inside'), h('i', { class: 'vc-odds' }, 'Odds'));
     const count = store.save.chests.length;
     actions.append(hint,
-      button('Open', 'gold big wide glow', () => { app.replace('reveal', { chestId: chest.id }); }),
+      button('Open', 'gold big wide glow', () => { app.replace('reveal', { chestId: chest.id, from: chestOnly ? 'home' : 'campaign' }); }),
       h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); chestOnly ? app.back() : toCampaign(); } }, count > 1 ? `Later • ${count} chests waiting` : 'Later'));
   } else {
     actions.append(button('Continue', 'gold big wide', () => toCampaign()));
@@ -138,6 +141,8 @@ register('victory', (params) => {
 
 // ---------------------------------------------------------------- Reveal
 register('reveal', (params) => {
+  if (params?.from === 'home' || params?.resume) revealFrom = 'home';
+  else if (params?.from === 'campaign') revealFrom = 'campaign';
   const el = h('div', { class: 'reveal-screen' });
   let outcome: ChestOutcome | null = store.save.pendingReveal;
   let odds: ChestOdds | null = null;
@@ -221,7 +226,7 @@ register('reveal', (params) => {
     },
     onHide: () => window.removeEventListener('resize', onResize),
     onDestroy: () => { cancelAnimationFrame(raf); timers.forEach(clearTimeout); },
-    onBack: () => { if (!done) { finish(); return true; } toCampaign(); return true; },
+    onBack: () => { if (!done) { finish(); return true; } leaveReveal(); return true; },
   };
 });
 
@@ -327,7 +332,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
     perk = h('div', { class: 'rs-perk' }, ic, h('span', null, h('small', null, `${familyLabel(w.family)} • ATK ${w.baseAttack}`), w.description));
   } else {
     const ic = svg(ICONS.heroes, 'ico');
-    perk = h('div', { class: 'rs-perk' }, ic, h('span', null, h('small', null, `${getHero(sk!.hero)?.name ?? ''} skin`), sk!.unlockText || 'A new look for your hero.'));
+    perk = h('div', { class: 'rs-perk' }, ic, h('span', null, h('small', null, `${getHero(sk!.hero)?.name ?? ''} skin`), 'Added to your wardrobe. Wear it from Heroes, then Skins.'));
   }
 
   const progress = h('div', { class: 'rs-progress' });
@@ -362,6 +367,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   const isEquipped = (w && lo.weapon === w.id) || (sk && lo.skin === sk.id);
   const remaining = store.save.chests.length;
   if (w && !out.duplicate) actions.append(button('Try Weapon', 'sm', () => app.push('combat', { practice: w.id }), 'swords'));
+  const openNext = () => app.replace('reveal', { chestId: store.save.chests[0].id });
   if (!out.duplicate && !isEquipped) {
     actions.append(button('Equip & Play', 'gold big wide glow', () => {
       const r = equipAndPlay(store.save, id);
@@ -370,23 +376,23 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
       app.reset('campaign');
       app.push('preview', { missionId: r.missionId });
     }));
+    actions.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); remaining ? openNext() : leaveReveal(); } },
+      remaining ? `Keep current • Open next (${remaining})` : 'Keep Current'));
   } else {
-    actions.append(button(remaining ? `Open Next • ${remaining}` : 'Continue', 'gold big wide', () => remaining ? app.replace('reveal', { chestId: store.save.chests[0].id }) : toCampaign()));
+    actions.append(button(remaining ? `Open Next • ${remaining}` : 'Continue', 'gold big wide', () => remaining ? openNext() : leaveReveal()));
+    if (remaining) actions.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); leaveReveal(); } }, 'Later'));
   }
-  actions.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } },
-    !out.duplicate && !isEquipped ? 'Keep Current' : remaining ? 'Later' : ''));
-  if (!actions.lastElementChild!.textContent) actions.lastElementChild!.remove();
 
-  view.append(head, art, perk, progress, preview, actions);
+  view.append(head, art, perk, progress, ...(sk ? [] : [preview]), actions);
   // Fade out the chest stage, bring in the result.
   el.querySelectorAll('.rv-chest, .rv-reel, .rv-skip, .rv-odds, .rw-top').forEach((n) => n.remove());
   el.append(view);
   st.layout();
-  drawRig('battle');
+  if (!sk) drawRig('battle');
   if (!store.reduced) {
     anim(art, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
     [perk, progress, preview, actions].forEach((n, i) => anim(n, [{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 220 + i * 90, easing: 'ease-out', fill: 'backwards' }));
-    if (!out.duplicate) {
+    if (!out.duplicate && !sk) {
       setTimeout(() => { sfx('whoosh'); drawRig('attack'); }, 900);
       setTimeout(() => drawRig('battle'), 1550);
     }

@@ -774,7 +774,7 @@ register('combat', (params) => {
         ribbon('Practice Done', true), h('p', { style: { margin: '0' } }, `${weapon.name}: ${weapon.description}`),
         h('div', { style: { display: 'grid', gap: '10px' } },
           button('Again', 'plum', () => { closeModal(); app.replace('combat', { practice: weapon.id }); }),
-          button('Done', 'wide', () => { closeModal(); app.back(); })));
+          button('Done', 'wide', () => { closeModal(); exitCombat(); })));
       openModal(box, { dismissable: false });
       return;
     }
@@ -816,11 +816,13 @@ register('combat', (params) => {
   };
 
   // ---------------------------------------------------------------- pause
-  const openPause = () => {
-    if (paused) return;
-    paused = true;
-    const now = performance.now();
-    if (timing) timing.sess = pauseSess(timing.sess, now);
+  let keepPaused = false;
+  const openPause = (reopen = false) => {
+    if (paused && !reopen) return;
+    if (!paused) {
+      paused = true;
+      if (timing) timing.sess = pauseSess(timing.sess, performance.now());
+    }
     const s = store.save.settings;
     const toggle = (label: string, icon: keyof typeof ICONS, on: boolean, set: (v: boolean) => void) => {
       const t = h('button', { class: 'toggle' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(on), 'aria-label': label });
@@ -834,14 +836,13 @@ register('combat', (params) => {
     const box = h('div', { class: 'panel pause-panel' },
       ribbon('Paused'),
       button('Resume', 'wide', resumeGame),
-      button('Settings', 'plum wide', () => { closeModal(); openSettings(() => openPauseAgain()); }),
+      button('Settings', 'plum wide', () => { keepPaused = true; closeModal(); openSettings(() => openPause(true)); }),
       button(practice ? 'Exit Practice' : 'Save & Exit', 'plum wide', () => { closeModal(); exitCombat(); }),
       h('div', { class: 'pause-sep' }),
       toggle('Sound', 'sound', s.sfx > 0 || s.music > 0, (v) => store.setSettings(v ? { sfx: Math.max(s.sfx, 0.8), music: Math.max(s.music, 0.6) } : { sfx: 0, music: 0 })),
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })));
-    openModal(box, { onClose: () => onUnpause() });
+    openModal(box, { onClose: () => { if (keepPaused) { keepPaused = false; return; } onUnpause(); } });
   };
-  const openPauseAgain = () => { paused = false; openPause(); };
   let exiting = false;
   const onUnpause = () => {
     if (exiting) return;
@@ -933,7 +934,7 @@ register('combat', (params) => {
     },
     onHide: () => { window.removeEventListener('iv:background', onBackground); window.removeEventListener('resize', onResize); },
     onDestroy: () => { if (timing) cancelAnimationFrame(timing.raf); timing = null; },
-    onBack: () => { if (!paused) openPause(); return true; },
+    onBack: () => { if (exiting) return false; if (!paused) openPause(); return true; },
   };
 });
 

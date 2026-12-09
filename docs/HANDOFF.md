@@ -27,10 +27,19 @@ sheets.
 - A browser automation played mission 1-1 through both encounters using real pointer drags and timing taps. It then went through
   victory, the tutorial chest and Equip & Play with no console errors. Normal and duplicate chest reels, odds modal, defeat and
   practice were exercised the same way.
-- A separate QA pass covered phone viewports 360×740, 390×844 and 430×932, and 844×390 landscape. Its findings were fixed before
-  publishing; see below.
+- A separate QA pass covered phone viewports 360×740, 390×844 and 430×932, and 844×390 landscape. It found 4 bugs that trapped or broke
+  play: practice could not be exited; calibrating from in-combat Settings left a Pause dialog that would not close; opening
+  Settings mid-prompt let the timing bar run; map nodes sat off the painted path. All four were fixed and re-checked in the
+  browser. The layout fixes, also re-checked:
+  - reveal buttons now fit at 360×740;
+  - the Heroes screen no longer shifts sideways;
+  - the hint and intent chip on short screens no longer cover the enemy;
+  - small-phone text no longer wraps or clips, and tap targets meet 44px.
+  Opening several chests in a row now works from both Home and Campaign.
 
 ## Known limitations / not yet proven
+
+- **Portrait only.** On short landscape screens (under 560px tall) a rotate-your-device card is shown instead of the game.
 
 - **Fun, balance and retention are unproven.** The brief (§12, §18) calls for playtests with 5–8 target players. Enemy HP and
   damage curves for chapters 3–10 are tuned on paper and by simulation, not by human play.

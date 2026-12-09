@@ -35,6 +35,8 @@ register('campaign', () => {
   const scroller = h('div', { class: 'cmp-map scroll-y' });
   const map = h('div', { class: 'cmp-canvas' });
   scroller.appendChild(map);
+  // Nodes live in a layer sized to the painting, so NODE_POS fractions land on the painted path.
+  const nodeLayer = h('div', { class: 'cmp-nodes' });
   const goal = h('button', { class: 'goal-chip', type: 'button' });
   const drawer = h('div', { class: 'cmp-drawer panel' });
   el.append(scroller, header, goal, drawer);
@@ -52,7 +54,7 @@ register('campaign', () => {
     if (!m) return;
     const [, y] = NODE_POS[m.index - 1];
     const H = (map.querySelector('.map-bg') as HTMLElement).clientHeight;
-    const viewTop = header.offsetHeight;
+    const viewTop = header.offsetHeight + goal.offsetHeight;
     const viewBottom = drawer.offsetTop || scroller.clientHeight * 0.6;
     scroller.scrollTop = Math.max(0, y * H - (viewTop + viewBottom) / 2);
   };
@@ -85,7 +87,7 @@ register('campaign', () => {
   };
 
   const renderNodes = () => {
-    map.querySelectorAll('.node').forEach((n) => n.remove());
+    nodeLayer.replaceChildren();
     for (const m of chapterMissions(chapter)) {
       const [x, y] = NODE_POS[m.index - 1];
       const cleared = isMissionCleared(store.save, m.id);
@@ -105,7 +107,7 @@ register('campaign', () => {
       }
       if (m.id === frontierMission(store.save) && !cleared) n.appendChild(h('span', { class: 'here' }));
       n.addEventListener('click', () => { sfx('tick'); buzz(6); select(m.id); });
-      map.appendChild(n);
+      nodeLayer.appendChild(n);
     }
   };
 
@@ -159,11 +161,16 @@ register('campaign', () => {
     const target = getMission(store.save.selectedMission)?.chapter === c ? store.save.selectedMission
       : (inCh.find((m) => isMissionUnlocked(store.save, m.id) && !isMissionCleared(store.save, m.id)) ?? inCh[0]).id;
     renderHeader();
+    placeGoal();
     select(target, true);
   };
 
   map.appendChild(h('img', { class: 'map-bg', src: img(mapKey(chapter)), alt: '' }));
   map.appendChild(h('div', { class: 'map-fade' }));
+  map.appendChild(nodeLayer);
+
+  /** Keep the goal chip just under the header, whose height varies with the region name. */
+  const placeGoal = () => { goal.style.top = `${Math.max(0, header.offsetHeight - 10)}px`; };
 
   let firstShow = true;
   return {
@@ -174,6 +181,8 @@ register('campaign', () => {
       if (!el.querySelector('.tabbar')) el.appendChild(tabBar('campaign'));
       renderHeader();
       renderGoal();
+      placeGoal();
+      document.fonts?.ready.then(placeGoal);
       renderNodes();
       renderDrawer();
       if (firstShow) { firstShow = false; requestAnimationFrame(() => centerOn(selected)); }

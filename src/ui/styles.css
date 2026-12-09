@@ -59,6 +59,16 @@ img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
     box-shadow: 0 0 0 2px #5a476b, 0 0 0 8px #241d31, 0 30px 80px rgba(0,0,0,.6); }
 }
 
+/* Short landscape screens can't fit the portrait layout: ask the player to rotate. */
+#rotate { display: none; }
+@media (orientation: landscape) and (max-height: 560px) {
+  #rotate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; text-align: center; padding: 24px;
+    background: radial-gradient(120% 80% at 50% 0%, #3a2c50 0%, #171322 60%, #0d0b14 100%); color: #fff3d9; font: 600 18px/1.4 system-ui, sans-serif; }
+  #rotate p { margin: 12px 0 0; }
+  #rotate svg { animation: rot 2.4s ease-in-out infinite; }
+  @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+}
+
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
 .screen-enter { animation: scr-in .32s var(--ease-out) both; }
 .screen-exit { animation: scr-out .22s ease-in both; pointer-events: none; }

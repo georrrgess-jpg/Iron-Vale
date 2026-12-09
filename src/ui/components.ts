@@ -188,11 +188,11 @@ export function calibrate(done: () => void): void {
   const status = h('p', { class: 'cal-status' }, 'Tap the button on every beat.');
   const tapBtn = h('button', { class: 'btn gold big wide', type: 'button' }, 'Tap');
   const panel = h('div', { class: 'panel cal-panel' }, ribbon('Calibrate', true), pulse, status, tapBtn);
-  openModal(panel, { dismissable: false });
+  const timers: number[] = [];
+  openModal(panel, { dismissable: false, onClose: () => { timers.forEach((t) => clearTimeout(t)); done(); } });
   const beats: number[] = [];
   const taps: number[] = [];
   const start = performance.now() + 900;
-  const timers: number[] = [];
   for (let i = 0; i < N; i++) {
     beats.push(start + i * GAP);
     timers.push(window.setTimeout(() => {
@@ -213,6 +213,6 @@ export function calibrate(done: () => void): void {
       store.setSettings({ latencyMs: v });
       status.textContent = `Offset set to ${v} ms.`;
     }
-    tapBtn.replaceWith(button('Done', 'wide', () => { closeModal(); done(); }));
+    tapBtn.replaceWith(button('Done', 'wide', () => closeModal()));
   }, start + N * GAP + 300 - performance.now()));
 }

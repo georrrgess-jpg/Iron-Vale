@@ -137,7 +137,9 @@ export function tabBar(active: Tab): HTMLElement {
 
 // ---------------- modal ----------------
 export function openModal(content: HTMLElement, opts: { dismissable?: boolean; onClose?: () => void } = {}): void {
-  closeModal();
+  // Opening a modal over another replaces it without running the old one's onClose:
+  // the new modal is a step inside the same flow (e.g. Settings -> Calibrate).
+  if (app.modalLayer) { app.modalLayer.remove(); app.modalLayer = null; }
   const back = h('div', { class: 'modal-back', role: 'dialog', 'aria-modal': 'true' });
   back.appendChild(content);
   content.classList.add('modal');

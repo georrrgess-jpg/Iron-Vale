@@ -135,7 +135,11 @@ register('heroes', (params) => {
       });
     }
     panel.replaceChildren(seg, row, info, action);
-    requestAnimationFrame(() => row.querySelector('.sel')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' as ScrollBehavior }));
+    requestAnimationFrame(() => {
+      // Scroll only the card row; scrollIntoView would also shift the screen itself sideways.
+      const sel = row.querySelector('.sel') as HTMLElement | null;
+      if (sel) row.scrollLeft = sel.offsetLeft - (row.clientWidth - sel.offsetWidth) / 2;
+    });
   };
 
   const onResize = () => { st.layout(); drawRig(); };
