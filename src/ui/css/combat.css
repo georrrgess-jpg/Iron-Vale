@@ -366,3 +366,7 @@
   .chal-card .chal-actions .btn.big { min-height: 52px; font-size: 24px; }
   .chal-card .chal-actions .link-btn { min-height: 40px; }
 }
+
+/* coach fit pass (combat.ts fitCoach): long tips on small arenas must not cover the hero name or HP plate */
+.coach.tight { font-size: 12px; line-height: 1.15; padding: 3px 8px; }
+.combat-screen .coach.wide { left: 50%; transform: translateX(-50%); width: 96%; }

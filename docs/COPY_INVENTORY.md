@@ -384,7 +384,7 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Ready to claim | `src/ui/core_adapters.ts:100` | ok |
 | Claim | `src/ui/core_adapters.ts:102` | ok |
 | View | `src/ui/core_adapters.ts:102` | ok |
-| Chapter {ch} stars | `src/ui/core_adapters.ts:108` | ok |
+| Earn stars | `src/ui/core_adapters.ts:108` | ok |
 | {region} · {done}/3 contracts claimed | `src/ui/core_adapters.ts:108` | ok |
 | Play | `src/ui/core_adapters.ts:109` | ok |
 | Collection | `src/ui/core_adapters.ts:114` | ok |
@@ -458,7 +458,7 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Strike | `src/ui/screens/combat.ts:718` | owner |
 | Hit {pulses)} of {pulses} | `src/ui/screens/combat.ts:761` | owner |
 | chip pop g-{grade} | `src/ui/screens/combat.ts:774` | owner |
-| Armor Broken! | `src/ui/screens/combat.ts:906` | owner |
+| Armor broken! | `src/ui/screens/combat.ts:906` | owner |
 | Interrupted! | `src/ui/screens/combat.ts:908` | owner |
 | Hit | `src/ui/screens/combat.ts:972` | owner |
 | Blocked! | `src/ui/screens/combat.ts:987` | owner |
@@ -467,11 +467,11 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Stance: clearing {stance} adds +1 Attack | `src/ui/screens/combat.ts:1038` | owner |
 | Shielded turn: damage halved. Save big clears! | `src/ui/screens/combat.ts:1039` | owner |
 | Marked sockets are reserved this tray | `src/ui/screens/combat.ts:1040` | owner |
-| New Phase | `src/ui/screens/combat.ts:1050` | owner |
+| New phase | `src/ui/screens/combat.ts:1050` | owner |
 | Armor restored | `src/ui/screens/combat.ts:1051` | owner |
 | Tap to continue | `src/ui/screens/combat.ts:1051` | owner |
 | No piece fits — use {label} first | `src/ui/screens/combat.ts:1074` | owner |
-| No Moves | `src/ui/screens/combat.ts:1081` | owner |
+| No moves | `src/ui/screens/combat.ts:1081` | owner |
 | No remaining piece fits. Breakout clears one 2×2 area for {breakoutCost} HP. It grants no Attack or Guard, and can be used once per fight. Jamming again ends the fight. | `src/ui/screens/combat.ts:1082` | owner |
 | Choose area | `src/ui/screens/combat.ts:1083` | owner |
 | That area cannot restore a move | `src/ui/screens/combat.ts:1117` | owner |
@@ -480,23 +480,23 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Swap | `src/ui/screens/combat.ts:1139` | owner |
 | No status to cancel this turn | `src/ui/screens/combat.ts:1169` | owner |
 | Ability not available | `src/ui/screens/combat.ts:1169` | owner |
-| Practice Done | `src/ui/screens/combat.ts:1216` | owner |
+| Practice done | `src/ui/screens/combat.ts:1216` | owner |
 | {name}: {description} | `src/ui/screens/combat.ts:1216` | owner |
 | Again | `src/ui/screens/combat.ts:1218` | owner |
 | Done | `src/ui/screens/combat.ts:1219` | owner |
 | Fight {encIndex + 1}: {name} | `src/ui/screens/combat.ts:1243` | owner |
-| Goal Missed | `src/ui/screens/combat.ts:1264` | owner |
+| Goal missed | `src/ui/screens/combat.ts:1264` | owner |
 | {goal} {unmet ?? ''} | `src/ui/screens/combat.ts:1265` | owner |
 | Retry | `src/ui/screens/combat.ts:1268` | owner |
-| Keep Playing | `src/ui/screens/combat.ts:1269` | owner |
-| Exit Trial | `src/ui/screens/combat.ts:1270` | owner |
+| Keep playing | `src/ui/screens/combat.ts:1269` | owner |
+| Exit trial | `src/ui/screens/combat.ts:1270` | owner |
 | {title}: {goal} | `src/ui/screens/combat.ts:1279` | owner |
 | Badge earned: {badge}. +{masteryGain} mastery, +{tokenGain} tokens. | `src/ui/screens/combat.ts:1282` | owner |
 | Goal met again. Rewards were already claimed. | `src/ui/screens/combat.ts:1283` | owner |
 | Enemy defeated, but the goal was not met. {unmet} {tip} | `src/ui/screens/combat.ts:1284` | owner |
 | Defeated. Goal: {goal} {tip} | `src/ui/screens/combat.ts:1285` | owner |
-| Trial Complete | `src/ui/screens/combat.ts:1287` | owner |
-| Trial Failed | `src/ui/screens/combat.ts:1287` | owner |
+| Trial complete | `src/ui/screens/combat.ts:1287` | owner |
+| Trial failed | `src/ui/screens/combat.ts:1287` | owner |
 | Best: {bestTurns) : '– tu}, {bestHp ?? '–'} HP left | `src/ui/screens/combat.ts:1300` | owner |
 | Not cleared yet | `src/ui/screens/combat.ts:1300` | owner |
 | {title} rules | `src/ui/screens/combat.ts:1301` | owner |
@@ -519,16 +519,16 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | {turn, 'turn')} • {hp} HP left | `src/ui/screens/combat.ts:1335` | owner |
 | was {bestTurns) : '– tu} • {bestHp ?? '–'} HP | `src/ui/screens/combat.ts:1336` | owner |
 | Defeated on turn {turn}. {$/, '')}. Retry starts fresh at full HP. | `src/ui/screens/combat.ts:1337` | owner |
-| Challenge Cleared | `src/ui/screens/combat.ts:1339` | owner |
-| Challenge Failed | `src/ui/screens/combat.ts:1339` | owner |
+| Challenge cleared | `src/ui/screens/combat.ts:1339` | owner |
+| Challenge failed | `src/ui/screens/combat.ts:1339` | owner |
 | Exit | `src/ui/screens/combat.ts:1342` | owner |
 | Practice ended | `src/ui/screens/combat.ts:1351` | owner |
 | Paused | `src/ui/screens/combat.ts:1381` | owner |
 | Resume | `src/ui/screens/combat.ts:1382` | owner |
 | Settings | `src/ui/screens/combat.ts:1383` | owner |
-| Exit Challenge | `src/ui/screens/combat.ts:1384` | owner |
-| Exit Practice | `src/ui/screens/combat.ts:1384` | owner |
-| Save & Exit | `src/ui/screens/combat.ts:1384` | owner |
+| Exit challenge | `src/ui/screens/combat.ts:1384` | owner |
+| Exit practice | `src/ui/screens/combat.ts:1384` | owner |
+| Save and exit | `src/ui/screens/combat.ts:1384` | owner |
 | Sound | `src/ui/screens/combat.ts:1386` | owner |
 | Haptics | `src/ui/screens/combat.ts:1387` | owner |
 | fxs spark {cls} | `src/ui/screens/combat.ts:1514` | owner |
@@ -558,7 +558,7 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Tutorial chest: a guaranteed new weapon. It does not change the Epic+ counter. | `src/ui/screens/rewards.ts:42` | owner |
 | This chest is a guaranteed Epic or Legendary. | `src/ui/screens/rewards.ts:44` | owner |
 | Epic or better guaranteed within {pityLimit} chests • {pity}/{pityLimit - 1} without one. | `src/ui/screens/rewards.ts:45` | owner |
-| Chest Odds | `src/ui/screens/rewards.ts:47` | owner |
+| Chest odds | `src/ui/screens/rewards.ts:47` | owner |
 | Items within a tier are equally likely. Owned skins are excluded; duplicate weapons convert into mastery. | `src/ui/screens/rewards.ts:51` | owner |
 | Close | `src/ui/screens/rewards.ts:52` | owner |
 | Boss crest | `src/ui/screens/rewards.ts:81` | owner |
@@ -581,8 +581,7 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | {region ?? 'Victory} chest | `src/ui/screens/rewards.ts:159` | owner |
 | Open | `src/ui/screens/rewards.ts:162` | owner |
 | Continue | `src/ui/screens/rewards.ts:164` | owner |
-| Open Chest | `src/ui/screens/rewards.ts:172` | owner |
-| Chest odds | `src/ui/screens/rewards.ts:178` | owner |
+| Open chest | `src/ui/screens/rewards.ts:172` | owner |
 | Skip to the summary | `src/ui/screens/rewards.ts:186` | owner — screen-reader label |
 | Skip | `src/ui/screens/rewards.ts:186` | owner — screen-reader label |
 | Equip {id)} | `src/ui/screens/rewards.ts:253` | owner |
@@ -612,7 +611,6 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Next goal | `src/ui/screens/rewards.ts:322` | owner — screen-reader label |
 | No chest to open. | `src/ui/screens/rewards.ts:348` | owner |
 | Back | `src/ui/screens/rewards.ts:348` | owner |
-| New Weapon | `src/ui/screens/rewards.ts:364` | owner |
 | rarity {r} | `src/ui/screens/rewards.ts:436` | owner |
 | Duplicate | `src/ui/screens/rewards.ts:504` | owner |
 | New! | `src/ui/screens/rewards.ts:504` | owner |
@@ -638,18 +636,18 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Goal reached! Pick your next goal | `src/ui/screens/rewards.ts:551` | owner |
 | Goal owned. Pick your next goal | `src/ui/screens/rewards.ts:551` | owner |
 | {tokenProgress * 10}% | `src/ui/screens/rewards.ts:553` | owner |
-| Try Weapon | `src/ui/screens/rewards.ts:587` | owner |
-| Equip & Play | `src/ui/screens/rewards.ts:590` | owner |
+| Try weapon | `src/ui/screens/rewards.ts:587` | edited — was “Try Weapon” |
+| Equip and play | `src/ui/screens/rewards.ts:590` | owner |
 | Keep current • Open next ({remaining}) | `src/ui/screens/rewards.ts:598` | owner |
-| Keep Current | `src/ui/screens/rewards.ts:598` | owner |
-| Open Next • {remaining} | `src/ui/screens/rewards.ts:600` | owner |
+| Keep current | `src/ui/screens/rewards.ts:598` | owner |
+| Open next • {remaining} | `src/ui/screens/rewards.ts:600` | owner |
 | The enemy | `src/ui/screens/rewards.ts:640` | owner |
 | No piece in the tray fit the board, and the breakout was not taken. {enemy} holds the field. | `src/ui/screens/rewards.ts:652` | owner |
 | Tip: keep an open 3×3 pocket, and use Breakout or your hero ability before the board locks up. | `src/ui/screens/rewards.ts:657` | owner |
 | Defeat | `src/ui/screens/rewards.ts:668` | owner |
 | Retry | `src/ui/screens/rewards.ts:676` | owner |
 | Practice {name} | `src/ui/screens/rewards.ts:677` | owner |
-| Change Loadout | `src/ui/screens/rewards.ts:678` | owner |
+| Change loadout | `src/ui/screens/rewards.ts:678` | owner |
 
 ## Data-driven strings (rendered by the menus above)
 

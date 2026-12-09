@@ -482,6 +482,17 @@ register('combat', (params) => {
       coach.append(h('div', { class: 'coach-example', 'aria-hidden': 'true' }, tileStrip([1, 2, 3, 4, 1, 2, 3, 4], 12, glyphs()), h('span', null, '= 1 clear')));
     }
     coach.classList.toggle('show', !!m);
+    coach.classList.remove('tight', 'wide');
+    if (m) requestAnimationFrame(fitCoach);
+  };
+  /** Keep the coach clear of the hero name and HP plate on small arenas: tighter type first, then the full width. */
+  const fitCoach = () => {
+    const plate = plates.querySelector('.plate:not(.foe)');
+    if (!plate || !coach.classList.contains('show')) return;
+    const clear = () => coach.getBoundingClientRect().top >= plate.getBoundingClientRect().bottom + 2;
+    if (clear()) return;
+    coach.classList.add('tight');
+    if (!clear()) coach.classList.add('wide');
   };
   const narrowCoach = () => el.clientWidth < 380 || el.clientHeight < 680;
 
