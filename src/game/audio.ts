@@ -22,7 +22,7 @@ import { MUSIC_META, SFX_FILES } from './audio_meta';
 type Sfx =
   | 'tap' | 'back' | 'equip' | 'pick' | 'place' | 'invalid' | 'clear' | 'clear2' | 'cue' | 'strike' | 'good' | 'perfect'
   | 'guard' | 'guardPerfect' | 'hurt' | 'enemyHit' | 'armorBreak' | 'latch' | 'tick' | 'reveal' | 'fanfare'
-  | 'whoosh' | 'chestOpen' | 'victory' | 'defeat' | 'ability' | 'phase' | 'glint' | 'coin';
+  | 'whoosh' | 'chestOpen' | 'encounterClear' | 'victory' | 'defeat' | 'ability' | 'phase' | 'glint' | 'coin';
 export type Weapon = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
 export type MusicCue = 'title' | 'home' | 'battle' | 'battle_action' | 'boss' | 'boss_p2';
 export type Stinger = 'victory' | 'defeat' | 'discovery' | 'logo';
@@ -355,6 +355,8 @@ export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string } = {
     case 'reveal': if (!sample('sfx_reveal_rare', { max: 1 })) { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.5, 'triangle', 0.13, i * 0.07)); noise(0.6, 0.08, 6000, 0.5, 0, 'highpass'); } duck(0.8); break;
     case 'fanfare': stinger('discovery'); break;
     case 'victory': stinger('victory'); break;
+    // between fights of one mission: a short accent over a ducked loop (the mission stinger is kept for the end)
+    case 'encounterClear': duck(0.9, -9); [523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, i * 0.09)); tone(1046.5, 0.6, 'triangle', 0.13, 0.27); break;
     case 'defeat': stinger('defeat'); break;
     case 'glint': tone(2093, 0.4, 'sine', 0.05); tone(3136, 0.3, 'sine', 0.03, 0.05); break;
     case 'coin': tone(1318.5, 0.08, 'square', 0.06); tone(1760, 0.2, 'square', 0.06, 0.07); break;
