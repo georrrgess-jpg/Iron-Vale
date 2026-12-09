@@ -1,0 +1,125 @@
+/**
+ * IRONVALE — the single source of truth for tunable balance numbers.
+ *
+ * Every module that needs one of these values imports it from here (chest.ts and content/items.ts
+ * re-export the historic names, so existing imports keep working). Change numbers here only, then
+ * re-run `npx tsx scripts/sim_economy.ts` and `npx tsx scripts/sim_combat.ts` and record the result
+ * in docs/balance_report.md.
+ *
+ * This file must not import game content (no cycles): it is plain data.
+ */
+import type { Rarity } from './types';
+
+// ---------------------------------------------------------------- Victory Chests
+
+/** Normal rarity weights (percent, total 100). */
+export const NORMAL_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 55, rare: 30, epic: 12, legendary: 3 };
+/** Weights for the guaranteed tenth opening. */
+export const PITY_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 0, rare: 0, epic: 80, legendary: 20 };
+/** Openings per guarantee cycle: the 10th opening after nine low-tier results is Epic+. */
+export const PITY_LIMIT = 10;
+
+// ---------------------------------------------------------------- Mastery and tokens
+
+/** Mastery points a duplicate weapon grants, by rarity. */
+export const MASTERY_POINTS: Readonly<Record<Rarity, number>> = { common: 1, rare: 2, epic: 4, legendary: 8 };
+/** Cumulative mastery points for levels 1, 2 and 3. */
+export const MASTERY_THRESHOLDS = [5, 15, 30] as const;
+/** Attack multiplier at mastery level 0..3. */
+export const MASTERY_MULTIPLIERS = [1, 1.03, 1.06, 1.1] as const;
+export const MASTERY_MAX = 30;
+/** Tokens per mastery point on every duplicate, and per point once the weapon is mastered. */
+export const DUPLICATE_TOKEN_RATE = 1;
+export const MASTERED_TOKEN_RATE = 2;
+
+// ---------------------------------------------------------------- Token catalog
+
+/** Fixed catalog prices for weapons, by rarity. */
+export const WEAPON_TOKEN_PRICE: Readonly<Record<Rarity, number>> = { common: 20, rare: 30, epic: 60, legendary: 120 };
+/** Fixed catalog prices for chest skins, by skin id. Milestone and default skins are not sold. */
+export const SKIN_TOKEN_PRICE: Readonly<Record<string, number>> = {
+  garrick_wayfarer: 30,
+  garrick_duskguard: 60,
+  bast_bronzeshell: 30,
+  kite_stormfeather: 60,
+  vela_moonwing: 30,
+  brann_ironbristle: 60,
+  nyx_ashen_exile: 30,
+};
+
+// ---------------------------------------------------------------- Fixed milestones
+
+/**
+ * Tokens granted once on the first clear of each chapter boss ("chapter bounty", index = chapter - 1).
+ * Introduced in save v4; accounts that already cleared a boss receive the missing bounty once on migration.
+ */
+export const CHAPTER_BOUNTY_TOKENS: readonly number[] = [20, 20, 25, 25, 30, 30, 35, 35, 40, 40];
+
+// ---------------------------------------------------------------- Chapter contracts
+
+export type ContractReward =
+  | { kind: 'tokens'; amount: number }
+  /** one normal Victory Chest of the contract's chapter pool (disclosed odds, counts toward the guarantee) */
+  | { kind: 'chest' }
+  /** a fixed cosmetic; when it is already owned, `fallbackTokens` are granted instead */
+  | { kind: 'skin'; id: string; fallbackTokens: number };
+
+/** One-time reward per contract id (see contracts.ts for the task definitions). */
+export const CONTRACT_REWARDS: Readonly<Record<string, ContractReward>> = {
+  'c1.twin_win': { kind: 'chest' },
+  'c1.good_guards3': { kind: 'tokens', amount: 15 },
+  'c1.armor_break': { kind: 'skin', id: 'garrick_wayfarer', fallbackTokens: 30 },
+  'c2.perfect_strikes': { kind: 'chest' },
+  'c2.multi_clear': { kind: 'tokens', amount: 20 },
+  'c2.hammer_win': { kind: 'skin', id: 'bast_bronzeshell', fallbackTokens: 30 },
+  'c3.perfect_guards': { kind: 'chest' },
+  'c3.good_guards5': { kind: 'tokens', amount: 25 },
+  'c3.spear_win': { kind: 'chest' },
+  'c4.ability': { kind: 'chest' },
+  'c4.three_line': { kind: 'tokens', amount: 25 },
+  'c4.armor_run': { kind: 'chest' },
+  'c5.multi_clears': { kind: 'chest' },
+  'c5.perfect_strikes3': { kind: 'tokens', amount: 30 },
+  'c5.hammer_win': { kind: 'skin', id: 'vela_moonwing', fallbackTokens: 30 },
+  'c6.good_guards': { kind: 'chest' },
+  'c6.perfect_guards2': { kind: 'tokens', amount: 30 },
+  'c6.greatsword_win': { kind: 'chest' },
+  'c7.ability_run': { kind: 'tokens', amount: 30 },
+  'c7.armor_break': { kind: 'chest' },
+  'c7.twin_win': { kind: 'skin', id: 'brann_ironbristle', fallbackTokens: 60 },
+  'c8.perfect_guards': { kind: 'chest' },
+  'c8.good_guards6': { kind: 'tokens', amount: 35 },
+  'c8.boss_hammer': { kind: 'chest' },
+  'c9.multi_run': { kind: 'tokens', amount: 35 },
+  'c9.perfect_strikes': { kind: 'chest' },
+  'c9.spear_win': { kind: 'skin', id: 'nyx_ashen_exile', fallbackTokens: 30 },
+  'c10.boss_wins': { kind: 'chest' },
+  'c10.perfect_guards4': { kind: 'tokens', amount: 40 },
+  'c10.twin_win': { kind: 'chest' },
+};
+
+/** Seen-event bookkeeping: claimed (closed) missions older than this many newest are pruned. */
+export const SEEN_TX_KEEP = 4;
+
+// ---------------------------------------------------------------- Weapon mastery trials
+
+/** One-time trial reward: mastery points for the trial weapon (overflow past the cap converts to tokens) plus tokens. */
+export interface TrialReward { mastery: number; tokens: number }
+export const TRIAL_REWARDS: Readonly<Record<string, TrialReward>> = {
+  greatsword_double: { mastery: 5, tokens: 10 },
+  twin_chain: { mastery: 5, tokens: 10 },
+  hammer_release: { mastery: 5, tokens: 10 },
+  bell_toll: { mastery: 5, tokens: 15 },
+  spear_cross: { mastery: 5, tokens: 15 },
+  bow_open: { mastery: 5, tokens: 15 },
+  dawn_perfect: { mastery: 5, tokens: 20 },
+};
+
+// ---------------------------------------------------------------- Enemy scaling
+
+/** Per-chapter growth applied to authored chapter-1 baselines (HP and intent damage). */
+export const ENEMY_HP_PER_CHAPTER = 0.06;
+export const ENEMY_DAMAGE_PER_CHAPTER = 0.07;
+/** Challenge-mission ("Veteran") copies. */
+export const ELITE_HP_FACTOR = 1.2;
+export const ELITE_DAMAGE_FACTOR = 1.1;

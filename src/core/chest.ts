@@ -20,19 +20,17 @@ import type { ChestOutcome, HeroId, Rarity, SaveState } from './types';
 import { SKINS, WEAPONS, getSkin, getWeapon, itemKind, itemRarity, tokenPrice } from './content/items';
 import { bossMissionId, highestUnlockedChapter, isMissionCleared } from './content/campaign';
 import { createPrng, mixSeed } from './prng';
+import {
+  NORMAL_WEIGHTS, PITY_WEIGHTS, PITY_LIMIT, MASTERY_POINTS, MASTERY_THRESHOLDS, MASTERY_MULTIPLIERS, MASTERY_MAX,
+  DUPLICATE_TOKEN_RATE, MASTERED_TOKEN_RATE,
+} from './balance';
 
 export const RARITIES: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary'];
-export const NORMAL_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 55, rare: 30, epic: 12, legendary: 3 };
-export const PITY_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 0, rare: 0, epic: 80, legendary: 20 };
-/** Openings per guarantee cycle: the 10th opening after nine low-tier results is Epic+. */
-export const PITY_LIMIT = 10;
-export const MASTERY_POINTS: Readonly<Record<Rarity, number>> = { common: 1, rare: 2, epic: 4, legendary: 8 };
-export const MASTERY_THRESHOLDS = [5, 15, 30] as const;
-export const MASTERY_MULTIPLIERS = [1, 1.03, 1.06, 1.1] as const;
-export const MASTERY_MAX = 30;
-/** Tokens per mastery point on every duplicate, and per point once the weapon is mastered. */
-export const DUPLICATE_TOKEN_RATE = 1;
-export const MASTERED_TOKEN_RATE = 2;
+// Tunable numbers live in balance.ts; re-exported here under their historic names.
+export {
+  NORMAL_WEIGHTS, PITY_WEIGHTS, PITY_LIMIT, MASTERY_POINTS, MASTERY_THRESHOLDS, MASTERY_MULTIPLIERS, MASTERY_MAX,
+  DUPLICATE_TOKEN_RATE, MASTERED_TOKEN_RATE,
+} from './balance';
 /** Player-facing exchange-rate text for duplicate reveals / the catalog screen. */
 export const TOKEN_RATE_TEXT = 'Duplicates grant mastery points and the same number of tokens. Mastered duplicates convert at 2 tokens per mastery point.';
 
@@ -43,7 +41,8 @@ const isHigh = (r: Rarity) => r === 'epic' || r === 'legendary';
 // ---------------- Mastery ----------------
 
 export function masteryLevel(points: number): 0 | 1 | 2 | 3 {
-  return points >= 30 ? 3 : points >= 15 ? 2 : points >= 5 ? 1 : 0;
+  const [a, b, c] = MASTERY_THRESHOLDS;
+  return points >= c ? 3 : points >= b ? 2 : points >= a ? 1 : 0;
 }
 export function masteryMultiplier(points: number): number {
   return MASTERY_MULTIPLIERS[masteryLevel(points)];
@@ -182,6 +181,19 @@ export function awardItem(save: SaveState, itemId: string): AwardResult {
     save: { ...save, mastery: { ...save.mastery, [itemId]: Math.max(before, after) }, tokens: save.tokens + tokenGain },
     duplicate: true, masteryGain, tokenGain,
   };
+}
+
+/**
+ * Grant mastery points to an owned weapon outside a chest (mastery trials). Points past the cap convert
+ * at MASTERED_TOKEN_RATE, exactly like a mastered duplicate. Unowned or unknown weapons get nothing.
+ */
+export function addMastery(save: SaveState, weaponId: string, points: number): { save: SaveState; masteryGain: number; tokenGain: number } {
+  if (!getWeapon(weaponId) || !save.ownedWeapons.includes(weaponId) || points <= 0) return { save, masteryGain: 0, tokenGain: 0 };
+  const before = save.mastery[weaponId] ?? 0;
+  const after = Math.min(MASTERY_MAX, before + points);
+  const masteryGain = Math.max(0, after - before);
+  const tokenGain = (points - masteryGain) * MASTERED_TOKEN_RATE;
+  return { save: { ...save, mastery: { ...save.mastery, [weaponId]: Math.max(before, after) }, tokens: save.tokens + tokenGain }, masteryGain, tokenGain };
 }
 
 function addUnique(list: readonly string[], id: string): string[] {

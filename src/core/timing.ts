@@ -1,26 +1,54 @@
 /**
- * IRONVALE — pure timing grading from monotonic timestamps (never from rendered frames).
+ * IRONVALE — the timing model. One clock drives both the rendered cursor and the score.
  *
- * Strike: 350 ms cue, then a 900 ms sweep; target at the sweep centre (needle 0.5).
- * Good = 220 ms total window, Perfect = nested 90 ms; both widened multiplicatively by
- * Timing Assist (×1.3) and Kite's ability (×(1 + widen), i.e. ×1.4).
- * Latency calibration is subtracted from tap times. Only the first valid tap per pulse counts.
+ * Every prompt (a strike, or one defense pulse) is: a 350 ms cue, then one 900 ms left-to-right
+ * sweep at constant speed, then a short result beat during which the cursor stays frozen at the
+ * accepted position. Multi-hit defense runs these prompts one after another (never overlapping).
  *
- * TimingSession is a serialisable reducer: createStrikeSession / createDefenseSession,
- * then tap / tick / pause / resume with the caller's monotonic `now` (e.g. performance.now()).
- * Pausing freezes the phase clock; resuming continues from the frozen position (after an
- * optional countdown during which the clock stays frozen). Committed grades are never replayed.
+ * Intervals are half-open [start, end) in sweep milliseconds (0 = sweep start). At the default
+ * settings Good = [340, 560) and Perfect = [405, 495). Grading checks Perfect first, then Good,
+ * then Outside. Timing Assist (×1.3) and Kite's Focus (×(1 + widen)) multiply; the widths are then
+ * capped (Good ≤ 450 ms, Perfect ≤ 200 ms, Perfect ≤ Good) and centred on 450 ms. The sweep speed
+ * never changes. Latency calibration is subtracted from tap times for scoring, and the frozen
+ * cursor shows that same calibrated position.
+ *
+ * The session is a serialisable reducer. Callers pass a monotonic `now` (performance.now() or an
+ * event timeStamp on the same timeline):
+ *   frame(sess, now)  — call once per presented frame (render path)
+ *   tap(sess, now)    — call from the input handler with the event timestamp
+ *   pause / resume    — explicit pause and backgrounding
+ *   timingView(sess, now) — everything the UI draws
+ *
+ * Frame-gap recovery: if more than 100 ms passed since the last presented frame, the session
+ * freezes the active clock at the last presented position before advancing, then resumes after a
+ * short countdown from that same position. Both `frame` and `tap` check this; a tap that triggers
+ * recovery is not consumed. Committed results are never rewound or replayed.
  */
 import type { TimingConfig, TimingGrade } from './types';
 
 export const DEFAULT_TIMING: TimingConfig = { cueMs: 350, sweepMs: 900, goodMs: 220, perfectMs: 90 };
 export const ASSIST_WIDEN = 1.3;
+/** Kite's Focus widening fraction (factor 1 + KITE_WIDEN). */
 export const KITE_WIDEN = 0.4;
-/** minimum spacing between defense pulse targets */
-export const MIN_PULSE_GAP_MS = 650;
+export const GOOD_CAP_MS = 450;
+export const PERFECT_CAP_MS = 200;
+/** Minimum spacing between actual contacts of consecutive defense pulses. */
+export const MIN_CONTACT_GAP_MS = 650;
+/** Back-compat alias. */
+export const MIN_PULSE_GAP_MS = MIN_CONTACT_GAP_MS;
+/** Result beat after each prompt (cursor frozen at the accepted position). */
+export const RESULT_BEAT_MS = 380;
+/** Shortest beat, used by fast rhythms. beat + cue >= MIN_CONTACT_GAP_MS by construction. */
+export const MIN_BEAT_MS = MIN_CONTACT_GAP_MS - DEFAULT_TIMING.cueMs;
+export const MAX_BEAT_MS = 640;
+/** A presentation gap longer than this triggers timing recovery. */
+export const FRAME_GAP_MS = 100;
+export const RECOVERY_COUNTDOWN_MS = 600;
 
 export const STRIKE_MULT: Readonly<Record<TimingGrade, number>> = { miss: 1.0, good: 1.1, perfect: 1.25 };
 export const GUARD_REDUCTION: Readonly<Record<TimingGrade, number>> = { miss: 0, good: 0.25, perfect: 0.5 };
+
+// ---------------------------------------------------------------- intervals
 
 export interface WindowOpts {
   /** Timing Assist setting */
@@ -30,110 +58,148 @@ export interface WindowOpts {
   config?: TimingConfig;
 }
 
-/** Effective half-widths (ms) of the Good and Perfect windows. */
-export function windowHalfWidths(opts: WindowOpts = {}): { good: number; perfect: number; factor: number } {
-  const cfg = opts.config ?? DEFAULT_TIMING;
-  const factor = (opts.assist ? ASSIST_WIDEN : 1) * (1 + (opts.widen ?? 0));
-  return { good: (cfg.goodMs / 2) * factor, perfect: (cfg.perfectMs / 2) * factor, factor };
+/** Half-open interval [start, end) in sweep ms. */
+export type Interval = readonly [number, number];
+
+export interface Windows {
+  good: Interval;
+  perfect: Interval;
+  /** combined widening factor before caps */
+  factor: number;
+  centre: number;
 }
 
-/** Grade a signed offset (ms) from the target. Boundaries are inclusive. */
-export function gradeOffset(offsetMs: number, half: { good: number; perfect: number }): TimingGrade {
-  const d = Math.abs(offsetMs);
-  const eps = 1e-9;
-  if (d <= half.perfect + eps) return 'perfect';
-  if (d <= half.good + eps) return 'good';
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
+/** Final Good/Perfect intervals for these settings (the ONLY intervals used to draw and to score). */
+export function timingWindows(opts: WindowOpts = {}): Windows {
+  const cfg = opts.config ?? DEFAULT_TIMING;
+  const factor = (opts.assist ? ASSIST_WIDEN : 1) * (1 + Math.max(0, opts.widen ?? 0));
+  const centre = cfg.sweepMs / 2;
+  const goodW = Math.min(GOOD_CAP_MS, cfg.goodMs * factor);
+  const perfW = Math.min(PERFECT_CAP_MS, cfg.perfectMs * factor, goodW);
+  return {
+    good: [r3(centre - goodW / 2), r3(centre + goodW / 2)],
+    perfect: [r3(centre - perfW / 2), r3(centre + perfW / 2)],
+    factor,
+    centre,
+  };
+}
+
+const inside = (t: number, iv: Interval) => t >= iv[0] && t < iv[1];
+
+/** Grade a sweep time (ms). Perfect first, then Good, then Outside ('miss'). */
+export function gradeAt(t: number, w: Pick<Windows, 'good' | 'perfect'>): TimingGrade {
+  if (inside(t, w.perfect)) return 'perfect';
+  if (inside(t, w.good)) return 'good';
   return 'miss';
 }
 
-/**
- * Stateless strike grade: `sweepStart` and `tapAt` are monotonic ms.
- * Taps before the sweep or after it ends are 'miss' (callers normally ignore early taps).
- */
-export function gradeStrikeTap(tapAt: number, sweepStart: number, opts: WindowOpts & { latencyMs?: number } = {}): TimingGrade {
-  const cfg = opts.config ?? DEFAULT_TIMING;
-  const t = tapAt - (opts.latencyMs ?? 0) - sweepStart;
-  if (t < 0 || t > cfg.sweepMs) return 'miss';
-  return gradeOffset(t - cfg.sweepMs / 2, windowHalfWidths(opts));
+export type TimingHint = 'early' | 'late' | 'none' | null;
+
+/** Early/Late hint for a scored sweep time (null when inside Good). */
+export function hintAt(t: number | null, w: Pick<Windows, 'good'>): TimingHint {
+  if (t === null) return 'none';
+  if (t < w.good[0]) return 'early';
+  if (t >= w.good[1]) return 'late';
+  return null;
 }
 
-/** Needle position 0..1 for a given monotonic time (clamped). */
-export function needlePosition(now: number, sweepStart: number, sweepMs: number): number {
-  return Math.min(1, Math.max(0, (now - sweepStart) / sweepMs));
+// ---------------------------------------------------------------- session
+
+export interface PulseState {
+  /** active-clock ms when this pulse's cue starts (null until reached) */
+  start: number | null;
+  grade: TimingGrade | null;
+  /** scored sweep time of the accepted tap (latency applied), null = no tap */
+  tapT: number | null;
+  /** active-clock ms when the pulse resolved (tap or timeout) = the contact moment */
+  resolvedAt: number | null;
 }
 
-// ---------------------------------------------------------------- session reducer
+export interface TimingLogEntry {
+  kind: 'tap' | 'ignored' | 'timeout' | 'recovery' | 'pause' | 'resume';
+  at: number;
+  pulse: number;
+  note?: string;
+}
 
 export interface TimingSession {
   kind: 'strike' | 'defense';
-  /** monotonic ms when the cue started */
+  /** monotonic ms when the session started */
   startedAt: number;
   cueMs: number;
-  /** total sweep duration (ms) after the cue */
   sweepMs: number;
-  /** target offsets (ms from sweep start), one per pulse */
-  targets: number[];
-  goodHalf: number;
-  perfectHalf: number;
+  beatMs: number;
+  good: Interval;
+  perfect: Interval;
   latencyMs: number;
-  /** monotonic ms when paused, or null */
+  /** monotonic ms when paused (frozen), or null */
   pausedAt: number | null;
-  /** total ms the phase clock has been frozen (pauses + resume countdowns) */
+  /** total ms the active clock has been frozen (pauses, recoveries, countdowns) */
   pausedTotal: number;
-  /** after resume: clock stays frozen until this monotonic time */
+  /** after resume/recovery: clock stays frozen until this monotonic time */
   holdUntil: number | null;
-  /** committed grade per pulse (null = not yet resolved) */
-  grades: Array<TimingGrade | null>;
-  /** signed offset from target for each committed tap (null = no tap) */
-  offsets: Array<number | null>;
+  /** true while the current hold is a frame-gap recovery */
+  recovering: boolean;
+  /** monotonic ms of the last presented frame (or last resume) */
+  lastFrameAt: number;
+  pulses: PulseState[];
+  /** index of the pulse currently cueing / sweeping / in its result beat */
+  cur: number;
+  /** all pulses resolved */
   done: boolean;
+  recoveries: number;
+  log: TimingLogEntry[];
 }
 
 export interface SessionOpts extends WindowOpts {
   latencyMs?: number;
 }
 
-function baseSession(kind: TimingSession['kind'], now: number, sweepMs: number, targets: number[], opts: SessionOpts): TimingSession {
+const LOG_MAX = 40;
+
+function makeSession(kind: TimingSession['kind'], now: number, pulses: number, beatMs: number, opts: SessionOpts): TimingSession {
   const cfg = opts.config ?? DEFAULT_TIMING;
-  const w = windowHalfWidths(opts);
+  const w = timingWindows(opts);
   return {
     kind,
     startedAt: now,
     cueMs: cfg.cueMs,
-    sweepMs,
-    targets,
-    goodHalf: w.good,
-    perfectHalf: w.perfect,
+    sweepMs: cfg.sweepMs,
+    beatMs,
+    good: w.good,
+    perfect: w.perfect,
     latencyMs: opts.latencyMs ?? 0,
     pausedAt: null,
     pausedTotal: 0,
     holdUntil: null,
-    grades: targets.map(() => null),
-    offsets: targets.map(() => null),
+    recovering: false,
+    lastFrameAt: now,
+    pulses: Array.from({ length: Math.max(1, pulses) }, (_, i) => ({ start: i === 0 ? 0 : null, grade: null, tapT: null, resolvedAt: null })),
+    cur: 0,
     done: false,
+    recoveries: 0,
+    log: [],
   };
 }
 
-/** Strike: cue, then a single sweep with the target at its centre. */
+/** Strike: one prompt. */
 export function createStrikeSession(now: number, opts: SessionOpts = {}): TimingSession {
-  const cfg = opts.config ?? DEFAULT_TIMING;
-  return baseSession('strike', now, cfg.sweepMs, [cfg.sweepMs / 2], opts);
+  return makeSession('strike', now, 1, RESULT_BEAT_MS, opts);
 }
 
 /**
- * Defense: one or two pulses. `tempo` scales the sweep duration (slow > 1, fast < 1);
- * the windows stay in ms. Two pulse targets are always >= 650 ms apart.
+ * Defense: one prompt per pulse, sequential. `tempo` sets the announced rhythm (the result beat
+ * between pulses): slow > 1 lengthens it, fast < 1 shortens it, never below the minimum contact gap.
+ * The sweep itself always runs at the standard speed.
  */
-export function createDefenseSession(now: number, hits: 1 | 2, opts: SessionOpts & { tempo?: number } = {}): TimingSession {
-  const cfg = opts.config ?? DEFAULT_TIMING;
-  const s = cfg.sweepMs * (opts.tempo ?? 1);
-  const first = s / 2;
-  const targets = hits === 2 ? [first, first + Math.max(MIN_PULSE_GAP_MS, s * 0.75)] : [first];
-  const sweepMs = targets[targets.length - 1] + s / 2;
-  return baseSession('defense', now, sweepMs, targets, opts);
+export function createDefenseSession(now: number, hits: number, opts: SessionOpts & { tempo?: number } = {}): TimingSession {
+  const beat = Math.round(Math.min(MAX_BEAT_MS, Math.max(MIN_BEAT_MS, RESULT_BEAT_MS * (opts.tempo ?? 1))));
+  return makeSession('defense', now, Math.max(1, Math.floor(hits)), beat, opts);
 }
 
-/** Phase-clock time (ms since cue start, excluding frozen time). */
+/** Active-clock time (ms since session start, excluding frozen time). */
 export function phaseTime(sess: TimingSession, now: number): number {
   let eff = now;
   if (sess.pausedAt !== null) eff = sess.pausedAt;
@@ -141,70 +207,124 @@ export function phaseTime(sess: TimingSession, now: number): number {
   return eff - sess.startedAt - sess.pausedTotal;
 }
 
-/** Index of the pulse whose acceptance region contains sweep-time t (regions split at midpoints). */
-function pulseAt(sess: TimingSession, t: number): number {
-  for (let i = 0; i < sess.targets.length - 1; i++) {
-    if (t < (sess.targets[i] + sess.targets[i + 1]) / 2) return i;
-  }
-  return sess.targets.length - 1;
-}
-
-function regionEnd(sess: TimingSession, i: number): number {
-  return i < sess.targets.length - 1 ? (sess.targets[i] + sess.targets[i + 1]) / 2 : Infinity;
-}
-
-function finalize(sess: TimingSession, sweepT: number): void {
-  for (let i = 0; i < sess.targets.length; i++) {
-    if (sess.grades[i] !== null) continue;
-    const ended = i < sess.targets.length - 1 ? sweepT - sess.latencyMs >= regionEnd(sess, i) : sweepT > sess.sweepMs;
-    if (ended) sess.grades[i] = 'miss';
-  }
-  sess.done = sess.grades.every((g) => g !== null);
-}
-
-function copy(sess: TimingSession): TimingSession {
-  return { ...sess, targets: sess.targets.slice(), grades: sess.grades.slice(), offsets: sess.offsets.slice() };
-}
-
 export function isHeld(sess: TimingSession, now: number): boolean {
   return sess.pausedAt !== null || (sess.holdUntil !== null && now < sess.holdUntil);
 }
 
-/** Advance the clock: pulses whose region has passed without a tap commit as 'miss'. */
-export function tick(sess: TimingSession, now: number): TimingSession {
-  if (sess.done || isHeld(sess, now)) return sess;
+function copy(sess: TimingSession): TimingSession {
+  return { ...sess, pulses: sess.pulses.map((p) => ({ ...p })), log: sess.log.slice(-LOG_MAX) };
+}
+
+function log(s: TimingSession, kind: TimingLogEntry['kind'], at: number, note?: string): void {
+  s.log.push({ kind, at: Math.round(at * 10) / 10, pulse: s.cur, note });
+  if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX);
+}
+
+/** Commit timeouts and start following pulses up to active time A. */
+function advance(s: TimingSession, A: number): void {
+  while (!s.done) {
+    const p = s.pulses[s.cur];
+    if (p.start === null) return;
+    if (p.resolvedAt === null) {
+      const end = p.start + s.cueMs + s.sweepMs;
+      if (A < end) return;
+      p.grade = 'miss';
+      p.resolvedAt = end;
+      log(s, 'timeout', end);
+    }
+    if (s.cur === s.pulses.length - 1) { s.done = true; return; }
+    const next = p.resolvedAt + s.beatMs;
+    if (A < next) return;
+    s.cur++;
+    s.pulses[s.cur].start = next;
+  }
+}
+
+/** Freeze at the last presented frame, then count down from that same position. */
+function enterRecovery(s: TimingSession, now: number): void {
+  // Clock frozen since the last presented running moment: everything after it is excluded.
+  s.pausedTotal += now - runningSince(s) + RECOVERY_COUNTDOWN_MS;
+  s.holdUntil = now + RECOVERY_COUNTDOWN_MS;
+  s.recovering = true;
+  s.recoveries++;
+  s.lastFrameAt = now;
+  log(s, 'recovery', now - s.startedAt);
+}
+
+/** Last moment the running clock was presented: the last frame, or the end of a hold. */
+function runningSince(s: TimingSession): number {
+  return s.holdUntil !== null ? Math.max(s.lastFrameAt, s.holdUntil) : s.lastFrameAt;
+}
+
+function needsRecovery(s: TimingSession, now: number): boolean {
+  if (s.done || s.pausedAt !== null) return false;
+  if (s.holdUntil !== null && now < s.holdUntil) return false; // the clock is frozen anyway
+  return now - runningSince(s) > FRAME_GAP_MS;
+}
+
+/** Render path: call once per presented frame. Checks the frame gap, then advances the clock. */
+export function frame(sess: TimingSession, now: number): TimingSession {
+  if (sess.done && sess.pausedAt === null) {
+    if (now <= sess.lastFrameAt) return sess;
+    const out = copy(sess);
+    out.lastFrameAt = now;
+    return out;
+  }
   const out = copy(sess);
-  finalize(out, phaseTime(out, now) - out.cueMs);
+  if (out.pausedAt !== null) { out.lastFrameAt = now; return out; }
+  if (needsRecovery(out, now)) { enterRecovery(out, now); return out; }
+  if (out.holdUntil !== null && now >= out.holdUntil) { out.holdUntil = null; out.recovering = false; }
+  if (now > out.lastFrameAt) out.lastFrameAt = now;
+  if (!isHeld(out, now)) advance(out, phaseTime(out, now));
   return out;
 }
 
+/** Back-compat name for the render-path advance. */
+export const tick = frame;
+
 /**
- * Register a tap. Ignored while paused/holding, during the cue, after the sweep, or if the
- * pulse it falls in is already committed. The first valid tap in a pulse's region commits it.
+ * Input path. The first fresh tap during the current pulse's sweep commits that pulse.
+ * Ignored: taps while paused / counting down, during a cue, during a result beat, after the end.
+ * A tap more than 100 ms after the last presented frame enters recovery and is NOT consumed.
  */
 export function tap(sess: TimingSession, now: number): TimingSession {
-  if (sess.done || isHeld(sess, now)) return sess;
+  if (sess.done) return sess;
   const out = copy(sess);
-  const sweepT = phaseTime(out, now) - out.cueMs;
-  finalize(out, sweepT);
-  if (out.done || sweepT < 0 || sweepT > out.sweepMs) return out;
-  const t = sweepT - out.latencyMs;
-  const i = pulseAt(out, t);
-  if (out.grades[i] !== null) return out;
-  const off = t - out.targets[i];
-  out.grades[i] = gradeOffset(off, { good: out.goodHalf, perfect: out.perfectHalf });
-  out.offsets[i] = off;
-  out.done = out.grades.every((g) => g !== null);
+  if (out.pausedAt !== null || (out.holdUntil !== null && now < out.holdUntil)) { log(out, 'ignored', phaseTime(out, now), 'held'); return out; }
+  if (needsRecovery(out, now)) { enterRecovery(out, now); return out; }
+  if (out.holdUntil !== null) { out.holdUntil = null; out.recovering = false; }
+  const A = phaseTime(out, now);
+  advance(out, A);
+  if (out.done) return out;
+  const p = out.pulses[out.cur];
+  if (p.start === null || p.resolvedAt !== null) { log(out, 'ignored', A, 'beat'); return out; }
+  const raw = A - p.start - out.cueMs;
+  if (raw < 0) { log(out, 'ignored', A, 'cue'); return out; }
+  if (raw >= out.sweepMs) { log(out, 'ignored', A, 'late'); return out; }
+  // µs rounding removes float noise from clock arithmetic (timestamps are never finer than this)
+  const t = r3(raw - out.latencyMs);
+  p.grade = gradeAt(t, out);
+  p.tapT = t;
+  p.resolvedAt = A;
+  log(out, 'tap', A, `${p.grade}@${Math.round(t)}`);
+  if (out.cur === out.pulses.length - 1) out.done = true;
   return out;
 }
 
 export function pause(sess: TimingSession, now: number): TimingSession {
-  if (sess.done || sess.pausedAt !== null) return sess;
+  if (sess.pausedAt !== null) return sess;
   const out = copy(sess);
-  // pausing during a resume countdown: give back the unused hold so the frozen position is unchanged
-  if (out.holdUntil !== null && now < out.holdUntil) out.pausedTotal -= out.holdUntil - now;
+  // pausing during a countdown: give back the unused hold so the frozen position is unchanged
+  if (out.holdUntil !== null && now < out.holdUntil) {
+    out.pausedTotal -= out.holdUntil - now;
+  } else if (!out.done && now - runningSince(out) > FRAME_GAP_MS) {
+    // backgrounded without frames: freeze at the last presented position
+    out.pausedTotal += now - runningSince(out);
+  }
   out.pausedAt = now;
   out.holdUntil = null;
+  out.recovering = false;
+  log(out, 'pause', now - out.startedAt);
   return out;
 }
 
@@ -215,47 +335,97 @@ export function resume(sess: TimingSession, now: number, countdownMs = 0): Timin
   out.pausedTotal += now - sess.pausedAt + countdownMs;
   out.pausedAt = null;
   out.holdUntil = countdownMs > 0 ? now + countdownMs : null;
+  out.lastFrameAt = now;
+  log(out, 'resume', now - out.startedAt);
   return out;
 }
 
+// ---------------------------------------------------------------- view
+
 export interface TimingView {
-  stage: 'paused' | 'countdown' | 'cue' | 'sweep' | 'done';
-  /** 0..1 progress through the cue */
+  /** what the prompt is doing on the active clock */
+  stage: 'cue' | 'sweep' | 'result' | 'done';
+  /** clock frozen: explicit pause, resume countdown, or frame-gap recovery */
+  hold: null | 'paused' | 'countdown' | 'recovery';
+  /** ms left in a countdown / recovery hold */
+  holdLeft: number;
+  /** 0..1 progress through the current cue */
   cue: number;
-  /** 0..1 needle position across the sweep */
-  needle: number;
-  /** target positions 0..1 */
-  targets: number[];
-  goodHalf: number; // as a fraction of the sweep
-  perfectHalf: number;
-  /** pulse currently accepting input */
-  activePulse: number;
+  /** 0..1 cursor position across the sweep (frozen at the accepted position during the result beat) */
+  cursor: number;
+  /** final intervals as fractions of the sweep: [start, end) */
+  good: Interval;
+  perfect: Interval;
+  /** pulse index being shown, and total */
+  pulse: number;
+  pulses: number;
   grades: Array<TimingGrade | null>;
+  /** result of the shown pulse (during 'result' / 'done') */
+  grade: TimingGrade | null;
+  hint: TimingHint;
 }
 
-/** Render helper: everything the UI needs to draw the bar for a given `now`. */
+/** Everything the UI needs to draw for a given `now` (same clock and intervals as scoring). */
 export function timingView(sess: TimingSession, now: number): TimingView {
-  const pt = phaseTime(sess, now);
-  const sweepT = pt - sess.cueMs;
+  const A = phaseTime(sess, now);
+  const s = sess;
+  let i = s.cur;
+  const p = s.pulses[i];
   let stage: TimingView['stage'];
-  if (sess.done) stage = 'done';
-  else if (sess.pausedAt !== null) stage = 'paused';
-  else if (sess.holdUntil !== null && now < sess.holdUntil) stage = 'countdown';
-  else stage = sweepT < 0 ? 'cue' : 'sweep';
-  const next = sess.grades.findIndex((g) => g === null);
+  let cursorMs: number;
+  let cue = 1;
+  const start = p.start ?? 0;
+  if (p.resolvedAt !== null) {
+    const beatEnd = p.resolvedAt + s.beatMs;
+    stage = A >= beatEnd && i === s.pulses.length - 1 ? 'done' : 'result';
+    if (A >= beatEnd && i < s.pulses.length - 1) {
+      // next prompt has begun on the clock but the reducer has not advanced yet: show its cue
+      i += 1;
+      stage = 'cue';
+      cue = Math.min(1, Math.max(0, (A - beatEnd) / s.cueMs));
+      cursorMs = 0;
+    } else {
+      cursorMs = p.tapT ?? s.sweepMs;
+    }
+  } else {
+    const raw = A - start - s.cueMs;
+    if (raw < 0) { stage = 'cue'; cue = Math.min(1, Math.max(0, (A - start) / s.cueMs)); cursorMs = 0; }
+    else if (raw < s.sweepMs) { stage = 'sweep'; cursorMs = raw; }
+    else { stage = 'result'; cursorMs = s.sweepMs; }
+  }
+  let hold: TimingView['hold'] = null;
+  let holdLeft = 0;
+  if (s.pausedAt !== null) hold = 'paused';
+  else if (s.holdUntil !== null && now < s.holdUntil) { hold = s.recovering ? 'recovery' : 'countdown'; holdLeft = s.holdUntil - now; }
+  const shown = s.pulses[i];
+  const grade = i === s.cur && (stage === 'result' || stage === 'done') ? (shown.grade ?? 'miss') : null;
   return {
     stage,
-    cue: Math.min(1, Math.max(0, pt / sess.cueMs)),
-    needle: Math.min(1, Math.max(0, sweepT / sess.sweepMs)),
-    targets: sess.targets.map((t) => t / sess.sweepMs),
-    goodHalf: sess.goodHalf / sess.sweepMs,
-    perfectHalf: sess.perfectHalf / sess.sweepMs,
-    activePulse: next < 0 ? sess.targets.length - 1 : Math.max(next, pulseAt(sess, Math.max(0, sweepT - sess.latencyMs))),
-    grades: sess.grades.slice(),
+    hold,
+    holdLeft,
+    cue,
+    cursor: Math.min(1, Math.max(0, cursorMs / s.sweepMs)),
+    good: [s.good[0] / s.sweepMs, s.good[1] / s.sweepMs],
+    perfect: [s.perfect[0] / s.sweepMs, s.perfect[1] / s.sweepMs],
+    pulse: i,
+    pulses: s.pulses.length,
+    grades: s.pulses.map((x) => x.grade),
+    grade,
+    hint: grade ? hintAt(shown.tapT, s) : null,
   };
 }
 
-/** Final grades (missing pulses count as 'miss'). */
+/** Final grades (unresolved pulses count as 'miss'). */
 export function sessionGrades(sess: TimingSession): TimingGrade[] {
-  return sess.grades.map((g) => g ?? 'miss');
+  return sess.pulses.map((p) => p.grade ?? 'miss');
+}
+
+/** Active-clock contact moments (resolution time) of each resolved pulse. */
+export function contactTimes(sess: TimingSession): number[] {
+  return sess.pulses.filter((p) => p.resolvedAt !== null).map((p) => p.resolvedAt as number);
+}
+
+/** True once the final result beat has elapsed (the UI may continue). */
+export function isFinished(sess: TimingSession, now: number): boolean {
+  return sess.done && timingView(sess, now).stage === 'done';
 }

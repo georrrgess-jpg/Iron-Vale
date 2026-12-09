@@ -78,7 +78,7 @@ const V2: SaveV2 = {
 describe('new save', () => {
   it('has starter gear and default settings', () => {
     const s = createNewSave(123, 77);
-    expect(s.version).toBe(3);
+    expect(s.version).toBe(4);
     expect(s.loadout).toEqual({ hero: 'garrick', weapon: 'gatekeeper', skin: 'garrick_vanguard' });
     expect(s.ownedWeapons).toEqual(['gatekeeper']);
     expect(s.unlockedHeroes).toEqual(['garrick']);
@@ -146,12 +146,12 @@ describe('persistence', () => {
 });
 
 describe('migrations', () => {
-  it('v1 -> v3 maps ids, ability, starter gear and preserves the active tray', () => {
+  it('v1 -> v4 maps ids, ability, starter gear and preserves the active tray', () => {
     const st = memStorage({ [SAVE_KEY]: JSON.stringify(V1) });
     const { save, status } = loadSave(st, 0, 0);
     expect(status).toBe('migrated');
     expect(validateSave(save)).toEqual([]);
-    expect(save.version).toBe(3);
+    expect(save.version).toBe(4); // v1 -> v2 -> v3 -> v4
     expect(save.ownedWeapons.sort()).toEqual(['gatekeeper', 'riftbreaker', 'twin_fangs']);
     expect(save.loadout).toEqual({ hero: 'garrick', weapon: 'riftbreaker', skin: 'garrick_vanguard' });
     expect(save.flags.migratedAbilityToBrace).toBe(true);

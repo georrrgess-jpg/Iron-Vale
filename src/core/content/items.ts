@@ -11,6 +11,7 @@
  *    (Gatekeeper / Twin Fangs + Cindermaul / Riftbreaker / Dawnspike) and pools are cumulative.
  */
 import type { HeroDef, HeroId, Rarity, SkinDef, WeaponDef } from '../types';
+import { SKIN_TOKEN_PRICE, WEAPON_TOKEN_PRICE } from '../balance';
 
 export interface WeaponContent extends WeaponDef {
   /** chapter whose boss awards this weapon directly; it joins chest pools only after that clear. */
@@ -170,32 +171,36 @@ export const HEROES: readonly HeroDef[] = [
   },
 ];
 
-export const SKINS: readonly SkinContent[] = [
+const SKIN_DATA: readonly SkinContent[] = [
   // Garrick (brief §16)
   { id: 'garrick_vanguard', hero: 'garrick', name: 'Vanguard', rarity: 'common', source: 'default', unlockText: 'Starting armor.' },
   { id: 'garrick_blackguard', hero: 'garrick', name: 'Blackguard', rarity: 'rare', source: 'milestone', unlockText: 'First clear of 1-4 Banner Walk.' },
   { id: 'garrick_kingsguard', hero: 'garrick', name: 'Kingsguard', rarity: 'epic', source: 'mastery', unlockText: 'Earn all 24 stars in Chapter 2.' },
-  { id: 'garrick_wayfarer', hero: 'garrick', name: 'Wayfarer', rarity: 'rare', source: 'chest', region: 1, tokenPrice: 30, unlockText: 'Victory Chests from Crooked Ward onward, or 30 tokens.' },
-  { id: 'garrick_duskguard', hero: 'garrick', name: 'Duskguard', rarity: 'epic', source: 'chest', region: 1, tokenPrice: 60, unlockText: 'Victory Chests from Crooked Ward onward, or 60 tokens.' },
+  { id: 'garrick_wayfarer', hero: 'garrick', name: 'Wayfarer', rarity: 'rare', source: 'chest', region: 1, unlockText: 'Victory Chests from Crooked Ward onward, or 30 tokens.' },
+  { id: 'garrick_duskguard', hero: 'garrick', name: 'Duskguard', rarity: 'epic', source: 'chest', region: 1, unlockText: 'Victory Chests from Crooked Ward onward, or 60 tokens.' },
   // Bast
   { id: 'bast_mossback', hero: 'bast', name: 'Mossback', rarity: 'common', source: 'default', unlockText: 'Unlocked with Bast.' },
-  { id: 'bast_bronzeshell', hero: 'bast', name: 'Bronzeshell', rarity: 'rare', source: 'chest', region: 2, tokenPrice: 30, unlockText: 'Victory Chests from Thorn Market onward, or 30 tokens.' },
+  { id: 'bast_bronzeshell', hero: 'bast', name: 'Bronzeshell', rarity: 'rare', source: 'chest', region: 2, unlockText: 'Victory Chests from Thorn Market onward, or 30 tokens.' },
   // Kite
   { id: 'kite_scarlet', hero: 'kite', name: 'Scarlet Scarf', rarity: 'common', source: 'default', unlockText: 'Unlocked with Kite.' },
-  { id: 'kite_stormfeather', hero: 'kite', name: 'Stormfeather', rarity: 'epic', source: 'chest', region: 3, tokenPrice: 60, unlockText: 'Victory Chests from Saltgrave Docks onward, or 60 tokens.' },
+  { id: 'kite_stormfeather', hero: 'kite', name: 'Stormfeather', rarity: 'epic', source: 'chest', region: 3, unlockText: 'Victory Chests from Saltgrave Docks onward, or 60 tokens.' },
   // Vela
   { id: 'vela_lamplighter', hero: 'vela', name: 'Lamplighter', rarity: 'common', source: 'default', unlockText: 'Unlocked with Vela.' },
-  { id: 'vela_moonwing', hero: 'vela', name: 'Moonwing', rarity: 'rare', source: 'chest', region: 5, tokenPrice: 30, unlockText: 'Victory Chests from Cinder Foundry onward, or 30 tokens.' },
+  { id: 'vela_moonwing', hero: 'vela', name: 'Moonwing', rarity: 'rare', source: 'chest', region: 5, unlockText: 'Victory Chests from Cinder Foundry onward, or 30 tokens.' },
   // Brann
   { id: 'brann_tusker', hero: 'brann', name: 'Tusker', rarity: 'common', source: 'default', unlockText: 'Unlocked with Brann.' },
-  { id: 'brann_ironbristle', hero: 'brann', name: 'Ironbristle', rarity: 'epic', source: 'chest', region: 7, tokenPrice: 60, unlockText: 'Victory Chests from Hollow Menagerie onward, or 60 tokens.' },
+  { id: 'brann_ironbristle', hero: 'brann', name: 'Ironbristle', rarity: 'epic', source: 'chest', region: 7, unlockText: 'Victory Chests from Hollow Menagerie onward, or 60 tokens.' },
   // Nyx
   { id: 'nyx_frostcoat', hero: 'nyx', name: 'Frostcoat', rarity: 'common', source: 'default', unlockText: 'Unlocked with Nyx.' },
-  { id: 'nyx_ashen_exile', hero: 'nyx', name: 'Ashen Exile', rarity: 'rare', source: 'chest', region: 9, tokenPrice: 30, unlockText: 'Victory Chests from Pale Court onward, or 30 tokens.' },
+  { id: 'nyx_ashen_exile', hero: 'nyx', name: 'Ashen Exile', rarity: 'rare', source: 'chest', region: 9, unlockText: 'Victory Chests from Pale Court onward, or 30 tokens.' },
 ];
 
-/** Token catalog weapon prices by rarity (brief §16). */
-export const WEAPON_TOKEN_PRICE: Record<Rarity, number> = { common: 20, rare: 30, epic: 60, legendary: 120 };
+/** Skins with their catalog price (balance.ts) attached to chest skins. */
+export const SKINS: readonly SkinContent[] = SKIN_DATA.map((s) =>
+  (s.source === 'chest' && SKIN_TOKEN_PRICE[s.id] !== undefined ? { ...s, tokenPrice: SKIN_TOKEN_PRICE[s.id] } : s));
+
+/** Token catalog weapon prices by rarity (brief §16); the numbers live in balance.ts. */
+export { WEAPON_TOKEN_PRICE };
 
 export const DEFAULT_SKIN: Record<HeroId, string> = {
   garrick: 'garrick_vanguard',
@@ -233,7 +238,7 @@ export function tokenPrice(id: string): number | null {
   const w = weaponById.get(id);
   if (w) return WEAPON_TOKEN_PRICE[w.rarity];
   const s = skinById.get(id);
-  return s?.source === 'chest' && s.tokenPrice !== undefined ? s.tokenPrice : null;
+  return s?.source === 'chest' && SKIN_TOKEN_PRICE[s.id] !== undefined ? SKIN_TOKEN_PRICE[s.id] : null;
 }
 /** Hero unlocked by clearing chapter n (0 = none). */
 export function heroUnlockedByChapter(chapter: number): HeroId | null {

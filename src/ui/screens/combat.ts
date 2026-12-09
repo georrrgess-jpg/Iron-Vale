@@ -1,16 +1,23 @@
 /**
  * Combat screen: arena (hero rig vs enemy, HP / armor / intent), banked Attack + Guard, the 8x8
  * board, the three-piece tray and the hero ability. Drives the pure combat core:
- * placement (drag with lift, grab offset, snapped ghost, projected clears + exact gains) ->
- * Strike timing (fresh touch required) -> enemy defense timing -> end of turn (hazards, phases,
- * next tray, jam / Breakout). The encounter is saved after every committed action, so Save & Exit
- * (or closing the app) resumes the exact state. Timing clocks freeze while paused or backgrounded.
+ * placement (drag with a fixed grab offset and constant lift, anchor hysteresis, snapped ghost,
+ * exact clear preview + gain) -> Strike on the green success scale (fresh touch required) ->
+ * sequential defense prompts, one per enemy pulse -> end of turn (hazards, phases, next tray, jam).
+ *
+ * The timing scale is drawn from timingView() and scored by tap() on one clock with the same final
+ * intervals. The encounter is saved after every committed action, so Save & Exit (or closing the
+ * app) resumes the exact state. Timing clocks freeze while paused, backgrounded or recovering.
+ *
+ * Progress events (contracts.ts) are emitted once per encounter end, won or lost, never in practice
+ * or trials; ids are `${txId}:${encounterIndex}:${seq}` so a re-emit after reload is a no-op.
  */
+import '../css/combat.css';
 import { h, svg, anim, wait, toast } from '../dom';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
-import { sfx, buzz, playMusic } from '../../game/audio';
+import { sfx, sfxHit, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, stage, openSettings, ribbon, enemyArtKey } from '../components';
 import { buildRig, type Pose } from '../rig';
@@ -18,13 +25,17 @@ import { BoardView, pieceEl, pieceDims } from '../board';
 import { battleBgKey } from './preview';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
-  resolveStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, flatGuard, stanceForTurn, type CombatContext,
+  resolveStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, flatGuard, stanceForTurn, type CombatContext, type PlacementPreview,
 } from '../../core/combat';
-import { createStrikeSession, createDefenseSession, tap, tick, pause as pauseSess, resume as resumeSess, timingView, sessionGrades, type TimingSession } from '../../core/timing';
+import {
+  createStrikeSession, createDefenseSession, frame, tap, isFinished, pause as pauseSess, resume as resumeSess, timingView, sessionGrades,
+  type TimingSession, type TimingView, type TimingHint,
+} from '../../core/timing';
+import { recordProgressEvents, type ProgressEvent } from '../../core/contracts';
 import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
 import { getWeapon, getHero } from '../../core/content/items';
 import { allocateTx, completeMission, startPractice, masteryInfo } from '../../core/progression';
-import type { CombatEvent, CombatState, EncounterDef, MissionDef, TimingGrade, StatusId, HeroId } from '../../core/types';
+import type { CombatEvent, CombatState, EncounterDef, MissionDef, TimingGrade, StatusId, HeroId, SaveState, WeaponFamily } from '../../core/types';
 
 type Stats = CombatState['stats'];
 const ZERO: Stats = { perfectStrikes: 0, perfectGuards: 0, maxLinesOneTray: 0, maxLinesOnePlacement: 0, damageTaken: 0, turns: 0 };
@@ -37,16 +48,71 @@ const STATUS_LABEL: Record<StatusId, string> = { burn: 'Burn', weaken: 'Weaken',
 const STATUS_TEXT: Record<StatusId, string> = { burn: '2 damage at the end of this turn and the next', weaken: 'Your guard from clears is halved', seal: 'Ability cooldown +2' };
 const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shell: 'shield', focus: 'eye', lantern: 'bolt', ward: 'heart', swap: 'dice' };
 
+/** Anchor hysteresis: keep the current snapped anchor until the piece is this far (cells) past the boundary. */
+const HYSTERESIS = 0.18;
+/** Animation budgets (ms), see the overhaul brief's table. */
+const T = { pickup: 75, snap: 90, invalidReturn: 130, cancelReturn: 110, clear: 170, counter: 220, handoff: 180, hitPause: 50 };
+
+// ---------------------------------------------------------------- mastery trials (guarded import)
+interface TrialInfo { id?: string; name?: string; title?: string; goal?: string; description?: string; weapon?: string; hero?: HeroId }
+interface TrialsModule {
+  getTrial?: (id: string) => TrialInfo | null | undefined;
+  trialEncounter?: (id: string) => EncounterDef | null | undefined;
+  completeTrial?: (save: SaveState, id: string, stats: unknown) => SaveState | { save: SaveState };
+}
+// The trials module is owned by the progression workstream; an eager glob keeps this compiling before it lands.
+const trialModules = import.meta.glob('../../core/trials.ts', { eager: true }) as Record<string, TrialsModule>;
+const trialsApi = (): TrialsModule | null => Object.values(trialModules)[0] ?? null;
+
+// ---------------------------------------------------------------- per-encounter progress tally
+interface ProgressTally {
+  enc: number;
+  attempt: number;
+  strikes: TimingGrade[];
+  guards: TimingGrade[];
+  armorBreaks: number;
+  multiClears: number[];
+  abilities: number;
+}
+type ActiveEnc = NonNullable<SaveState['activeEncounter']> & { progressTally?: ProgressTally };
+const freshTally = (enc: number, attempt = 0): ProgressTally => ({ enc, attempt, strikes: [], guards: [], armorBreaks: 0, multiClears: [], abilities: 0 });
+
+/** Family motion: anticipation, contact and recovery (ms) plus the contact effect. */
+interface FamilyMotion { antic: number; contact: number; recover: number; dash: number; lean: number; squash?: number; fx: string; pair?: boolean; projectile?: boolean; heavy?: boolean }
+const MOTION: Record<WeaponFamily, FamilyMotion> = {
+  greatsword: { antic: 150, contact: 140, recover: 220, dash: 0.2, lean: -6, fx: 'fx_slash_greatsword', heavy: true },
+  twin: { antic: 70, contact: 90, recover: 160, dash: 0.24, lean: -3, fx: 'fx_slash_twin', pair: true },
+  hammer: { antic: 230, contact: 110, recover: 250, dash: 0.16, lean: -9, squash: 0.88, fx: 'fx_impact_hammer', heavy: true },
+  spear: { antic: 120, contact: 100, recover: 180, dash: 0.14, lean: -4, fx: 'fx_thrust_spear' },
+  bow: { antic: 160, contact: 170, recover: 160, dash: 0, lean: -3, fx: 'fx_arrow_trail', projectile: true },
+};
+
 function seedFor(base: number, tx: string, enc: number): number {
   let x = (base ^ 0x9e3779b9) >>> 0;
   for (const ch of `${tx}:${enc}`) x = Math.imul(x ^ ch.charCodeAt(0), 0x01000193) >>> 0;
   return x >>> 0;
 }
 
+const CRACK_SVG = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="s1" d="M52 30 L47 40 L54 47 L49 58"/><path class="s1" d="M54 47 L62 50"/>
+<path class="s2" d="M49 58 L41 64 L44 72"/><path class="s2" d="M47 40 L37 37 L33 44"/><path class="s2" d="M62 50 L68 60"/>
+<path class="s3" d="M44 72 L52 80"/><path class="s3" d="M33 44 L27 52"/><path class="s3" d="M68 60 L64 70 L70 76"/><path class="s3" d="M52 30 L58 22"/></svg>`;
+
 register('combat', (params) => {
   // ---------------------------------------------------------------- session setup
   const practiceId = params?.practice ? String(params.practice) : null;
   const practice = practiceId ? startPractice(store.save, practiceId) : null;
+  const trialId = !practice && params?.trial ? String(params.trial) : null;
+  const tApi = trialId ? trialsApi() : null;
+  const trialDef = trialId && tApi?.getTrial ? tApi.getTrial(trialId) ?? null : null;
+  const trialEnc = trialId && tApi?.trialEncounter ? tApi.trialEncounter(trialId) ?? null : null;
+  if (trialId && !trialEnc) {
+    // Contract not available: leave cleanly instead of starting a broken fight.
+    const stub = h('div', { class: 'combat-screen' });
+    return { el: stub, onShow: () => { toast('This trial is not available yet'); setTimeout(() => app.back(), 0); } };
+  }
+  const trial = trialId && trialEnc ? { id: trialId, def: trialDef, enc: trialEnc } : null;
+  const sandbox = !!practice || !!trial;
+
   let mission: MissionDef | undefined;
   let encIndex = 0;
   let encounter: EncounterDef;
@@ -54,23 +120,35 @@ register('combat', (params) => {
   let hpCarry = 0;
   let prior: Stats = { ...ZERO };
   let state: CombatState;
+  let tally: ProgressTally = freshTally(0);
   const lo = practice ? practice.loadout : store.save.loadout;
-  const weaponId = params?.resume && store.save.activeEncounter ? store.save.activeEncounter.combat.weapon : lo.weapon;
+  const resumeAe = (params?.resume || params?.retry) && store.save.activeEncounter && !sandbox ? (store.save.activeEncounter as ActiveEnc) : null;
+  const weaponId = resumeAe ? resumeAe.combat.weapon : (trial?.def?.weapon && getWeapon(trial.def.weapon) ? trial.def.weapon : lo.weapon);
   const weapon = getWeapon(weaponId)!;
-  const heroId: HeroId = params?.resume && store.save.activeEncounter ? store.save.activeEncounter.combat.hero : lo.hero;
+  const heroId: HeroId = resumeAe ? resumeAe.combat.hero : (trial?.def?.hero && getHero(trial.def.hero) ? trial.def.hero : lo.hero);
   const heroDef = getHero(heroId)!;
   const skin = heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
-  const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: practice ? 1 : masteryInfo(store.save, weapon.id).multiplier });
+  const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier });
 
   if (practice) {
     encounter = PRACTICE_ENCOUNTER;
     state = createCombat(encounter, { hero: heroId, weapon, maxHp: practice.maxHp, seed: (Date.now() >>> 0) });
-  } else if ((params?.resume || params?.retry) && store.save.activeEncounter) {
-    const ae = store.save.activeEncounter;
+  } else if (trial) {
+    encounter = trial.enc;
+    state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, seed: (Date.now() >>> 0) });
+  } else if (resumeAe) {
+    const ae = resumeAe;
     mission = getMission(ae.missionId)!;
     encIndex = ae.encounterIndex; txId = ae.txId; hpCarry = ae.hpCarry; prior = ae.prior ?? { ...ZERO };
     encounter = mission.encounters[encIndex];
-    state = params?.retry ? createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: ae.combat.seed }) : ae.combat;
+    const saved = ae.progressTally && ae.progressTally.enc === encIndex ? ae.progressTally : null;
+    if (params?.retry) {
+      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: ae.combat.seed });
+      tally = freshTally(encIndex, (saved?.attempt ?? 0) + 1);
+    } else {
+      state = ae.combat;
+      tally = saved ?? freshTally(encIndex);
+    }
   } else {
     mission = getMission(String(params?.missionId ?? store.save.selectedMission))!;
     const a = allocateTx(store.save);
@@ -83,8 +161,9 @@ register('combat', (params) => {
   let ctx = ctxFor(encounter);
 
   const persist = () => {
-    if (practice || !mission) return;
-    store.set({ ...store.save, activeEncounter: { missionId: mission.id, encounterIndex: encIndex, combat: state, hpCarry, txId, prior } });
+    if (sandbox || !mission) return;
+    const ae: ActiveEnc = { missionId: mission.id, encounterIndex: encIndex, combat: state, hpCarry, txId, prior, progressTally: tally };
+    store.set({ ...store.save, activeEncounter: ae });
   };
   persist();
 
@@ -113,17 +192,31 @@ register('combat', (params) => {
   const heroBox = h('div', { class: 'cb-hero' });
   const foeBox = h('div', { class: 'cb-foe' });
   const foeImg = h('img', { class: 'foe-img', alt: '' });
-  foeBox.appendChild(foeImg);
+  const crack = h('div', { class: 'armor-crack', 'data-stage': '0' });
+  crack.innerHTML = CRACK_SVG;
+  const coreGlow = h('div', { class: 'core-glow' });
+  foeBox.append(foeImg, coreGlow, crack);
   const plates = h('div', { class: 'cb-plates' });
   arena.append(heroBox, foeBox, plates);
 
   let busy = false;
-  let dragging = false;
+  let committing = false;
   let paused = false;
-  let timing: { sess: TimingSession; raf: number; shownAt: number; kind: 'strike' | 'defense' } | null = null;
+  let exiting = false;
+  let timing: { sess: TimingSession; raf: number; shownAt: number; kind: 'strike' | 'defense'; seen: Set<number>; onPulse?: (i: number, g: TimingGrade) => void } | null = null;
   let selectMode: null | { kind: 'lantern' | 'swap' | 'breakout'; picks: number[] } = null;
   let arenaH = 200;
   const glyphs = () => !!store.save.flags.glyphs;
+  const reduced = () => store.reduced;
+
+  // ---------------------------------------------------------------- local coordinates (scale-aware)
+  /** Element rect in the combat screen's local CSS px (correct under any ancestor scale). */
+  const localRect = (node: Element) => {
+    const er = el.getBoundingClientRect();
+    const k = el.offsetWidth > 0 ? er.width / el.offsetWidth : 1;
+    const r = node.getBoundingClientRect();
+    return { left: (r.left - er.left) / k, top: (r.top - er.top) / k, width: r.width / k, height: r.height / k };
+  };
 
   // ---------------------------------------------------------------- layout
   const layout = () => {
@@ -145,7 +238,6 @@ register('combat', (params) => {
       trayEl.style.height = `${trayH}px`;
     };
     apply();
-    // Second pass with measured heights (safe areas, fonts): take any overflow from the arena, then the board.
     const used = top.offsetHeight + arena.offsetHeight + bank.offsetHeight + mid.offsetHeight + trayEl.offsetHeight + foot.offsetHeight;
     let over = used - H;
     if (over > 0) {
@@ -156,7 +248,8 @@ register('combat', (params) => {
     }
     st.layout();
     drawActors();
-    renderTray();
+    board.render(state, glyphs());
+    if (!drag) renderTray();
   };
 
   // ---------------------------------------------------------------- actors
@@ -176,8 +269,26 @@ register('combat', (params) => {
     foeImg.style.height = `${arenaH * (boss ? 0.72 : 0.58)}px`;
     foeBox.classList.toggle('elite', state.enemy.id.endsWith('_elite'));
     foeBox.classList.toggle('phase2', state.enemy.phase > 0 && key === enemyArtKey(state.enemy.id));
+    updateArmorVisual(false);
   };
   const drawActors = () => { drawHero(); drawFoe(); renderPlates(); };
+
+  /** Armor cracks in visible stages as the meter depletes; the core is exposed once broken (or in a later boss phase). */
+  let crackStage = 0;
+  const armorStage = () => {
+    const e = state.enemy;
+    if (e.maxArmor <= 0 || e.armorBroken) return 0;
+    const r = e.armor / e.maxArmor;
+    return r >= 1 ? 0 : r > 0.66 ? 1 : r > 0.33 ? 2 : 3;
+  };
+  const updateArmorVisual = (animate: boolean) => {
+    const s = armorStage();
+    if (animate && s > crackStage) { crack.classList.remove('flash'); void crack.offsetWidth; crack.classList.add('flash'); }
+    crackStage = s;
+    crack.dataset.stage = String(s);
+    const e = state.enemy;
+    foeBox.classList.toggle('exposed', (e.maxArmor > 0 && e.armorBroken) || (!!encounter.enemy.boss && e.phase > 0));
+  };
 
   const bar = (cur: number, max: number, cls: string, label: string) => h('div', { class: `bar ${cls}`, role: 'meter', 'aria-valuenow': String(cur), 'aria-valuemax': String(max), 'aria-label': label },
     h('i', { style: { width: `${Math.max(0, (cur / max) * 100)}%` } }), h('span', { class: 'num' }, `${cur}/${max}`));
@@ -186,8 +297,8 @@ register('combat', (params) => {
     const e = state.enemy;
     const it = e.intent;
     const tags: Node[] = [];
-    if (it.hits === 2) tags.push(h('span', { class: 'tag' }, '×2 hits'));
-    if (it.interruptible) { const t = h('span', { class: 'tag int' }, svg(ICONS.bolt, 'ico'), 'Interruptible'); tags.push(t); }
+    if (it.hits > 1) tags.push(h('span', { class: 'tag', 'aria-label': `${it.hits} hits` }, h('span', { class: 'rhythm' }, ...Array.from({ length: it.hits }, () => h('i'))), `×${it.hits}`));
+    if (it.interruptible) tags.push(h('span', { class: 'tag int' }, svg(ICONS.bolt, 'ico'), 'Interruptible'));
     if (it.status) tags.push(h('span', { class: `tag st-${it.status}` }, STATUS_LABEL[it.status]));
     if (it.tempo && it.tempo > 1.05) tags.push(h('span', { class: 'tag' }, 'Slow'));
     if (it.tempo && it.tempo < 0.95) tags.push(h('span', { class: 'tag' }, 'Fast'));
@@ -202,35 +313,35 @@ register('combat', (params) => {
       extras.push(h('span', { class: 'pips', 'aria-label': `Phase ${e.phase + 1} of ${n}` }, ...Array.from({ length: n }, (_, i) => h('i', { class: i <= e.phase ? 'on' : '' }))));
     }
     const armor = e.maxArmor > 0 ? h('div', { class: 'armor-row' + (e.armorBroken ? ' broken' : '') }, svg(ICONS.shield, 'ico'),
-      e.armorBroken ? h('span', null, 'Armor broken') : h('div', { class: 'bar armor' }, h('i', { style: { width: `${(e.armor / e.maxArmor) * 100}%` } })),
+      e.armorBroken ? h('span', null, 'Armor broken') : h('div', { class: 'bar armor', 'aria-label': `Armor ${e.armor} of ${e.maxArmor}` }, h('i', { style: { width: `${(e.armor / e.maxArmor) * 100}%` } }), h('b', { style: { left: '33.3%' } }), h('b', { style: { left: '66.6%' } })),
       e.armorBroken ? null : h('span', { class: 'num' }, `${e.armor}`)) : null;
     const statuses = state.statuses.map((s) => h('span', { class: `tag st-${s.id}`, title: STATUS_TEXT[s.id] }, `${STATUS_LABEL[s.id]} ${s.turns}`));
     plates.replaceChildren(
       h('div', { class: 'plate hero' }, h('div', { class: 'pname' }, heroDef.name), bar(state.hp, state.maxHp, 'hero', 'Your HP'), h('div', { class: 'tags' }, ...statuses)),
-      h('div', { class: 'plate foe' }, h('div', { class: 'pname' }, encounterName()), bar(e.hp, e.maxHp, 'enemy', 'Enemy HP'), armor, h('div', { class: 'tags' }, ...extras)),
+      h('div', { class: 'plate foe' }, h('div', { class: 'pname' }, encounter.enemy.name), bar(e.hp, e.maxHp, 'enemy', 'Enemy HP'), armor, h('div', { class: 'tags' }, ...extras)),
       intent);
-  };
-  const encounterName = () => (getEnemyName());
-  const getEnemyName = () => {
-    const base = encounter.enemy.name;
-    if (!mission || mission.encounters.length < 2) return base;
-    return base;
   };
 
   // ---------------------------------------------------------------- bank / tray / ability
   let pending: { strike: number; guard: number } | null = null;
+  let shownBank = { strike: state.bank.strikeUnits, guard: flatGuard(state) };
   const renderBank = () => {
     const b = state.bank;
     const guard = flatGuard(state);
-    const pill = (icon: keyof typeof ICONS, label: string, v: number, add: number, cls: string) => {
-      const ic = svg(ICONS[icon], 'ico');
-      return h('div', { class: `pill ${cls}` + (add ? ' adding' : '') }, ic, h('span', null, label), h('b', { class: 'num' }, String(v)), add ? h('em', { class: 'num' }, `+${add}`) : null);
-    };
-    const kids: Node[] = [pill('swords', 'Attack', b.strikeUnits, pending?.strike ?? 0, 'atk'), pill('shield', 'Guard', guard, pending?.guard ?? 0, 'grd')];
+    const pill = (icon: keyof typeof ICONS, label: string, v: number, add: number, cls: string) =>
+      h('div', { class: `pill ${cls}` + (add ? ' adding' : '') }, svg(ICONS[icon], 'ico'), h('span', null, label), h('b', { class: 'num' }, String(v)), add ? h('em', { class: 'num' }, `+${add}`) : null);
+    const atk = pill('swords', 'Attack', b.strikeUnits, pending?.strike ?? 0, 'atk');
+    const grd = pill('shield', 'Guard', guard, pending?.guard ?? 0, 'grd');
+    const kids: Node[] = [atk, grd];
     if (weapon.family === 'hammer') kids.push(h('div', { class: 'pill mini', title: 'Hammer charges' }, svg(ICONS.bolt, 'ico'), h('b', { class: 'num' }, `${state.hammerCharges}/2`)));
     if (weapon.family === 'twin' && b.chain > 0) kids.push(h('div', { class: 'pill mini' }, h('span', null, 'Chain'), h('b', { class: 'num' }, String(b.chain))));
     if (weapon.family === 'spear') kids.push(h('div', { class: 'pill mini' + (b.spearAwarded ? ' done' : '') }, h('span', null, `${b.spearRow ? '✓' : '–'}Row ${b.spearCol ? '✓' : '–'}Col`)));
     bank.replaceChildren(...kids);
+    // counter feedback: each committed increase bumps its counter exactly once
+    const bump = (n: HTMLElement) => anim(n, [{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: T.counter, easing: 'ease-out' });
+    if (b.strikeUnits > shownBank.strike) void bump(atk);
+    if (guard > shownBank.guard) void bump(grd);
+    shownBank = { strike: b.strikeUnits, guard };
   };
 
   const renderTray = () => {
@@ -244,6 +355,7 @@ register('combat', (params) => {
         const pe = pieceEl(p, cell, Math.max(2, cell * 0.08), glyphs());
         if (state.phase === 'placement' && !anchorsForSlot(state, i).length) slot.classList.add('nofit');
         slot.appendChild(pe);
+        // The whole slot (one third of the tray, no overlap with neighbours) is the hit region.
         slot.addEventListener('pointerdown', (e) => onPiecePointerDown(e, i, slot));
       }
       return slot;
@@ -264,12 +376,12 @@ register('combat', (params) => {
   };
   abilityBtn.addEventListener('click', () => onAbility());
 
-  const renderAll = () => { board.render(state, glyphs()); renderBank(); renderTray(); renderFoot(); renderPlates(); renderTop(); updateCoach(); };
+  const renderAll = () => { board.render(state, glyphs()); renderBank(); if (!drag) renderTray(); renderFoot(); renderPlates(); renderTop(); updateCoach(); updateArmorVisual(false); };
 
   const renderTop = () => {
     const pauseBtn = iconBtn('pause', 'Pause', () => openPause(), 'sm');
-    const title = practice ? `Practice • ${weapon.name}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
-    const sub = !practice && mission && mission.encounters.length > 1 ? `Fight ${encIndex + 1}/${mission.encounters.length} • Turn ${state.turn}` : `Turn ${state.turn}`;
+    const title = practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def?.name ?? trial.def?.title ?? weapon.name}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
+    const sub = !sandbox && mission && mission.encounters.length > 1 ? `Fight ${encIndex + 1}/${mission.encounters.length} • Turn ${state.turn}` : `Turn ${state.turn}`;
     top.replaceChildren(h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, h('div', { class: 'ribbon small' }, 'Battle'), h('small', null, title, ' • ', sub)), pauseBtn);
   };
 
@@ -281,6 +393,7 @@ register('combat', (params) => {
     if (selectMode?.kind === 'lantern') return 'Lantern: tap up to 2 tiles to remove them, then confirm.';
     if (selectMode?.kind === 'swap') return 'Swap: tap a piece in your tray to replace it with a 2-cell bar.';
     if (state.phase !== 'placement') return '';
+    if (trial && state.turn === 1 && state.bank.placements === 0) return trial.def?.goal ?? trial.def?.description ?? '';
     if (t === 'place' && !f['tut:place']) {
       if (state.turn === 1 && state.bank.placements === 0) return 'Drag a piece onto the board. Fill a whole row to clear it.';
       if (state.turn === 1) return 'Each cleared line banks an Attack. Place all three pieces to strike.';
@@ -298,42 +411,60 @@ register('combat', (params) => {
   };
 
   // ---------------------------------------------------------------- drag & drop
+  let drag: { pointerId: number; cancel: () => void } | null = null;
+
   const onPiecePointerDown = (e: PointerEvent, slot: number, slotEl: HTMLElement) => {
     if (selectMode?.kind === 'swap') { e.preventDefault(); onSwapPick(slot); return; }
-    if (busy || dragging || paused || selectMode || state.phase !== 'placement') return;
+    if (busy || committing || drag || paused || selectMode || state.phase !== 'placement') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const p = state.tray[slot];
     if (!p) return;
     e.preventDefault();
-    dragging = true;
     const src = slotEl.querySelector('.piece') as HTMLElement;
     const sr = src.getBoundingClientRect();
-    const fxR = el.getBoundingClientRect();
-    const fxv = Math.min(1, Math.max(0, (e.clientX - sr.left) / sr.width));
-    const fyv = Math.min(1, Math.max(0, (e.clientY - sr.top) / sr.height));
+    const k = board.screenScale(); // client px per local px
+    const er = el.getBoundingClientRect();
+    const toLocal = (x: number, y: number) => ({ x: (x - er.left) / k, y: (y - er.top) / k });
     const float = pieceEl(p, board.cell, board.gap, glyphs());
-    float.classList.add('floating');
+    float.classList.add('floating', 'lifted');
     const fw = parseFloat(float.style.width), fh = parseFloat(float.style.height);
-    const gx = fxv * fw, gy = fyv * fh;
-    const lift = e.pointerType === 'mouse' ? 0 : board.cell * 1.15 + fh * (1 - fyv) * 0.25;
+    // grab offset: the same relative point of the piece stays under the finger
+    const gx = Math.min(1, Math.max(0, (e.clientX - sr.left) / sr.width)) * fw;
+    const gy = Math.min(1, Math.max(0, (e.clientY - sr.top) / sr.height)) * fh;
+    // constant lift above the finger (touch / pen); a mouse cursor does not hide the piece
+    const lift = e.pointerType === 'mouse' ? 0 : Math.round(Math.max(board.cell * 1.2, 46));
     fx.appendChild(float);
     src.style.opacity = '0.25';
     sfx('pick'); buzz(8);
     const anchors = new Set(anchorsForSlot(state, slot));
+    const previews = new Map<number, PlacementPreview>();
     let target: number | null = null;
-    const startScale = sr.width / fw;
-    anim(float, [{ transform: `translate(${sr.left - fxR.left}px, ${sr.top - fxR.top}px) scale(${startScale})` }, { transform: `translate(${e.clientX - fxR.left - gx}px, ${e.clientY - fxR.top - gy - lift}px) scale(1)` }], { duration: 80, easing: 'ease-out' });
-    const move = (x: number, y: number) => {
-      const left = x - gx, topY = y - gy - lift;
-      float.style.transform = `translate(${left - fxR.left}px, ${topY - fxR.top}px)`;
-      const { row, col } = board.anchorFromPoint(left, topY);
+    const srcL = localRect(src);
+    const startScale = srcL.width / fw;
+    let pos = { x: 0, y: 0 };
+    const placeFloat = (x: number, y: number) => { pos = { x, y }; float.style.transform = `translate(${x}px, ${y}px)`; };
+    const p0 = toLocal(e.clientX, e.clientY);
+    // pick-up: from the tray slot to the lifted position (60–90 ms)
+    anim(float, [{ transform: `translate(${srcL.left}px, ${srcL.top}px) scale(${startScale})` }, { transform: `translate(${p0.x - gx}px, ${p0.y - gy - lift}px) scale(1)` }], { duration: T.pickup, easing: 'ease-out' });
+
+    const move = (cx: number, cy: number) => {
+      const l = toLocal(cx, cy);
+      const left = l.x - gx, topY = l.y - gy - lift;
+      placeFloat(left, topY);
+      // the piece's top-left cell corner in client coordinates
+      const g = board.gridFromPoint(er.left + left * k, er.top + topY * k);
+      let row = Math.round(g.fy), col = Math.round(g.fx);
+      if (target !== null) {
+        const tr = Math.floor(target / 8), tc = target % 8;
+        if (Math.abs(g.fx - tc) < 0.5 + HYSTERESIS && Math.abs(g.fy - tr) < 0.5 + HYSTERESIS) { row = tr; col = tc; }
+      }
       const idx = row * 8 + col;
-      const br = board.el.getBoundingClientRect();
-      const near = left + fw > br.left - board.cell && left < br.right + board.cell && topY + fh > br.top - board.cell && topY < br.bottom + board.cell;
       if (row >= 0 && col >= 0 && row < 8 && col < 8 && anchors.has(idx)) {
         if (target !== idx) {
           target = idx;
-          const pv = previewPlacement(state, ctx, slot, idx);
-          board.showGhost(pv.cells, true, p.color, pv.rows, pv.cols, pv.clearedCells);
+          let pv = previews.get(idx);
+          if (!pv) { pv = previewPlacement(state, ctx, slot, idx); previews.set(idx, pv); }
+          board.showGhost(pv.cells, true, p.color, pv.rows, pv.cols, pv.clearedCells, { strike: pv.strikeGain, guard: pv.guardGain, lines: pv.rows.length + pv.cols.length });
           pending = { strike: pv.strikeGain, guard: pv.guardGain };
           renderBank();
           showPerkHint(pv.perkPreview.map((x) => x.label));
@@ -342,36 +473,49 @@ register('combat', (params) => {
       } else {
         if (target !== null) { pending = null; renderBank(); showPerkHint([]); }
         target = null;
+        const near = g.fx > -2 && g.fx < 9 && g.fy > -2 && g.fy < 9;
         if (near) board.showLooseGhost(row, col, p); else board.clearGhost();
       }
     };
     move(e.clientX, e.clientY);
-    const onMove = (ev: PointerEvent) => { if (ev.pointerId === e.pointerId) move(ev.clientX, ev.clientY); };
-    const finish = (ev: PointerEvent, cancelled: boolean) => {
-      if (ev.pointerId !== e.pointerId) return;
+
+    const pid = e.pointerId;
+    const onMove = (ev: PointerEvent) => { if (ev.pointerId === pid) move(ev.clientX, ev.clientY); };
+    const cleanup = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
       board.clearGhost();
       pending = null;
       showPerkHint([]);
+    };
+    const returnHome = (ms: number) => {
+      const back = localRect(src);
+      const done = () => { float.remove(); src.style.opacity = ''; renderBank(); if (drag === handle) drag = null; };
+      if (reduced()) { done(); return; }
+      anim(float, [{ transform: `translate(${pos.x}px, ${pos.y}px)` }, { transform: `translate(${back.left}px, ${back.top}px) scale(${startScale})` }], { duration: ms, easing: 'cubic-bezier(.3,.6,.4,1)' }).then(done);
+    };
+    const finish = (cancelled: boolean) => {
+      cleanup();
       if (!cancelled && target !== null) {
         float.remove();
-        dragging = false;
+        drag = null;
         commitPlace(slot, target);
       } else {
-        if (!cancelled && target === null) { sfx('invalid'); buzz(15); }
-        const back = src.getBoundingClientRect();
-        anim(float, [{ transform: float.style.transform }, { transform: `translate(${back.left - fxR.left}px, ${back.top - fxR.top}px) scale(${startScale})`, opacity: 0.6 }], { duration: 160, easing: 'ease-in' })
-          .then(() => { float.remove(); src.style.opacity = ''; dragging = false; renderBank(); });
+        if (!cancelled) { sfx('invalid'); buzz(15); }
+        returnHome(cancelled ? T.cancelReturn : T.invalidReturn);
       }
     };
-    const onUp = (ev: PointerEvent) => finish(ev, false);
-    const onCancel = (ev: PointerEvent) => finish(ev, true);
+    const onUp = (ev: PointerEvent) => { if (ev.pointerId === pid) { if (ev.clientX || ev.clientY) move(ev.clientX, ev.clientY); finish(false); } };
+    const onCancel = (ev: PointerEvent) => { if (ev.pointerId === pid) finish(true); };
+    const handle = { pointerId: pid, cancel: () => finish(true) };
+    drag = handle;
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
   };
+  /** Blur, backgrounding and system gestures: return the piece, consume nothing, leave no ghost. */
+  const cancelDrag = () => { if (drag && !committing) drag.cancel(); };
 
   const perkHint = h('div', { class: 'perk-hint' });
   mid.appendChild(perkHint);
@@ -381,103 +525,179 @@ register('combat', (params) => {
   };
 
   // ---------------------------------------------------------------- committing actions
-  const commitPlace = async (slot: number, index: number) => {
-    prevPieceColor = state.tray[slot]?.color ?? 1;
-    const res = place(state, ctx, slot, index);
-    if (res.error) { sfx('invalid'); renderTray(); return; }
-    busy = true;
+  /** Commits synchronously and deterministically; decorative effects finish on their own. */
+  const commitPlace = (slot: number, index: number) => {
+    if (committing || busy) return;
+    committing = true;
     const prevBoard = state.board.slice();
+    const color = state.tray[slot]?.color ?? 1;
+    const res = place(state, ctx, slot, index);
+    if (res.error) { committing = false; sfx('invalid'); renderTray(); return; }
     state = res.state;
     persist();
-    await playPlacementEvents(res.events, prevBoard);
-    busy = false;
-    renderAll();
-    await afterAction();
-  };
-
-  const playPlacementEvents = async (events: CombatEvent[], prevBoard: number[]) => {
-    const placed = events.find((e) => e.type === 'placed') as Extract<CombatEvent, { type: 'placed' }> | undefined;
-    const clears = events.filter((e) => e.type === 'cleared') as Array<Extract<CombatEvent, { type: 'cleared' }>>;
-    // show the placed tiles first (before clearing) for the settle beat
-    const temp: CombatState = { ...state, board: prevBoard.slice() as CombatState['board'] };
-    if (placed) {
-      for (const i of placed.cells) temp.board[i] = (prevPieceColor ?? 1) as CombatState['board'][number];
-      board.render(temp, glyphs());
-      placed.cells.forEach((i) => board.cells[i].classList.add('settle'));
-      sfx('place'); buzz(10);
-      renderTray();
-      await wait(store.reduced ? 20 : 95);
-    }
+    const placed = res.events.find((e) => e.type === 'placed') as Extract<CombatEvent, { type: 'placed' }> | undefined;
+    const clears = res.events.filter((e) => e.type === 'cleared') as Array<Extract<CombatEvent, { type: 'cleared' }>>;
+    for (const c of clears) if (c.rows.length + c.cols.length >= 2) tally.multiClears.push(c.rows.length + c.cols.length);
+    if (clears.length) persist();
+    board.render(state, glyphs());
+    if (placed) for (const i of placed.cells) if (state.board[i]) board.cells[i].classList.add('settle');
+    sfx('place'); buzz(10);
     for (const c of clears) {
-      c.cells.forEach((i) => board.cells[i].classList.add('clearing'));
+      board.flashClear(c.cells, (i) => (placed?.cells.includes(i) ? color : prevBoard[i]), c.rows, T.clear);
       sfx(c.units >= 3 ? 'clear2' : 'clear'); buzz(c.units >= 3 ? 35 : 20);
       sparkTo(c.cells, bank.querySelector('.pill.atk') as HTMLElement);
-      floatText(`+${c.units} Attack${c.guard ? `  +${c.guard} Guard` : ''}`, board.el, 'gain');
-      await wait(store.reduced ? 30 : 190);
     }
-    for (const e of events) {
+    for (const e of res.events) {
       if (e.type === 'perk') floatText(e.label, board.el, 'perk');
       if (e.type === 'hammerCharge') floatText(`Hammer charge ${e.charges}/2`, board.el, 'perk');
     }
-    board.render(state, glyphs());
-    renderBank();
-  };
-  let prevPieceColor: number | null = null;
-
-  const afterAction = async () => {
-    renderAll();
-    switch (state.phase) {
-      case 'strikeCue': case 'strike': return runStrike();
-      case 'defenseCue': case 'defense': return runDefense();
-      case 'enemyResolve': return runEnemyResolve();
-      case 'transition': return runEndTurn();
-      case 'jam': return runJam();
-      case 'victory': return onEncounterWon();
-      case 'defeat': return onDefeat();
-      default: break;
+    renderBank(); renderTray(); renderFoot(); renderPlates(); renderTop(); updateCoach();
+    committing = false;
+    if (state.phase !== 'placement') {
+      // final-piece handoff: let the clear sweep land, then the timing cue takes over (fresh touch required)
+      busy = true;
+      renderFoot();
+      void wait(reduced() ? 40 : clears.length ? T.clear : T.handoff).then(() => { busy = false; void afterAction(); });
     }
   };
 
-  // ---------------------------------------------------------------- timing UI
-  const buildTimingPanel = (kind: 'strike' | 'defense', sess: TimingSession) => {
-    const v = timingView(sess, performance.now());
-    const zones = v.targets.map((t) => h('div', { class: 'zone' },
-      h('i', { class: 'good', style: { left: `${(t - v.goodHalf) * 100}%`, width: `${v.goodHalf * 200}%` } }),
-      h('i', { class: 'perfect', style: { left: `${(t - v.perfectHalf) * 100}%`, width: `${v.perfectHalf * 200}%` } }),
-      kind === 'defense' ? h('span', { class: 'tmark', style: { left: `${t * 100}%` } }, svg(ICONS.shield, 'ico')) : h('span', { class: 'tick', style: { left: `${t * 100}%` } })));
-    const needle = h('div', { class: 'needle' });
-    const barEl = h('div', { class: `tbar ${kind}` }, ...zones, needle, h('span', { class: 'tl good-l' }, 'GOOD'), h('span', { class: 'tl perf-l', style: { left: `${v.targets[0] * 100}%` } }, 'PERFECT'));
-    const label = h('div', { class: 'tlabel display' }, kind === 'strike' ? 'Strike!' : (state.enemy.intent.hits === 2 ? 'Guard each hit!' : 'Guard!'));
-    const preview = kind === 'strike' ? h('div', { class: 'tsub' }, `${state.bank.strikeUnits} Attack banked`) : h('div', { class: 'tsub' }, `${state.enemy.intent.name}: ${state.enemy.intent.damage} damage, guard ${flatGuard(state)}`);
-    const btn = h('button', { class: `btn big wide tbtn ${kind === 'strike' ? 'gold' : ''}`, type: 'button', 'aria-label': kind === 'strike' ? 'Strike' : 'Guard' },
-      svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), h('span', null, kind === 'strike' ? 'Strike' : 'Guard'));
-    btn.addEventListener('pointerdown', (ev) => onTimingTap(ev));
-    btn.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); onTimingTap(ev as unknown as PointerEvent); } });
-    const coachLine = (kind === 'strike' && !store.save.flags['tut:strike']) ? 'Tap STRIKE as the needle crosses the center. Perfect = +25% damage.'
-      : (kind === 'defense' && !store.save.flags['tut:defense']) ? 'Tap GUARD as the needle reaches the shield. Good blocks 25%, Perfect 50%.' : '';
-    timingPanel.replaceChildren(h('div', { class: 'tp-top' }, label, preview, barEl, coachLine ? h('div', { class: 'tcoach' }, coachLine) : null), h('div', { class: 'tp-fill' }), btn);
-    return { needle, btn, label };
+  /** Phase runner: runs each non-placement phase once, in order; re-entrant calls are ignored. */
+  let running = false;
+  const afterAction = async () => {
+    if (running || exiting) return;
+    running = true;
+    try {
+      for (let guard = 0; guard < 50 && !exiting; guard++) {
+        renderAll();
+        const before = state.phase;
+        const turn = state.turn;
+        switch (state.phase) {
+          case 'strikeCue': case 'strike': await runStrike(); break;
+          case 'defenseCue': case 'defense': await runDefense(); break;
+          case 'enemyResolve': await runEnemyResolve(); break;
+          case 'transition': await runEndTurn(); break;
+          case 'jam': runJam(); return;
+          case 'victory': await onEncounterWon(); break;
+          case 'defeat': await onDefeat(); return;
+          default: return;
+        }
+        if (state.phase === before && state.turn === turn) return; // nothing advanced (rejected action): stop
+      }
+    } finally {
+      running = false;
+      if (!exiting) renderAll();
+    }
   };
 
-  let timingEls: ReturnType<typeof buildTimingPanel> | null = null;
-  const runTiming = (kind: 'strike' | 'defense'): Promise<TimingGrade[]> => new Promise((resolve) => {
+  // ---------------------------------------------------------------- timing: green success scale
+  interface TimingEls { btn: HTMLButtonElement; scale: HTMLElement; track: HTMLElement; cursor: HTMLElement; hold: HTMLElement; result: HTMLElement; pulses: HTMLElement; trackX: number; trackW: number }
+  let timingEls: TimingEls | null = null;
+  const CHEVRON = '<svg viewBox="0 0 24 22"><path d="M2 2 H22 L12 20 Z" fill="#3d4553" stroke="#f1b84f" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 4.5 H18" stroke="#6b7586" stroke-width="1.4"/></svg>';
+
+  const buildTimingPanel = (kind: 'strike' | 'defense', sess: TimingSession): TimingEls => {
+    const v = timingView(sess, performance.now());
+    const pct = (x: number) => `${x * 100}%`;
+    const track = h('div', { class: 'ttrack', 'aria-hidden': 'true' },
+      h('i', { class: 'tband good', style: { left: pct(v.good[0]), width: pct(v.good[1] - v.good[0]) } }),
+      h('i', { class: 'tband perfect', style: { left: pct(v.perfect[0]), width: pct(v.perfect[1] - v.perfect[0]) } }));
+    const ticks = [0.25, 0.5, 0.75].map((x) => h('i', { class: 'ttick', style: { left: pct(x) } }));
+    for (const x of [v.good[0], v.good[1], v.perfect[0], v.perfect[1]]) ticks.push(h('i', { class: 'ttick edge', style: { left: pct(x) } }));
+    const tickRow = h('div', { style: { position: 'relative', height: '0' } }, ...ticks);
+    const labels = h('div', { class: 'tlabels', 'aria-hidden': 'true' },
+      h('div', { class: 'tbracket perfect', style: { left: pct(v.perfect[0]), width: pct(v.perfect[1] - v.perfect[0]) } }, h('span', null, 'Perfect')),
+      h('div', { class: 'tbracket good', style: { left: pct(v.good[0]), width: pct(v.good[1] - v.good[0]) } }, h('span', null, 'Good')));
+    const cursor = h('div', { class: 'tcursor cue' }, h('i', { class: 'stem' }));
+    cursor.insertAdjacentHTML('afterbegin', CHEVRON);
+    const hold = h('div', { class: 'thold', role: 'status' });
+    const scale = h('div', { class: 'tscale', role: 'img', 'aria-label': 'Timing scale: tap when the cursor is in the green' }, track, tickRow, labels, cursor, hold);
+    const intent = state.enemy.intent;
+    const label = h('div', { class: 'tlabel display' }, svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), kind === 'strike' ? 'Strike!' : intent.hits > 1 ? 'Guard each hit!' : 'Guard!');
+    const sub = kind === 'strike' ? h('div', { class: 'tsub' }, `${state.bank.strikeUnits} Attack banked`)
+      : h('div', { class: 'tsub' }, `${intent.name}: ${intent.damage} damage, Guard ${flatGuard(state)}`);
+    const pulses = h('div', { class: 'tpulses', 'aria-live': 'polite' });
+    const result = h('div', { class: 'tresult', 'aria-live': 'assertive' });
+    const btn = h('button', { class: `btn big wide tbtn ${kind === 'strike' ? 'gold' : 'guard'}`, type: 'button', 'aria-label': kind === 'strike' ? 'Strike' : 'Guard' },
+      svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), h('span', null, kind === 'strike' ? 'Strike' : 'Guard'));
+    btn.addEventListener('pointerdown', (ev) => onTimingTap(ev));
+    btn.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) onTimingTap(ev); } });
+    const coachLine = kind === 'strike' && !store.save.flags['tut:strike'] ? 'Tap STRIKE while the cursor is over the green. The bright center is Perfect.'
+      : kind === 'defense' && !store.save.flags['tut:defense'] ? 'Tap GUARD while the cursor is over the green. Good blocks 25%, Perfect 50%.' : '';
+    timingPanel.replaceChildren(h('div', { class: 'tp-top' }, label, sub, pulses, scale, result, coachLine ? h('div', { class: 'tcoach' }, coachLine) : null), h('div', { class: 'tp-fill' }), btn);
+    timingPanel.classList.remove('hidden');
+    if (!reduced()) { timingPanel.classList.remove('enter'); void timingPanel.offsetWidth; timingPanel.classList.add('enter'); }
+    const els: TimingEls = { btn, scale, track, cursor, hold, result, pulses, trackX: 0, trackW: 0 };
+    measureTrack(els);
+    return els;
+  };
+  const measureTrack = (els: TimingEls) => {
+    els.trackX = els.track.offsetLeft + els.track.clientLeft;
+    els.trackW = els.track.clientWidth;
+  };
+
+  let lastShown = { pulse: -1, stage: '' };
+  const resultText = (kind: 'strike' | 'defense', g: TimingGrade, hint: TimingHint): [string, string] => {
+    if (g === 'perfect') return ['Perfect', kind === 'strike' ? '+25% damage' : 'blocks 50%'];
+    if (g === 'good') return ['Good', kind === 'strike' ? '+10% damage' : 'blocks 25%'];
+    const head = hint === 'early' ? 'Early' : hint === 'late' ? 'Late' : kind === 'strike' ? 'No timing bonus' : 'Hit';
+    return [head, kind === 'strike' ? 'base damage' : 'no extra block'];
+  };
+  const drawTiming = (now: number) => {
+    if (!timing || !timingEls) return;
+    const v: TimingView = timingView(timing.sess, now);
+    const els = timingEls;
+    if (!els.trackW) measureTrack(els);
+    els.cursor.style.transform = `translateX(${els.trackX + v.cursor * els.trackW}px)`;
+    els.cursor.classList.toggle('cue', v.stage === 'cue');
+    els.cursor.classList.toggle('frozen', v.stage === 'result' || v.stage === 'done');
+    els.btn.classList.toggle('idle-btn', v.stage !== 'sweep' || v.hold !== null);
+    // holds: resume countdown and frame-gap recovery (explicit pause shows the pause menu instead)
+    const holdText = v.hold === 'countdown' ? `Resume in ${Math.max(1, Math.ceil(v.holdLeft / 300))}` : v.hold === 'recovery' ? 'Steady…' : '';
+    els.hold.textContent = holdText;
+    els.hold.classList.toggle('show', !!holdText);
+    // pulse pips (defense)
+    if (v.pulses > 1) {
+      const key = `${v.pulse}|${v.grades.join(',')}`;
+      if (els.pulses.dataset.key !== key) {
+        els.pulses.dataset.key = key;
+        els.pulses.replaceChildren(h('span', null, `Hit ${Math.min(v.pulse + 1, v.pulses)} of ${v.pulses}`),
+          ...v.grades.map((g, i) => h('i', { class: g ? `g-${g}` : i === v.pulse ? 'now' : '' })));
+      }
+    }
+    // a new prompt began: clear the previous result
+    if (v.stage === 'cue' && (lastShown.pulse !== v.pulse || lastShown.stage !== 'cue')) {
+      els.result.replaceChildren();
+      els.scale.classList.remove('res-perfect', 'res-good');
+    }
+    // a pulse resolved: show its result once, fire its contact callback once
+    if ((v.stage === 'result' || v.stage === 'done') && v.grade && !timing.seen.has(v.pulse)) {
+      timing.seen.add(v.pulse);
+      const [head, small] = resultText(timing.kind, v.grade, v.hint);
+      const chip = h('span', { class: `chip pop g-${v.grade}` }, head, h('small', null, small));
+      els.result.replaceChildren(chip);
+      els.scale.classList.toggle('res-perfect', v.grade === 'perfect');
+      els.scale.classList.toggle('res-good', v.grade === 'good');
+      timing.onPulse?.(v.pulse, v.grade);
+    }
+    lastShown = { pulse: v.pulse, stage: v.stage };
+  };
+
+  const runTiming = (kind: 'strike' | 'defense', onPulse?: (i: number, g: TimingGrade) => void): Promise<TimingGrade[]> => new Promise((resolve) => {
     const opts = { assist: store.save.settings.timingAssist, widen: state.bank.timingWiden, latencyMs: store.save.settings.latencyMs };
     const now = performance.now();
     const sess = kind === 'strike' ? createStrikeSession(now, opts) : createDefenseSession(now, state.enemy.intent.hits, { ...opts, tempo: state.enemy.intent.tempo });
-    timing = { sess, raf: 0, shownAt: now, kind };
+    timing = { sess, raf: 0, shownAt: now, kind, seen: new Set(), onPulse };
+    lastShown = { pulse: -1, stage: '' };
     timingEls = buildTimingPanel(kind, sess);
-    timingPanel.classList.remove('hidden');
     lower.classList.add('dim');
     sfx('cue'); buzz(12);
     const loop = () => {
       if (!timing) return;
       const t = performance.now();
-      timing.sess = tick(timing.sess, t);
-      const v = timingView(timing.sess, t);
-      timingEls!.needle.style.left = `${v.needle * 100}%`;
-      timingEls!.needle.classList.toggle('cue', v.stage === 'cue' || v.stage === 'countdown');
-      if (timing.sess.done) {
+      timing.sess = frame(timing.sess, t); // frame-gap recovery is checked here, before the clock advances
+      drawTiming(t);
+      if (isFinished(timing.sess, t)) {
         const grades = sessionGrades(timing.sess);
+        if (import.meta.env.DEV) lastTimingLog = timing.sess.log.slice();
         timing = null;
         resolve(grades);
         return;
@@ -486,79 +706,98 @@ register('combat', (params) => {
     };
     timing.raf = requestAnimationFrame(loop);
   });
+  let lastTimingLog: unknown[] = [];
 
-  const onTimingTap = (ev: PointerEvent) => {
+  const onTimingTap = (ev: PointerEvent | KeyboardEvent) => {
     if (!timing || paused) return;
     ev.preventDefault();
-    // A release from dragging cannot count: only fresh presses after the panel appeared.
+    // event time on the same monotonic clock as the cursor; only fresh presses after the panel appeared
     const t = ev.timeStamp && ev.timeStamp > 1 ? ev.timeStamp : performance.now();
     if (t < timing.shownAt) return;
-    const before = timing.sess.grades.filter((g) => g !== null).length;
-    timing.sess = tap(timing.sess, t);
-    const after = timing.sess.grades.filter((g) => g !== null).length;
+    timing.sess = tap(timing.sess, t); // checks the frame gap first; a late tap enters recovery unconsumed
     timingEls?.btn.classList.add('pressed');
     setTimeout(() => timingEls?.btn.classList.remove('pressed'), 90);
-    if (after > before) {
-      const g = timing.sess.grades[after - 1]!;
-      if (timing.kind === 'defense') { sfx(g === 'perfect' ? 'guardPerfect' : g === 'good' ? 'guard' : 'tap'); buzz(g === 'miss' ? 8 : 18); gradeFlash(g, 'defense'); }
-      else { buzz(10); }
-    }
+    drawTiming(performance.now());
   };
 
   const hideTiming = () => { timingPanel.classList.add('hidden'); lower.classList.remove('dim'); timingEls = null; };
-
-  const gradeFlash = (g: TimingGrade, kind: 'strike' | 'defense') => {
-    const text = kind === 'strike' ? (g === 'perfect' ? 'Perfect +25%' : g === 'good' ? 'Good +10%' : 'Strike') : (g === 'perfect' ? 'Perfect Guard −50%' : g === 'good' ? 'Guard −25%' : 'Missed');
-    const f = h('div', { class: `grade g-${g}` }, g === 'perfect' ? h('i', { class: 'laurel l' }) : null, h('span', { class: 'display' }, text), g === 'perfect' ? h('i', { class: 'laurel r' }) : null);
-    (timingEls ? timingPanel : mid).appendChild(f);
-    anim(f, [{ transform: 'translate(-50%, 8px) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, 0) scale(1.05)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: 0.75 }, { transform: 'translate(-50%, -10px)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).then(() => f.remove());
-  };
 
   // ---------------------------------------------------------------- strike
   const runStrike = async () => {
     busy = true;
     renderFoot();
-    await wait(store.reduced ? 60 : 300); // handoff cue before timing; requires a new touch
-    const [grade] = await runTiming('strike');
-    gradeFlash(grade, 'strike');
-    sfx(grade === 'perfect' ? 'perfect' : grade === 'good' ? 'good' : 'strike');
-    buzz(grade === 'perfect' ? 40 : 20);
-    if (grade === 'perfect' && store.save.settings.flash) screenFlash('perf');
-    await wait(store.reduced ? 100 : 380);
+    const [grade] = await runTiming('strike', (_i, g) => {
+      sfx(g === 'perfect' ? 'perfect' : g === 'good' ? 'good' : 'tap', { weapon: weapon.family });
+      buzz(g === 'perfect' ? [12, 30, 12] : g === 'good' ? 14 : 8);
+    });
+    if (exiting) return;
     hideTiming();
     const before = state;
     const res = resolveStrike(state, ctx, grade);
     if (res.error) { busy = false; return; }
     state = res.state;
-    if (!store.save.flags['tut:strike'] && !practice) store.setFlag('tut:strike');
+    tally.strikes.push(grade);
+    const sEv = res.events.find((e) => e.type === 'strike') as Extract<CombatEvent, { type: 'strike' }> | undefined;
+    if (sEv?.armorBroken && !before.enemy.armorBroken) tally.armorBreaks++;
+    if (!store.save.flags['tut:strike'] && !sandbox) store.setFlag('tut:strike');
     persist();
-    await animateStrike(res.events, before);
+    await animateStrike(res.events, before, grade);
     busy = false;
-    await afterAction();
   };
 
-  const animateStrike = async (events: CombatEvent[], before: CombatState) => {
+  const animateStrike = async (events: CombatEvent[], before: CombatState, grade: TimingGrade) => {
     const s = events.find((e) => e.type === 'strike') as Extract<CombatEvent, { type: 'strike' }> | undefined;
+    const m = MOTION[weapon.family] ?? MOTION.greatsword;
+    const W = arena.clientWidth;
+    const red = reduced();
+    // anticipation
+    if (!red) {
+      await anim(heroBox, [{ transform: 'none' }, { transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg) scaleY(${m.squash ?? 1})` }],
+        { duration: m.antic, easing: 'cubic-bezier(.4,0,.7,.4)', fill: 'forwards' });
+    }
     drawHero('attack');
-    const heroEl = heroBox;
-    await anim(heroEl, [{ transform: 'translateX(0)' }, { transform: `translateX(${arena.clientWidth * 0.18}px)` }], { duration: 160, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' });
-    slash();
+    // contact
+    const dashX = W * m.dash;
+    if (!red) {
+      if (m.projectile) {
+        void anim(heroBox, [{ transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg)` }, { transform: `translateX(${-W * 0.05}px)` }], { duration: 90, easing: 'ease-out', fill: 'forwards' });
+        await projectile(m.fx, m.contact);
+      } else {
+        await anim(heroBox, [{ transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg) scaleY(${m.squash ?? 1})` }, { transform: `translateX(${dashX}px) rotate(${m.heavy ? 4 : 0}deg)` }],
+          { duration: m.contact, easing: m.heavy ? 'cubic-bezier(.5,0,.9,.6)' : 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' });
+      }
+    }
+    contactFx(m, grade);
     if (s) {
-      sfx('enemyHit');
-      if (store.save.settings.shake) shake(foeBox);
+      sfxHit(weapon.family, grade);
+      buzz(grade === 'perfect' ? 40 : m.heavy ? 26 : 18);
       hitFlash(foeImg);
-      floatNumber(`−${s.damage}`, foeBox, s.grade === 'perfect' ? 'dmg crit' : 'dmg');
-      if (s.armorBroken && !before.enemy.armorBroken) { sfx('armorBreak'); floatText('Armor Broken!', foeBox, 'armor'); buzz(40); }
+      // brief hit pause on Perfect: presentation only (scoring and damage are already committed)
+      if (grade === 'perfect' && !red) { if (store.save.settings.flash) screenFlash('perf'); await wait(T.hitPause); }
+      if (store.save.settings.shake) shake(foeBox, m.heavy ? 1.4 : grade === 'perfect' ? 1.1 : 0.8);
+      floatNumber(`−${s.damage}`, foeBox, grade === 'perfect' ? 'dmg crit' : 'dmg');
+      knockback();
+      updateArmorVisual(true);
+      if (s.armorBroken && !before.enemy.armorBroken) {
+        sfx('armorBreak'); buzz(40);
+        playFx('fx_armor_shatter', foeCenter(0.45), Math.min(foeImg.clientHeight, arenaH) * 0.75, 0, 420, 'shatter');
+        floatText('Armor Broken!', foeBox, 'armor');
+      }
       if (s.interrupted) floatText('Interrupted!', foeBox, 'int');
+      if (grade !== 'perfect' && grade !== 'good' && s.damage > 0) floatText('Base damage', heroBox, 'block');
     }
     for (const e of events) {
       if (e.type === 'heal') floatNumber(`+${e.amount}`, heroBox, 'heal');
       if (e.type === 'phaseQueued') toast(e.notice);
     }
     renderPlates();
-    await wait(store.reduced ? 60 : 260);
-    await anim(heroEl, [{ transform: `translateX(${arena.clientWidth * 0.18}px)` }, { transform: 'translateX(0)' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
-    heroEl.style.transform = '';
+    // recovery
+    if (!red) {
+      await wait(m.heavy ? 90 : 60);
+      await anim(heroBox, [{ transform: m.projectile ? `translateX(${-W * 0.05}px)` : `translateX(${dashX}px)` }, { transform: 'none' }], { duration: m.recover, easing: 'ease-out', fill: 'forwards' });
+    }
+    heroBox.getAnimations().forEach((a) => a.cancel());
+    heroBox.style.transform = '';
     drawHero('battle');
   };
 
@@ -566,60 +805,82 @@ register('combat', (params) => {
   const runDefense = async () => {
     busy = true;
     renderFoot();
-    // windup
-    anim(foeBox, [{ transform: 'translateX(0) rotate(0)' }, { transform: 'translateX(12px) rotate(4deg)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
+    const intent = state.enemy.intent;
+    // anticipation: a readable wind-up pose during the first cue
     drawHero('guard');
-    await wait(store.reduced ? 60 : 300);
-    const grades = await runTiming('defense');
-    await wait(store.reduced ? 60 : 300);
+    foeBox.classList.add('telegraph');
+    if (!reduced()) void anim(foeBox, [{ transform: 'none' }, { transform: 'translateX(14px) rotate(5deg) scaleY(.96)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
+    const grades = await runTiming('defense', (i, g) => { void defenseContact(i, g, intent.hits); });
+    foeBox.classList.remove('telegraph');
+    if (exiting) return;
     hideTiming();
     const res = resolveDefense(state, ctx, grades);
     if (res.error) { busy = false; return; }
     state = res.state;
-    if (!store.save.flags['tut:defense'] && !practice) store.setFlag('tut:defense');
+    tally.guards.push(...(state.guardGrades.length ? state.guardGrades : grades));
+    if (!store.save.flags['tut:defense'] && !sandbox) store.setFlag('tut:defense');
     persist();
-    await animateEnemyAttack(res.events);
+    lastHit = { kind: 'attack', name: intent.name };
+    await settleEnemyAttack(res.events);
     busy = false;
-    await afterAction();
   };
 
-  const runEnemyResolve = async () => {
-    busy = true;
-    await wait(store.reduced ? 50 : 350);
-    const res = resolveDefense(state, ctx, []);
-    if (res.error) { busy = false; return; }
-    state = res.state;
-    persist();
-    floatText(`${before(res.events)}`, foeBox, 'int');
-    renderPlates();
-    await wait(store.reduced ? 50 : 500);
-    busy = false;
-    await afterAction();
+  /** One contact per scored pulse, following the sequential timeline: the animation shows that pulse's result. */
+  const defenseContact = async (i: number, g: TimingGrade, hits: number) => {
+    const W = arena.clientWidth;
+    const lunge = `translateX(${-W * 0.2}px) rotate(-6deg)`;
+    if (!reduced()) await anim(foeBox, [{ transform: 'translateX(14px) rotate(5deg)' }, { transform: lunge }], { duration: 110, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+    const hc = heroCenter();
+    if (g === 'perfect' || g === 'good') {
+      sfx(g === 'perfect' ? 'guardPerfect' : 'guard');
+      buzz(g === 'perfect' ? 22 : 14);
+      playFx('fx_guard_shield', { x: hc.x + 14, y: hc.y }, arenaH * (g === 'perfect' ? 0.5 : 0.4), 0, 300, g === 'perfect' ? 'shield-perfect' : 'shield');
+      popGrade(g === 'perfect' ? 'Perfect' : 'Good', g, heroBox);
+      if (!reduced()) void anim(heroBox, [{ transform: 'translateX(0)' }, { transform: `translateX(${-W * (g === 'perfect' ? 0.01 : 0.025)}px)` }, { transform: 'translateX(0)' }], { duration: 200 });
+    } else {
+      sfx('hurt'); buzz(30);
+      hitFlash(heroBox);
+      popGrade('Hit', 'miss', heroBox);
+      if (!reduced()) void anim(heroBox, [{ transform: 'translateX(0)' }, { transform: `translateX(${-W * 0.04}px) rotate(-3deg)` }, { transform: 'translateX(0)' }], { duration: 220 });
+    }
+    // recover toward the wind-up for the next pulse, or home after the last one
+    const last = i >= hits - 1;
+    if (!reduced()) await anim(foeBox, [{ transform: lunge }, { transform: last ? 'none' : 'translateX(14px) rotate(5deg)' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
   };
-  const before = (events: CombatEvent[]) => { const a = events.find((e) => e.type === 'enemyAttack') as Extract<CombatEvent, { type: 'enemyAttack' }> | undefined; return a && a.status ? `${STATUS_LABEL[a.status]}!` : 'No damage'; };
 
-  const animateEnemyAttack = async (events: CombatEvent[]) => {
+  const settleEnemyAttack = async (events: CombatEvent[]) => {
     const a = events.find((e) => e.type === 'enemyAttack') as Extract<CombatEvent, { type: 'enemyAttack' }> | undefined;
-    await anim(foeBox, [{ transform: 'translateX(12px) rotate(4deg)' }, { transform: `translateX(${-arena.clientWidth * 0.2}px) rotate(-6deg)` }], { duration: 170, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
     if (a) {
       if (a.damage > 0) {
-        sfx('hurt'); buzz(45);
-        hitFlash(heroBox);
-        if (store.save.settings.shake) shake(el);
+        if (store.save.settings.shake) shake(el, 0.8);
         if (store.save.settings.flash) screenFlash('hurt');
         floatNumber(`−${a.damage}`, heroBox, 'dmg hurt');
       } else floatText('Blocked!', heroBox, 'gain');
-      if (a.blocked > 0) floatText(`${a.blocked} blocked`, heroBox, 'block');
+      if (a.blocked > 0 && a.damage > 0) floatText(`${a.blocked} blocked`, heroBox, 'block');
       if (a.status) floatText(`${STATUS_LABEL[a.status]}!`, heroBox, 'int');
     }
     renderPlates();
-    await wait(store.reduced ? 40 : 220);
-    await anim(foeBox, [{ transform: `translateX(${-arena.clientWidth * 0.2}px)` }, { transform: 'translateX(0)' }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+    await wait(reduced() ? 40 : 200);
+    foeBox.getAnimations().forEach((x) => x.cancel());
     foeBox.style.transform = '';
     drawHero('battle');
   };
 
+  const runEnemyResolve = async () => {
+    busy = true;
+    const res = resolveDefense(state, ctx, []);
+    if (res.error) { busy = false; return; }
+    state = res.state;
+    persist();
+    const a = res.events.find((e) => e.type === 'enemyAttack') as Extract<CombatEvent, { type: 'enemyAttack' }> | undefined;
+    floatText(a && a.status ? `${STATUS_LABEL[a.status]}!` : 'No damage', foeBox, 'int');
+    renderPlates();
+    await wait(reduced() ? 40 : 260);
+    busy = false;
+  };
+
   // ---------------------------------------------------------------- end of turn
+  let lastHit: { kind: 'attack' | 'burn' | 'thorns'; name: string } | null = null;
   const runEndTurn = async () => {
     busy = true;
     const res = endTurn(state, ctx);
@@ -628,33 +889,43 @@ register('combat', (params) => {
     state = res.state;
     persist();
     for (const e of res.events) {
-      if (e.type === 'thornBurst') { board.cells[e.index]?.classList.add('burst'); floatNumber(`−${e.damage}`, heroBox, 'dmg hurt'); sfx('hurt'); buzz(30); await wait(store.reduced ? 20 : 260); }
-      if (e.type === 'statusTick' && e.damage) { floatNumber(`−${e.damage}`, heroBox, 'dmg burn'); sfx('hurt'); await wait(store.reduced ? 20 : 220); }
-      if (e.type === 'phaseStart') await phaseBanner(e.notice, e.armorRestored);
+      if (e.type === 'thornBurst') { lastHit = { kind: 'thorns', name: 'Thorns' }; board.cells[e.index]?.classList.add('burst'); floatNumber(`−${e.damage}`, heroBox, 'dmg hurt'); sfx('hurt'); buzz(30); await wait(reduced() ? 20 : 200); }
+      if (e.type === 'statusTick' && e.damage) { lastHit = { kind: 'burn', name: 'Burn' }; floatNumber(`−${e.damage}`, heroBox, 'dmg burn'); sfx('hurt'); await wait(reduced() ? 20 : 180); }
+      if (e.type === 'phaseStart') await phaseBeat(e.phase, e.notice, e.armorRestored);
     }
     if (prev.enemy.phase !== state.enemy.phase) drawFoe();
     renderAll();
     if (state.phase === 'placement') {
       sfx('whoosh');
-      trayEl.querySelectorAll('.slot').forEach((s, i) => anim(s, [{ transform: 'translateY(30px) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: i * 50, easing: 'cubic-bezier(.34,1.56,.64,1)' }));
+      if (!reduced()) trayEl.querySelectorAll('.slot').forEach((s, i) => void anim(s, [{ transform: 'translateY(26px) scale(.85)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: i * 40, easing: 'cubic-bezier(.34,1.56,.64,1)' }));
       if (stanceForTurn(encounter, state.turn) && stanceForTurn(encounter, state.turn) !== stanceForTurn(encounter, state.turn - 1)) toast(`Stance: clearing ${state.enemy.stance} adds +1 Attack`);
       if (state.enemy.shielded && !prev.enemy.shielded) toast('Shielded turn: damage halved. Save big clears!');
       if (state.reserved.length) toast('Marked sockets are reserved this tray');
     }
     busy = false;
-    await afterAction();
   };
 
-  const phaseBanner = async (notice: string, armorRestored: boolean) => {
+  /** Short phase-change beat; skippable (tap) once this phase has been seen before. */
+  const phaseBeat = async (phase: number, notice: string, armorRestored: boolean) => {
     sfx('phase'); buzz(50);
-    const b = h('div', { class: 'phase-banner' }, h('b', { class: 'display' }, 'New Phase'), h('span', null, notice), armorRestored ? h('em', null, 'Armor restored') : null);
+    const flag = `seen:phase:${encounter.enemy.id}:${phase}`;
+    const skippable = !!store.save.flags[flag];
+    const b = h('div', { class: 'phase-banner', role: 'status' }, h('b', { class: 'display' }, 'New Phase'), h('span', null, notice),
+      armorRestored ? h('em', null, 'Armor restored') : null, skippable ? h('small', null, 'Tap to continue') : null);
     el.appendChild(b);
-    await anim(b, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.9)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.15 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: store.reduced ? 1200 : 2100 });
+    // silhouette / core change happens under the banner
+    drawFoe();
+    if (!reduced()) void anim(foeBox, [{ filter: 'brightness(2.2)' }, { filter: 'none' }], { duration: 420 });
+    const dur = reduced() ? 900 : 1300;
+    const a = b.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.92)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.14 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: dur });
+    if (skippable) b.addEventListener('pointerdown', () => a.finish(), { once: true });
+    await a.finished.catch(() => undefined);
     b.remove();
+    if (!skippable) store.setFlag(flag);
   };
 
   // ---------------------------------------------------------------- jam / breakout / abilities
-  const runJam = async () => {
+  const runJam = () => {
     sfx('invalid'); buzz(30);
     const ab = HERO_ABILITY[heroId];
     if (abilityReady(state) && (ab.id === 'lantern' || ab.id === 'swap')) {
@@ -687,7 +958,7 @@ register('combat', (params) => {
       const r = Math.floor(idx / 8), c = idx % 8;
       const cands = [idx, idx - 1, idx - 8, idx - 9].filter((t) => opts.includes(t) && Math.abs((t % 8) - c) <= 1 && Math.abs(Math.floor(t / 8) - r) <= 1);
       if (!cands.length) { sfx('invalid'); return; }
-      confirmBreakout(cands[0]);
+      void confirmBreakout(cands[0]);
     } else if (selectMode.kind === 'lantern') {
       if (!state.board[idx]) return;
       const p = selectMode.picks;
@@ -699,17 +970,18 @@ register('combat', (params) => {
   });
 
   const confirmBreakout = async (topLeft: number) => {
+    const prevBoard = state.board.slice();
     const res = breakout(state, ctx, topLeft);
     if (res.error) { toast('That area cannot restore a move'); return; }
     selectMode = null;
     board.cells.forEach((c) => c.classList.remove('opt'));
     const ev = res.events.find((e) => e.type === 'breakout') as Extract<CombatEvent, { type: 'breakout' }> | undefined;
-    ev?.cells.forEach((i) => board.cells[i].classList.add('clearing'));
-    sfx('armorBreak'); buzz(40);
-    if (ev) floatNumber(`−${ev.hpCost}`, heroBox, 'dmg hurt');
     state = res.state;
     persist();
-    await wait(220);
+    board.render(state, glyphs());
+    if (ev) board.flashClear(ev.cells, (i) => prevBoard[i], [], T.clear);
+    sfx('armorBreak'); buzz(40);
+    if (ev) floatNumber(`−${ev.hpCost}`, heroBox, 'dmg hurt');
     renderAll();
     await afterAction();
   };
@@ -734,7 +1006,7 @@ register('combat', (params) => {
   };
 
   const onAbility = async () => {
-    if (busy || paused || state.phase !== 'placement' || !abilityReady(state)) return;
+    if (busy || paused || drag || state.phase !== 'placement' || !abilityReady(state)) return;
     const ab = HERO_ABILITY[heroId];
     if (ab.id === 'lantern') { selectMode = { kind: 'lantern', picks: [] }; renderSelectBar(); updateCoach(); return; }
     if (ab.id === 'swap') { selectMode = { kind: 'swap', picks: [] }; renderSelectBar(); updateCoach(); return; }
@@ -754,20 +1026,44 @@ register('combat', (params) => {
     const res = useAbility(state, ctx, args);
     if (res.error) { toast(res.error.includes('status') ? 'No status to cancel this turn' : 'Ability not available'); return; }
     state = res.state;
+    tally.abilities++;
     persist();
     sfx('ability'); buzz(25);
     const ev = res.events.find((e) => e.type === 'ability') as Extract<CombatEvent, { type: 'ability' }> | undefined;
     if (ev) floatText(ev.label, heroBox, 'perk');
-    anim(abilityBtn, [{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 300 });
+    void anim(abilityBtn, [{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 220 });
     renderAll();
     await afterAction();
+  };
+
+  // ---------------------------------------------------------------- progress events
+  /** Emit this encounter's events once (idempotent by id). Never in practice or trials. */
+  const emitProgress = (won: boolean) => {
+    if (sandbox || !mission) return;
+    const evs: ProgressEvent[] = [];
+    let seq = tally.attempt * 1000;
+    const base = { missionId: mission.id, chapter: mission.chapter, weapon: weapon.id, hero: heroId };
+    const push = (kind: ProgressEvent['kind'], extra: Partial<ProgressEvent> = {}) => evs.push({ id: `${txId}:${encIndex}:${seq++}`, kind, ...base, ...extra });
+    for (const g of tally.strikes) push('strike', { grade: g });
+    for (const g of tally.guards) push('guard', { grade: g });
+    for (let i = 0; i < tally.armorBreaks; i++) push('armor_break');
+    for (const n of tally.multiClears) push('multi_clear', { value: n });
+    for (let i = 0; i < tally.abilities; i++) push('ability_used');
+    if (won) {
+      push('encounter_won');
+      if (encIndex === mission.encounters.length - 1) {
+        push('mission_won');
+        if (mission.kind === 'boss' || !!encounter.enemy.boss) push('boss_won');
+      }
+    }
+    store.set(recordProgressEvents(store.save, evs));
   };
 
   // ---------------------------------------------------------------- outcomes
   const onEncounterWon = async () => {
     busy = true;
     sfx('victory'); buzz(60);
-    await anim(foeBox, [{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'translateY(20px) scale(.9)', filter: 'brightness(3)' }], { duration: 650, easing: 'ease-in', fill: 'forwards' });
+    await anim(foeBox, [{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'translateY(20px) scale(.9)', filter: 'brightness(3)' }], { duration: 450, easing: 'ease-in', fill: 'forwards' });
     drawHero('victory');
     if (practice) {
       const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', textAlign: 'center' } },
@@ -778,47 +1074,76 @@ register('combat', (params) => {
       openModal(box, { dismissable: false });
       return;
     }
+    if (trial) { finishTrial(true); return; }
     if (encounter.tutorial && !store.save.flags[`tut:${encounter.tutorial}`]) store.setFlag(`tut:${encounter.tutorial}`);
+    emitProgress(true);
     if (mission && encIndex < mission.encounters.length - 1) {
-      await wait(500);
+      await wait(reduced() ? 60 : 220);
       prior = mergeStats(prior, state.stats);
       hpCarry = state.hp;
       encIndex += 1;
       encounter = mission.encounters[encIndex];
       ctx = ctxFor(encounter);
       state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex) });
+      tally = freshTally(encIndex);
+      crackStage = 0;
       persist();
       foeBox.style.opacity = ''; foeBox.style.transform = ''; foeBox.style.filter = '';
-      (foeBox.getAnimations?.() ?? []).forEach((a) => a.cancel());
+      foeBox.getAnimations().forEach((a) => a.cancel());
       drawActors();
       renderAll();
-      await anim(foeBox, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'ease-out' });
       toast(`Fight ${encIndex + 1}: ${encounter.enemy.name}`);
+      playMusic(musicCue());
+      await anim(foeBox, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
       busy = false;
-      await afterAction();
       return;
     }
     if (!mission) return;
     const stats = mergeStats(prior, state.stats);
     const r = completeMission(store.save, mission.id, { txId, hpFraction: state.hp / state.maxHp, stats, weapon: weapon.id });
     store.set(r.save);
-    await wait(store.reduced ? 100 : 700);
+    await wait(reduced() ? 80 : 350);
+    exiting = true;
     app.replace('victory', { missionId: mission.id, summary: r.summary, hp: state.hp, maxHp: state.maxHp });
+  };
+
+  const finishTrial = (won: boolean) => {
+    if (!trial) return;
+    if (won && tApi?.completeTrial) {
+      const runStats = { ...state.stats, won: true, hp: state.hp, maxHp: state.maxHp, hpFraction: state.hp / state.maxHp, weapon: weapon.id, hero: heroId };
+      const out = tApi.completeTrial(store.save, trial.id, runStats);
+      store.set(out && 'save' in out && (out as { save?: SaveState }).save ? (out as { save: SaveState }).save : (out as SaveState));
+    }
+    const name = trial.def?.name ?? trial.def?.title ?? 'Trial';
+    const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', textAlign: 'center' } },
+      ribbon(won ? 'Trial Complete' : 'Trial Failed', true), h('p', { style: { margin: '0' } }, won ? `${name} cleared.` : `${name}: try again with a fresh board.`),
+      h('div', { style: { display: 'grid', gap: '10px' } },
+        button('Retry', 'plum', () => { closeModal(); exiting = true; app.replace('combat', { trial: trial.id }); }),
+        button('Done', 'wide', () => { closeModal(); exitCombat(); })));
+    openModal(box, { dismissable: false });
   };
 
   const onDefeat = async () => {
     busy = true;
     sfx('defeat'); buzz(80);
-    await anim(heroBox, [{ opacity: 1, transform: 'none' }, { opacity: 0.35, transform: 'translateY(10px) rotate(-8deg)' }], { duration: 600, fill: 'forwards' });
-    if (practice) { toast('Practice ended'); app.replace('combat', { practice: weapon.id }); return; }
+    await anim(heroBox, [{ opacity: 1, transform: 'none' }, { opacity: 0.35, transform: 'translateY(10px) rotate(-8deg)' }], { duration: 500, fill: 'forwards' });
+    if (practice) { toast('Practice ended'); exiting = true; app.replace('combat', { practice: weapon.id }); return; }
+    if (trial) { finishTrial(false); return; }
+    emitProgress(false);
+    persist();
     const reason = state.phase === 'defeat' && state.hp > 0 ? 'jam' : 'hp';
-    app.replace('defeat', { missionId: mission!.id, reason, enemy: encounter.enemy.name });
+    // the actual cause: the killing attack, a burn tick or a thorn burst
+    const cause = reason === 'jam' ? 'jam' : lastHit?.name ?? encounter.enemy.name;
+    exiting = true;
+    app.replace('defeat', { missionId: mission!.id, reason, enemy: encounter.enemy.name, cause, causeKind: reason === 'jam' ? 'jam' : lastHit?.kind ?? 'attack' });
   };
 
   // ---------------------------------------------------------------- pause
   let keepPaused = false;
   const openPause = (reopen = false) => {
+    if (exiting) return;
     if (paused && !reopen) return;
+    cancelDrag();
     if (!paused) {
       paused = true;
       if (timing) timing.sess = pauseSess(timing.sess, performance.now());
@@ -830,94 +1155,174 @@ register('combat', (params) => {
       const ic = svg(ICONS[icon], 'ico'); ic.style.cssText = 'width:24px;height:24px;color:var(--gold-hi)';
       return h('div', { class: 'toggle-row' }, h('span', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, ic, label), t);
     };
-    const resumeGame = () => {
-      closeModal();
-    };
     const box = h('div', { class: 'panel pause-panel' },
       ribbon('Paused'),
-      button('Resume', 'wide', resumeGame),
+      button('Resume', 'wide', () => closeModal()),
       button('Settings', 'plum wide', () => { keepPaused = true; closeModal(); openSettings(() => openPause(true)); }),
-      button(practice ? 'Exit Practice' : 'Save & Exit', 'plum wide', () => { closeModal(); exitCombat(); }),
+      button(sandbox ? (trial ? 'Exit Trial' : 'Exit Practice') : 'Save & Exit', 'plum wide', () => { closeModal(); exitCombat(); }),
       h('div', { class: 'pause-sep' }),
       toggle('Sound', 'sound', s.sfx > 0 || s.music > 0, (v) => store.setSettings(v ? { sfx: Math.max(s.sfx, 0.8), music: Math.max(s.music, 0.6) } : { sfx: 0, music: 0 })),
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })));
     openModal(box, { onClose: () => { if (keepPaused) { keepPaused = false; return; } onUnpause(); } });
   };
-  let exiting = false;
   const onUnpause = () => {
     if (exiting) return;
     paused = false;
-    if (timing) {
-      const now = performance.now();
-      timing.sess = resumeSess(timing.sess, now, 900);
-      countdown();
-    }
-  };
-  const countdown = () => {
-    const c = h('div', { class: 'countdown display' }, '3');
-    timingPanel.appendChild(c);
-    let n = 3;
-    const t = setInterval(() => { n--; if (n <= 0) { clearInterval(t); c.remove(); } else c.textContent = String(n); }, 300);
+    // resume from the frozen position after a short countdown (shown on the scale)
+    if (timing) timing.sess = resumeSess(timing.sess, performance.now(), 900);
   };
   const exitCombat = () => {
     exiting = true;
     paused = false;
+    cancelDrag();
     if (timing) { cancelAnimationFrame(timing.raf); timing = null; }
     persist();
-    if (practice) app.back(); else app.reset('home');
+    if (sandbox) app.back(); else app.reset('home');
   };
 
-  // ---------------------------------------------------------------- effects
-  const appRect = () => el.getBoundingClientRect();
-  const floatText = (text: string, anchor: HTMLElement, cls: string) => {
-    const r = anchor.getBoundingClientRect(), a = appRect();
-    const f = h('div', { class: `ftext ${cls}`, style: { left: `${r.left - a.left + r.width / 2}px`, top: `${r.top - a.top + r.height * 0.25}px` } }, text);
-    fx.appendChild(f);
-    anim(f, [{ transform: 'translate(-50%, 0) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, -14px) scale(1)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -38px)', opacity: 0 }], { duration: 1150, easing: 'ease-out' }).then(() => f.remove());
+  // ---------------------------------------------------------------- effects (pooled)
+  const pool = new Map<string, HTMLElement[]>();
+  const fxEl = (key: string): HTMLElement => {
+    let list = pool.get(key);
+    if (!list) { list = []; pool.set(key, list); }
+    let e = list.find((x) => x.style.display === 'none' || !x.style.display);
+    if (!e) {
+      e = h('div', { class: 'fxs' });
+      const src = img(key);
+      if (src) e.style.backgroundImage = `url("${src}")`; else e.classList.add('css-slash');
+      fx.appendChild(e);
+      list.push(e);
+    }
+    return e;
   };
-  const floatNumber = (text: string, anchor: HTMLElement, cls: string) => {
-    const r = anchor.getBoundingClientRect(), a = appRect();
-    const f = h('div', { class: `fnum display ${cls}`, style: { left: `${r.left - a.left + r.width / 2}px`, top: `${r.top - a.top + r.height * 0.35}px` } }, text);
-    fx.appendChild(f);
-    anim(f, [{ transform: 'translate(-50%, 0) scale(.5)', opacity: 0 }, { transform: 'translate(-50%, -18px) scale(1.25)', opacity: 1, offset: 0.18 }, { transform: 'translate(-50%, -26px) scale(1)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%, -50px)', opacity: 0 }], { duration: 1100, easing: 'ease-out' }).then(() => f.remove());
+  const SPRITE_ASPECT: Record<string, number> = { fx_slash_greatsword: 512 / 285, fx_slash_twin: 400 / 348, fx_impact_hammer: 400 / 207, fx_thrust_spear: 512 / 116, fx_arrow_trail: 512 / 135, fx_guard_shield: 1, fx_armor_shatter: 360 / 358 };
+  /** Play a pooled sprite centred at (x, y) local px with height hgt; returns when done. */
+  const playFx = (key: string, at: { x: number; y: number }, hgt: number, rot: number, dur: number, style: string): Promise<void> => {
+    if (reduced() && style !== 'shatter') return Promise.resolve();
+    const e = fxEl(key);
+    const css = e.classList.contains('css-slash');
+    const w = css ? hgt * 1.6 : hgt * (SPRITE_ASPECT[key] ?? 1);
+    const hh = css ? 16 : hgt;
+    Object.assign(e.style, { display: 'block', width: `${w}px`, height: `${hh}px`, left: `${at.x - w / 2}px`, top: `${at.y - hh / 2}px` });
+    let frames: Keyframe[];
+    switch (style) {
+      case 'arc': frames = [{ opacity: 0, transform: `rotate(${rot - 18}deg) scale(.7)` }, { opacity: 1, transform: `rotate(${rot}deg) scale(1.05)`, offset: 0.35 }, { opacity: 0, transform: `rotate(${rot + 8}deg) scale(1.12)` }]; break;
+      case 'pair': frames = [{ opacity: 0, transform: `rotate(${rot}deg) scale(.6)` }, { opacity: 1, transform: `rotate(${rot}deg) scale(1)`, offset: 0.3 }, { opacity: 0, transform: `rotate(${rot}deg) scale(1.08)` }]; break;
+      case 'slam': frames = [{ opacity: 0, transform: 'scaleX(.4) scaleY(.6)', transformOrigin: '50% 100%' }, { opacity: 1, transform: 'scaleX(1.05) scaleY(1)', offset: 0.25, transformOrigin: '50% 100%' }, { opacity: 0, transform: 'scaleX(1.25) scaleY(.9)', transformOrigin: '50% 100%' }]; break;
+      case 'thrust': frames = [{ opacity: 0, transform: 'translateX(-40%) scaleX(.5)' }, { opacity: 1, transform: 'translateX(0) scaleX(1)', offset: 0.35 }, { opacity: 0, transform: 'translateX(12%) scaleX(1.1)' }]; break;
+      case 'shield': frames = [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 0.85, transform: 'scale(1)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.1)' }]; break;
+      case 'shield-perfect': frames = [{ opacity: 0, transform: 'scale(.5)', filter: 'brightness(1.6)' }, { opacity: 1, transform: 'scale(1.08)', offset: 0.3, filter: 'brightness(1.3)' }, { opacity: 0, transform: 'scale(1.2)', filter: 'none' }]; break;
+      case 'shatter': frames = [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)', offset: 0.2 }, { opacity: 0, transform: 'scale(1.35)' }]; break;
+      default: frames = [{ opacity: 1 }, { opacity: 0 }];
+    }
+    const a = e.animate(frames, { duration: dur, easing: 'ease-out' });
+    return a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
   };
-  const sparkTo = (cells: number[], target: HTMLElement | null) => {
-    if (!target || store.reduced) return;
-    const a = appRect(), t = target.getBoundingClientRect();
-    const pick = cells.filter((_, i) => i % 2 === 0).slice(0, 8);
-    for (const i of pick) {
-      const c = board.cellCenter(i);
-      const s = h('div', { class: 'spark', style: { left: `${c.x - a.left}px`, top: `${c.y - a.top}px` } });
-      fx.appendChild(s);
-      const dx = t.left + t.width / 2 - c.x, dy = t.top + t.height / 2 - c.y;
-      anim(s, [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.4}px), calc(-50% + ${dy * 0.4 - 30}px)) scale(1.2)`, opacity: 1, offset: 0.4 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.4)`, opacity: 0.2 }],
-        { duration: 520 + Math.random() * 120, easing: 'cubic-bezier(.5,0,.6,1)' }).then(() => s.remove());
+  const foeCenter = (fy = 0.45) => { const r = localRect(foeImg); return { x: r.left + r.width / 2, y: r.top + r.height * fy }; };
+  const heroCenter = () => { const r = localRect(heroBox); return { x: r.left + r.width * 0.62, y: r.top + r.height * 0.45 }; };
+  const contactFx = (m: FamilyMotion, grade: TimingGrade) => {
+    const hgt = Math.min(foeImg.clientHeight || arenaH * 0.6, arenaH * 0.8);
+    const big = grade === 'perfect' ? 1.15 : 1;
+    switch (weapon.family) {
+      case 'greatsword': void playFx(m.fx, foeCenter(0.42), hgt * 0.75 * big, -8, 260, 'arc'); break;
+      case 'twin': {
+        void playFx(m.fx, foeCenter(0.4), hgt * 0.55 * big, 0, 200, 'pair');
+        if (!reduced()) setTimeout(() => void playFx(m.fx, foeCenter(0.5), hgt * 0.5 * big, 90, 200, 'pair'), 70);
+        break;
+      }
+      case 'hammer': { const r = localRect(foeImg); void playFx(m.fx, { x: r.left + r.width / 2, y: r.top + r.height - hgt * 0.22 }, hgt * 0.45 * big, 0, 320, 'slam'); break; }
+      case 'spear': void playFx(m.fx, foeCenter(0.45), hgt * 0.2 * big, 0, 220, 'thrust'); break;
+      case 'bow': void playFx('fx_slash_twin', foeCenter(0.45), hgt * 0.3, 45, 160, 'pair'); break;
     }
   };
-  const slash = () => {
-    if (store.reduced) return;
-    const f = h('div', { class: 'slash' });
-    foeBox.appendChild(f);
-    anim(f, [{ opacity: 0, transform: 'rotate(-25deg) scaleX(.2)' }, { opacity: 1, transform: 'rotate(-25deg) scaleX(1)', offset: 0.3 }, { opacity: 0, transform: 'rotate(-25deg) scaleX(1.1)' }], { duration: 320 }).then(() => f.remove());
+  const projectile = async (key: string, dur: number) => {
+    const hc = heroCenter(), fc = foeCenter(0.45);
+    const e = fxEl(key);
+    const hgt = arenaH * 0.12, w = hgt * (SPRITE_ASPECT[key] ?? 4);
+    Object.assign(e.style, { display: 'block', width: `${w}px`, height: `${hgt}px`, left: `${hc.x - w / 2}px`, top: `${hc.y - hgt / 2}px` });
+    const a = e.animate([{ transform: 'translateX(0)', opacity: 0.4 }, { transform: `translateX(${fc.x - hc.x - w * 0.3}px)`, opacity: 1 }], { duration: dur, easing: 'cubic-bezier(.3,.1,.6,1)' });
+    await a.finished.catch(() => undefined);
+    e.style.display = 'none';
   };
-  const hitFlash = (t: HTMLElement) => anim(t, [{ filter: 'brightness(2.2) saturate(.4)' }, { filter: 'none' }], { duration: 260 });
-  const shake = (t: HTMLElement) => anim(t, [{ translate: '0 0' }, { translate: '-6px 2px' }, { translate: '5px -2px' }, { translate: '-3px 1px' }, { translate: '0 0' }], { duration: 260 });
-  const screenFlash = (kind: 'perf' | 'hurt') => {
-    const f = h('div', { class: `screen-flash ${kind}` });
+  const knockback = () => { if (!reduced()) void anim(foeImg, [{ translate: '0 0' }, { translate: '10px 0' }, { translate: '0 0' }], { duration: 220, easing: 'ease-out' }); };
+  const popGrade = (text: string, g: TimingGrade, anchor: HTMLElement) => {
+    const e = fxEl('grade-pop');
+    e.className = `fxs grade-pop g-${g}`;
+    e.style.backgroundImage = '';
+    e.textContent = text;
+    const r = localRect(anchor);
+    Object.assign(e.style, { display: 'block', width: '', height: '', left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * 0.2}px` });
+    const a = e.animate([{ opacity: 0, transform: 'translate(-50%,-30%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-60%) scale(1)', offset: 0.25 }, { opacity: 0, transform: 'translate(-50%,-110%) scale(1)' }], { duration: 560, easing: 'ease-out' });
+    void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
+  };
+
+  const floatText = (text: string, anchor: HTMLElement, cls: string) => {
+    const r = localRect(anchor);
+    const f = h('div', { class: `ftext ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * 0.25}px` } }, text);
     fx.appendChild(f);
-    anim(f, [{ opacity: 0.0 }, { opacity: kind === 'perf' ? 0.35 : 0.3, offset: 0.2 }, { opacity: 0 }], { duration: 320 }).then(() => f.remove());
+    void anim(f, [{ transform: 'translate(-50%, 0) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, -14px) scale(1)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -38px)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).then(() => f.remove());
+  };
+  const floatNumber = (text: string, anchor: HTMLElement, cls: string) => {
+    const r = localRect(anchor);
+    const f = h('div', { class: `fnum display ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * 0.35}px` } }, text);
+    fx.appendChild(f);
+    void anim(f, [{ transform: 'translate(-50%, 0) scale(.5)', opacity: 0 }, { transform: 'translate(-50%, -18px) scale(1.25)', opacity: 1, offset: 0.18 }, { transform: 'translate(-50%, -26px) scale(1)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%, -50px)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).then(() => f.remove());
+  };
+  const sparkTo = (cells: number[], target: HTMLElement | null) => {
+    if (!target || reduced()) return;
+    const t = localRect(target);
+    const k = board.screenScale();
+    const er = el.getBoundingClientRect();
+    const pick = cells.filter((_, i) => i % 2 === 0).slice(0, 8);
+    for (const i of pick) {
+      const c0 = board.cellCenter(i);
+      const c = { x: (c0.x - er.left) / k, y: (c0.y - er.top) / k };
+      const s = fxEl('spark');
+      s.className = 'fxs spark';
+      s.style.backgroundImage = '';
+      Object.assign(s.style, { display: 'block', width: '', height: '', left: `${c.x}px`, top: `${c.y}px` });
+      const dx = t.left + t.width / 2 - c.x, dy = t.top + t.height / 2 - c.y;
+      const a = s.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.4}px), calc(-50% + ${dy * 0.4 - 30}px)) scale(1.2)`, opacity: 1, offset: 0.4 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.4)`, opacity: 0.2 }],
+        { duration: 420 + (i % 3) * 40, easing: 'cubic-bezier(.5,0,.6,1)' });
+      void a.finished.catch(() => undefined).then(() => { s.style.display = 'none'; });
+    }
+  };
+  const hitFlash = (t: HTMLElement) => anim(t, [{ filter: 'brightness(2.2) saturate(.4)' }, { filter: 'none' }], { duration: 220 });
+  const shake = (t: HTMLElement, amt = 1) => { if (!reduced()) void anim(t, [{ translate: '0 0' }, { translate: `${-6 * amt}px ${2 * amt}px` }, { translate: `${5 * amt}px ${-2 * amt}px` }, { translate: `${-3 * amt}px ${amt}px` }, { translate: '0 0' }], { duration: 220 }); };
+  const screenFlash = (kind: 'perf' | 'hurt') => {
+    if (reduced()) return;
+    const f = fxEl(`flash-${kind}`);
+    f.className = `fxs screen-flash ${kind}`;
+    f.style.backgroundImage = '';
+    Object.assign(f.style, { display: 'block', inset: '0', width: '100%', height: '100%', left: '0', top: '0' });
+    const a = f.animate([{ opacity: 0 }, { opacity: kind === 'perf' ? 0.35 : 0.3, offset: 0.2 }, { opacity: 0 }], { duration: 280 });
+    void a.finished.catch(() => undefined).then(() => { f.style.display = 'none'; });
   };
 
   // ---------------------------------------------------------------- lifecycle
-  const onBackground = () => { if (!paused && !app.modalLayer) openPause(); };
-  const onResize = () => layout();
+  const onBackground = () => { cancelDrag(); if (!paused && !app.modalLayer) openPause(); };
+  const onBlur = () => cancelDrag();
+  const onResize = () => { cancelDrag(); layout(); if (timingEls) measureTrack(timingEls); };
   let started = false;
-  if (import.meta.env.DEV) (window as unknown as { __cb: unknown }).__cb = { get state() { return state; }, get ctx() { return ctx; }, anchorsForSlot, previewPlacement, get busy() { return busy; } };
+  /** boss loop for bosses, action loop for elite or final encounters, standard loop otherwise */
+  const musicCue = () => encounter.enemy.boss ? 'boss' : (encounter.enemy.id.endsWith('_elite') || (!!mission && mission.encounters.length > 1 && encIndex === mission.encounters.length - 1)) ? 'battle_action' : 'battle';
+  if (import.meta.env.DEV) {
+    (window as unknown as { __cb: unknown }).__cb = {
+      get state() { return state; }, get ctx() { return ctx; }, anchorsForSlot, previewPlacement, get busy() { return busy || committing || running; },
+      /** current timing view (same clock as the cursor) */
+      timing: () => (timing ? timingView(timing.sess, performance.now()) : null),
+      session: () => timing?.sess ?? null,
+      get lastTimingLog() { return lastTimingLog; },
+      get tally() { return tally; },
+      get dragging() { return !!drag; },
+    };
+  }
   return {
     el,
     onShow: () => {
-      playMusic(encounter.enemy.boss ? 'boss' : 'battle');
+      playMusic(musicCue());
       window.addEventListener('iv:background', onBackground);
+      window.addEventListener('blur', onBlur);
       window.addEventListener('resize', onResize);
       requestAnimationFrame(() => {
         renderAll();
@@ -932,8 +1337,8 @@ register('combat', (params) => {
         }
       });
     },
-    onHide: () => { window.removeEventListener('iv:background', onBackground); window.removeEventListener('resize', onResize); },
-    onDestroy: () => { if (timing) cancelAnimationFrame(timing.raf); timing = null; },
+    onHide: () => { cancelDrag(); window.removeEventListener('iv:background', onBackground); window.removeEventListener('blur', onBlur); window.removeEventListener('resize', onResize); },
+    onDestroy: () => { exiting = true; if (timing) cancelAnimationFrame(timing.raf); timing = null; },
     onBack: () => { if (exiting) return false; if (!paused) openPause(); return true; },
   };
 });
@@ -948,4 +1353,3 @@ function mechanicNotice(enc: EncounterDef): string {
     case 'stance': return 'Watch the stance: clearing the favored direction adds +1 Attack.';
   }
 }
-

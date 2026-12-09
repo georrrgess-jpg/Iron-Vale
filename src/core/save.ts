@@ -5,7 +5,7 @@
  * Keys: SAVE_KEY (current), BACKUP_KEY (last known-good previous save), CORRUPT_KEY (raw text of a
  * save that failed to parse/validate, kept for diagnostics).
  *
- * Migrations: v1 (first prototype) -> v2 (second prototype) -> v3 (current). They:
+ * Migrations: v1 (first prototype) -> v2 (second prototype) -> v3 -> v4 (current). v1-v3:
  *  - map obsolete item ids (OBSOLETE_ITEM_IDS) and drop unknown ones,
  *  - map Garrick's obsolete ability ('shatter' / 'rotate') to Brace (abilities live on HeroDef, so
  *    this is recorded as flags.migratedAbilityToBrace),
@@ -14,6 +14,13 @@
  *  - preserve an active encounter's already-offered tray piece coordinates, board, turn and committed
  *    timing results exactly (no rotation applied, no turn replayed). Migrated combat states are
  *    flagged with flags.migratedCombat so the combat core may re-validate the witness solution.
+ * v3 -> v4 adds `entitlements` (stable versioned ids) and `contracts`, then reconciles fixed milestones:
+ *  - a milestone whose campaign condition is already met is granted once (e.g. the v4 chapter bounty for
+ *    bosses cleared before the update);
+ *  - owning the milestone's item (or holding its unopened tutorial chest) marks it fulfilled with no
+ *    duplicate compensation; claim history, inventory, chests and pending reveals are preserved.
+ * Migration is a pure function of the raw input, so an interrupted migration (the raw v3 save is still
+ * in SAVE_KEY on next launch) migrates to the identical result; loadSave keeps the raw original in BACKUP_KEY.
  */
 import type {
   CombatPhase, CombatState, ChestOutcome, HeroId, Intent, Piece, SaveState, Settings, TileColor, Tray, TurnBank,
@@ -21,8 +28,10 @@ import type {
 import { DEFAULT_SKIN, HEROES, getSkin, getWeapon, itemKind } from './content/items';
 import { getMission, frontierMission, highestUnlockedChapter } from './content/campaign';
 import { chapterPool } from './chest';
+import { emptyContractSave } from './contracts';
+import { reconcileMilestones } from './progression';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SAVE_KEY = 'ironvale.save';
 export const BACKUP_KEY = 'ironvale.save.backup';
 export const CORRUPT_KEY = 'ironvale.save.corrupt';
@@ -61,6 +70,8 @@ export function createNewSave(now: number, seed: number): SaveState {
     settings: { ...DEFAULT_SETTINGS },
     flags: {},
     rngSeed: seed >>> 0,
+    entitlements: [],
+    contracts: emptyContractSave(),
   };
 }
 
@@ -71,7 +82,7 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 const HERO_IDS = HEROES.map((h) => h.id) as string[];
 
-/** Structural validation of a v3 save. Returns a list of problems (empty = valid). */
+/** Structural validation of a current-version save. Returns a list of problems (empty = valid). */
 export function validateSave(v: unknown): string[] {
   const e: string[] = [];
   if (!isObj(v)) return ['not an object'];
@@ -89,6 +100,8 @@ export function validateSave(v: unknown): string[] {
   if (v.activeEncounter !== null && !(isObj(v.activeEncounter) && typeof v.activeEncounter.missionId === 'string' && isObj(v.activeEncounter.combat))) e.push('activeEncounter');
   if (!isObj(v.settings)) e.push('settings');
   if (!isObj(v.flags)) e.push('flags');
+  if (!isStrArr(v.entitlements)) e.push('entitlements');
+  if (!isObj(v.contracts) || !isObj(v.contracts.progress) || !isObj(v.contracts.runs) || !isObj(v.contracts.seen)) e.push('contracts');
   return e;
 }
 
@@ -111,6 +124,8 @@ export function normalizeSave(s: SaveState): SaveState {
     ownedSkins: [...new Set(ownedSkins)],
     loadout: { hero, weapon, skin },
     settings: { ...DEFAULT_SETTINGS, ...s.settings },
+    entitlements: [...new Set(s.entitlements ?? [])],
+    contracts: s.contracts ?? emptyContractSave(),
   };
 }
 
@@ -454,6 +469,7 @@ export function migrateV2toV3(v2: SaveV2): SaveState {
 
   const s: SaveState = {
     ...base,
+    version: 3,
     nextTx: Math.max(1, v2.nextTx | 0),
     loadout: { hero, weapon, skin },
     heroLoadouts: { [hero]: { weapon, skin } },
@@ -482,10 +498,27 @@ function stripUndefined<T extends object>(o: T): Partial<Settings> {
   return out as Partial<Settings>;
 }
 
+/** v3 -> v4: entitlements + contracts, then grant every already-met fixed milestone exactly once. */
+export function migrateV3toV4(v3: Omit<SaveState, 'entitlements' | 'contracts'> & Partial<Pick<SaveState, 'entitlements' | 'contracts'>>): SaveState {
+  const c = v3.contracts;
+  const base: SaveState = {
+    ...(v3 as SaveState),
+    version: 4,
+    entitlements: isStrArr(v3.entitlements) ? [...new Set(v3.entitlements)] : [],
+    contracts: c && isObj(c) && isObj(c.progress) && isObj(c.runs) && isObj(c.seen)
+      ? { progress: { ...c.progress }, runs: { ...c.runs }, seen: { ...c.seen } }
+      : emptyContractSave(),
+    flags: { ...(v3.flags ?? {}) },
+  };
+  const r = reconcileMilestones(normalizeSave(base));
+  return { ...r.save, flags: { ...r.save.flags, migratedV4: true } };
+}
+
 /** Ordered migration table: MIGRATIONS[n] upgrades version n -> n+1. */
 export const MIGRATIONS: Readonly<Record<number, (s: any) => any>> = {
   1: migrateV1toV2,
   2: migrateV2toV3,
+  3: migrateV3toV4,
 };
 
 export function migrate(obj: Record<string, unknown>): SaveState {

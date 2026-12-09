@@ -10,11 +10,13 @@
  * encounter. Owned gear, unlocks and committed rewards are untouched.
  */
 import type { EncounterDef, HeroId, Loadout, MissionDef, SaveState, SkinId, WeaponFamily, WeaponId } from './types';
-import { DEFAULT_SKIN, getHero, getSkin, getWeapon, itemKind, tokenPrice } from './content/items';
+import { DEFAULT_SKIN, getHero, getSkin, getWeapon, itemKind, itemName, itemRarity, tokenPrice } from './content/items';
 import {
-  CHAPTERS, MISSIONS, PRACTICE_ENCOUNTER, bossMissionId, chapterMissions, frontierMission, getMission, isMissionUnlocked, nextMission,
+  CHAPTERS, MISSIONS, PRACTICE_ENCOUNTER, bossMissionId, chapterMissions, chapterOf, frontierMission, getMission, highestUnlockedChapter,
+  isMissionCleared, isMissionUnlocked, nextMission,
 } from './content/campaign';
-import { awardItem, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_THRESHOLDS } from './chest';
+import { awardItem, catalog, computeOdds, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_THRESHOLDS } from './chest';
+import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS } from './balance';
 
 export const KINGSGUARD_SKIN = 'garrick_kingsguard';
 
@@ -75,6 +77,83 @@ export function chapterStars(save: Pick<SaveState, 'progress'>, chapter: number)
   return chapterMissions(chapter).reduce((n, m) => n + (save.progress[m.id]?.stars ?? 0), 0);
 }
 
+// ---------------- Fixed milestones (entitlements, save v4) ----------------
+
+export type MilestoneGrant = { kind: 'weapon' | 'skin' | 'hero'; id: string } | { kind: 'tokens'; amount: number };
+
+export interface MilestoneDef {
+  /** stable, versioned entitlement id */
+  id: string;
+  /** player-facing condition */
+  text: string;
+  met: (s: SaveState) => boolean;
+  grant: MilestoneGrant;
+  /** already satisfied without granting (e.g. the item is owned or its tutorial chest is waiting). */
+  satisfied?: (s: SaveState) => boolean;
+  /** true for milestones introduced in save v4 (granted retroactively on migration). */
+  introducedV4?: boolean;
+}
+
+const ownsGrant = (s: SaveState, g: MilestoneGrant): boolean =>
+  g.kind === 'weapon' ? s.ownedWeapons.includes(g.id)
+    : g.kind === 'skin' ? s.ownedSkins.includes(g.id)
+      : g.kind === 'hero' ? s.unlockedHeroes.includes(g.id as HeroId) : false;
+
+/** Every fixed campaign milestone, in campaign order. */
+export const MILESTONES: readonly MilestoneDef[] = (() => {
+  const out: MilestoneDef[] = [];
+  for (const m of MISSIONS) {
+    const label = `First clear of ${m.chapter}-${m.index} ${m.name}`;
+    if (m.tutorialChest) {
+      const w = m.tutorialChest;
+      out.push({
+        id: `ms.${m.id}.tutorial.${w}.v1`, text: label, grant: { kind: 'weapon', id: w },
+        met: (s) => isMissionCleared(s, m.id),
+        satisfied: (s) => s.ownedWeapons.includes(w) || s.chests.some((c) => c.tutorial === w) || (s.pendingReveal?.tutorial === true && s.pendingReveal.itemId === w),
+      });
+    }
+    for (const r of m.firstClearReward ?? []) {
+      out.push({ id: `ms.${m.id}.${r.kind}.${r.id}.v1`, text: label, grant: { kind: r.kind, id: r.id }, met: (s) => isMissionCleared(s, m.id) });
+    }
+    if (m.kind === 'boss') {
+      out.push({
+        id: `ms.${m.id}.bounty.v1`, text: `${label} (chapter bounty)`, introducedV4: true,
+        grant: { kind: 'tokens', amount: CHAPTER_BOUNTY_TOKENS[m.chapter - 1] ?? 0 }, met: (s) => isMissionCleared(s, m.id),
+      });
+    }
+    if (m.id === bossMissionId(2)) {
+      out.push({ id: `ms.c2.stars24.${KINGSGUARD_SKIN}.v1`, text: 'Earn all 24 stars in Chapter 2', grant: { kind: 'skin', id: KINGSGUARD_SKIN }, met: (s) => chapterStars(s, 2) >= 24 });
+    }
+  }
+  return out;
+})();
+
+/**
+ * Grant every fixed milestone whose condition is met and whose entitlement is missing, exactly once.
+ * Owning the item (or a pending tutorial chest for it) marks the entitlement fulfilled without any
+ * duplicate compensation. Idempotent; returns the same object when nothing changes.
+ */
+export function reconcileMilestones(save: SaveState): { save: SaveState; granted: MilestoneGrant[] } {
+  let s = save;
+  const ent = new Set(save.entitlements ?? []);
+  const granted: MilestoneGrant[] = [];
+  let changed = false;
+  for (const ms of MILESTONES) {
+    if (ent.has(ms.id) || !ms.met(s)) continue;
+    ent.add(ms.id);
+    changed = true;
+    const g = ms.grant;
+    if (g.kind === 'tokens') {
+      if (g.amount > 0) { s = { ...s, tokens: s.tokens + g.amount }; granted.push(g); }
+    } else if (!ownsGrant(s, g) && !ms.satisfied?.(s)) {
+      s = g.kind === 'hero' ? unlockHero(s, g.id as HeroId) : awardItem(s, g.id).save;
+      granted.push(g);
+    }
+  }
+  if (!changed) return { save, granted };
+  return { save: { ...s, entitlements: [...ent] }, granted };
+}
+
 // ---------------- Mission completion ----------------
 
 export interface CompletionSummary {
@@ -92,12 +171,14 @@ export interface CompletionSummary {
   heroesUnlocked: HeroId[];
   trophies: string[];
   nextMission: string | null;
+  /** v4: tokens granted by fixed milestones on this claim (chapter bounty). */
+  bountyTokens: number;
 }
 
 function emptySummary(over: Partial<CompletionSummary> = {}): CompletionSummary {
   return {
     ok: true, alreadyClaimed: false, firstClear: false, stars: [false, false, false], newStars: 0, chestId: null,
-    tutorialChest: false, fixedRewards: [], heroesUnlocked: [], trophies: [], nextMission: null, ...over,
+    tutorialChest: false, fixedRewards: [], heroesUnlocked: [], trophies: [], nextMission: null, bountyTokens: 0, ...over,
   };
 }
 
@@ -176,6 +257,11 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
     s = { ...s, chests: [...s.chests, makeChest(s, chestId, mission.chapter, missionId)] };
   }
   summary.chestId = chestId;
+
+  // Fixed milestones (v4 entitlements): records the unlocks above and grants the chapter bounty once.
+  const ms = reconcileMilestones(s);
+  s = ms.save;
+  summary.bountyTokens = ms.granted.reduce((n, g) => n + (g.kind === 'tokens' ? g.amount : 0), 0);
 
   // Clear active encounter, select the next preview.
   if (s.activeEncounter && s.activeEncounter.missionId === missionId) s = { ...s, activeEncounter: null };
@@ -278,47 +364,132 @@ export function markSeen(save: SaveState, id: string): SaveState {
 }
 
 // ---------------- Pursuit ----------------
+//
+// The pursuit marks one existing goal: a discovered-region weapon or skin the player does not own.
+// It never changes chest odds, prices or drops, and it adds no currency: progress is the existing
+// token balance against the item's fixed catalog price.
 
+/** Region (chapter) an item belongs to, for pursuit eligibility. Milestone skins use their mission's chapter. */
+function itemRegion(id: string): number | null {
+  const w = getWeapon(id);
+  if (w) return w.region;
+  const k = getSkin(id);
+  if (!k) return null;
+  if (k.source === 'chest') return k.region ?? 1;
+  if (k.id === KINGSGUARD_SKIN) return 2;
+  const fixed = MISSIONS.find((m) => m.firstClearReward?.some((r) => r.id === id));
+  return fixed ? fixed.chapter : null;
+}
+
+/** True when `itemId` may be selected as the pursuit right now. */
+export function canPursue(save: SaveState, itemId: string): boolean {
+  const kind = itemKind(itemId);
+  if (!kind) return false;
+  if (kind === 'weapon' ? save.ownedWeapons.includes(itemId) : save.ownedSkins.includes(itemId)) return false;
+  const region = itemRegion(itemId);
+  if (region === null || region > highestUnlockedChapter(save)) return false;
+  const skin = getSkin(itemId);
+  if (skin && (skin.source === 'default' || !save.unlockedHeroes.includes(skin.hero as HeroId))) return false;
+  return true;
+}
+
+/** Every item that can currently be pursued (campaign order: region, then weapons before skins). */
+export function pursuitCandidates(save: SaveState): string[] {
+  const ids = [...catalog(save).map((e) => e.id), 'garrick_blackguard', KINGSGUARD_SKIN];
+  return [...new Set(ids)].filter((id) => canPursue(save, id)).sort((a, b) => (itemRegion(a)! - itemRegion(b)!));
+}
+
+/** Select a pursuit (or clear it with null). Invalid or ineligible ids leave the save unchanged. */
 export function setPursuit(save: SaveState, itemId: string | null): SaveState {
-  if (itemId !== null && itemKind(itemId) === null) return save;
-  return { ...save, pursuit: itemId };
+  if (itemId === null) return save.pursuit === null ? save : { ...save, pursuit: null };
+  if (!canPursue(save, itemId)) return save;
+  return save.pursuit === itemId ? save : { ...save, pursuit: itemId };
 }
 
 export interface PursuitInfo {
   itemId: string;
+  kind: 'weapon' | 'skin';
+  name: string;
+  rarity: string;
   owned: boolean;
-  /** player-facing source, e.g. 'Defeat Duchess of Briars (2-8)' or 'Victory Chests or 60 tokens'. */
+  /** true when the player chose it; false when it is the suggested default goal. */
+  chosen: boolean;
+  /** short player-facing source, e.g. 'Defeat Bell Tyrant (1-8)' or 'Victory Chests or 60 tokens'. */
   source: string;
+  /** every exact route to the item, most direct first. */
+  routes: string[];
+  /** fixed catalog price, or null when the item is not sold. */
   tokenPrice: number | null;
   tokensHave: number;
+  /** tokens still missing (0 when affordable or not sold). */
+  tokensNeeded: number;
+  /** min(1, tokens / price); 0 when not sold. */
+  tokenProgress: number;
+  /** buy() would succeed right now. */
+  purchasable: boolean;
+  /** why it cannot be bought yet ('not_in_pool' = its boss is not defeated). */
+  blocked?: string;
+  /** chance per Victory Chest of the current chapter, at the current guarantee state (null: not in chests). */
+  chestChance: number | null;
 }
 
-/** Default goal to show on the map: next uncleared boss's signature weapon. */
+/** Default goal: the next uncleared boss's signature weapon (all bosses cleared: the cheapest unowned item). */
 export function suggestedPursuit(save: SaveState): string {
   for (const c of CHAPTERS) if (!save.progress[bossMissionId(c.id)]?.cleared) return c.signatureWeapon;
-  return 'dawnspike';
+  return pursuitCandidates(save)[0] ?? 'dawnspike';
 }
 
 export function pursuitInfo(save: SaveState): PursuitInfo {
-  const itemId = save.pursuit ?? suggestedPursuit(save);
-  const kind = itemKind(itemId);
+  const chosen = save.pursuit !== null && itemKind(save.pursuit) !== null;
+  const itemId = chosen ? save.pursuit! : suggestedPursuit(save);
+  const kind = itemKind(itemId) ?? 'weapon';
   const owned = kind === 'weapon' ? save.ownedWeapons.includes(itemId) : save.ownedSkins.includes(itemId);
   const price = tokenPrice(itemId);
-  let source: string;
   const w = getWeapon(itemId);
   const skin = getSkin(itemId);
+  const routes: string[] = [];
+  let source: string;
+  const fixed = MISSIONS.find((m) => m.firstClearReward?.some((r) => r.id === itemId));
+  const tutorial = MISSIONS.find((m) => m.tutorialChest === itemId);
   if (w?.signatureBoss !== undefined) {
     const c = CHAPTERS[w.signatureBoss - 1];
     source = `Defeat ${c.boss} (${c.id}-8)`;
+    routes.push(`${source}: granted on the first clear`);
+    routes.push(`Then Victory Chests from ${CHAPTERS[w.region - 1].region} onward`);
   } else if (skin && skin.source !== 'chest') {
     source = skin.unlockText;
+    routes.push(skin.unlockText.replace(/\.$/, ''));
   } else {
-    const fixed = MISSIONS.find((m) => m.firstClearReward?.some((r) => r.id === itemId));
     source = fixed
       ? `First clear of ${fixed.chapter}-${fixed.index} ${fixed.name}, Victory Chests, or ${price} tokens`
       : `Victory Chests or ${price} tokens`;
+    if (tutorial) routes.push(`First clear of ${tutorial.chapter}-${tutorial.index} ${tutorial.name} (guaranteed)`);
+    if (fixed) routes.push(`First clear of ${fixed.chapter}-${fixed.index} ${fixed.name}`);
+    const region = w ? w.region : skin?.region ?? 1;
+    routes.push(`Victory Chests from ${CHAPTERS[region - 1].region} onward`);
   }
-  return { itemId, owned, source, tokenPrice: price, tokensHave: save.tokens };
+  for (const [cid, r] of Object.entries(CONTRACT_REWARDS)) {
+    if (r.kind === 'skin' && r.id === itemId) routes.push(`Chapter ${cid.split('.')[0].slice(1)} contract reward`);
+  }
+  if (price !== null) routes.push(`Token catalog: ${price} tokens`);
+
+  const entry = catalog(save).find((e) => e.id === itemId);
+  const purchasable = !!entry?.purchasable;
+  const blocked = entry && !entry.purchasable && entry.reason !== 'insufficient_tokens' && entry.reason !== 'owned' ? entry.reason : undefined;
+  let chestChance: number | null = null;
+  if (!owned) {
+    const ch = Math.max(1, Math.min(chapterOf(frontierMission(save)) || 1, highestUnlockedChapter(save)));
+    const odds = computeOdds(save, makeChest(save, 'pursuit_probe', ch, 'probe'));
+    const it = odds.items.find((x) => x.id === itemId);
+    chestChance = it ? it.chance : null;
+  }
+  return {
+    itemId, kind, name: itemName(itemId), rarity: itemRarity(itemId) ?? 'common', owned, chosen, source, routes,
+    tokenPrice: price, tokensHave: save.tokens,
+    tokensNeeded: price === null ? 0 : Math.max(0, price - save.tokens),
+    tokenProgress: price ? Math.min(1, save.tokens / price) : 0,
+    purchasable, blocked, chestChance,
+  };
 }
 
 // ---------------- Practice / Try Weapon ----------------

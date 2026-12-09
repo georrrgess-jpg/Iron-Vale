@@ -282,8 +282,39 @@ export interface ChestOutcome {
   pityAfter: number;
 }
 
+/**
+ * Counters for one encounter, used by mastery trials and chapter contracts (owned by progression).
+ *  perfectStrikes: Strike inputs graded Perfect.        goodStrikes: Strike inputs graded Good (not Perfect).
+ *  goodGuards: defense pulses graded Good OR Perfect.   perfectGuards: defense pulses graded Perfect.
+ *  maxLinesOnePlacement: most lines cleared by one piece.   multiClears: placements that cleared 2+ lines.
+ *  turns: the encounter's turn number when it ended.    armorBreaks: strikes that broke armor (armorBroken).
+ *  abilityUses: hero abilities used.                    won: the enemy was defeated.
+ */
+export interface RunStats {
+  perfectStrikes: number;
+  goodStrikes?: number;
+  goodGuards: number;
+  perfectGuards: number;
+  maxLinesOnePlacement: number;
+  multiClears?: number;
+  turns: number;
+  armorBreaks: number;
+  abilityUses?: number;
+  won: boolean;
+}
+
+/** Chapter contract bookkeeping (save v4). */
+export interface ContractSave {
+  /** contract id -> committed progress (capped at its target; target = complete). */
+  progress: Record<string, number>;
+  /** single-run counters: run key (`${txId}:${encounterIndex}`) -> contract id -> count in that encounter. */
+  runs: Record<string, Record<string, number>>;
+  /** applied event ids grouped by txId (bounded; closed missions are pruned). */
+  seen: Record<string, string[]>;
+}
+
 export interface SaveState {
-  version: number; // current = 3
+  version: number; // current = 4
   createdAt: number;
   /** monotonic counter for transaction ids */
   nextTx: number;
@@ -314,7 +345,13 @@ export interface SaveState {
     txId: string;
     /** stats summed/maxed over the mission's already-won encounters (star objectives). */
     prior?: { perfectStrikes: number; perfectGuards: number; maxLinesOneTray: number; maxLinesOnePlacement: number; damageTaken: number; turns: number };
+    /** v4: contract/trial counters for the current encounter (optional; combat may keep them here across reloads). */
+    runStats?: RunStats;
   };
+  /** v4: stable, versioned entitlement ids already granted (fixed milestones, contract claims, trial completions). */
+  entitlements: string[];
+  /** v4: chapter contract progress. */
+  contracts: ContractSave;
   settings: Settings;
   flags: Record<string, boolean>;
   rngSeed: number;

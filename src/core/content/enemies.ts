@@ -15,9 +15,10 @@
  * Challenge missions use `elite()` copies (id suffix `_elite`); art can key off `baseEnemyId()`.
  */
 import type { EnemyDef, EncounterMechanic, Intent, StatusId } from '../types';
+import { ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
 
-const hpScale = (ch: number) => 1 + 0.06 * (ch - 1);
-const dmgScale = (ch: number) => 1 + 0.07 * (ch - 1);
+const hpScale = (ch: number) => 1 + ENEMY_HP_PER_CHAPTER * (ch - 1);
+const dmgScale = (ch: number) => 1 + ENEMY_DAMAGE_PER_CHAPTER * (ch - 1);
 
 interface IntentOpts {
   hits?: 1 | 2;
@@ -223,12 +224,12 @@ export const ROSTER: readonly ChapterRoster[] = [
 
 /** Tougher copy for challenge missions: +20% HP, +10% damage, same pattern shape. */
 export function elite(e: EnemyDef): EnemyDef {
-  const scale = (p: Intent[]) => p.map((i) => ({ ...i, damage: Math.round(i.damage * 1.1) }));
+  const scale = (p: Intent[]) => p.map((i) => ({ ...i, damage: Math.round(i.damage * ELITE_DAMAGE_FACTOR) }));
   return {
     ...e,
     id: `${e.id}_elite`,
     name: `Veteran ${e.name}`,
-    maxHp: Math.round(e.maxHp * 1.2),
+    maxHp: Math.round(e.maxHp * ELITE_HP_FACTOR),
     pattern: scale(e.pattern),
   };
 }
@@ -242,6 +243,29 @@ export function baseEnemyId(id: string): string {
 export const PRACTICE_DUMMY: EnemyDef = {
   id: 'practice_dummy', name: 'Training Dummy', maxHp: 150, armor: 4,
   pattern: [{ name: 'Wobble', damage: 0, hits: 1 }, { name: 'Straw Swing', damage: 5, hits: 1, interruptible: true }],
+};
+
+/**
+ * Weapon mastery trial opponents (curated, short). Ids reuse existing art keys: `practice_dummy`
+ * variants keep dummy art, `_elite` variants use their base enemy's art. Not part of ENEMIES lookups.
+ */
+export const TRIAL_ENEMIES: Readonly<Record<string, EnemyDef>> = {
+  greatsword_double: { id: 'c1_iron_sentry_elite', name: 'Trial Sentry', maxHp: 120, armor: 6, pattern: [i1('Shield Bash', 7), i1('Heavy Swing', 11, { interruptible: true })] },
+  twin_chain: { id: 'c1_ward_cultist_elite', name: 'Trial Cultist', maxHp: 130, armor: 0, pattern: [i1('Hex Bolt', 7), i1('Ash Lash', 9)] },
+  hammer_release: { id: 'practice_dummy', name: 'Iron Dummy', maxHp: 150, armor: 0, pattern: [i1('Wobble', 0), i1('Straw Swing', 8)] },
+  bell_toll: {
+    id: 'c1_iron_sentry_elite', name: 'Bell Warden', maxHp: 160, armor: 4, pattern: [i1('Shield Bash', 8)],
+    boss: {
+      thresholds: [0.5],
+      phases: [
+        { name: 'First Peal', notice: 'Break the Warden\'s armor.', pattern: [i1('Shield Bash', 8), i1('Heavy Swing', 12, { interruptible: true })] },
+        { name: 'Second Peal', notice: 'The Warden re-armors. Break it again!', restoreArmor: true, pattern: [i1('Heavy Swing', 12, { interruptible: true }), i1('Shield Bash', 9)] },
+      ],
+    },
+  },
+  spear_cross: { id: 'c2_thornling_elite', name: 'Trial Thornling', maxHp: 140, armor: 0, pattern: [i2('Bramble Jab', 8), i2('Seed Spit', 9)] },
+  bow_open: { id: 'c2_briar_peddler_elite', name: 'Trial Peddler', maxHp: 130, armor: 0, pattern: [i2('Cart Shove', 10), i2('Thorn Toss', 12)] },
+  dawn_perfect: { id: 'practice_dummy', name: 'Sun Dummy', maxHp: 140, armor: 0, pattern: [i1('Straw Swing', 6), i1('Wobble', 0)] },
 };
 
 const all: EnemyDef[] = [C1_NOVICE_CULTIST, PRACTICE_DUMMY];
