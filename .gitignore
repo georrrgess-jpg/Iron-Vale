@@ -3,3 +3,5 @@ dist
 *.log
 .DS_Store
 art/raw/
+art/audio_src/
+art/sfx_src/
