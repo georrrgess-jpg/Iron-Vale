@@ -1,0 +1,330 @@
+/**
+ * IRONVALE — shared contracts.
+ * Every module (combat core, progression, UI, art) builds against these types.
+ * Coordinates: board index = row * 8 + col, row 0 = top, col 0 = left.
+ * Piece cells are [row, col] offsets normalised so min row = min col = 0.
+ * All core logic is pure and deterministic: no Date.now, no Math.random, no DOM.
+ */
+
+export const BOARD_SIZE = 8;
+export const BOARD_CELLS = 64;
+
+/** 0 = empty socket, 1..4 = tile colour (cosmetic only: teal, coral, amber, violet). */
+export type TileColor = 0 | 1 | 2 | 3 | 4;
+
+export interface PieceShape {
+  /** stable id from the published piece pool, e.g. 'I3h', 'L4a', 'O4'. */
+  shapeId: string;
+  cells: ReadonlyArray<readonly [number, number]>;
+}
+
+export interface Piece extends PieceShape {
+  /** unique per deal, e.g. 't12-0' (turn 12, slot 0). */
+  id: string;
+  color: Exclude<TileColor, 0>;
+}
+
+/** Tray of exactly three slots; null once placed. */
+export type Tray = [Piece | null, Piece | null, Piece | null];
+
+export type HeroId = 'garrick' | 'bast' | 'kite' | 'vela' | 'brann' | 'nyx';
+export type WeaponFamily = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+
+export type WeaponId =
+  | 'gatekeeper'
+  | 'twin_fangs'
+  | 'cindermaul'
+  | 'riftbreaker'
+  | 'bellbreaker'
+  | 'dawnspike'
+  | string; // later-chapter weapons
+export type SkinId =
+  | 'garrick_vanguard'
+  | 'garrick_blackguard'
+  | 'garrick_kingsguard'
+  | 'garrick_wayfarer'
+  | 'garrick_duskguard'
+  | string;
+
+export type TimingGrade = 'miss' | 'good' | 'perfect';
+
+/** Status an enemy attack can apply (cancelled by Brann's ability). */
+export type StatusId = 'burn' | 'weaken' | 'seal';
+
+export interface Intent {
+  /** short label shown to player, e.g. 'Heavy Swing'. */
+  name: string;
+  /** total damage budget before guard. 0 allowed (skips defense unless status depends on it). */
+  damage: number;
+  /** 1 or 2 pulses. Two pulses are >= 650 ms apart in the defense sweep. */
+  hits: 1 | 2;
+  /** breaking armor this turn cancels the attack. */
+  interruptible?: boolean;
+  status?: StatusId;
+  /** defense rhythm: sweep duration multiplier (chapter 3/8 slow vs fast). 1 = normal. */
+  tempo?: number;
+}
+
+export interface WeaponDef {
+  id: WeaponId;
+  name: string;
+  family: WeaponFamily;
+  rarity: Rarity;
+  baseAttack: number;
+  /** explicit named trait; undefined = standard family perk only. */
+  trait?: 'rift_triple_break' | 'bell_bonus_unit' | 'dawn_perfect_heal';
+  description: string;
+  region: number; // chapter whose pool it belongs to
+}
+
+export interface HeroDef {
+  id: HeroId;
+  name: string;
+  identity: string;
+  ability: { id: 'brace' | 'shell' | 'focus' | 'lantern' | 'ward' | 'swap'; name: string; description: string };
+  unlockChapter: number; // 0 = available immediately; n = clear chapter n
+  maxHp: number;
+}
+
+export interface SkinDef {
+  id: SkinId;
+  hero: HeroId;
+  name: string;
+  rarity: Rarity;
+  source: 'default' | 'milestone' | 'chest' | 'mastery';
+  unlockText: string;
+  tokenPrice?: number;
+}
+
+export interface Loadout {
+  hero: HeroId;
+  weapon: WeaponId;
+  skin: SkinId;
+}
+
+// ---------------- Enemies & encounters ----------------
+
+export interface EnemyDef {
+  id: string;
+  name: string;
+  maxHp: number;
+  /** armor meter points; 0 = unarmored. */
+  armor: number;
+  /** repeating intent pattern (index = enemy turn % length). Bosses use phases instead. */
+  pattern: Intent[];
+  boss?: {
+    /** phases[0] is the opening; thresholds at 60% and (optionally) 25% HP. */
+    phases: Array<{ name: string; pattern: Intent[]; restoreArmor?: boolean; notice: string }>;
+    thresholds: number[]; // e.g. [0.6, 0.25]
+  };
+  /** chapter mechanic flags active in this encounter. */
+  mechanics?: EncounterMechanic[];
+}
+
+export type EncounterMechanic =
+  | { kind: 'thorns'; every: number; deadline: number; damage: number } // ch2
+  | { kind: 'reserved'; count: 1 | 2; every: number } // ch4
+  | { kind: 'shielded'; every: 2 } // ch5: alternate shielded (−50% damage) / exposed turns
+  | { kind: 'stance'; every: number }; // ch9: stance 'rows' or 'cols' favours that clear direction
+
+export interface EncounterDef {
+  enemy: EnemyDef;
+  /** authored or deterministic sparse start: list of [index, color]. */
+  startCells: Array<[number, Exclude<TileColor, 0>]>;
+  /** optional authored opening trays (tutorial), each three shapeIds. */
+  authoredTrays?: string[][];
+  tutorial?: 'place' | 'strike' | 'defense' | 'twin';
+}
+
+// ---------------- Combat state machine ----------------
+
+export type CombatPhase =
+  | 'placement'
+  | 'strikeCue'
+  | 'strike'
+  | 'playerResolve'
+  | 'defenseCue'
+  | 'defense'
+  | 'enemyResolve'
+  | 'transition'
+  | 'jam' // no piece fits: ability or breakout offered
+  | 'victory'
+  | 'defeat';
+
+/** A natural clear produced by a placement (source of every family perk). */
+export interface ClearEvent {
+  placementIndex: number; // 0..2 within this tray
+  rows: number[];
+  cols: number[];
+  /** strike units from this placement (lines + 1 if >= 2 lines) */
+  units: number;
+}
+
+export interface TurnBank {
+  strikeUnits: number; // includes perk bonuses
+  guard: number; // flat guard from clears, capped at 9
+  abilityGuard: number; // Brace / Shell, above cap
+  armorBreak: number; // break points to apply on strike resolution
+  clears: ClearEvent[];
+  placements: number; // placements made this tray
+  chain: number; // twin blades consecutive-clear chain
+  spearRow: boolean;
+  spearCol: boolean;
+  spearAwarded: boolean;
+  timingWiden: number; // Kite: 0.4 when active
+  /** bonus units already attributed to perks, for UI breakdown. */
+  perkUnits: number;
+}
+
+export interface CombatState {
+  version: 1;
+  seed: number;
+  rngState: number;
+  turn: number;
+  phase: CombatPhase;
+  board: TileColor[]; // length 64
+  /** overlays */
+  thorns: Array<{ index: number; deadline: number }>; // deadline = turn number it detonates
+  reserved: number[]; // indices unavailable this tray
+  tray: Tray;
+  hero: HeroId;
+  weapon: WeaponId;
+  hp: number;
+  maxHp: number;
+  enemy: {
+    id: string;
+    hp: number;
+    maxHp: number;
+    armor: number;
+    maxArmor: number;
+    armorBroken: boolean;
+    phase: number;
+    pendingPhase: number | null;
+    intent: Intent;
+    intentIndex: number;
+    shielded: boolean;
+    stance: 'rows' | 'cols' | null;
+  };
+  bank: TurnBank;
+  hammerCharges: number;
+  abilityCooldown: number; // 0 = ready
+  statuses: Array<{ id: StatusId; turns: number }>;
+  breakoutUsed: boolean;
+  /** committed timing results this turn (never replayed). */
+  strikeGrade: TimingGrade | null;
+  guardGrades: TimingGrade[];
+  interruptedThisTurn: boolean;
+  bellBonusUsed: boolean;
+  dawnHealUsed: boolean;
+  /** stats for star objectives */
+  stats: { perfectStrikes: number; perfectGuards: number; maxLinesOneTray: number; maxLinesOnePlacement: number; damageTaken: number; turns: number };
+  /** witness solution for the current tray (diagnostics): list of [slot, index]. */
+  witness: Array<[number, number]> | null;
+}
+
+/** Events emitted by core functions, consumed by renderer/audio. Ordered. */
+export type CombatEvent =
+  | { type: 'placed'; slot: number; index: number; cells: number[] }
+  | { type: 'cleared'; rows: number[]; cols: number[]; cells: number[]; units: number; guard: number }
+  | { type: 'perk'; source: WeaponFamily | 'trait'; units: number; label: string }
+  | { type: 'hammerCharge'; charges: number }
+  | { type: 'ability'; hero: HeroId; label: string }
+  | { type: 'trayDone'; strikeUnits: number }
+  | { type: 'strike'; grade: TimingGrade; damage: number; armorBreak: number; armorBroken: boolean; interrupted: boolean }
+  | { type: 'heal'; amount: number }
+  | { type: 'enemyDefeated' }
+  | { type: 'phaseQueued'; phase: number; notice: string }
+  | { type: 'phaseStart'; phase: number; notice: string; armorRestored: boolean }
+  | { type: 'enemyAttack'; grades: TimingGrade[]; damage: number; status?: StatusId; blocked: number }
+  | { type: 'statusTick'; id: StatusId; damage?: number }
+  | { type: 'thornBurst'; index: number; damage: number }
+  | { type: 'newTray'; reserved: number[] }
+  | { type: 'jam' }
+  | { type: 'breakout'; cells: number[]; hpCost: number }
+  | { type: 'playerDefeated' };
+
+export interface TimingConfig {
+  cueMs: number; // 350
+  sweepMs: number; // 900
+  goodMs: number; // 220 total window width
+  perfectMs: number; // 90 nested window width
+}
+
+// ---------------- Progression / save ----------------
+
+export interface MissionDef {
+  id: string; // 'c1m1'
+  chapter: number; // 1..10
+  index: number; // 1..8
+  name: string;
+  kind: 'standard' | 'challenge' | 'boss';
+  encounters: EncounterDef[];
+  /** stars: [complete, hp threshold, skill objective] — all disclosed before entry */
+  hpStarThreshold: number; // fraction of max HP to finish above, e.g. 0.5
+  skill: { id: 'perfect_strikes' | 'perfect_guards' | 'multi_line' | 'three_line' | 'turns_under' | 'family'; target: number; text: string; family?: WeaponFamily };
+  featuredLoot: string; // item id shown in drawer
+  firstClearReward?: Array<{ kind: 'weapon' | 'skin' | 'hero'; id: string }>;
+  tutorialChest?: WeaponId; // guaranteed direct reveal replacing normal chest on first clear
+}
+
+export interface ChestOutcome {
+  txId: string;
+  itemKind: 'weapon' | 'skin';
+  itemId: string;
+  rarity: Rarity;
+  guaranteed: boolean; // tutorial chest or pity draw
+  tutorial: boolean;
+  duplicate: boolean;
+  masteryGain: number;
+  tokenGain: number;
+  pityBefore: number;
+  pityAfter: number;
+}
+
+export interface SaveState {
+  version: number; // current = 3
+  createdAt: number;
+  /** monotonic counter for transaction ids */
+  nextTx: number;
+  loadout: Loadout;
+  heroLoadouts: Partial<Record<HeroId, { weapon: WeaponId; skin: SkinId }>>;
+  unlockedHeroes: HeroId[];
+  ownedWeapons: WeaponId[];
+  ownedSkins: SkinId[];
+  mastery: Record<string, number>; // weapon id -> cumulative points
+  tokens: number;
+  pity: number; // consecutive normal openings without epic+
+  chests: Array<{ id: string; chapter: number; pool: string[]; tutorial?: WeaponId; source: string }>;
+  /** committed but not yet fully revealed outcome */
+  pendingReveal: ChestOutcome | null;
+  /** mission completion tx ids already claimed (idempotency) */
+  claimedTx: string[];
+  progress: Record<string, { cleared: boolean; stars: number }>;
+  selectedMission: string;
+  pursuit: string | null;
+  newItems: string[];
+  trophies: string[];
+  activeEncounter: null | {
+    missionId: string;
+    encounterIndex: number;
+    combat: CombatState;
+    hpCarry: number;
+    practice?: boolean;
+    txId: string;
+  };
+  settings: Settings;
+  flags: Record<string, boolean>;
+  rngSeed: number;
+}
+
+export interface Settings {
+  music: number; // 0..1
+  sfx: number; // 0..1
+  haptics: boolean;
+  reducedMotion: boolean;
+  flash: boolean;
+  shake: boolean;
+  timingAssist: boolean;
+  latencyMs: number; // input calibration offset
+}
