@@ -5,11 +5,11 @@
  * Opened from another screen (pushed), Equip returns there.
  */
 import { h, svg, toast } from '../dom';
-import { register, app, tabBar, openModal, closeModal } from '../../app/app';
+import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { sfx, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
-import { button, iconBtn, itemArt, itemCard, rarityTag, familyLabel, FAMILY_PERK, ribbon } from '../components';
+import { button, iconBtn, itemArt, itemCard, rarityTag, familyLabel, FAMILY_PERK, FAMILY_SHORT, ribbon } from '../components';
 import { WEAPONS, getWeapon, itemName, itemRarity, getSkin } from '../../core/content/items';
 import { CHAPTERS, highestUnlockedChapter, MISSIONS } from '../../core/content/campaign';
 import { equip, markSeen, masteryInfo, weaponAttack, setPursuit, pursuitInfo } from '../../core/progression';
@@ -33,28 +33,32 @@ export function weaponSource(id: string): string {
 
 register('collection', (params) => {
   const pushed = !!params?.pushed;
-  const el = h('div', { class: 'collection-screen' });
+  const el = h('div', { class: 'collection-screen' + (pushed ? ' pushed' : '') });
   const head = h('div', { class: 'col-head' });
   const filters = h('div', { class: 'col-filters scroll-x' });
   const grid = h('div', { class: 'col-grid scroll-y' });
   const detail = h('div', { class: 'col-detail panel' });
   el.append(head, filters, grid, detail);
+  // The grid reserves room for the detail drawer so its last row can always scroll clear of it.
+  if ('ResizeObserver' in window) new ResizeObserver(() => el.style.setProperty('--detail-h', `${detail.offsetHeight}px`)).observe(detail);
 
   let fam: WeaponFamily | 'all' = 'all';
   let sel = String(params?.focus && getWeapon(String(params.focus)) ? params.focus : store.save.loadout.weapon);
+  let moreOpen = false;
+  let scrollToSel = true;
 
   const renderHead = () => {
     const tokens = h('button', { class: 'token-pill', type: 'button', 'aria-label': `${store.save.tokens} tokens. Open token catalog`, onclick: () => openCatalog(() => renderAll()) },
       h('span', { class: 'coin' }), h('b', { class: 'num' }, String(store.save.tokens)));
     head.replaceChildren(
-      pushed ? iconBtn('back', 'Back', () => app.back(), 'sm') : h('span', { style: { width: '44px' } }),
+      pushed ? iconBtn('back', 'Back', () => app.back(), 'sm') : h('span', { style: { width: '48px' } }),
       h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon' }, 'Collection')),
       tokens);
   };
 
   const renderFilters = () => {
     filters.replaceChildren(...FAMILIES.map((f) => h('button', { class: 'chip' + (f === fam ? ' on' : ''), type: 'button', 'aria-pressed': String(f === fam),
-      onclick: () => { fam = f; sfx('tick'); buzz(5); renderFilters(); renderGrid(); } }, f === 'all' ? 'All' : familyLabel(f))));
+      onclick: () => { if (fam === f) return; fam = f; sfx('tick'); buzz(5); renderFilters(); grid.scrollTop = 0; renderGrid(); } }, f === 'all' ? 'All' : familyLabel(f))));
   };
 
   const renderGrid = () => {
@@ -62,63 +66,100 @@ register('collection', (params) => {
     const list = WEAPONS.filter((w) => fam === 'all' || w.family === fam)
       .slice().sort((a, b) => (Number(s.ownedWeapons.includes(b.id)) - Number(s.ownedWeapons.includes(a.id))) || a.region - b.region || RARITY_ORDER[a.rarity] - RARITY_ORDER[b.rarity]);
     const owned = WEAPONS.filter((w) => s.ownedWeapons.includes(w.id)).length;
+    const keep = grid.scrollTop;
     grid.replaceChildren(
       h('div', { class: 'col-count' }, `${owned} / ${WEAPONS.length} weapons`),
       ...list.map((w) => {
         const have = s.ownedWeapons.includes(w.id);
+        const hidden = !have && w.region > highestUnlockedChapter(s);
         const card = itemCard(w.id, {
-          selected: w.id === sel, locked: !have, isNew: s.newItems.includes(w.id), size: 92,
-          lockText: have ? undefined : (w.region > highestUnlockedChapter(s) ? '???' : 'Not owned'),
-          label: w.region > highestUnlockedChapter(s) && !have ? '???' : w.name,
+          selected: w.id === sel, locked: !have, isNew: s.newItems.includes(w.id), size: 84,
+          lockText: have ? undefined : (hidden ? 'Undiscovered' : 'Not owned'),
+          label: hidden ? '???' : w.name,
           onClick: () => { sel = w.id; if (store.save.newItems.includes(w.id)) store.set(markSeen(store.save, w.id)); renderGrid(); renderDetail(); },
         });
-        if (w.id === s.loadout.weapon) card.classList.add('equipped');
+        // Equipped is its own tag, distinct from the selection ring and from NEW.
+        card.querySelector('.check')?.remove();
+        if (w.id === s.loadout.weapon) { card.classList.add('equipped'); card.appendChild(h('span', { class: 'eq' }, 'Equipped')); }
+        card.setAttribute('aria-label', `${hidden ? 'Undiscovered weapon' : w.name}${w.id === s.loadout.weapon ? ', equipped' : ''}${have ? '' : ', not owned'}${s.newItems.includes(w.id) ? ', new' : ''}`);
         return card;
       }));
-    requestAnimationFrame(() => (grid.querySelector('.card.sel') as HTMLElement | null)?.scrollIntoView({ block: 'nearest' }));
+    grid.scrollTop = keep;
+    if (scrollToSel) {
+      scrollToSel = false;
+      requestAnimationFrame(() => {
+        const c = grid.querySelector('.card.sel') as HTMLElement | null;
+        if (!c) return;
+        const room = grid.clientHeight - detail.offsetHeight;
+        if (c.offsetTop + c.offsetHeight > grid.scrollTop + room || c.offsetTop < grid.scrollTop) grid.scrollTop = Math.max(0, c.offsetTop - 8);
+      });
+    }
   };
 
   const renderDetail = () => {
     const s = store.save;
     const w = getWeapon(sel)!;
+    const eq = getWeapon(s.loadout.weapon)!;
     const have = s.ownedWeapons.includes(w.id);
     const hidden = !have && w.region > highestUnlockedChapter(s);
+    const isEq = s.loadout.weapon === w.id;
     const mi = masteryInfo(s, w.id);
     const atk = weaponAttack(s, w.id);
+    const eqAtk = weaponAttack(s, eq.id);
+    const fmt = (n: number) => n.toFixed(1).replace(/\.0$/, '');
     const next = mi.nextThreshold ?? MASTERY_THRESHOLDS[2];
     const prevT = mi.level === 0 ? 0 : MASTERY_THRESHOLDS[mi.level - 1];
     const pct = mi.mastered ? 100 : Math.round(((mi.points - prevT) / (next - prevT)) * 100);
+
+    // ---- compare with what is equipped: attack and family ability
+    const d = atk - eqAtk;
+    const atkCell = h('div', { class: 'cmp-cell' }, h('small', null, isEq ? 'Attack' : 'Attack vs equipped'),
+      h('b', { class: 'num' }, fmt(atk), isEq ? '' : h('span', { class: d > 0 ? 'up' : d < 0 ? 'down' : 'same' }, ` ${d > 0 ? '+' : d < 0 ? '−' : '±'}${fmt(Math.abs(d))}`)));
+    const sameFam = w.family === eq.family;
+    const famCell = h('div', { class: 'cmp-cell' }, h('small', null, familyLabel(w.family)),
+      h('span', null, hidden ? '—' : FAMILY_SHORT[w.family]),
+      !isEq && !hidden ? h('span', { class: 'same' }, sameFam ? 'Same ability as equipped' : `Equipped: ${FAMILY_SHORT[eq.family]}`) : null);
+
     const mastery = h('div', { class: 'col-mastery' },
       h('span', null, mi.mastered ? 'Mastered' : `Mastery ${mi.level}`),
       h('div', { class: 'bar thin' }, h('i', { style: { width: `${pct}%` } })),
       h('span', { class: 'num' }, mi.mastered ? `×${mi.multiplier.toFixed(2)}` : `${mi.points}/${next}`));
-    const perk = h('div', { class: 'col-perk' }, svg(ICONS.bolt, 'ico'), h('span', null, hidden ? 'Discover its region to reveal this weapon.' : w.description));
+    const perk = h('div', { class: 'col-perk' }, svg(ICONS.bolt, 'ico'), h('span', null, hidden ? 'Discover its region to reveal this weapon.' : `${w.description} ${FAMILY_PERK[w.family]}`));
+
     const p = pursuitInfo(s);
-    const actions = h('div', { class: 'col-actions' });
-    const tryBtn = button('Preview', 'plum sm', () => app.push('combat', { practice: w.id }));
+    const isGoal = p.itemId === w.id;
+    const tryBtn = button('Preview', 'plum sm', () => app.push('combat', { practice: w.id }), 'swords');
     if (hidden) tryBtn.classList.add('disabled');
+    const actions = h('div', { class: 'col-actions' });
     if (have) {
-      const isEq = s.loadout.weapon === w.id;
-      actions.append(tryBtn, isEq ? button('Equipped', 'sm disabled', () => undefined) : button('Equip', 'gold', () => {
+      actions.classList.add('two');
+      actions.append(tryBtn, isEq ? button('Equipped', 'sm state', () => undefined) : button('Equip', 'sm glow', () => {
         const r = equip(store.save, { weapon: w.id });
         if (!r.ok) return;
-        store.set(r.save); sfx('reveal'); buzz(20);
+        store.set(r.save); sfx('equip'); buzz(20);
         if (pushed) app.back(); else { toast(`${w.name} equipped`); renderAll(); }
       }));
     } else {
       const entry = catalog(s).find((e) => e.id === w.id);
-      const goalBtn = button(p.itemId === w.id ? 'Goal set' : 'Set goal', 'plum sm' + (p.itemId === w.id ? ' disabled' : ''), () => {
-        store.set(setPursuit(store.save, w.id)); toast(`Goal: ${w.name}`); renderDetail();
-      });
-      actions.append(tryBtn, hidden ? goalBtn : (entry && entry.purchasable ? button(`Buy • ${entry.price}`, 'gold sm', () => confirmBuy(w.id, entry.price, () => renderAll())) : goalBtn));
+      const goalBtn = button(isGoal ? 'Goal set' : 'Set goal', 'plum sm' + (isGoal ? ' state' : ''), () => {
+        store.set(setPursuit(store.save, w.id)); sfx('equip'); toast(`Goal: ${w.name}`); renderDetail();
+      }, isGoal ? 'check' : 'star');
+      if (entry && entry.purchasable) actions.append(tryBtn, goalBtn, button(`Buy ${entry.price}`, 'gold sm', () => confirmBuy(w.id, entry.price, () => renderAll())));
+      else { actions.classList.add('two'); actions.append(tryBtn, goalBtn); }
     }
+    const moreBtn = h('button', { class: 'dr-more col-more', type: 'button', 'aria-expanded': String(moreOpen) },
+      h('span', null, have ? 'Mastery & ability details' : 'Ability details'), svg(ICONS.back, 'ico chev'));
+    moreBtn.addEventListener('click', () => { moreOpen = !moreOpen; sfx('tick'); detail.classList.toggle('open', moreOpen); moreBtn.setAttribute('aria-expanded', String(moreOpen)); });
+    detail.classList.toggle('open', moreOpen);
     detail.replaceChildren(
-      h('div', { class: `col-art r-${w.rarity}` }, hidden ? h('div', { class: 'qmark display' }, '?') : itemArt(w.id, 108, { locked: !have && false })),
+      h('div', { class: 'col-art' }, hidden ? h('div', { class: 'qmark display' }, '?') : itemArt(w.id, 88)),
       h('div', { class: 'col-info' },
-        h('div', { class: 'col-title' }, h('b', { class: 'display' }, hidden ? '???' : w.name), rarityTag(w.rarity)),
-        h('div', { class: 'col-sub' }, `${familyLabel(w.family)} • ATK ${atk.toFixed(1).replace(/\.0$/, '')}`),
-        have ? mastery : h('div', { class: 'col-src' }, svg(ICONS.lock, 'ico'), h('span', null, weaponSource(w.id))),
-        perk),
+        h('div', { class: 'col-title' }, h('b', { class: 'display' }, hidden ? '???' : w.name)),
+        h('div', { class: 'col-sub' }, rarityTag(w.rarity), ' ', `${familyLabel(w.family)}`),
+        !have ? h('div', { class: 'col-src short' }, svg(ICONS.lock, 'ico'), h('span', null, weaponSource(w.id))) : null),
+      h('div', { class: 'col-compare' }, atkCell, famCell),
+      moreBtn,
+      h('div', { class: 'col-extra' }, have ? mastery : null, perk),
       actions);
   };
 
@@ -127,17 +168,18 @@ register('collection', (params) => {
   return {
     el,
     tab: 'collection',
+    onParams: (p) => {
+      if (p.focus && getWeapon(String(p.focus))) { sel = String(p.focus); fam = 'all'; scrollToSel = true; renderFilters(); }
+    },
     onShow: () => {
-      playMusic('menu');
-      if (!pushed && !el.querySelector('.tabbar')) el.appendChild(tabBar('collection'));
-      el.classList.toggle('pushed', pushed);
+      playMusic('home');
       renderFilters();
       renderAll();
     },
   };
 });
 
-function confirmBuy(id: string, price: number, done: () => void): void {
+export function confirmBuy(id: string, price: number, done: () => void): void {
   const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', justifyItems: 'center', textAlign: 'center' } },
     ribbon('Token Catalog', true),
     itemArt(id, 120),

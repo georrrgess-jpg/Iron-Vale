@@ -90,6 +90,7 @@ LAYOUT  — 390x844 portrait reference, safe areas respected, board square and n
   color-scheme: dark;
 }
 
+[hidden] { display: none !important; }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: #120f1b; overflow: hidden; overscroll-behavior: none; }
 body { font: 600 16px/1.35 var(--font-ui); color: var(--ivory); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; touch-action: manipulation; }

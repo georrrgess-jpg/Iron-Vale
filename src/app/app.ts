@@ -65,6 +65,7 @@ class App {
   reset(name: string, params?: Record<string, unknown>): void {
     if (this.stack.length === 1 && this.topName === name && this.cacheable(name, params)) {
       if (params) this.top!.onParams?.(params);
+      this.top!.onShow?.();
       return;
     }
     const old = this.stack.slice();
@@ -116,6 +117,22 @@ class App {
     this.tabCache.clear();
   }
 
+  /** Scroll offsets of a parked screen: display:none drops them, so they are saved and put back. */
+  private scrolls = new WeakMap<HTMLElement, Array<[Element, number, number]>>();
+  private saveScroll(s: Screen): void {
+    const list: Array<[Element, number, number]> = [];
+    s.el.querySelectorAll('*').forEach((e) => { if (e.scrollTop || e.scrollLeft) list.push([e, e.scrollLeft, e.scrollTop]); });
+    this.scrolls.set(s.el, list);
+  }
+  private restoreScroll(s: Screen): void {
+    const list = this.scrolls.get(s.el);
+    if (!list) return;
+    this.scrolls.delete(s.el);
+    const put = () => list.forEach(([e, x, y]) => { if (e.isConnected) { e.scrollLeft = x; e.scrollTop = y; } });
+    put();
+    requestAnimationFrame(put);
+  }
+
   private attach(s: Screen, how: Enter): void {
     s.el.style.display = '';
     if (!s.el.isConnected) this.root.appendChild(s.el);
@@ -131,10 +148,12 @@ class App {
       else if (!s.el.classList.contains('pushed')) s.el.appendChild(fresh);
     }
     s.onShow?.();
+    this.restoreScroll(s);
   }
 
   private hide(s: Screen): void {
     s.onHide?.();
+    this.saveScroll(s);
     s.el.style.display = 'none';
   }
 
@@ -151,6 +170,7 @@ class App {
     }
     s.onHide?.();
     if (cached) {
+      this.saveScroll(s);
       // Cross-fade out quickly, then park the screen hidden.
       s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter');
       s.el.classList.add('screen-exit');

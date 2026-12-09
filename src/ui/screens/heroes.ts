@@ -4,7 +4,7 @@
  * state their exact unlock condition. Selecting a skin previews it (idle, then a short swing).
  */
 import { h, svg, anim } from '../dom';
-import { register, app, tabBar } from '../../app/app';
+import { register, app } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { sfx, buzz, playMusic } from '../../game/audio';
@@ -13,15 +13,17 @@ import { button, iconBtn, rarityTag, stage } from '../components';
 import { buildRig } from '../rig';
 import { bodyThumb } from './preview';
 import { HEROES, SKINS, getHero, getSkin, getWeapon } from '../../core/content/items';
-import { CHAPTERS } from '../../core/content/campaign';
-import { equip, markSeen } from '../../core/progression';
+import { CHAPTERS, chapterMissions, isMissionCleared } from '../../core/content/campaign';
+import { equip, markSeen, chapterStars } from '../../core/progression';
+import { catalog } from '../../core/chest';
+import { confirmBuy } from './collection';
 import type { HeroId } from '../../core/types';
 
 const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shell: 'shield', focus: 'eye', lantern: 'bolt', ward: 'heart', swap: 'dice' };
 
 register('heroes', (params) => {
   const pushed = !!params?.pushed;
-  const el = h('div', { class: 'heroes-screen' });
+  const el = h('div', { class: 'heroes-screen' + (pushed ? ' pushed' : '') });
   const st = stage('bg_hall', 1080 / 1910);
   const holder = h('div', { style: { position: 'absolute', inset: '0' } });
   st.el.appendChild(holder);
@@ -33,6 +35,9 @@ register('heroes', (params) => {
   let heroSel: HeroId = store.save.loadout.hero;
   let skinSel: string = store.save.loadout.skin;
   let rig: HTMLElement | null = null;
+  const loadoutKey = () => `${store.save.loadout.hero}|${store.save.loadout.skin}`;
+  let lastLoadout = loadoutKey();
+  let shownKey = '';
 
   const previewSkin = () => (tab === 'skins' ? skinSel : (heroSel === store.save.loadout.hero ? store.save.loadout.skin : (store.save.heroLoadouts[heroSel]?.skin ?? defaultSkin(heroSel))));
   const unlocked = (id: HeroId) => store.save.unlockedHeroes.includes(id);
@@ -45,13 +50,19 @@ register('heroes', (params) => {
     const lo = store.save.loadout;
     const weapon = heroSel === lo.hero ? lo.weapon : (store.save.heroLoadouts[heroSel]?.weapon ?? lo.weapon);
     rig?.remove();
-    rig = buildRig({ hero: heroSel, skin: previewSkin(), weapon, family: getWeapon(weapon)?.family, pose: swing ? 'attack' : 'idle', height: visH * 0.34, breathe: !swing });
+    // Stand the hero between the header and the panel so the preview is never hidden on short screens.
+    const panelTop = panel.offsetTop || el.clientHeight * 0.6;
+    const ribbonShown = getComputedStyle(head.querySelector('.ribbon-wrap') ?? head).visibility !== 'hidden';
+    const headBottom = ribbonShown ? head.offsetTop + head.offsetHeight : head.offsetTop + 8;
+    const footEl = Math.min(el.clientHeight * 0.47, panelTop - 4);
+    const height = Math.max(70, Math.min(visH * 0.34, footEl - headBottom + 8));
+    rig = buildRig({ hero: heroSel, skin: previewSkin(), weapon, family: getWeapon(weapon)?.family, pose: swing ? 'attack' : 'idle', height, breathe: !swing });
     const rw = parseFloat(rig.style.width), rh = parseFloat(rig.style.height);
-    // pedestal top sits at ~57% of the hall painting; keep it inside the visible part.
     const top = (H - el.clientHeight) / 2;
-    const foot = top + el.clientHeight * 0.47;
+    const foot = top + footEl;
     Object.assign(rig.style, { left: `${W / 2 - rw / 2 + (swing ? -rw * 0.12 : 0)}px`, top: `${foot - rh}px` });
-    if (!unlocked(heroSel)) rig.style.filter = 'brightness(0) opacity(.6)';
+    // Locked heroes still show their real look (dimmed), so the preview matches what unlocks.
+    if (!unlocked(heroSel)) rig.style.filter = 'saturate(.4) brightness(.7)';
     holder.appendChild(rig);
     anim(rig, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
   };
@@ -95,11 +106,12 @@ register('heroes', (params) => {
         h('div', { class: 'hs-ability' }, ico, h('div', null, h('b', null, hd.ability.name), h('span', null, hd.ability.description))));
       if (!unlocked(heroSel)) {
         const meta = CHAPTERS[hd.unlockChapter - 1];
-        action = lockedBar(`Defeat ${meta.boss} (${meta.id}-8) to unlock ${hd.name}`);
-      } else if (heroSel === s.loadout.hero) action = button('Equipped', 'wide plum disabled', () => undefined);
+        const done = chapterMissions(hd.unlockChapter).filter((m) => isMissionCleared(s, m.id)).length;
+        action = unlockBar(`Defeat ${meta.boss} (${meta.id}-8)`, `Chapter ${meta.id} ${meta.region}: ${done}/8 missions cleared`, done / 8);
+      } else if (heroSel === s.loadout.hero) action = button('Equipped', 'wide state', () => undefined);
       else action = button('Equip', 'big wide glow', () => {
         const r = equip(store.save, { hero: heroSel });
-        if (r.ok) { store.set(r.save); sfx('reveal'); buzz(20); render(); drawRig(); }
+        if (r.ok) { store.set(r.save); sfx('equip'); buzz(20); render(); drawRig(); }
       });
     } else {
       const skins = SKINS.filter((k) => k.hero === heroSel);
@@ -123,15 +135,19 @@ register('heroes', (params) => {
       const owned = s.ownedSkins.includes(k.id);
       info = h('div', { class: 'hs-info' },
         h('div', { class: 'hs-name' }, h('b', { class: 'display' }, k.name), rarityTag(k.rarity)),
-        h('div', { class: 'hs-ability' }, svg(ICONS[owned ? 'check' : 'lock'], 'ico'), h('div', null, h('b', null, owned ? 'Owned' : 'How to unlock'), h('span', null, owned ? 'Cosmetic only: changes appearance, never stats.' : k.unlockText))));
-      if (!unlocked(heroSel)) action = lockedBar(`Unlock ${getHero(heroSel)!.name} to use skins`);
-      else if (!owned) action = lockedBar(k.unlockText);
-      else if (s.loadout.skin === k.id) action = button('In Use', 'wide plum disabled', () => undefined);
+        owned ? h('div', { class: 'hs-ability' }, svg(ICONS.check, 'ico'), h('div', null, h('b', null, 'Owned'), h('span', null, 'Cosmetic only: changes appearance, never stats.'))) : null);
+      const entry = owned ? undefined : catalog(s).find((e) => e.id === k.id);
+      if (!unlocked(heroSel)) action = unlockBar(`Unlock ${getHero(heroSel)!.name} first`, k.unlockText);
+      else if (!owned && entry?.purchasable) {
+        action = h('div', { class: 'hs-buy' }, unlockBar('How to unlock', k.unlockText),
+          button(`Buy • ${entry.price}`, 'gold wide', () => confirmBuy(k.id, entry.price, () => { render(); drawRig(); })));
+      } else if (!owned) action = unlockBar('How to unlock', k.unlockText, ...skinProgress(k.id, k.source));
+      else if (s.loadout.skin === k.id) action = button('In Use', 'wide state', () => undefined);
       else action = button('Use Skin', 'big wide glow', () => {
         let next = store.save;
         if (heroSel !== next.loadout.hero) { const r = equip(next, { hero: heroSel }); if (!r.ok) return; next = r.save; }
         const r = equip(next, { skin: k.id });
-        if (r.ok) { store.set(r.save); sfx('reveal'); buzz(20); render(); drawRig(); }
+        if (r.ok) { store.set(r.save); sfx('equip'); buzz(20); render(); drawRig(); }
       });
     }
     panel.replaceChildren(seg, row, info, action);
@@ -146,12 +162,21 @@ register('heroes', (params) => {
   return {
     el,
     tab: 'heroes',
+    onParams: (p) => {
+      if (p.tab === 'skins' || p.tab === 'heroes') { tab = p.tab; if (tab === 'skins') skinSel = previewSkin(); shownKey = ''; }
+    },
     onShow: () => {
-      playMusic('menu');
-      if (!pushed && !el.querySelector('.tabbar')) el.appendChild(tabBar('heroes'));
-      el.classList.toggle('pushed', pushed);
+      playMusic('home');
+      // Re-entering the tab keeps the selected hero/skin and tab; a changed loadout re-syncs it.
+      if (!unlocked(heroSel)) { /* keep browsing a locked hero */ } else if (lastLoadout !== loadoutKey()) { heroSel = store.save.loadout.hero; skinSel = store.save.loadout.skin; }
+      lastLoadout = loadoutKey();
       render();
-      requestAnimationFrame(() => { st.layout(); drawRig(); });
+      // Returning to the tab keeps the existing figure unless what it shows has changed.
+      requestAnimationFrame(() => {
+        const key = `${heroSel}|${previewSkin()}|${store.save.loadout.weapon}|${el.clientWidth}x${el.clientHeight}|${panel.offsetTop}`;
+        if (key === shownKey && rig) return;
+        shownKey = key; st.layout(); drawRig();
+      });
       window.addEventListener('resize', onResize);
     },
     onHide: () => window.removeEventListener('resize', onResize),
@@ -174,6 +199,24 @@ export function lockBadge(text: string): HTMLElement {
   b.appendChild(svg(ICONS.lock, 'ico'));
   b.appendChild(h('span', null, text));
   return b;
+}
+
+/** Unlock condition with optional progress (fraction 0..1 and caption). */
+function unlockBar(title: string, text: string, frac?: number, caption?: string): HTMLElement {
+  const box = h('div', { class: 'hs-unlock' }, svg(ICONS.lock, 'ico'), h('div', { style: { flex: '1' } }, h('b', null, title), h('div', null, text),
+    frac !== undefined ? h('div', { class: 'hs-progress' }, h('div', { class: 'bar thin' }, h('i', { style: { width: `${Math.round(Math.min(1, frac) * 100)}%` } })), h('span', { class: 'num' }, caption ?? `${Math.round(frac * 100)}%`)) : null));
+  return box;
+}
+
+/** Progress toward a non-chest skin unlock. */
+function skinProgress(id: string, source: string): [number?, string?] {
+  const s = store.save;
+  if (source === 'mastery') { const n = chapterStars(s, 2); return [n / 24, `${n}/24 stars`]; }
+  if (source === 'milestone') {
+    const m = /(\d+)-(\d+)/.exec(getSkin(id)?.unlockText ?? '');
+    if (m) { const done = isMissionCleared(s, `c${m[1]}m${m[2]}`); return [done ? 1 : 0, done ? 'Cleared' : 'Not cleared yet']; }
+  }
+  return [];
 }
 
 export function lockedBar(text: string): HTMLElement {

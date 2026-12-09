@@ -53,7 +53,8 @@ const ALLOW = [
   { kind: 'small-target', sel: '.toggle', reason: 'switch hit area is extended to 48 px by its ::before box' },
   { kind: '*', sel: '.pursuit-strip *', reason: 'owned by the progression workstream; audited by its owner (findings are still listed as notes)', note: true },
   { kind: 'clipped-text', sel: '.title-screen .logo-wrap', reason: 'logo crest art' },
-  { kind: 'text-overlap', sel: '.node .num', reason: 'map node number sits inside its painted coin; star row below it is a separate layer' },
+  { kind: 'unreachable', sel: '.col-grid', when: '.col-detail.open', reason: 'player-expanded Details drawer covers the grid until collapsed (one tap)' },
+  { kind: 'list-end-covered', sel: '.col-grid', when: '.col-detail.open', reason: 'player-expanded Details drawer covers the grid until collapsed (one tap)' },
 ];
 
 const STATES = {
@@ -86,7 +87,7 @@ function pageAudit(allow) {
     const t = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 32);
     return t ? `${s} "${t}"` : s;
   };
-  const allowed = (kind, a, b) => allow.find((r) => (r.kind === '*' || r.kind === kind) && [a, b].some((e) => e && e.closest && e.closest(r.sel)));
+  const allowed = (kind, a, b) => allow.find((r) => (r.kind === '*' || r.kind === kind) && (!r.when || document.querySelector(r.when)) && [a, b].some((e) => e && e.closest && e.closest(r.sel)));
   const findings = [];
   const seen = new Set();
   const add = (kind, a, b, detail, sev = 'error') => {
@@ -154,7 +155,7 @@ function pageAudit(allow) {
       if (axis === 'y') { const off = r.top - sr.top + sc.scrollTop; sc.scrollTop = off - (sc.clientHeight - r.height) * f; }
       else { const off = r.left - sr.left + sc.scrollLeft; sc.scrollLeft = off - (sc.clientWidth - r.width) * f; }
     };
-    const fr = [0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1];
+    const fr = Array.from({ length: 21 }, (_, i) => i / 20);
     for (const fx of sx[0] ? [0.5, 0, 1] : [null]) {
       for (const fy of sy[0] ? fr : [null]) {
         if (good) break;
@@ -168,6 +169,8 @@ function pageAudit(allow) {
     return { good, cover };
   };
   for (const c of controls) {
+    // Disabled controls (pointer-events:none or [disabled]) are not tap targets.
+    if (c.disabled || getComputedStyle(c).pointerEvents === 'none') continue;
     const { good, cover } = reachable(c);
     if (!good) add('unreachable', c, cover && cover !== c && !c.contains(cover) ? cover : null, 'no scroll position shows it uncovered');
   }
@@ -182,7 +185,14 @@ function pageAudit(allow) {
     if (!owner || !visible(owner)) continue;
     if (owner.closest('svg, style, script, .sr')) continue;
     range.selectNodeContents(n);
-    for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) texts.push({ owner, r, text: n.nodeValue.trim().slice(0, 24) });
+    // Text its own element deliberately clips (ellipsis) is measured inside that element's box.
+    const ocs = getComputedStyle(owner);
+    const ob = owner.getBoundingClientRect();
+    const own = ocs.overflowX !== 'visible' && ocs.textOverflow === 'ellipsis';
+    for (const r0 of range.getClientRects()) {
+      const r = own ? DOMRect.fromRect({ x: Math.max(r0.left, ob.left), y: r0.top, width: Math.min(r0.right, ob.right) - Math.max(r0.left, ob.left), height: r0.height }) : r0;
+      if (r.width > 1 && r.height > 1) texts.push({ owner, r, text: n.nodeValue.trim().slice(0, 24) });
+    }
   }
   for (const t of texts) {
     const { owner, r } = t;
@@ -209,7 +219,9 @@ function pageAudit(allow) {
       }
     }
     const ctl = owner.closest(CTRL);
-    if (ctl && scope.contains(ctl)) {
+    let clippedInside = false;
+    for (let q = owner; ctl && q && q !== ctl; q = q.parentElement) if (getComputedStyle(q).overflowX !== 'visible') clippedInside = true;
+    if (ctl && scope.contains(ctl) && !clippedInside) {
       const cr = ctl.getBoundingClientRect();
       if (r.left < cr.left - 1 || r.right > cr.right + 1 || r.top < cr.top - 2 || r.bottom > cr.bottom + 2) add('text-overflow', owner, ctl, 'label spills out of its control');
     }
@@ -391,10 +403,20 @@ async function run() {
         if (ONLY && !ONLY.includes(st)) continue;
         const name = `${profile}-${st}`;
         let res;
-        try {
+        // Other work may hot-reload the page mid-run: wait for the app and retry the state once.
+        const attempt = async () => {
+          await page.waitForFunction(() => window.__iv && window.__iv.app && window.__iv.store, null, { timeout: 15000 });
           await page.evaluate(() => { const { app } = window.__iv; if (app.modalLayer) { app.modalLayer.remove(); app.modalLayer = null; } });
           await gotoState(page, st);
-          res = await page.evaluate(pageAudit, ALLOW);
+          return page.evaluate(pageAudit, ALLOW);
+        };
+        try {
+          try { res = await attempt(); } catch (e) {
+            if (!/destroyed|__iv|navigation|undefined/.test(String(e.message))) throw e;
+            await page.waitForLoadState('load'); await page.waitForTimeout(800);
+            if (profile === 'stress') await longNames(page).catch(() => undefined);
+            res = await attempt();
+          }
         } catch (e) {
           res = { findings: [{ kind: 'scenario-error', sev: OWNER[st] ? 'note' : 'error', a: String(e.message).split('\n')[0].slice(0, 160) }] };
         }

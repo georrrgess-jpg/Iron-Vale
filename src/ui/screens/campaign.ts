@@ -4,7 +4,7 @@
  * The map scrolls; its scroll position and selection survive pushes (the screen DOM is kept).
  */
 import { h, svg } from '../dom';
-import { register, app, tabBar } from '../../app/app';
+import { register, app } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { sfx, buzz, playMusic } from '../../game/audio';
@@ -30,6 +30,8 @@ register('campaign', () => {
   const el = h('div', { class: 'campaign-screen' });
   let chapter = getMission(store.save.selectedMission)?.chapter ?? 1;
   let selected = store.save.selectedMission || frontierMission(store.save);
+  /** Star objectives are tap-to-expand; the choice is kept while the screen lives. */
+  let detailOpen = false;
 
   const header = h('div', { class: 'cmp-head' });
   const scroller = h('div', { class: 'cmp-map scroll-y' });
@@ -56,7 +58,7 @@ register('campaign', () => {
     const H = (map.querySelector('.map-bg') as HTMLElement).clientHeight;
     const viewTop = header.offsetHeight + goal.offsetHeight;
     const viewBottom = drawer.offsetTop || scroller.clientHeight * 0.6;
-    scroller.scrollTop = Math.max(0, y * H - (viewTop + viewBottom) / 2);
+    scroller.scrollTop = Math.max(0, map.offsetTop + y * H - (viewTop + viewBottom) / 2);
   };
 
   const renderHeader = () => {
@@ -132,22 +134,30 @@ register('campaign', () => {
       obj(flags[1], `Finish above ${Math.round(m.hpStarThreshold * 100)}% HP`),
       obj(flags[2], m.skill.text));
     const prev = prevMission(m.id);
-    const lockText = prev ? `Clear ${getMission(prev)!.chapter}-${getMission(prev)!.index} ${getMission(prev)!.name} to unlock` : 'Locked';
+    const pm = prev ? getMission(prev)! : null;
+    const lockText = pm ? `Clear ${pm.chapter}-${pm.index} ${pm.name} to unlock` : 'Locked';
     const action = unlocked
       ? button(cleared ? 'Replay' : 'Start', 'wide' + (cleared ? '' : ' glow'), () => app.push('preview', { missionId: m.id }))
       : h('div', { class: 'dr-locked' }, svg(ICONS.lock, 'ico'), h('span', null, lockText));
-    const extras: Node[] = [];
-    if (m.kind === 'boss' && m.firstClearReward && !cleared) {
+    // Expected rewards in one line, without opening anything.
+    const rewardLine = h('div', { class: 'dr-rewards' });
+    if (m.tutorialChest && !cleared) rewardLine.append('Reward: ', h('b', null, `${itemName(m.tutorialChest)} (guaranteed)`));
+    else if (m.firstClearReward && !cleared) {
       const hero = m.firstClearReward.find((x) => x.kind === 'hero');
-      extras.push(h('div', { class: 'dr-bonus' }, 'First clear: ', h('b', null, itemName(m.firstClearReward[0].id)), hero ? ` + hero ${hero.id[0].toUpperCase()}${hero.id.slice(1)}` : '', ' + trophy'));
-    } else if (m.firstClearReward && !cleared) {
-      extras.push(h('div', { class: 'dr-bonus' }, 'First clear bonus: ', h('b', null, itemName(m.firstClearReward[0].id)), ' ', rarityTag(itemRarity(m.firstClearReward[0].id)!)));
-    }
+      rewardLine.append('First clear: ', h('b', null, itemName(m.firstClearReward[0].id)), ' ', rarityTag(itemRarity(m.firstClearReward[0].id)!),
+        hero ? ` + hero ${hero.id[0].toUpperCase()}${hero.id.slice(1)}` : '', m.kind === 'boss' ? ' + trophy' : '', ' + chest');
+    } else rewardLine.append('Victory Chest • featured ', h('b', null, itemName(featured)));
+    const nStars = flags.filter(Boolean).length;
+    const more = h('button', { class: 'dr-more', type: 'button', 'aria-expanded': String(detailOpen) },
+      h('span', null, `Stars ${nStars}/3`), starRow(nStars, 14), svg(ICONS.back, 'ico chev'));
+    more.addEventListener('click', () => { detailOpen = !detailOpen; sfx('tick'); drawer.classList.toggle('open', detailOpen); more.setAttribute('aria-expanded', String(detailOpen)); });
+    drawer.classList.toggle('open', detailOpen);
     drawer.replaceChildren(
       h('div', { class: 'dr-title' }, h('span', { class: `kind k-${m.kind}` }, KIND_LABEL[m.kind]), h('h2', { class: 'display' }, m.name), h('span', { class: 'num dr-id' }, `${m.chapter}-${m.index}`)),
       h('div', { class: 'dr-row' }, enemies, h('i', { class: 'dr-sep' }), loot, chest),
-      objectives,
-      ...extras,
+      rewardLine,
+      more,
+      h('div', { class: 'dr-detail' }, objectives),
       action,
     );
   };
@@ -177,8 +187,14 @@ register('campaign', () => {
     el,
     tab: 'campaign',
     onShow: () => {
-      playMusic('menu');
-      if (!el.querySelector('.tabbar')) el.appendChild(tabBar('campaign'));
+      playMusic('home');
+      // Another screen may have changed the selected mission (e.g. a win moved the frontier on).
+      const want = store.save.selectedMission;
+      if (want && want !== selected && getMission(want)) {
+        selected = want;
+        const c = getMission(want)!.chapter;
+        if (c !== chapter) { chapter = c; (map.querySelector('img.map-bg') as HTMLImageElement).src = img(mapKey(c)); firstShow = true; }
+      }
       renderHeader();
       renderGoal();
       placeGoal();

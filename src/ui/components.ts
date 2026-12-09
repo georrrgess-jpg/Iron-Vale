@@ -23,7 +23,7 @@ export function iconBtn(name: IconName, label: string, onClick: () => void, cls 
   const b = h('button', { class: 'icon-btn ' + cls, 'aria-label': label, type: 'button' });
   b.innerHTML = ICONS[name];
   b.style.color = 'var(--gold-hi)';
-  b.addEventListener('click', () => { unlockAudio(); sfx('tap'); buzz(8); onClick(); });
+  b.addEventListener('click', () => { unlockAudio(); sfx(name === 'back' ? 'back' : 'tap'); buzz(8); onClick(); });
   return b;
 }
 
@@ -92,14 +92,12 @@ export function itemCard(id: string, o: { selected?: boolean; locked?: boolean; 
   const card = h('button', { class: `card r-${r}` + (o.selected ? ' sel' : '') + (o.locked ? ' locked' : ''), type: 'button', 'aria-pressed': o.selected ? 'true' : 'false' });
   card.appendChild(itemArt(id, size, { locked: o.locked }));
   if (o.lockText) {
-    const lt = h('div', { style: { position: 'absolute', inset: '30% 8% auto', display: 'grid', placeItems: 'center', gap: '2px', fontSize: '13px', fontWeight: '800', textAlign: 'center', lineHeight: '1.1', textShadow: '0 1px 2px #000' } });
+    const lt = h('div', { class: 'card-lock' });
     lt.appendChild(svg(ICONS.lock, 'ico'));
-    (lt.firstChild as HTMLElement).style.cssText = 'width:22px;height:22px;color:var(--gold)';
     lt.appendChild(h('span', null, o.lockText));
     card.appendChild(lt);
   }
   card.appendChild(h('span', { class: 'name' }, o.label ?? itemName(id)));
-  if (o.selected) { const c = h('span', { class: 'check' }); c.innerHTML = ICONS.check; card.appendChild(c); }
   if (o.isNew) card.appendChild(h('span', { class: 'new' }, 'NEW'));
   if (o.onClick) card.addEventListener('click', () => { sfx('tap'); buzz(8); o.onClick!(); });
   return card;

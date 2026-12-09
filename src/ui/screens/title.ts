@@ -40,6 +40,8 @@ export interface Vista {
   /** Fit the frame. With `footY` (px from the top of the screen) the plateau is lifted to meet it. */
   layout: (footY?: number) => { fw: number; fh: number; left: number; top: number };
   placeHero: (heightFrac: number, maxHeight?: number) => HTMLElement | null;
+  /** Re-request layer images (after a failed load was retried). */
+  refresh: () => void;
   hero: HTMLElement | null;
 }
 
@@ -48,7 +50,13 @@ export function vista(opts: { motes?: boolean } = {}): Vista {
   const layered = has('title_sky') && has('title_ruins') && has('title_fore');
   const el = h('div', { class: 'vista', 'aria-hidden': 'true' });
   const frame = h('div', { class: 'vista-frame' });
-  const layer = (cls: string, key: string) => h('div', { class: 'vl ' + cls }, key ? h('img', { src: img(key), alt: '', draggable: 'false' }) : null);
+  const layer = (cls: string, key: string) => {
+    if (!key) return h('div', { class: 'vl ' + cls });
+    const im = h('img', { src: img(key), alt: '', draggable: 'false' });
+    im.addEventListener('error', () => { im.style.visibility = 'hidden'; });
+    im.addEventListener('load', () => { im.style.visibility = ''; });
+    return h('div', { class: 'vl ' + cls }, im);
+  };
   const sky = layer('vl-sky', layered ? 'title_sky' : 'bg_title');
   const ruins = layer('vl-ruins', layered ? 'title_ruins' : '');
   const heroSlot = h('div', { class: 'vl vl-hero' });
@@ -65,6 +73,7 @@ export function vista(opts: { motes?: boolean } = {}): Vista {
   let box = { fw: 0, fh: 0, left: 0, top: 0 };
   const v: Vista = {
     el, sky, ruins, fore, heroSlot, hero: null,
+    refresh: () => el.querySelectorAll<HTMLImageElement>('.vl > img').forEach((im) => { const src = im.src; im.removeAttribute('src'); im.src = src; }),
     layout: (footY) => {
       const W = el.clientWidth || el.parentElement?.clientWidth || 390;
       const H = el.clientHeight || el.parentElement?.clientHeight || 844;
@@ -136,7 +145,7 @@ register('title', () => {
   el.append(v.el, logo, loading, cont, gear, skip);
   cont.disabled = true;
 
-  let skipped = false, ready = false, revealed = false, gestured = false, started = false;
+  let skipped = false, ready = false, revealed = false, gestured = false, started = false, retried = false;
   let glintTimer = 0;
   const timers: number[] = [];
   const later = (ms: number, f: () => void) => { timers.push(window.setTimeout(f, ms)); };
@@ -217,6 +226,7 @@ register('title', () => {
 
   const finishLoad = () => {
     ready = true;
+    if (retried) { v.refresh(); (logo.firstChild as HTMLImageElement).src = img('logo'); }
     loading.hidden = true;
     layout();
     preloadAllInBackground(Math.min(10, highestUnlockedChapter(store.save) + 1));
@@ -228,7 +238,7 @@ register('title', () => {
 
   const showFailure = (failed: string[]) => {
     el.classList.add('load-failed');
-    const retry = button('Retry', 'sm', () => { fail.remove(); start(); });
+    const retry = button('Retry', 'sm', () => { fail.remove(); retried = true; start(); });
     const anyway = h('button', { class: 'link', type: 'button', onclick: () => { fail.remove(); finishLoad(); } }, 'Play anyway');
     const fail = h('div', { class: 'ld-fail panel', role: 'alert' },
       h('p', null, `Some art didn't load (${failed.length} of ${coreKeys().length}). Check your connection.`), h('div', { class: 'ld-actions' }, retry, anyway));

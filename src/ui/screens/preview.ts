@@ -103,7 +103,7 @@ register('preview', (params) => {
     }, 'swords'));
   };
 
-  return { el, onShow: () => { playMusic('menu'); render(); } };
+  return { el, onShow: () => { playMusic('home'); render(); } };
 });
 
 export function bodyThumb(hero: string, skin: string): string {

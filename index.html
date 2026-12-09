@@ -13,13 +13,20 @@
 <style>
   html,body{margin:0;height:100%;background:#120f1b}
   #boot{position:fixed;inset:0;display:grid;place-items:center;color:#fff3d9;font:700 16px system-ui,sans-serif;background:#262337}
-  #boot .b{width:200px;height:12px;border-radius:9px;border:2px solid #d9ac5c;overflow:hidden;background:#1b1828;margin-top:10px}
-  #boot .b i{display:block;height:100%;width:0;background:linear-gradient(#5ce0d4,#239f9a);transition:width .2s}
+  #boot{letter-spacing:.08em;text-transform:uppercase}
 </style>
 </head>
 <body>
 <div id="rotate" role="alert"><div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="6" width="24" height="44" rx="5" fill="none" stroke="#f5d58c" stroke-width="3"/><path d="M50 40a20 20 0 0 1-12 16" fill="none" stroke="#5ff0e0" stroke-width="3" stroke-linecap="round"/><path d="M34 54l4 3 1-5" fill="none" stroke="#5ff0e0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Ironvale plays in portrait.<br>Turn your phone upright, or make the window taller.</p></div></div>
-<div id="stage"><div id="app"><div id="boot"><div style="text-align:center"><div>Loading</div><div class="b"><i id="bootbar"></i></div></div></div></div></div>
-<script type="module" src="/src/main.ts"></script>
+<div id="stage"><div id="app"><div id="boot"><div>Loading</div></div></div></div>
+<script type="module" src="/src/main.ts" onerror="window.__ivBootFail&&window.__ivBootFail()"></script>
+<script>
+  // If the game code fails to load or start, offer a retry instead of an endless "Loading".
+  window.__ivBootFail = function () {
+    var b = document.getElementById('boot'); if (!b) return;
+    b.innerHTML = '<div style="text-align:center;display:grid;gap:14px;justify-items:center"><div>Could not start Ironvale</div><button style="min-height:48px;padding:0 24px;border-radius:999px;border:2px solid #caa266;background:#239f9a;color:#fff3d9;font:800 16px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase" onclick="location.reload()">Retry</button></div>';
+  };
+  setTimeout(function () { if (!window.__iv) window.__ivBootFail(); }, 15000);
+</script>
 </body>
 </html>
