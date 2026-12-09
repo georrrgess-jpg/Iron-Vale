@@ -3,7 +3,8 @@
  *
  * Pacing targets (prototype): player deals ~10 base x 2-4 strike units per tray (~25-40 with timing),
  * so regulars (~110-200 HP) last ~4-7 turns and bosses (~300-460 HP) ~8-12 turns.
- * HP scales +6% per chapter, damage +7% per chapter. Shared hero HP is 120.
+ * HP and damage scale per chapter by balance.ts (ENEMY_*_PER_CHAPTER); bosses also use BOSS_*_FACTOR.
+ * Shared hero HP is 120. Values tuned with scripts/sim_combat.ts (see docs/balance_report.md).
  *
  * Mechanic per chapter ("main new demand"):
  *  1 armor + announced heavy swings (Interruptible)   6 two-hit attacks (hits: 2)
@@ -100,7 +101,7 @@ const C2_BOSS = boss(2, 'c2_duchess_of_briars', 'Duchess of Briars', 300, 6, [
   { name: 'Garden Court', notice: 'The Duchess plants thorns. Clear marked tiles before their deadline.', pattern: [i2('Rose Whip', 12), i2('Briar Lunge', 16, { interruptible: true })] },
   { name: 'Overgrowth', notice: 'Thorns spread faster!', pattern: [i2('Rose Whip', 13), i2('Thicket Crush', 18, { interruptible: true }), i2('Rose Whip', 13)] },
   { name: 'Wilted Crown', notice: 'The Duchess is desperate — every blow is heavy.', restoreArmor: true, pattern: [i2('Thicket Crush', 18, { interruptible: true }), i2('Briar Storm', 20)] },
-], [thorns(2, 2, 10)]);
+], [thorns(3, 2, 6)]);
 
 // ---------------- Chapter 3: Saltgrave Docks (slow / fast rhythm) ----------------
 const i3 = mk(3);
@@ -134,7 +135,7 @@ const i5 = mk(5);
 const shielded: EncounterMechanic = { kind: 'shielded', every: 2 };
 const C5_A = regular(5, 'c5_slag_golem', 'Slag Golem', 150, 4, [i5('Slag Slam', 12), i5('Molten Fist', 10)], [shielded]);
 const C5_B = regular(5, 'c5_bellows_imp', 'Bellows Imp', 110, 0, [i5('Spark Gust', 9), i5('Bellows Blast', 12, { interruptible: true })], [shielded]);
-const C5_BOSS = boss(5, 'c5_furnace_king', 'Furnace King', 300, 6, [
+const C5_BOSS = boss(5, 'c5_furnace_king', 'Furnace King', 250, 6, [
   { name: 'Banked Coals', notice: 'The Furnace King shields every other turn. Save big clears for exposed turns.', pattern: [i5('Coal Toss', 12), i5('Forge Slam', 17, { interruptible: true })] },
   { name: 'White Heat', notice: 'The furnace roars hotter!', pattern: [i5('Molten Wave', 15), i5('Forge Slam', 18, { interruptible: true }), i5('Coal Toss', 13)] },
   { name: 'Meltdown', notice: 'The King re-armors in slag.', restoreArmor: true, pattern: [i5('Crown of Fire', 22, { interruptible: true }), i5('Molten Wave', 16)] },

@@ -294,8 +294,12 @@ if (isMain) {
   const t0 = Date.now();
   for (const mid of sample) {
     const gear = guaranteedWeapons(mid);
-    // representative equipment: the newest guaranteed weapon (what Equip & Play leaves equipped)
-    const weapons = mid === 'c1m8' ? ['twin_fangs', 'cindermaul'] : [gear[gear.length - 1]];
+    // representative equipment: the newest guaranteed non-hammer weapon, plus the newest guaranteed hammer
+    // when one exists (hammer charges make that family much stronger; both are reported).
+    const isHammer = (id: string) => getWeapon(id)!.family === 'hammer';
+    const nonHammer = gear.filter((g) => !isHammer(g));
+    const hammer = gear.filter(isHammer);
+    const weapons = [nonHammer[nonHammer.length - 1], ...(hammer.length ? [hammer[hammer.length - 1]] : [])];
     for (const weapon of weapons) for (const policy of policies) for (const timing of timings) {
       const c = runCell(mid, weapon, policy, timing, n);
       cells.push(c);

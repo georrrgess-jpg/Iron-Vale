@@ -324,3 +324,28 @@ export function buy(save: SaveState, itemId: string): { save: SaveState; ok: boo
   const paid: SaveState = { ...save, tokens: save.tokens - entry.price, nextTx: save.nextTx + 1 };
   return { save: awardItem(paid, itemId).save, ok: true };
 }
+
+// ---------------- Reveal reel (decorative neighbours) ----------------
+
+/**
+ * Card ids for the reveal reel. The committed item sits at `target`; every other card is an independent
+ * draw from the disclosed per-item odds (`items`), so neighbouring cards show the real odds and are never
+ * scripted near-misses (no rarity is placed next to the pointer on purpose). Deterministic per txId, so a
+ * resumed or replayed reveal shows the same strip. There is deliberately no "avoid identical neighbours"
+ * re-draw: re-drawing a card that matches the committed item would push the cards beside the pointer away
+ * from the winning tier (a near-miss bias toward better rarities next to a common result).
+ */
+export function revealStrip(outcome: Pick<ChestOutcome, 'txId' | 'itemId'>, items: ReadonlyArray<{ id: string; chance: number }>, len = 30, target = 24): string[] {
+  let x = 2166136261;
+  for (let i = 0; i < outcome.txId.length; i++) { x ^= outcome.txId.charCodeAt(i); x = Math.imul(x, 16777619); }
+  const rng = createPrng(x >>> 0);
+  const list = items.length ? items : [{ id: outcome.itemId, chance: 1 }];
+  const total = list.reduce((a, it) => a + it.chance, 0) || 1;
+  const draw = () => { const r = rng.next() * total; let acc = 0; for (const it of list) { acc += it.chance; if (r < acc) return it.id; } return list[list.length - 1].id; };
+  const ids: string[] = [];
+  for (let i = 0; i < len; i++) {
+    if (i === target) { ids.push(outcome.itemId); continue; }
+    ids.push(draw());
+  }
+  return ids;
+}

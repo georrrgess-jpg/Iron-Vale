@@ -126,7 +126,7 @@ register('journal', (params) => {
     } else if (p.purchasable) {
       actions.append(button(`Buy for ${p.tokenPrice}`, 'gold sm', () => {
         const r = buy(store.save, p.itemId);
-        if (r.ok) { store.set(setPursuit(r.save, null)); sfx('fanfare'); toast(`${p.name} added to your collection`); render(); }
+        if (r.ok) { store.set(setPursuit(r.save, null)); sfx('glint'); toast(`${p.name} added to your collection`); render(); }
       }));
     }
     if (w && !p.owned) actions.append(button('Try Weapon', 'sm', () => app.push('combat', { practice: w.id }), 'swords'));

@@ -347,6 +347,8 @@ export interface SaveState {
     prior?: { perfectStrikes: number; perfectGuards: number; maxLinesOneTray: number; maxLinesOnePlacement: number; damageTaken: number; turns: number };
     /** v4: contract/trial counters for the current encounter (optional; combat may keep them here across reloads). */
     runStats?: RunStats;
+    /** v4: raw per-encounter tally written by the combat screen (survives reloads; reset on retry via `attempt`). */
+    progressTally?: { enc: number; attempt: number; strikes: TimingGrade[]; guards: TimingGrade[]; armorBreaks: number; multiClears: number[]; abilities: number };
   };
   /** v4: stable, versioned entitlement ids already granted (fixed milestones, contract claims, trial completions). */
   entitlements: string[];

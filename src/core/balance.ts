@@ -118,8 +118,8 @@ export const TRIAL_REWARDS: Readonly<Record<string, TrialReward>> = {
 // ---------------------------------------------------------------- Enemy scaling
 
 /** Per-chapter growth applied to authored chapter-1 baselines (HP and intent damage). */
-export const ENEMY_HP_PER_CHAPTER = 0.06;
-export const ENEMY_DAMAGE_PER_CHAPTER = 0.07;
+export const ENEMY_HP_PER_CHAPTER = 0.02;
+export const ENEMY_DAMAGE_PER_CHAPTER = 0.03;
 /** Challenge-mission ("Veteran") copies. */
 export const ELITE_HP_FACTOR = 1.2;
 export const ELITE_DAMAGE_FACTOR = 1.2;

@@ -4,6 +4,7 @@
  * Defeat (reason, Retry with the original seed, Change Loadout).
  * The chest outcome is committed to the save before any animation; Skip and resume show the same item.
  */
+import '../css/progress.css';
 import { h, svg, anim, wait } from '../dom';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
@@ -15,9 +16,10 @@ import { buildRig } from '../rig';
 import { battleBgKey } from './preview';
 import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
 import { getWeapon, getSkin, getHero, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
-import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, type ChestOdds } from '../../core/chest';
-import { equipAndPlay, failMission, masteryInfo, type CompletionSummary } from '../../core/progression';
-import { createPrng } from '../../core/prng';
+import { computeOdds, openChest, acknowledgeReveal, makeChest, revealStrip, MASTERY_THRESHOLDS, type ChestOdds } from '../../core/chest';
+import { equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, type CompletionSummary } from '../../core/progression';
+import { highestUnlockedChapter } from '../../core/content/campaign';
+import { FAMILY_SHORT } from '../components';
 import type { ChestOutcome, Rarity } from '../../core/types';
 
 const RARITY_LABEL: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
@@ -96,6 +98,9 @@ register('victory', (params) => {
         const c = CHAPTERS[Number(t.replace('trophy_c', '')) - 1];
         unlocks.push(h('div', { class: 'vc-unlock trophy' }, h('img', { src: img(img(t) ? t : 'trophy_bell'), alt: '' }), h('span', null, h('small', null, 'Trophy'), h('b', null, c ? `${c.boss}` : 'Boss trophy'))));
       }
+      if (summary.bountyTokens) {
+        unlocks.push(h('div', { class: 'vc-unlock trophy' }, h('span', { class: 'coin', style: { width: '34px', height: '34px' } }), h('span', null, h('small', null, 'Chapter bounty'), h('b', null, `+${summary.bountyTokens} tokens`))));
+      }
       if (unlocks.length) info.append(h('div', { class: 'vc-unlocks scroll-x' }, ...unlocks));
     }
   } else if (chestOnly && chest) {
@@ -125,7 +130,7 @@ register('victory', (params) => {
       playMusic('menu');
       requestAnimationFrame(() => st.layout());
       window.addEventListener('resize', onResize);
-      if (!chestOnly) { sfx('fanfare'); buzz(30); }
+      if (!chestOnly) { sfx('glint'); buzz(30); }
       if (!store.reduced) {
         anim(chestImg, [{ transform: 'translateY(-40px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 520, delay: 250, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
         el.querySelectorAll<HTMLElement>('.vc-star.on').forEach((n, i) => {
@@ -162,8 +167,15 @@ register('reveal', (params) => {
     return { el };
   }
   const out = outcome;
-  // Odds for the decorative strip: the real disclosed odds when known, otherwise uniform over region items.
-  const strip = decorativeStrip(out, odds);
+  // Decorative strip: independent draws from the real disclosed odds. On a resumed reveal the pre-open
+  // odds are rebuilt from the guarantee state the outcome was rolled under (never a uniform pool, which
+  // would overstate rare items).
+  const stripOdds = odds && !odds.tutorial ? odds
+    : computeOdds({ ...store.save, pity: out.pityBefore }, makeChest(store.save, 'strip', chapter > 1 ? chapter : highestUnlockedChapter(store.save), 'strip'));
+  const strip = revealStrip(out, stripOdds.items, STRIP_LEN, TARGET);
+  // Repeated duplicates in one sitting use a short direct reveal instead of the full reel.
+  const quickDup = out.duplicate && dupStreak >= 1;
+  dupStreak = out.duplicate ? dupStreak + 1 : 0;
 
   const st = stage(battleBgKey(chapter), 3 / 2);
   st.el.classList.add('rw-dim');
@@ -202,15 +214,15 @@ register('reveal', (params) => {
     // 0–0.4 s: latch snaps, lid rises.
     sfx('latch'); buzz(15);
     anim(chestImg, [{ transform: 'rotate(0)' }, { transform: 'rotate(-4deg) scale(1.04)' }, { transform: 'rotate(4deg) scale(1.06)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
-    later(() => { chestImg.src = img('chest_open'); burst.classList.add('on'); sfx('whoosh'); }, 260);
+    later(() => { chestImg.src = img('chest_open'); burst.classList.add('on'); sfx('chestOpen'); }, 260);
 
     if (store.reduced) { later(() => { sfx('reveal'); finish(); }, 700); return; }
-    if (out.tutorial) {
-      // §16 direct reveal: chest → item, no simulated selection.
+    if (out.tutorial || quickDup) {
+      // Direct reveal: the tutorial chest (§16, no simulated selection) and repeated duplicates (shortened).
       const rise = h('div', { class: 'rv-rise r-' + out.rarity }, itemArt(out.itemId, 180));
       chestBox.append(rise);
       later(() => { sfx('reveal'); buzz(25); anim(rise, [{ transform: 'translate(-50%, 30%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%, -55%) scale(1.1)', opacity: 1, offset: 0.7 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'forwards' }); }, 450);
-      later(finish, 1900);
+      later(finish, quickDup ? 1300 : 1900);
       return;
     }
     runReel(track, pointer, strip, out, reelWrap, { onTick: () => { sfx('tick'); }, onSettle: () => { sfx('reveal'); buzz(30); }, onDone: finish, setRaf: (r) => { raf = r; }, duplicate: out.duplicate });
@@ -230,27 +242,11 @@ register('reveal', (params) => {
   };
 });
 
-/** Neighbour cards drawn from the disclosed odds (never scripted near-misses); the winning card sits at TARGET. */
+/** Reel geometry: the committed card sits at TARGET; neighbours come from revealStrip (core/chest.ts). */
 const STRIP_LEN = 30;
 const TARGET = 24;
-function decorativeStrip(out: ChestOutcome, odds: ChestOdds | null): string[] {
-  const rng = createPrng(hash(out.txId));
-  let items: Array<{ id: string; chance: number }>;
-  if (odds && !odds.tutorial && odds.items.length) items = odds.items;
-  else {
-    const pool = WEAPONS.filter((w) => w.region === 1 && w.signatureBoss === undefined).map((w) => w.id);
-    items = pool.map((id) => ({ id, chance: 1 / pool.length }));
-  }
-  const draw = () => { let r = rng.next(), acc = 0; for (const it of items) { acc += it.chance; if (r < acc) return it.id; } return items[items.length - 1].id; };
-  const ids: string[] = [];
-  for (let i = 0; i < STRIP_LEN; i++) {
-    if (i === TARGET) { ids.push(out.itemId); continue; }
-    let id = draw();
-    for (let k = 0; k < 3 && ids.length && id === ids[ids.length - 1]; k++) id = draw(); // avoid identical neighbours
-    ids.push(id);
-  }
-  return ids;
-}
+/** Consecutive duplicate reveals in this app session (resets on any new item). */
+let dupStreak = 0;
 function hash(s: string): number { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; }
 
 function reelCard(id: string): HTMLElement {
@@ -351,6 +347,31 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   }
   if (!out.tutorial && out.guaranteed) progress.prepend(h('div', { class: 'rs-row gold' }, h('b', null, 'Guaranteed Epic+ chest')));
 
+  // Equipped-item comparison: attack (mastery included) and family ability, new vs current.
+  let compare: HTMLElement | null = null;
+  if (w && s.loadout.weapon !== w.id) {
+    const cur = getWeapon(s.loadout.weapon)!;
+    const a0 = weaponAttack(s, cur.id), a1 = weaponAttack(s, w.id);
+    const fmt = (v: number) => v.toFixed(1).replace(/\.0$/, '');
+    compare = h('div', { class: 'rs-compare', 'aria-label': 'Compared with your equipped weapon' },
+      h('div', null, h('small', null, 'Equipped'), h('b', null, cur.name), h('span', { class: 'num' }, `ATK ${fmt(a0)}`), h('em', null, FAMILY_SHORT[cur.family])),
+      h('div', { class: 'rs-cmp-arrow', 'aria-hidden': 'true' }, '›'),
+      h('div', null, h('small', null, out.duplicate ? 'This weapon' : 'New'), h('b', null, w.name),
+        h('span', { class: 'num ' + (a1 > a0 ? 'up' : a1 < a0 ? 'down' : '') }, `ATK ${fmt(a1)}${a1 !== a0 ? ` (${a1 > a0 ? '+' : ''}${fmt(a1 - a0)})` : ''}`),
+        h('em', null, w.family === cur.family ? 'Same family ability' : FAMILY_SHORT[w.family])));
+  }
+  // Path to the selected pursuit (tokens toward its fixed price), or a prompt when this item completed it.
+  const pi = pursuitInfo(s);
+  const reached = pi.itemId === id || pi.owned;
+  const pursuitRow = h('button', { class: 'rs-pursuit', type: 'button', 'aria-label': 'Open journal' },
+    itemArt(pi.itemId, 30),
+    reached
+      ? h('b', null, pi.itemId === id ? 'Goal reached! Pick your next goal' : 'Goal owned. Pick your next goal')
+      : h('b', null, pi.name),
+    !reached && pi.tokenPrice !== null ? h('span', { class: 'ps-bar' }, h('i', { style: { width: `${pi.tokenProgress * 100}%` } })) : null,
+    !reached ? h('span', { class: 'num' }, pi.tokenPrice !== null ? `${pi.tokensHave}/${pi.tokenPrice}` : pi.source) : null);
+  pursuitRow.addEventListener('click', () => { sfx('tap'); app.push('journal', { tab: 'pursuit' }); });
+
   // Hero preview: new weapons swing once; skins show on the hero.
   const preview = h('div', { class: 'rs-hero' });
   const lo = s.loadout;
@@ -372,7 +393,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
     actions.append(button('Equip & Play', 'gold big wide glow', () => {
       const r = equipAndPlay(store.save, id);
       store.set(r.save);
-      sfx('fanfare');
+      sfx('glint');
       app.reset('campaign');
       app.push('preview', { missionId: r.missionId });
     }));
@@ -383,7 +404,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
     if (remaining) actions.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); leaveReveal(); } }, 'Later'));
   }
 
-  view.append(head, art, perk, progress, ...(sk ? [] : [preview]), actions);
+  view.append(head, art, perk, ...(compare ? [compare] : []), progress, ...(sk ? [] : [preview]), pursuitRow, actions);
   // Fade out the chest stage, bring in the result.
   el.querySelectorAll('.rv-chest, .rv-reel, .rv-skip, .rv-odds, .rw-top').forEach((n) => n.remove());
   el.append(view);
@@ -391,7 +412,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   if (!sk) drawRig('battle');
   if (!store.reduced) {
     anim(art, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
-    [perk, progress, preview, actions].forEach((n, i) => anim(n, [{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 220 + i * 90, easing: 'ease-out', fill: 'backwards' }));
+    [perk, ...(compare ? [compare] : []), progress, preview, pursuitRow, actions].forEach((n, i) => anim(n, [{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 220 + i * 90, easing: 'ease-out', fill: 'backwards' }));
     if (!out.duplicate && !sk) {
       setTimeout(() => { sfx('whoosh'); drawRig('attack'); }, 900);
       setTimeout(() => drawRig('battle'), 1550);
