@@ -9,7 +9,8 @@ import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { sfx, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
-import { button, iconBtn, rarityTag, stage } from '../components';
+import { button, iconBtn, rarityTag, stage, openSettings } from '../components';
+import { CHALLENGE_LIST, challengeRecord } from '../core_adapters';
 import { buildRig } from '../rig';
 import { bodyThumb } from './preview';
 import { HEROES, SKINS, getHero, getSkin, getWeapon } from '../../core/content/items';
@@ -78,7 +79,7 @@ register('heroes', (params) => {
     head.replaceChildren(
       pushed ? iconBtn('back', 'Back', () => app.back(), 'sm') : h('span', { style: { width: '44px' } }),
       h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon' }, 'Heroes')),
-      h('span', { style: { width: '44px' } }));
+      pushed ? h('span', { style: { width: '44px' } }) : iconBtn('gear', 'Settings', () => openSettings(), 'round'));
 
     const seg = h('div', { class: 'seg', role: 'tablist' },
       ...(['heroes', 'skins'] as const).map((t) => h('button', { class: 'seg-b' + (tab === t ? ' on' : ''), role: 'tab', 'aria-selected': String(tab === t), type: 'button',
@@ -142,12 +143,12 @@ register('heroes', (params) => {
         action = h('div', { class: 'hs-buy' }, unlockBar('How to unlock', k.unlockText),
           button(`Buy • ${entry.price}`, 'gold wide', () => confirmBuy(k.id, entry.price, () => { render(); drawRig(); })));
       } else if (!owned) action = unlockBar('How to unlock', k.unlockText, ...skinProgress(k.id, k.source));
-      else if (s.loadout.skin === k.id) action = button('In Use', 'wide state', () => undefined);
-      else action = button('Use Skin', 'big wide glow', () => {
+      else if (s.loadout.skin === k.id) action = button('In use', 'wide state', () => undefined);
+      else action = button('Use skin', 'big wide glow', () => {
         let next = store.save;
         if (heroSel !== next.loadout.hero) { const r = equip(next, { hero: heroSel }); if (!r.ok) return; next = r.save; }
         const r = equip(next, { skin: k.id });
-        if (r.ok) { store.set(r.save); sfx('equip'); buzz(20); render(); drawRig(); }
+        if (r.ok) { store.set(r.save); sfx('skin'); buzz(20); render(); drawRig(); }
       });
     }
     panel.replaceChildren(seg, row, info, action);
@@ -188,7 +189,9 @@ function defaultSkin(hero: HeroId): string {
 }
 
 function shortUnlock(source: string, text: string): string {
-  if (source === 'mastery') return 'Ch. 2 Mastery';
+  if (source === 'mastery') return 'Ch. 2 mastery';
+  if (source === 'challenge') return 'Boss challenges';
+  if (source === 'milestone' && /(\d+) stars in Chapter (\d+)/i.test(text)) return `Ch. ${/Chapter (\d+)/i.exec(text)![1]} all stars`;
   if (source === 'milestone') return text.replace(/^First clear of /, 'Clear ').replace(/\.$/, '').replace(/ Banner Walk$/, '');
   if (source === 'chest') return 'Chests / tokens';
   return 'Locked';
@@ -212,6 +215,12 @@ function unlockBar(title: string, text: string, frac?: number, caption?: string)
 function skinProgress(id: string, source: string): [number?, string?] {
   const s = store.save;
   if (source === 'mastery') { const n = chapterStars(s, 2); return [n / 24, `${n}/24 stars`]; }
+  if (source === 'challenge') {
+    const n = CHALLENGE_LIST.filter((c) => challengeRecord(s, c.id).cleared).length;
+    return [n / CHALLENGE_LIST.length, `${n}/${CHALLENGE_LIST.length} challenges cleared`];
+  }
+  const starGoal = /(\d+) stars in Chapter (\d+)/i.exec(getSkin(id)?.unlockText ?? '');
+  if (source === 'milestone' && starGoal) { const n = chapterStars(s, Number(starGoal[2])); const of = Number(starGoal[1]); return [n / of, `${n}/${of} stars`]; }
   if (source === 'milestone') {
     const m = /(\d+)-(\d+)/.exec(getSkin(id)?.unlockText ?? '');
     if (m) { const done = isMissionCleared(s, `c${m[1]}m${m[2]}`); return [done ? 1 : 0, done ? 'Cleared' : 'Not cleared yet']; }

@@ -60,6 +60,7 @@ export function chapterPool(save: Pick<SaveState, 'progress'>, chapter: number):
   for (const w of WEAPONS) {
     if (w.region > chapter) continue;
     if (w.signatureBoss !== undefined && !isMissionCleared(save, bossMissionId(w.signatureBoss))) continue;
+    if (w.fixedUnlock) continue; // deterministic milestone weapons never drop from chests
     pool.push(w.id);
   }
   for (const s of SKINS) if (s.source === 'chest' && (s.region ?? 99) <= chapter) pool.push(s.id);
@@ -304,12 +305,14 @@ export function catalog(save: SaveState): CatalogEntry[] {
   const discovered = highestUnlockedChapter(save);
   const out: CatalogEntry[] = [];
   for (const w of WEAPONS) {
+    if (w.fixedUnlock) continue; // milestone sidegrades are earned only at their fixed milestone, never sold
     const price = tokenPrice(w.id)!;
     const owned = save.ownedWeapons.includes(w.id);
     let reason: CatalogEntry['reason'];
     if (owned) reason = 'owned';
     else if (w.region > discovered) reason = 'region_locked';
     else if (w.signatureBoss !== undefined && !isMissionCleared(save, bossMissionId(w.signatureBoss))) reason = 'not_in_pool';
+
     else if (save.tokens < price) reason = 'insufficient_tokens';
     out.push({ id: w.id, kind: 'weapon', rarity: w.rarity, price, region: w.region, owned, purchasable: !reason, reason });
   }

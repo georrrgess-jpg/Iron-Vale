@@ -30,7 +30,7 @@ export type { RunStats };
 
 export const EMPTY_RUN_STATS: RunStats = Object.freeze({
   perfectStrikes: 0, goodStrikes: 0, goodGuards: 0, perfectGuards: 0, maxLinesOnePlacement: 0, multiClears: 0,
-  turns: 0, armorBreaks: 0, abilityUses: 0, won: false,
+  turns: 0, armorBreaks: 0, abilityUses: 0, crossClears: 0, interrupts: 0, won: false,
 }) as RunStats;
 
 /** Fold combat-core events into a RunStats tally. Pass the post-action state to keep `turns` exact. */
@@ -42,6 +42,7 @@ export function tallyRunStats(prev: RunStats, events: readonly CombatEvent[], st
         if (e.grade === 'perfect') r.perfectStrikes++;
         else if (e.grade === 'good') r.goodStrikes = (r.goodStrikes ?? 0) + 1;
         if (e.armorBroken) r.armorBreaks++;
+        if (e.interrupted) r.interrupts = (r.interrupts ?? 0) + 1;
         break;
       case 'enemyAttack':
         for (const g of e.grades) {
@@ -52,6 +53,7 @@ export function tallyRunStats(prev: RunStats, events: readonly CombatEvent[], st
         const lines = e.rows.length + e.cols.length;
         r.maxLinesOnePlacement = Math.max(r.maxLinesOnePlacement, lines);
         if (lines >= 2) r.multiClears = (r.multiClears ?? 0) + 1;
+        if (e.rows.length > 0 && e.cols.length > 0) r.crossClears = (r.crossClears ?? 0) + 1;
         break;
       }
       case 'ability': r.abilityUses = (r.abilityUses ?? 0) + 1; break;

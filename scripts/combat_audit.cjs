@@ -14,6 +14,9 @@
  *                   the tray and the footer lie fully inside the viewport (F-02)
  *   coach-overlap   a tutorial coach bubble never covers the board (F-08)
  *   truncated       combat text cut off with an ellipsis or overflow (F-07)
+ *   fx-cover        while a timing prompt is active, no floating label, damage number, particle, gain badge
+ *                   or lifted piece overlaps the timing scale or the Strike/Guard button (master §4)
+ *   ghost-invalid   an invalid drag footprint shows its broken outline and a cross, not colour alone
  * Screenshots go to OUT/<w>x<h>_<state>.png. Exit code 1 on any failure.
  */
 const { chromium } = require('playwright');
@@ -87,6 +90,20 @@ const measureStem = (page) => page.evaluate(() => new Promise((res) => requestAn
   res({ stage: v.stage, cursor: v.cursor, stemX: stem.left + stem.width / 2, expected, delta: stem.left + stem.width / 2 - expected, bandDelta: good.left - goodExpected });
 }))));
 
+/** Floating effects that overlap the active timing target (scale or button). */
+const fxCover = (page) => page.evaluate(() => {
+  const tgt = ['.timing-panel .tscale', '.timing-panel .tbtn'].map((q) => document.querySelector(q)).filter(Boolean).map((e) => e.getBoundingClientRect());
+  const out = [];
+  for (const e of document.querySelectorAll('.fx-layer .ftext, .fx-layer .fnum, .fx-layer .fxs, .piece.floating, .gain-badge')) {
+    const cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0 || !e.getClientRects().length) continue;
+    if (e.classList.contains('screen-flash')) continue;
+    const r = e.getBoundingClientRect();
+    for (const t of tgt) if (r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom) out.push({ cls: e.className, text: (e.textContent || '').slice(0, 30) });
+  }
+  return out;
+});
+
 /** Tap the timing button once the sweep reaches `ms` (pointerdown on the button, like a finger). */
 const tapAt = (page, ms) => page.evaluate((ms) => new Promise((res) => {
   const loop = () => {
@@ -143,6 +160,40 @@ const bounds = (page) => page.evaluate(() => {
     for (const o of b.offscreen) fail(vp, 'offscreen', { state: 'placement', ...o });
     for (const t of b.truncated) fail(vp, 'truncated', { state: 'placement', text: t });
 
+    // ---- invalid ghost: broken outline + cross (drag a piece over an occupied spot and hold)
+    const inv = await page.evaluate(() => {
+      const cb = window.__cb; const s = cb.state;
+      for (let slot = 0; slot < 3; slot++) {
+        const pc = s.tray[slot]; if (!pc) continue; const ok = new Set(cb.anchorsForSlot(s, slot));
+        let rows = 1, cols = 1; for (const [r, c] of pc.cells) { rows = Math.max(rows, r + 1); cols = Math.max(cols, c + 1); }
+        for (let r = 0; r + rows <= 8; r++) for (let c = 0; c + cols <= 8; c++) {
+          const i = r * 8 + c;
+          if (ok.has(i) || !pc.cells.some(([dr, dc]) => s.board[(r + dr) * 8 + c + dc])) continue;
+          const sr = document.querySelector(`.slot[data-slot="${slot}"] .piece`).getBoundingClientRect();
+          const cr = document.querySelectorAll('.board .cell')[i].getBoundingClientRect();
+          return { from: [sr.left + sr.width / (2 * cols), sr.top + sr.height / (2 * rows)], to: [cr.left + cr.width / 2, cr.top + cr.height / 2] };
+        }
+      }
+      return null;
+    });
+    if (inv) {
+      await page.mouse.move(inv.from[0], inv.from[1]); await page.mouse.down();
+      await page.mouse.move(inv.to[0], inv.to[1], { steps: 5 });
+      await page.waitForTimeout(80);
+      const g = await page.evaluate(() => {
+        const bad = [...document.querySelectorAll('.board-ghost .ghost.bad')].filter((e) => e.style.display !== 'none');
+        const dashed = bad.length > 0 && bad.every((e) => getComputedStyle(e).borderTopStyle === 'dashed');
+        const x = document.querySelector('.board-ghost .ghost-x');
+        const cross = !!x && x.style.display !== 'none';
+        const floatX = !!document.querySelector('.piece.floating.invalid');
+        return { cells: bad.length, dashed, cross, floatX };
+      });
+      await page.screenshot({ path: path.join(OUT, `${vp.width}x${vp.height}_ghost_invalid.png`) });
+      await page.mouse.up();
+      await page.waitForTimeout(250);
+      if (!g.cells || !g.dashed || !g.cross || !g.floatX) fail(vp, 'ghost-invalid', g);
+    }
+
     // ---- timing cursor: cue position and frozen positions after taps at several sweep times
     let checked = 0;
     for (const ms of TAPS_MS) {
@@ -158,6 +209,7 @@ const bounds = (page) => page.evaluate(() => {
       if (checked === 0) {
         b = await bounds(page);
         await page.screenshot({ path: path.join(OUT, `${vp.width}x${vp.height}_timing.png`) });
+        for (const c of await fxCover(page)) fail(vp, 'fx-cover', c);
         for (const o of b.offscreen) fail(vp, 'offscreen', { state: 'timing', ...o });
         const m0 = await measureStem(page);
         if (m0 && m0.stage === 'cue') {
@@ -167,6 +219,7 @@ const bounds = (page) => page.evaluate(() => {
         }
       }
       await tapAt(page, ms);
+      for (const c of await fxCover(page)) fail(vp, 'fx-cover', { after: `tap@${ms}`, ...c });
       const m = await measureStem(page);
       if (m && (m.stage === 'result' || m.stage === 'done')) {
         console.log(`  tap@${ms}: stem ${m.stemX.toFixed(2)} expected ${m.expected.toFixed(2)} Δ ${m.delta.toFixed(2)}`);

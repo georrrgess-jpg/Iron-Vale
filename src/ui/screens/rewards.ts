@@ -15,9 +15,12 @@ import { button, iconBtn, itemArt, rarityTag, familyLabel, ribbon, stage, starRo
 import { buildRig } from '../rig';
 import { battleBgKey } from './preview';
 import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
-import { getWeapon, getSkin, getHero, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
+import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
 import { computeOdds, openChest, acknowledgeReveal, makeChest, revealStrip, MASTERY_THRESHOLDS, type ChestOdds } from '../../core/chest';
-import { equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, type CompletionSummary } from '../../core/progression';
+import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, type CompletionSummary } from '../../core/progression';
+import { contractsForChapter } from '../../core/contracts';
+import { pursuitTiers } from '../core_adapters';
+import { orderLoot, contractRows } from '../battle_fx';
 import { highestUnlockedChapter } from '../../core/content/campaign';
 import { FAMILY_SHORT } from '../components';
 import { attackCauseLine, guardTip } from '../defeat_copy';
@@ -55,7 +58,64 @@ function toCampaign(): void { app.reset('campaign'); }
 let revealFrom: 'home' | 'campaign' = 'campaign';
 function leaveReveal(): void { if (revealFrom === 'home') app.reset('home'); else toCampaign(); }
 
+// ---------------------------------------------------------------- shared reveal pieces
+/**
+ * Large silhouette reveal for a new skin or crest: the figure starts as a dark silhouette, resolves into
+ * colour, then a material glint sweeps across. A skin shows the actual hero preview wearing it.
+ * Reduced motion shows the final frame. Animation starts when the block is attached.
+ */
+export function revealBlock(kind: 'skin' | 'crest', id: string, size = 150): HTMLElement {
+  const wrap = h('div', { class: `rv-showcase ${kind}` });
+  const stageEl = h('div', { class: 'rv-stage', style: { height: `${size}px` } });
+  let fig: HTMLElement;
+  let name = itemName(id);
+  if (kind === 'skin') {
+    const sk = getSkin(id);
+    const hero = sk?.hero ?? 'garrick';
+    const lo = store.save.loadout;
+    const wid = hero === lo.hero ? lo.weapon : store.save.heroLoadouts?.[hero]?.weapon ?? lo.weapon;
+    fig = buildRig({ hero, skin: id, weapon: wid, family: getWeapon(wid)?.family, pose: 'battle', height: size * 0.98 });
+    fig.style.position = 'relative';
+  } else {
+    const c = getCrest(id);
+    name = c?.name ?? 'Boss crest';
+    const src = img(id);
+    fig = src ? h('img', { class: 'rv-crest', src, alt: '', style: { height: `${size}px` } }) : h('div', { class: 'rv-crest fallback', style: { width: `${size * 0.8}px`, height: `${size}px` } });
+  }
+  fig.classList.add('rv-fig');
+  const glint = h('i', { class: 'rv-glint', 'aria-hidden': 'true' });
+  stageEl.append(rays('rv-show-rays on'), fig, glint);
+  wrap.append(stageEl, h('div', { class: 'rv-label' }, h('small', null, kind === 'skin' ? 'New skin' : 'New crest'), h('b', null, name)));
+  wrap.setAttribute('aria-label', `${kind === 'skin' ? 'New skin' : 'New crest'}: ${name}`);
+  requestAnimationFrame(() => {
+    if (store.reduced || !wrap.isConnected) return;
+    anim(fig, [{ filter: 'brightness(0) drop-shadow(0 0 10px rgba(255,230,160,.9))', transform: 'scale(.86)' }, { filter: 'brightness(0) drop-shadow(0 0 14px rgba(255,230,160,.9))', transform: 'scale(1)', offset: 0.45 }, { filter: 'brightness(1) drop-shadow(0 0 0 rgba(255,230,160,0))', transform: 'scale(1)' }],
+      { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)' });
+    anim(glint, [{ transform: 'translateX(-140%) skewX(-18deg)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'translateX(140%) skewX(-18deg)', opacity: 0 }], { duration: 520, delay: 820, easing: 'ease-in-out', fill: 'backwards' });
+    setTimeout(() => { sfx(kind === 'skin' ? 'skin' : 'crest'); }, 820);
+  });
+  return wrap;
+}
+
+/** One reward as a compact line (challenge first-clear rewards). */
+export function rewardLine(r: { kind: string; id?: string; amount?: number; chapter?: number }): HTMLElement {
+  if ((r.kind === 'weapon' || r.kind === 'skin') && r.id) return h('div', { class: `vs-line r-${itemRarity(r.id) ?? 'common'}` }, itemArt(r.id, 34), h('span', null, h('small', null, r.kind === 'weapon' ? 'New weapon' : 'New skin'), h('b', null, itemName(r.id))));
+  if (r.kind === 'crest' && r.id) return h('div', { class: 'vs-line crest' }, img(r.id) ? h('img', { src: img(r.id), alt: '' }) : h('i', { class: 'rv-crest fallback sm' }), h('span', null, h('small', null, 'New crest'), h('b', null, getCrest(r.id)?.name ?? 'Boss crest')));
+  if (r.kind === 'chest') return h('div', { class: 'vs-line chest' }, h('img', { src: img('chest_closed'), alt: '' }), h('span', null, h('small', null, 'Victory Chest'), h('b', null, r.chapter ? `${CHAPTERS[r.chapter - 1]?.region ?? 'Chapter'} chest` : 'Chest')));
+  if (r.kind === 'tokens') return h('div', { class: 'vs-line tokens' }, h('i', { class: 'coin' }), h('span', null, h('small', null, 'Tokens'), h('b', { class: 'num' }, `+${r.amount ?? 0}`)));
+  return h('div', { class: 'vs-line' }, h('span', null, h('b', null, r.id ?? r.kind)));
+}
+
+const CREST_SVG = '<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M30 3 L55 12 V32 C55 48 44 59 30 66 C16 59 5 48 5 32 V12 Z" fill="#4b3560" stroke="#f5d58c" stroke-width="3.5" stroke-linejoin="round"/><path d="M30 16 L34.5 27 L46 27 L36.8 34 L40 45.5 L30 38.6 L20 45.5 L23.2 34 L14 27 L25.5 27 Z" fill="#f5d58c"/></svg>';
+
 // ---------------------------------------------------------------- Victory
+/**
+ * Victory choreography (rewards are already committed by completeMission before this screen opens):
+ * enemy defeat (combat screen) -> hero settle -> short crest flourish -> ONE grouped summary card:
+ * loot (a new item first, currency last), stars, weapon mastery, contract progress, the next goal,
+ * then Open Chest / Continue plus Equip when a new weapon or skin was earned. Skip (or a tap on the
+ * scene) jumps to the same committed summary; nothing is re-granted or dropped.
+ */
 register('victory', (params) => {
   const chestOnly = !!params?.chestOnly;
   const summary = params?.summary as CompletionSummary | undefined;
@@ -65,7 +125,7 @@ register('victory', (params) => {
   const s = store.save;
   const chest = summary?.chestId ? s.chests.find((c) => c.id === summary.chestId) : s.chests[0];
 
-  const el = h('div', { class: 'victory-screen' });
+  const el = h('div', { class: 'victory-screen' + (chestOnly ? '' : ' vs-grouped') });
   const st = stage(battleBgKey(chest?.chapter ?? chapter), 3 / 2);
   el.append(st.el, h('div', { class: 'rw-veil' }));
 
@@ -76,83 +136,195 @@ register('victory', (params) => {
   const rig = buildRig({ hero: lo.hero, skin: lo.skin, weapon: lo.weapon, family: weapon?.family, pose: 'victory', height: 300, breathe: true });
   rig.classList.add('vc-hero');
   const chestImg = h('img', { class: 'vc-chest', src: img('chest_closed'), alt: 'Victory chest' });
-  scene.append(rays("vc-rays"), rig); if (chest) scene.append(chestImg);
-
-  const info = h('div', { class: 'vc-info' });
-  if (!chestOnly && m) {
-    info.append(h('div', { class: 'vc-banner' }, h('span', null, `${m.name} cleared`)));
-    if (summary) {
-      const starWrap = h('div', { class: 'vc-stars' });
-      const labels = ['Complete', `Above ${Math.round(m.hpStarThreshold * 100)}% HP`, m.skill.text];
-      summary.stars.forEach((on, i) => {
-        const star = svg(ICONS.star, 'star' + (on ? ' on' : ''));
-        starWrap.append(h('div', { class: 'vc-star' + (on ? ' on' : ''), style: { '--i': String(i) } as never }, star, h('small', null, labels[i])));
-      });
-      info.append(starWrap);
-      const unlocks: HTMLElement[] = [];
-      for (const r of summary.fixedRewards) {
-        if (r.kind === 'hero') continue;
-        unlocks.push(h('div', { class: `vc-unlock r-${itemRarity(r.id) ?? 'common'}` }, itemArt(r.id, 40),
-          h('span', null, h('small', null, r.duplicate ? `+${r.masteryGain} mastery` : r.kind === 'skin' ? 'New skin' : 'New weapon'), h('b', null, itemName(r.id)))));
-      }
-      for (const hero of summary.heroesUnlocked) {
-        unlocks.push(h('div', { class: 'vc-unlock hero' }, h('img', { src: img(`${hero}_idle`), alt: '' }), h('span', null, h('small', null, 'Hero joins'), h('b', null, getHero(hero)?.name ?? hero))));
-      }
-      for (const t of summary.trophies) {
-        const c = CHAPTERS[Number(t.replace('trophy_c', '')) - 1];
-        unlocks.push(h('div', { class: 'vc-unlock trophy' }, h('img', { src: img(img(t) ? t : 'trophy_bell'), alt: '' }), h('span', null, h('small', null, 'Trophy'), h('b', null, c ? `${c.boss}` : 'Boss trophy'))));
-      }
-      if (summary.bountyTokens) {
-        unlocks.push(h('div', { class: 'vc-unlock trophy' }, h('span', { class: 'coin', style: { width: '34px', height: '34px' } }), h('span', null, h('small', null, 'Chapter bounty'), h('b', null, `+${summary.bountyTokens} tokens`))));
-      }
-      if (unlocks.length) info.append(h('div', { class: 'vc-unlocks scroll-x' }, ...unlocks));
-    }
-  } else if (chestOnly && chest) {
-    info.append(h('div', { class: 'vc-banner' }, h('span', null, `${CHAPTERS[chest.chapter - 1]?.region ?? 'Victory'} chest`)));
-  }
+  const crest = h('div', { class: 'vs-crest', html: CREST_SVG });
+  const crestGlint = h('i', { class: 'vs-crest-glint' });
+  crest.append(crestGlint);
+  scene.append(rays('vc-rays'), rig);
+  if (!chestOnly) scene.append(crest);
+  if (chest) scene.append(chestImg);
 
   const actions = h('div', { class: 'vc-actions' });
-  if (chest) {
-    const odds = computeOdds(store.save, chest);
+  const openChest = () => { if (chest) app.replace('reveal', { chestId: chest.id, from: chestOnly ? 'home' : 'campaign' }); };
+  const odds = chest ? computeOdds(store.save, chest) : null;
+  const oddsHint = () => {
     const ic = svg(ICONS.chest, 'ico');
-    const hint = h('button', { class: 'vc-hint', type: 'button', 'aria-label': 'View chest odds', onclick: () => oddsModal(odds) },
-      ic, h('span', null, chest.tutorial ? 'Guaranteed new weapon' : odds.guaranteedDraw ? 'Epic or better inside!' : 'Weapon or skin inside'), h('i', { class: 'vc-odds' }, 'Odds'));
-    const count = store.save.chests.length;
-    actions.append(hint,
-      button('Open', 'gold big wide glow', () => { app.replace('reveal', { chestId: chest.id, from: chestOnly ? 'home' : 'campaign' }); }),
-      h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); chestOnly ? app.back() : toCampaign(); } }, count > 1 ? `Later • ${count} chests waiting` : 'Later'));
+    return h('button', { class: 'vc-hint', type: 'button', 'aria-label': 'View chest odds', onclick: () => oddsModal(odds!) },
+      ic, h('span', null, chest!.tutorial ? 'Guaranteed new weapon' : odds!.guaranteedDraw ? 'Epic or better inside!' : 'Weapon or skin inside'), h('i', { class: 'vc-odds' }, 'Odds'));
+  };
+  let card: HTMLElement | null = null;
+
+  if (chestOnly || !m) {
+    // Home chest pill: the chest offer alone (unchanged flow)
+    const info = h('div', { class: 'vc-info' });
+    if (chest) info.append(h('div', { class: 'vc-banner' }, h('span', null, `${CHAPTERS[chest.chapter - 1]?.region ?? 'Victory'} chest`)));
+    if (chest) {
+      const count = store.save.chests.length;
+      actions.append(oddsHint(), button('Open', 'gold big wide glow', openChest),
+        h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); chestOnly ? app.back() : toCampaign(); } }, count > 1 ? `Later • ${count} chests waiting` : 'Later'));
+    } else actions.append(button('Continue', 'gold big wide', () => toCampaign()));
+    el.append(top, scene, info, actions);
   } else {
-    actions.append(button('Continue', 'gold big wide', () => toCampaign()));
+    card = victoryCard(m, summary, params ?? {});
+    // primary: the chest (Open = continue into the earned loot) or Continue; Equip when a new item was earned
+    const equipBtn = equipButton(summary);
+    if (chest) {
+      const count = store.save.chests.length;
+      actions.append(button('Open Chest', 'gold big wide glow', openChest, 'chest'));
+      const row = h('div', { class: 'vs-sub-actions' });
+      if (equipBtn) row.append(equipBtn);
+      row.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, count > 1 ? `Continue • ${count} chests wait` : 'Continue'));
+      actions.append(row);
+      // disclosed odds stay one tap away, on the chest itself
+      scene.append(iconBtn('info', 'Chest odds', () => oddsModal(odds!), 'sm vs-odds-btn'));
+    } else {
+      actions.append(button('Continue', 'gold big wide', () => toCampaign()));
+      if (equipBtn) actions.append(equipBtn);
+    }
+    el.append(top, scene, card, actions);
   }
 
-  el.append(top, scene, info, actions);
+  const skipBtn = h('button', { class: 'link-btn vs-skip', type: 'button', 'aria-label': 'Skip to the summary' }, 'Skip');
+  if (!chestOnly && card) el.append(skipBtn);
 
   // Keep the hero inside the scene (below the ribbon) on short screens.
   const fitHero = () => {
     rig.style.scale = '';
     const room = scene.clientHeight - 6, tall = rig.getBoundingClientRect().height;
-    if (room > 0 && tall > room) { rig.style.transformOrigin = '0 100%'; rig.style.scale = String(Math.max(0.5, room / tall)); }
+    if (room > 0 && tall > room) { rig.style.transformOrigin = '0 100%'; rig.style.scale = String(Math.max(0.3, room / tall)); }
   };
   const onResize = () => { st.layout(); fitHero(); };
+
+  /** Choreography; `skip()` finishes every running animation at its final frame. */
+  let skipped = false;
+  const timers: number[] = [];
+  const skip = () => {
+    if (skipped) return;
+    skipped = true;
+    timers.forEach(clearTimeout);
+    // finish our WAAPI choreography at its final frame (CSS loops such as the chest bob keep running)
+    el.getAnimations({ subtree: true }).forEach((a) => { if ((a as CSSAnimation).animationName === undefined) { try { a.finish(); } catch { a.cancel(); } } });
+    skipBtn.remove();
+  };
+  skipBtn.addEventListener('click', () => { sfx('tap'); skip(); });
+  scene.addEventListener('pointerdown', () => skip());
+
+  const choreograph = () => {
+    if (!card) return;
+    if (store.reduced) { skip(); return; }
+    // 0–260 ms: hero settle (drops in, small squash, recovers)
+    anim(rig, [{ transform: 'translateY(-14px) scaleY(1.02)', opacity: 0.6 }, { transform: 'translateY(2px) scaleY(.97)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' });
+    // 200–620 ms: crest flourish with a glint
+    anim(crest, [{ transform: 'translate(-50%, -50%) scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.12) rotate(3deg)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }], { duration: 420, delay: 200, easing: 'cubic-bezier(.34,1.4,.64,1)', fill: 'backwards' });
+    anim(crestGlint, [{ transform: 'translateX(-120%) skewX(-20deg)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'translateX(120%) skewX(-20deg)', opacity: 0 }], { duration: 380, delay: 520, fill: 'backwards' });
+    timers.push(window.setTimeout(() => sfx('glint'), 520));
+    // 560 ms: one grouped summary card rises, its rows follow quickly
+    anim(card, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 560, easing: 'ease-out', fill: 'backwards' });
+    card.querySelectorAll<HTMLElement>('.vs-sec').forEach((n, i) => anim(n, [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, delay: 680 + i * 70, easing: 'ease-out', fill: 'backwards' }));
+    card.querySelectorAll<HTMLElement>('.vc-star.on .star').forEach((n, i) => {
+      timers.push(window.setTimeout(() => sfx('glint'), 760 + i * 160));
+      anim(n, [{ transform: 'scale(2) rotate(-40deg)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 320, delay: 760 + i * 160, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
+    });
+    anim(actions, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 700, fill: 'backwards' });
+    if (chest) anim(chestImg, [{ transform: 'translateY(-30px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 420, delay: 380, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
+    timers.push(window.setTimeout(() => skipBtn.remove(), 1300));
+  };
+
   return {
     el,
     onShow: () => {
       playMusic('menu');
       requestAnimationFrame(() => { st.layout(); fitHero(); });
       window.addEventListener('resize', onResize);
-      if (!chestOnly) { sfx('glint'); buzz(30); }
-      if (!store.reduced) {
-        anim(chestImg, [{ transform: 'translateY(-40px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 520, delay: 250, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
-        el.querySelectorAll<HTMLElement>('.vc-star.on').forEach((n, i) => {
-          setTimeout(() => sfx('glint'), 500 + i * 260);
-          anim(n.firstElementChild!, [{ transform: 'scale(2.2) rotate(-40deg)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 420, delay: 500 + i * 260, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
-        });
-      }
+      if (!chestOnly) { buzz(30); choreograph(); }
+      else if (!store.reduced) anim(chestImg, [{ transform: 'translateY(-40px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 520, delay: 250, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
     },
-    onHide: () => window.removeEventListener('resize', onResize),
+    onHide: () => { window.removeEventListener('resize', onResize); timers.forEach(clearTimeout); },
     onBack: () => { if (!chestOnly) { toCampaign(); return true; } return false; },
   };
 });
+
+/** Equip the first new weapon or skin from a first clear (stays on the summary, then reads "Equipped"). */
+function equipButton(summary: CompletionSummary | undefined): HTMLButtonElement | null {
+  const r = summary?.fixedRewards.find((x) => (x.kind === 'weapon' || x.kind === 'skin') && !x.duplicate);
+  if (!r) return null;
+  const lo = store.save.loadout;
+  if ((r.kind === 'weapon' && lo.weapon === r.id) || (r.kind === 'skin' && lo.skin === r.id)) return null;
+  const sk = r.kind === 'skin' ? getSkin(r.id) : undefined;
+  const b = button(`Equip ${itemName(r.id)}`, 'plum sm vs-equip', () => {
+    const out = r.kind === 'weapon' ? equip(store.save, { weapon: r.id }) : equip(store.save, { hero: sk?.hero, skin: r.id });
+    if (!out.ok) return;
+    store.set(out.save);
+    sfx('equip'); buzz(15);
+    b.replaceChildren(h('span', null, `${itemName(r.id)} equipped`));
+    b.classList.add('done');
+    b.setAttribute('aria-disabled', 'true');
+  }, r.kind === 'weapon' ? 'swords' : 'heroes');
+  return b;
+}
+
+/** The single grouped summary card: loot, stars, mastery, contracts and the next goal. */
+function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: CompletionSummary | undefined, params: Record<string, unknown>): HTMLElement {
+  const s = store.save;
+  const card = h('div', { class: 'vs-card', role: 'group', 'aria-label': 'Victory summary' });
+  card.append(h('div', { class: 'vs-head' }, h('b', null, `${m.chapter}-${m.index} ${m.name}`), h('span', null, summary?.firstClear ? 'First clear' : 'Cleared')));
+  if (!summary) return card;
+
+  // Loot, ordered by significance: new items first, then heroes and trophies, duplicates, currency last.
+  const fixed = summary.fixedRewards.filter((r) => r.kind !== 'hero');
+  const order = orderLoot(summary.fixedRewards, summary.heroesUnlocked, summary.trophies, summary.bountyTokens);
+  // a new skin leads with the large silhouette reveal on the hero who wears it
+  const showcase = order.find((e) => e.kind === 'new' && e.item === 'skin') as { kind: 'new'; item: 'skin'; id: string } | undefined;
+  const loot: HTMLElement[] = [];
+  for (const e of order) {
+    if (e === showcase) continue;
+    if (e.kind === 'new') loot.push(h('div', { class: `vs-line new r-${itemRarity(e.id) ?? 'common'}` }, itemArt(e.id, 38), h('span', null, h('small', null, e.item === 'skin' ? 'New skin' : 'New weapon'), h('b', null, itemName(e.id)))));
+    else if (e.kind === 'hero') loot.push(h('div', { class: 'vs-line hero' }, h('img', { src: img(`${e.id}_idle`), alt: '' }), h('span', null, h('small', null, 'Hero joins'), h('b', null, getHero(e.id)?.name ?? e.id))));
+    else if (e.kind === 'trophy') {
+      const c = CHAPTERS[Number(e.id.replace('trophy_c', '')) - 1];
+      loot.push(h('div', { class: 'vs-line trophy' }, h('img', { src: img(img(e.id) ? e.id : 'trophy_bell'), alt: '' }), h('span', null, h('small', null, 'Trophy'), h('b', null, c ? c.boss : 'Boss trophy'))));
+    } else if (e.kind === 'dup') loot.push(h('div', { class: 'vs-line dup' }, itemArt(e.id, 30), h('span', null, h('small', null, itemName(e.id)), h('b', { class: 'num' }, `+${e.mastery} mastery`))));
+    else loot.push(h('div', { class: 'vs-line tokens' }, h('i', { class: 'coin' }), h('span', null, h('small', null, 'Chapter bounty'), h('b', { class: 'num' }, `+${e.amount} tokens`))));
+  }
+  if (showcase) card.append(h('div', { class: 'vs-sec vs-show' }, revealBlock('skin', showcase.id, 120)));
+  if (loot.length) card.append(h('div', { class: 'vs-sec vs-loot scroll-x' }, ...loot));
+
+  // Stars (compact)
+  const labels = ['Complete', `Above ${Math.round(m.hpStarThreshold * 100)}% HP`, m.skill.text];
+  card.append(h('div', { class: 'vs-sec vc-stars vs-stars' }, ...summary.stars.map((on, i) =>
+    h('div', { class: 'vc-star' + (on ? ' on' : ''), title: labels[i] }, svg(ICONS.star, 'star' + (on ? ' on' : '')), h('small', null, labels[i])))));
+
+  // Weapon mastery of the weapon that won (+ any duplicate mastery from this clear)
+  const wid = String(params.weapon ?? s.loadout.weapon);
+  const w = getWeapon(wid);
+  if (w) {
+    const mi = masteryInfo(s, wid);
+    const max = MASTERY_THRESHOLDS[MASTERY_THRESHOLDS.length - 1];
+    const gain = fixed.filter((r) => r.id === wid).reduce((n, r) => n + r.masteryGain, 0);
+    card.append(h('div', { class: 'vs-sec vs-row' }, h('small', null, 'Mastery'), h('b', null, w.name),
+      h('span', { class: 'ps-bar' }, h('i', { style: { width: `${Math.min(100, (mi.points / max) * 100)}%` } })),
+      h('span', { class: 'num' }, mi.mastered ? 'Mastered' : `Lv ${mi.level}${gain ? ` +${gain}` : ''}`)));
+  }
+
+  // Contract progress this mission added (chapter tasks), else the nearest one
+  const before = (params.contractsBefore ?? {}) as Record<string, number>;
+  const rows = contractRows(contractsForChapter(s, m.chapter), before);
+  const shown = rows.map((r) => r.view);
+  for (const { view: v, have, added } of rows) {
+    card.append(h('div', { class: 'vs-sec vs-row contract' + (v.status === 'complete' ? ' ready' : '') }, h('small', null, 'Contract'), h('b', null, v.def.title),
+      h('span', { class: 'ps-bar' }, h('i', { style: { width: `${(have / v.target) * 100}%` } })),
+      h('span', { class: 'num' }, v.status === 'complete' ? 'Claim in Journal' : `${have}/${v.target}${added > 0 ? ` (+${added})` : ''}`)));
+  }
+
+  // Next goal: the short-term goal of the shared pursuit tiers
+  // (when the short goal is a contract already listed above, the chapter goal is the useful next step)
+  const tiers = pursuitTiers(s);
+  const g = shown.some((v) => v.def.title === tiers.short.title) ? tiers.chapter : tiers.short;
+  const next = h('button', { class: 'vs-sec vs-next', type: 'button', 'aria-label': `Next goal: ${g.title}` }, h('small', null, 'Next goal'), h('b', null, g.title),
+    h('span', { class: 'num' }, `${g.progress[0]}/${g.progress[1]}`));
+  next.addEventListener('click', () => { sfx('tap'); const act = g.action; if (act) app.push(act.route, act.params ?? {}); else app.push('journal', { tab: 'pursuit' }); });
+  card.append(next);
+  return card;
+}
 
 // ---------------------------------------------------------------- Reveal
 register('reveal', (params) => {
@@ -431,13 +603,24 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
 
   // The hero preview shares the art stage (right half) so it gets the stage's full height on every
   // screen instead of a leftover strip that clipped the helmet (F-15).
-  if (!sk) { art.classList.add('has-hero'); art.append(preview); }
+  // weapons and skins both show the actual hero preview (a skin is worn by its hero)
+  art.classList.add('has-hero'); art.append(preview);
+  const glint = sk ? h('i', { class: 'rv-glint', 'aria-hidden': 'true' }) : null;
+  if (glint) preview.append(glint);
   view.append(head, art, perk, ...(compare ? [compare] : []), progress, pursuitRow, actions);
   // Fade out the chest stage, bring in the result.
   el.querySelectorAll('.rv-chest, .rv-reel, .rv-skip, .rv-odds, .rw-top').forEach((n) => n.remove());
   el.append(view);
   st.layout();
-  if (!sk) drawRig('battle');
+  drawRig('battle');
+  if (glint) preview.append(glint);
+  if (sk && !store.reduced) {
+    // new skin: large silhouette reveal, then a material glint across the hero
+    const fit = preview.querySelector('.rs-rig-fit') as HTMLElement | null;
+    if (fit) anim(fit, [{ filter: 'brightness(0) drop-shadow(0 0 12px rgba(255,230,160,.9))' }, { filter: 'brightness(0) drop-shadow(0 0 12px rgba(255,230,160,.9))', offset: 0.45 }, { filter: 'brightness(1)' }], { duration: 950, easing: 'ease-out' });
+    if (glint) anim(glint, [{ transform: 'translateX(-140%) skewX(-18deg)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'translateX(140%) skewX(-18deg)', opacity: 0 }], { duration: 520, delay: 900, fill: 'backwards' });
+    setTimeout(() => sfx('skin'), 900);
+  }
   if (!store.reduced) {
     anim(art, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
     [perk, ...(compare ? [compare] : []), progress, pursuitRow, actions].forEach((n, i) => anim(n, [{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 220 + i * 90, easing: 'ease-out', fill: 'backwards' }));

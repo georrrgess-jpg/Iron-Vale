@@ -4,7 +4,8 @@
  *
  * Usage (dev server must be running):
  *   node scripts/layout_audit.cjs [--url http://127.0.0.1:5173/] [--out DIR] [--vp 390x844,320x568]
- *                                 [--only home,collection] [--no-shots] [--json FILE]
+ *                                 [--only home,collection] [--no-shots] [--json FILE] [--text 125]
+ *   --text N   sets the root font size to N% (increased text size; the menu type roles are rem-based)
  *
  * For every viewport (320x568, 360x740, 390x844, 430x932) it drives the game through a fresh save and a
  * stress save (long names, 99999 tokens, every item owned, NEW badges, chests, locked cards) and checks:
@@ -36,6 +37,7 @@ const BASE = arg('url', 'http://127.0.0.1:5173/');
 const OUT = arg('out', path.join(os.tmpdir(), 'ironvale-layout-audit'));
 const SHOTS = !flag('no-shots');
 const ONLY = arg('only', '') ? arg('only', '').split(',') : null;
+const TEXT = Number(arg('text', '100'));
 const ALL_VP = [
   { w: 320, h: 568, safe: null },
   { w: 360, h: 740, safe: { t: 24, b: 0 } },
@@ -51,7 +53,6 @@ const VPS = arg('vp', '') ? ALL_VP.filter((v) => arg('vp').split(',').includes(`
 const ALLOW = [
   { kind: '*', sel: '.toast', reason: 'transient status toast floats above content by design' },
   { kind: 'small-target', sel: '.toggle', reason: 'switch hit area is extended to 48 px by its ::before box' },
-  { kind: '*', sel: '.pursuit-strip *', reason: 'owned by the progression workstream; audited by its owner (findings are still listed as notes)', note: true },
   { kind: 'clipped-text', sel: '.title-screen .logo-wrap', reason: 'logo crest art' },
   { kind: 'unreachable', sel: '.col-grid', when: '.col-detail.open', reason: 'player-expanded Details drawer covers the grid until collapsed (one tap)' },
   { kind: 'list-end-covered', sel: '.col-grid', when: '.col-detail.open', reason: 'player-expanded Details drawer covers the grid until collapsed (one tap)' },
@@ -60,15 +61,16 @@ const ALLOW = [
 const STATES = {
   fresh: [
     'title', 'home', 'campaign-c1', 'campaign-locked', 'collection', 'collection-locked', 'collection-catalog',
-    'heroes', 'heroes-locked', 'skins', 'preview', 'settings', 'pause',
+    'heroes', 'heroes-locked', 'skins', 'preview', 'settings', 'pause', 'armory', 'journal-tab', 'journal-crests',
   ],
   stress: [
     'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail',
     'collection-catalog', 'heroes', 'skins', 'skins-locked', 'preview-boss', 'settings', 'pause', 'journal', 'victory',
+    'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end',
   ],
 };
 /** Screens owned by other workstreams: findings are reported for their owners, not fixed here. */
-const OWNER = { pause: 'combat', victory: 'rewards', journal: 'progression' };
+const OWNER = { pause: 'combat', victory: 'rewards' };
 
 // ------------------------------------------------------------------ in-page audit
 function pageAudit(allow) {
@@ -79,6 +81,10 @@ function pageAudit(allow) {
   const modal = app.querySelector(':scope > .modal-back');
   const screens = [...app.querySelectorAll(':scope > .screen')].filter((s) => s.style.display !== 'none' && !s.classList.contains('screen-exit'));
   const scope = modal || screens[screens.length - 1] || app;
+  // The shared bottom bar lives beside the screens: it is audited with the visible screen (not under a modal).
+  const nav = !modal ? app.querySelector(':scope > .navbar:not(.hidden)') : null;
+  const scopes = [scope, nav].filter(Boolean);
+  const qsa = (sel) => scopes.flatMap((sc) => [...sc.querySelectorAll(sel)]);
 
   const desc = (el) => {
     if (!el) return '(none)';
@@ -135,7 +141,7 @@ function pageAudit(allow) {
 
   // ---- controls
   const CTRL = 'button, a[href], input, select, textarea, [role=button], [role=switch], [role=tab]';
-  const controls = [...scope.querySelectorAll(CTRL)].filter((c) => visible(c) && c.getBoundingClientRect().width > 0);
+  const controls = qsa(CTRL).filter((c) => visible(c) && c.getBoundingClientRect().width > 0);
   for (const c of controls) {
     const r = c.getBoundingClientRect();
     if (r.height < 47.5 || r.width < 43.5) add('small-target', c, null, `${Math.round(r.width)}x${Math.round(r.height)}`);
@@ -177,9 +183,8 @@ function pageAudit(allow) {
 
   // ---- text runs
   const texts = [];
-  const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+  for (const root of scopes) for (let walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!n.nodeValue.trim()) continue;
     const owner = n.parentElement;
     if (!owner || !visible(owner)) continue;
@@ -221,7 +226,7 @@ function pageAudit(allow) {
     const ctl = owner.closest(CTRL);
     let clippedInside = false;
     for (let q = owner; ctl && q && q !== ctl; q = q.parentElement) if (getComputedStyle(q).overflowX !== 'visible') clippedInside = true;
-    if (ctl && scope.contains(ctl) && !clippedInside) {
+    if (ctl && scopes.some((sc) => sc.contains(ctl)) && !clippedInside) {
       const cr = ctl.getBoundingClientRect();
       if (r.left < cr.left - 1 || r.right > cr.right + 1 || r.top < cr.top - 2 || r.bottom > cr.bottom + 2) add('text-overflow', owner, ctl, 'label spills out of its control');
     }
@@ -256,7 +261,7 @@ function pageAudit(allow) {
     }
   }
   // ---- last list item at max scroll
-  const lists = [...scope.querySelectorAll('*')].filter((e) => { const cs = getComputedStyle(e); return (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && e.scrollHeight > e.clientHeight + 1 && visible(e); });
+  const lists = qsa('*').filter((e) => { const cs = getComputedStyle(e); return (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && e.scrollHeight > e.clientHeight + 1 && visible(e); });
   for (const s of lists) {
     const before = s.scrollTop;
     s.scrollTop = s.scrollHeight;
@@ -314,6 +319,8 @@ async function buildStress(page) {
     s.chests = [1, 2, 3].map((i) => ({ id: 'audit' + i, chapter: 3, pool: ['riftbreaker', 'cindermaul', 'garrick_wayfarer'], source: 'mission' }));
     s.mastery = { gatekeeper: 999, riftbreaker: 12 };
     s.selectedMission = 'c10m4';
+    s.crests = ['crest_bell']; s.profileCrest = 'crest_bell';
+    s.challenges = { chal_bell: { cleared: true, mastered: true, bestTurns: 9, bestHp: 61 }, chal_briar: { cleared: true, mastered: false, bestTurns: 14, bestHp: 22 } };
     s.loadout = { ...s.loadout, weapon: 'riftbreaker' };
     for (const k of Object.keys(s.flags)) if (/^star:|^stars?_/.test(k)) delete s.flags[k];
     store.set(s);
@@ -362,6 +369,13 @@ async function gotoState(page, name) {
     case 'settings': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); return settle(page);
     case 'pause': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('combat', { practice: 'gatekeeper' })); await settle(page, 1200);
       await click('button[aria-label=Pause]'); return settle(page);
+    case 'armory': await reset('armory'); return settle(page, 500);
+    case 'journal-tab': await reset('journal'); return settle(page, 600);
+    case 'journal-contracts': await reset('journal', { tab: 'contracts' }); return settle(page, 600);
+    case 'journal-crests': await reset('journal', { tab: 'crests' }); return settle(page, 600);
+    case 'challenges': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.bc-chip'); return settle(page, 500);
+    case 'challenges-end': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.bc-chip'); await settle(page, 400);
+      await ev(() => { const m = document.querySelector('.modal'); m.scrollTop = m.scrollHeight; }); return settle(page);
     case 'journal': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('journal')); return settle(page, 600);
     case 'victory': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('victory', { chestOnly: true })); return settle(page, 900);
     default: throw new Error('unknown state ' + name);
@@ -378,14 +392,15 @@ async function run() {
     for (const profile of Object.keys(STATES)) {
       const ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
       const page = await ctx.newPage();
-      await page.addInitScript((safe) => {
+      await page.addInitScript(({ safe, text }) => {
         performance.setResourceTimingBufferSize(10000);
+        if (text !== 100) document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = text + '%'; });
         if (safe) document.addEventListener('DOMContentLoaded', () => {
           const st = document.createElement('style');
           st.textContent = `:root{--safe-t:${safe.t}px !important;--safe-b:${safe.b}px !important}`;
           document.head.appendChild(st);
         });
-      }, v.safe);
+      }, { safe: v.safe, text: TEXT });
       page.on('pageerror', (e) => report.push({ vp: tag, profile, state: '(page)', findings: [{ kind: 'page-error', sev: 'error', a: String(e.message).slice(0, 160) }] }));
       await page.goto(BASE, { waitUntil: 'load' });
       await page.waitForFunction(() => window.__iv && window.__iv.store && window.__iv.store.save, null, { timeout: 15000 });
@@ -436,7 +451,7 @@ async function run() {
     const tag = `${v.w}x${v.h}`;
     const rows = report.filter((r) => r.vp === tag);
     const count = (s) => rows.reduce((n, r) => n + r.findings.filter((f) => f.sev === s).length, 0);
-    lines.push(`\n== ${tag}${v.safe ? ` (safe t${v.safe.t}/b${v.safe.b})` : ''}: ${count('error')} errors, ${count('warn')} warnings, ${count('allowed')} allowed, ${count('owner')} for other owners`);
+    lines.push(`\n== ${tag}${TEXT !== 100 ? ` text ${TEXT}%` : ''}${v.safe ? ` (safe t${v.safe.t}/b${v.safe.b})` : ''}: ${count('error')} errors, ${count('warn')} warnings, ${count('allowed')} allowed, ${count('owner')} for other owners`);
     errors += count('error');
     for (const r of rows) for (const f of r.findings) {
       if (f.sev === 'allowed' || f.sev === 'note') continue;

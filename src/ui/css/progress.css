@@ -144,3 +144,81 @@
 
 /* victory / reveal secondary links: full touch target */
 .victory-screen .link-btn, .reveal-screen .link-btn { min-height: var(--hit); }
+
+/* ---------------- Victory: hero settle, crest flourish, ONE grouped summary card ---------------- */
+.victory-screen.vs-grouped { gap: 0; }
+.vs-grouped .vc-scene { min-height: 120px; flex: 1 1 auto; }
+.vs-grouped .vc-chest { width: 40%; max-width: 190px; }
+.vs-crest { position: absolute; left: 70%; top: 24%; width: 62px; height: 72px; transform: translate(-50%, -50%); z-index: 2; overflow: hidden; pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 10px rgba(245,213,140,.5)); }
+.vs-crest svg { width: 100%; height: 100%; display: block; }
+.vs-crest-glint, .rv-glint { position: absolute; top: -10%; bottom: -10%; left: 0; width: 40%; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,250,225,.85), rgba(255,255,255,0)); mix-blend-mode: screen; }
+.vs-skip { position: absolute; top: calc(var(--safe-t) + 12px); right: 10px; z-index: 5; min-width: 64px; }
+.vs-card { position: relative; z-index: 1; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--r-l);
+  background: linear-gradient(rgba(74,59,89,.95), rgba(48,37,62,.96)); border: 2px solid var(--gold); box-shadow: 0 8px 22px rgba(0,0,0,.45); min-height: 0; overflow-y: auto; flex: 0 1 auto; }
+.vs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.vs-head b { font: 700 var(--fs-l, 18px)/1.15 var(--font-display); color: var(--gold-hi); overflow-wrap: anywhere; }
+.vs-head span { flex: none; font-size: var(--fs-xs, 12px); text-transform: uppercase; letter-spacing: .05em; color: var(--teal-hi); }
+.vs-loot { display: flex; gap: 6px; padding-bottom: 2px; }
+.vs-line { flex: none; display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border-radius: var(--r-m); background: rgba(20,14,30,.5); border: 2px solid var(--line); }
+.vs-line.new { border-color: var(--r-common); box-shadow: 0 0 10px rgba(245,213,140,.25); }
+.vs-line.new.r-rare { border-color: var(--r-rare); } .vs-line.new.r-epic { border-color: var(--r-epic); } .vs-line.new.r-legendary { border-color: var(--r-legendary); }
+.vs-line.r-rare { border-color: var(--r-rare); } .vs-line.r-epic { border-color: var(--r-epic); } .vs-line.r-legendary { border-color: var(--r-legendary); }
+.vs-line.hero, .vs-line.trophy, .vs-line.crest { border-color: var(--gold); }
+.vs-line.dup, .vs-line.tokens, .vs-line.chest { border-color: rgba(255,255,255,.14); }
+.vs-line > img { width: 34px; height: 34px; object-fit: contain; object-position: 50% 0; }
+.vs-line .coin { width: 26px; height: 26px; margin: 4px; }
+.vs-line span { display: flex; flex-direction: column; line-height: 1.1; }
+.vs-line small { font-size: 12px; color: var(--gold-hi); }
+.vs-line b { font-size: 14px; white-space: nowrap; }
+.vs-stars { gap: 6px; }
+.vs-stars .vc-star { padding: 4px 4px 5px; gap: 2px; }
+.vs-stars .vc-star .star { width: 22px; height: 22px; }
+.vs-stars .vc-star small { font-size: 11px; }
+.vs-row { display: grid; grid-template-columns: auto minmax(0, auto) 1fr auto; align-items: center; gap: 8px; font-size: var(--fs-s, 14px); }
+.vs-row small, .vs-next small { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ivory-dim); }
+.vs-row b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-row .num { color: var(--ivory-dim); white-space: nowrap; }
+.vs-row.contract.ready .num { color: var(--gold-hi); }
+.vs-next { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: var(--hit); padding: 4px 10px; border-radius: var(--r-m); text-align: left; color: var(--ivory);
+  background: rgba(35,159,154,.16); border: 1.5px solid rgba(60,196,189,.55); font-size: var(--fs-s, 14px); }
+.vs-next small { color: var(--teal-hi); }
+.vs-next b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-next:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+.vs-grouped .vc-actions { margin-top: 8px; gap: 4px; }
+.vs-sub-actions { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; width: 100%; }
+.vs-sub-actions .link-btn { padding: 0 10px; }
+.vs-equip { min-height: var(--hit); }
+.vs-equip.done { filter: saturate(.6); pointer-events: none; }
+.vs-show { display: grid; place-items: center; }
+
+/* silhouette reveal for a new skin or crest (victory summary, chest result, challenge result) */
+.rv-showcase { display: grid; justify-items: center; gap: 4px; }
+.rv-stage { position: relative; display: grid; place-items: end center; min-width: 120px; isolation: isolate; }
+.rv-stage .rw-rays { position: absolute; left: 50%; top: 50%; width: 150%; height: 150%; margin: 0; transform: translate(-50%, -50%); opacity: .7; z-index: -1;
+  -webkit-mask-image: radial-gradient(circle, #000 25%, transparent 68%); mask-image: radial-gradient(circle, #000 25%, transparent 68%); }
+.rv-stage .rv-glint { overflow: hidden; }
+.rv-stage .rv-fig { position: relative; z-index: 1; }
+.rv-stage .rv-glint { z-index: 2; }
+.rv-crest { object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+.rv-crest.fallback { display: block; background: center/contain no-repeat url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 70"><path d="M30 3 L55 12 V32 C55 48 44 59 30 66 C16 59 5 48 5 32 V12 Z" fill="%234b3560" stroke="%23f5d58c" stroke-width="3.5"/></svg>'); }
+.rv-crest.fallback.sm { width: 30px; height: 34px; }
+.rv-label { display: grid; justify-items: center; line-height: 1.1; }
+.rv-label small { font-size: 12px; color: var(--gold-hi); text-transform: uppercase; letter-spacing: .05em; }
+.rv-label b { font: 700 18px/1.15 var(--font-display); }
+.rs-hero .rv-glint { z-index: 3; }
+
+@media (max-height: 640px) {
+  .vs-grouped .rw-top .ribbon { font-size: 22px; }
+  .vs-card { padding: 8px 10px; gap: 5px; }
+  .vs-stars .vc-star small { display: none; }
+  .vs-crest { width: 48px; height: 56px; }
+  .vs-show .rv-stage { height: 96px !important; }
+}
+.vs-card > * { flex: none; }
+.vs-odds-btn { position: absolute; right: 2%; bottom: 2%; z-index: 3; }
+@media (max-height: 640px) {
+  .vs-grouped .vc-actions .btn.big { min-height: 54px; font-size: 24px; }
+  .vs-grouped .vc-actions { margin-top: 6px; }
+}

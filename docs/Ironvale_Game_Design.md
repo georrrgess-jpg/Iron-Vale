@@ -111,6 +111,49 @@ All heroes support all five weapon families. Use shared body rigs and a small se
 
 Weapon rank raises base attack using a modest capped curve. Rarity controls trait complexity and presentation. Keep starter equipment viable through leveling. Skins change appearance only.
 
+### Master update sidegrades (rare, deterministic unlocks)
+
+Numbers live in `src/core/balance.ts`; rules in `src/core/combat.ts`. None of them drops from Victory Chests or appears in the token catalog.
+
+| Weapon | Family | Trait | Unlock |
+| --- | --- | --- | --- |
+| Bastion Lance | Spear | A natural clear that includes row 0 or 7 or column 0 or 7 adds `LANCE_EDGE_BREAK` = +2 armor-break points to the tray's break amount. Once per tray. No extra strike, no separate break event. Against an unarmored or already-broken enemy it does not trigger at all. | First clear of 2-4 Bramble Alley |
+| Keystone Maul | Hammer | One placement that clears exactly two natural lines grants `MAUL_BONUS_GUARD` = +3 bonus guard, above the natural cap of 9. Once per tray, capped at 3. Stored as `bank.bonusGuard`, separate from natural guard and Brace, and reset with the turn after the enemy response. | First clear of 3-4 Brine Cellars |
+| Warden's Edge | Greatsword | After a nonlethal, non-interrupted enemy response, `unusedNatural = max(0, naturalGuard - announcedTotal)`, where natural guard is the capped clear guard before timing mitigation, without Brace and without bonus guard. It banks `min(2, floor(unusedNatural / 3))` strike units for the next turn only. The bank is added on that turn's first natural clear (ordinary timing applies once, to the whole strike). It expires at the end of that turn and is cleared at encounter end. A new bank is created only when none is pending. Nothing is recursive. | First clear of the Bell Tyrant Boss Challenge (`chal_bell`) |
+
+**Duplicate check.** No existing perk overlaps substantially. The greatsword perk multiplies break on multi-line placements, but the lance adds a flat bonus for edge position. Natural guard, Brace and Shell all reduce the current attack, while the maul's bonus is a once-per-tray reward for an exact two-line setup. No existing weapon converts guard into attack. Each design therefore follows the shared contract unchanged.
+
+**Unlock placement.** The 2-4 and 3-4 first-clear slots were free (only 1-3, 1-4 and the bosses carry fixed rewards), so the contract milestones are used as written.
+
+### Perk stack order
+
+Within one natural clear, `placeCore` applies the effects in this order. Each step reads only the natural clear event, never the bonus of an earlier step.
+
+1. Base clear: strike units = lines (+1 for two or more lines). Each unit adds one break point. Natural guard = 3 per line in the tray, capped at 9 (halved while weakened).
+2. Greatsword: on a multi-line placement, break += clear units × (factor − 1), where the factor is ×2 (×3 for Riftbreaker). Only the clear's own units are multiplied.
+3. Twin chain (+1 Attack from the 2nd consecutive clear).
+4. Hammer release (+1 Attack, at most once per tray).
+5. Spear row and column (+1 Attack, once per tray).
+6. Bastion Lance edge break (+2 break, once per tray, armored enemies only).
+7. Keystone Maul bonus guard (+3, once per tray).
+8. Warden's bank (+0 to +2 Attack on the first clear of the turn after banking; also adds break like any unit, never multiplied by step 2).
+9. Encounter rules: stance (+1 per matching line), and the Boss Challenge cross rule (+2 when one piece clears a row and a column).
+10. At tray end, the bow open-field bonus applies.
+
+At strike time, break points are checked against armor once (Bellbreaker's +1 unit is decided after that), and then base attack × units × timing × armor/shield factors is rounded once. Defense subtracts flat guard once, where flat guard = natural (capped) + Brace/Shell + bonus guard. Timing mitigation then applies per pulse. Warden's Edge is evaluated after that response, from natural guard only.
+
+### Boss Challenges (`src/core/challenges.ts`)
+
+There are three optional encounters. Each one unlocks after its campaign boss. They reuse the boss identity with a different authored pattern, a fixed loaner loadout (Garrick, 120 HP, full HP on entry), a 2–4 line rule card and a tested authored starting board with two authored opening trays. Enemy HP, armor and damage scale live in `CHALLENGE_TUNING`.
+
+| Id | Boss | Lesson | Loaner weapon | Authored pattern | Mastery goal (crest) |
+| --- | --- | --- | --- | --- | --- |
+| `chal_bell` | Bell Tyrant | Plan an armor break for the turn it matters | Gatekeeper | Armor 8, restored at 2/3 and 1/3 HP. Bell Clap / Great Toll (interruptible). | Cancel 2 Great Tolls in one win (Bell Crest) |
+| `chal_briar` | Duchess of Briars | One piece clearing a row and a column | Rosethorn Pike | One placement clearing a row and a column at the same time adds +2 Attack (`EncounterDef.crossBonus`). Thorns every 3 turns. | 3 cross clears in one win (Briar Crest) |
+| `chal_anchor` | Anchorjaw | Sequential two-pulse guard timing | Anchorfall | Mostly two-pulse attacks, slow and fast tides | 15 Good or Perfect guards in one win (Anchor Crest) |
+
+First-clear rewards are paid once: Warden's Edge (bell), a Chapter 2 chest + 20 tokens (briar) and a Chapter 3 chest + 25 tokens (anchor). Crests are paid once. Replays record personal bests (fewest turns, most HP) and pay nothing. No mastery goal is a Perfect streak. Clearing all three grants Garrick's Ironbound armor once. Challenge runs emit no contract events and grant no weapon mastery.
+
 ## 6. Heroes and skins
 
 Hero abilities activate only during placement. They never interrupt the timing sequence. A cooldown of four turns means availability returns at the start of the fourth following turn. Charge persists through a boss phase transition and resets ready at encounter start. All heroes share a baseline HP budget before stated modifiers.

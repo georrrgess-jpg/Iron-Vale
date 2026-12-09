@@ -1,6 +1,8 @@
 /**
- * Board + tray renderer (DOM). Tiles: gentle face highlight, dark outline, slim bottom lip, small
- * consistent radius; empty sockets clearly dark. Colour is cosmetic; optional glyphs per colour
+ * Board + tray renderer (DOM). One shared tile material (`.tile.cN`, see combat.css "block material")
+ * for the tray, the drag ghost, placed tiles and the clear sweep: saturated enamel face, narrow
+ * lighter upper edge, subtle lower bevel, dark separation and a restrained corner highlight; empty
+ * sockets are recessed and plain. Colour is cosmetic; optional glyphs per colour
  * support colour-blind players. Overlays: projected clears with their exact gain, ghost placement,
  * thorns, reserved cells. Ghost and clear-effect elements are pooled (no allocation while dragging).
  *
@@ -29,6 +31,8 @@ export class BoardView {
   private linePool: HTMLDivElement[] = [];
   private fxPool: HTMLDivElement[] = [];
   private badge: HTMLDivElement;
+  /** small cross at the centre of an invalid footprint (shape cue, not colour alone) */
+  private cross: HTMLDivElement;
   private willClear: number[] = [];
   private ghostKey = '';
   cell = 40;
@@ -48,6 +52,9 @@ export class BoardView {
     this.fxLayer = h('div', { class: 'board-fx' });
     this.badge = h('div', { class: 'gain-badge', 'aria-live': 'polite' });
     this.badge.style.display = 'none';
+    this.cross = h('div', { class: 'ghost-x', 'aria-hidden': 'true' });
+    this.cross.style.display = 'none';
+    this.ghostLayer.appendChild(this.cross);
     this.el.append(this.lineLayer, this.ghostLayer, this.fxLayer, this.badge);
   }
 
@@ -122,6 +129,7 @@ export class BoardView {
     if (this.ghostKey === '') return;
     this.ghostKey = '';
     for (const g of this.ghostPool) g.style.display = 'none';
+    this.cross.style.display = 'none';
     for (const l of this.linePool) l.style.display = 'none';
     for (const i of this.willClear) this.cells[i].classList.remove('willclear');
     this.willClear = [];
@@ -144,7 +152,15 @@ export class BoardView {
     this.ghostKey = key;
     const pool = this.poolGet(this.ghostPool, this.ghostLayer, cells.length, 'ghost');
     cells.forEach((i, k) => { const d = pool[k]; d.className = `ghost ${valid ? 'ok' : 'bad'} c${color}`; this.placeCell(d, i); });
-    if (!valid) return;
+    if (!valid) {
+      // broken outline per cell (CSS) plus one small cross at the footprint centre
+      if (!cells.length) return;
+      const rs = cells.map((i) => Math.floor(i / 8)), cs = cells.map((i) => i % 8);
+      const cy = this.pad + ((Math.min(...rs) + Math.max(...rs) + 1) / 2) * this.pitch - this.gap / 2;
+      const cx = this.pad + ((Math.min(...cs) + Math.max(...cs) + 1) / 2) * this.pitch - this.gap / 2;
+      Object.assign(this.cross.style, { display: '', left: `${cx}px`, top: `${cy}px` });
+      return;
+    }
     for (const i of clearCells) this.cells[i].classList.add('willclear');
     this.willClear = clearCells.slice();
     const lines = this.poolGet(this.linePool, this.lineLayer, rows.length + cols.length, 'line-mark');
@@ -214,10 +230,26 @@ export class BoardView {
     });
   }
 
+  /** Multi-line clear accent: a brief rim glow on the board (stronger for 3+ lines). */
+  multiAccent(lines: number): void {
+    if (lines < 2) return;
+    this.el.classList.remove('multi', 'multi3');
+    void this.el.offsetWidth;
+    this.el.classList.add(lines >= 3 ? 'multi3' : 'multi');
+    window.setTimeout(() => this.el.classList.remove('multi', 'multi3'), 320);
+  }
+
   cellCenter(i: number): { x: number; y: number } {
     const r = this.cells[i].getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
+}
+
+/** One tile in the shared material (tray, drag ghost, tutorial examples). Colour is cosmetic only. */
+export function tileEl(color: number, cell: number, glyphs: boolean, at?: { left: number; top: number }): HTMLDivElement {
+  const style: Record<string, string> = { width: `${cell}px`, height: `${cell}px` };
+  if (at) { style.left = `${at.left}px`; style.top = `${at.top}px`; }
+  return h('div', { class: `tile c${color}`, style }, glyphs ? GLYPH[color] ?? '' : '');
 }
 
 /** Piece element at an exact cell size (tray uses a scaled-down size). */
@@ -226,9 +258,16 @@ export function pieceEl(p: Piece, cell: number, gap: number, glyphs: boolean): H
   const cols = Math.max(...p.cells.map(([, c]) => c)) + 1;
   const el = h('div', { class: 'piece', style: { width: `${cols * cell + (cols - 1) * gap}px`, height: `${rows * cell + (rows - 1) * gap}px` } });
   el.style.setProperty('--cell', `${cell}px`);
-  for (const [r, c] of p.cells) {
-    el.appendChild(h('div', { class: `tile c${p.color}`, style: { left: `${c * (cell + gap)}px`, top: `${r * (cell + gap)}px`, width: `${cell}px`, height: `${cell}px` } }, glyphs ? GLYPH[p.color] : ''));
-  }
+  for (const [r, c] of p.cells) el.appendChild(tileEl(p.color, cell, glyphs, { left: c * (cell + gap), top: r * (cell + gap) }));
+  return el;
+}
+
+/** Small example row in the shared material (tutorial coach). */
+export function tileStrip(colors: number[], cell: number, glyphs = false): HTMLDivElement {
+  const gap = Math.max(2, Math.round(cell * 0.08));
+  const el = h('div', { class: 'piece tile-strip', style: { width: `${colors.length * cell + (colors.length - 1) * gap}px`, height: `${cell}px` } });
+  el.style.setProperty('--cell', `${cell}px`);
+  colors.forEach((c, i) => el.appendChild(tileEl(c, cell, glyphs, { left: i * (cell + gap), top: 0 })));
   return el;
 }
 

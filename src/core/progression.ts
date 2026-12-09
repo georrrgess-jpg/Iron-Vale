@@ -10,16 +10,22 @@
  * encounter. Owned gear, unlocks and committed rewards are untouched.
  */
 import type { EncounterDef, HeroId, Loadout, MissionDef, Rarity, SaveState, SkinId, WeaponFamily, WeaponId } from './types';
-import { DEFAULT_SKIN, getHero, getSkin, getWeapon, itemKind, itemName, itemRarity, tokenPrice } from './content/items';
+import { CRESTS, DEFAULT_SKIN, SKINS, WEAPONS, getCrest, getHero, getSkin, getWeapon, itemKind, itemName, itemRarity, tokenPrice } from './content/items';
 import {
   CHAPTERS, MISSIONS, PRACTICE_ENCOUNTER, bossMissionId, chapterMissions, chapterOf, frontierMission, getMission, highestUnlockedChapter,
   isMissionCleared, isMissionUnlocked, nextMission,
 } from './content/campaign';
 import { awardItem, catalog, computeOdds, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_THRESHOLDS } from './chest';
 import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS } from './balance';
-import { abandonProgressEvents, recordProgressEvents } from './contracts';
+import { abandonProgressEvents, contractsForChapter, currentContractChapter, nextContract, recordProgressEvents } from './contracts';
+import { CHALLENGES, IRONBOUND_SKIN, challengeLockText, challengeRecord, challengeUnlocked, setProfileCrest } from './challenges';
+
+export { setProfileCrest };
 
 export const KINGSGUARD_SKIN = 'garrick_kingsguard';
+/** Master update: earned by all 24 stars in Chapter 1 (fixed milestone, granted retroactively by save v5). */
+export const LANTERNGUARD_SKIN = 'garrick_lanternguard';
+export const LANTERNGUARD_ENTITLEMENT = `ms.c1.stars24.${LANTERNGUARD_SKIN}.v1`;
 
 // ---------------- Transactions ----------------
 
@@ -121,6 +127,9 @@ export const MILESTONES: readonly MilestoneDef[] = (() => {
         id: `ms.${m.id}.bounty.v1`, text: `${label} (chapter bounty)`, introducedV4: true,
         grant: { kind: 'tokens', amount: CHAPTER_BOUNTY_TOKENS[m.chapter - 1] ?? 0 }, met: (s) => isMissionCleared(s, m.id),
       });
+    }
+    if (m.id === bossMissionId(1)) {
+      out.push({ id: LANTERNGUARD_ENTITLEMENT, text: 'Earn all 24 stars in Chapter 1', grant: { kind: 'skin', id: LANTERNGUARD_SKIN }, met: (s) => chapterStars(s, 1) >= 24 });
     }
     if (m.id === bossMissionId(2)) {
       out.push({ id: `ms.c2.stars24.${KINGSGUARD_SKIN}.v1`, text: 'Earn all 24 stars in Chapter 2', grant: { kind: 'skin', id: KINGSGUARD_SKIN }, met: (s) => chapterStars(s, 2) >= 24 });
@@ -263,6 +272,13 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
   const ms = reconcileMilestones(s);
   s = ms.save;
   summary.bountyTokens = ms.granted.reduce((n, g) => n + (g.kind === 'tokens' ? g.amount : 0), 0);
+  // Items granted by star milestones (e.g. Lanternguard) are reported like fixed rewards (never duplicated:
+  // reconcile skips items already owned or granted above).
+  for (const g of ms.granted) {
+    if (g.kind !== 'tokens' && !summary.fixedRewards.some((r) => r.id === g.id)) {
+      summary.fixedRewards.push({ kind: g.kind, id: g.id, duplicate: false, masteryGain: 0, tokenGain: 0 });
+    }
+  }
 
   // Clear active encounter, select the next preview.
   if (s.activeEncounter && s.activeEncounter.missionId === missionId) s = { ...s, activeEncounter: null };
@@ -398,6 +414,8 @@ function itemRegion(id: string): number | null {
   if (!k) return null;
   if (k.source === 'chest') return k.region ?? 1;
   if (k.id === KINGSGUARD_SKIN) return 2;
+  if (k.id === LANTERNGUARD_SKIN) return 1;
+  if (k.source === 'challenge') return 2; // Boss Challenges open after the Bell Tyrant
   const fixed = MISSIONS.find((m) => m.firstClearReward?.some((r) => r.id === id));
   return fixed ? fixed.chapter : null;
 }
@@ -416,7 +434,8 @@ export function canPursue(save: SaveState, itemId: string): boolean {
 
 /** Every item that can currently be pursued (campaign order: region, then weapons before skins). */
 export function pursuitCandidates(save: SaveState): string[] {
-  const ids = [...catalog(save).map((e) => e.id), 'garrick_blackguard', KINGSGUARD_SKIN];
+  const fixedWeapons = WEAPONS.filter((w) => w.fixedUnlock).map((w) => w.id);
+  const ids = [...catalog(save).map((e) => e.id), ...fixedWeapons, 'garrick_blackguard', LANTERNGUARD_SKIN, KINGSGUARD_SKIN, 'garrick_ironbound'];
   return [...new Set(ids)].filter((id) => canPursue(save, id)).sort((a, b) => (itemRegion(a)! - itemRegion(b)!));
 }
 
@@ -497,7 +516,10 @@ export function pursuitInfo(save: SaveState): PursuitInfo {
   let source: string;
   const fixed = MISSIONS.find((m) => m.firstClearReward?.some((r) => r.id === itemId));
   const tutorial = MISSIONS.find((m) => m.tutorialChest === itemId);
-  if (w?.signatureBoss !== undefined) {
+  if (w?.fixedUnlock) {
+    source = w.fixedUnlock.text.replace(/\.$/, '');
+    routes.push(`${source}: granted once`);
+  } else if (w?.signatureBoss !== undefined) {
     const c = CHAPTERS[w.signatureBoss - 1];
     source = `Defeat ${c.boss} (${c.id}-8)`;
     routes.push(`${source}: granted on the first clear`);
@@ -521,9 +543,12 @@ export function pursuitInfo(save: SaveState): PursuitInfo {
 
   const entry = catalog(save).find((e) => e.id === itemId);
   const purchasable = !!entry?.purchasable;
-  const blocked = entry && !entry.purchasable && entry.reason !== 'insufficient_tokens' && entry.reason !== 'owned' ? entry.reason : undefined;
+  const blocked = w?.fixedUnlock && !owned ? 'not_in_pool'
+    : entry && !entry.purchasable && entry.reason !== 'insufficient_tokens' && entry.reason !== 'owned' ? entry.reason : undefined;
   let unlockText: string | undefined;
-  if (blocked === 'not_in_pool' && w?.signatureBoss !== undefined) {
+  if (w?.fixedUnlock && !owned) {
+    unlockText = w.fixedUnlock.text.replace(/\.$/, '');
+  } else if (blocked === 'not_in_pool' && w?.signatureBoss !== undefined) {
     const c = CHAPTERS[w.signatureBoss - 1];
     unlockText = `Unlocks after ${c.boss} (${c.id}-8)`;
   } else if (blocked === 'region_locked') unlockText = `Unlocks in ${CHAPTERS[(entry?.region ?? 1) - 1]?.region ?? 'a later region'}`;
@@ -604,4 +629,90 @@ export function startPractice(save: SaveState, weaponId: WeaponId, hero: HeroId 
 /** Restore the pre-practice loadout, selection and campaign encounter (drops any practice encounter). */
 export function endPractice(save: SaveState, session: PracticeSession): SaveState {
   return { ...save, ...session.restore, loadout: { ...session.restore.loadout } };
+}
+
+// ---------------- Pursuit tiers (master update: one shared pursuit panel) ----------------
+
+export interface Goal {
+  title: string;
+  detail: string;
+  /** [n, of] */
+  progress: [number, number];
+  /** routes: 'journal' {tab: 'contracts'|'pursuit'|'crests'}, 'campaign' {chapter} or {challenge}, 'armory' {} */
+  action?: { label: string; route: string; params: Record<string, unknown> };
+}
+
+export interface PursuitTiers {
+  /** next contract or the selected pursuit */
+  short: Goal;
+  /** this chapter's Boss Challenge, stars or contracts */
+  chapter: Goal;
+  /** collection: crests, earnable skins, then the whole collection */
+  long: Goal;
+}
+
+function pursuitGoal(save: SaveState): Goal {
+  const p = pursuitInfo(save);
+  const price = p.tokenPrice;
+  const progress: [number, number] = p.owned ? [1, 1] : price !== null && !p.blocked ? [Math.min(save.tokens, price), price] : [0, 1];
+  return {
+    title: p.name,
+    detail: p.unlockText ?? p.source,
+    progress,
+    action: { label: p.chosen ? 'View goal' : 'Choose a goal', route: 'journal', params: { tab: 'pursuit' } },
+  };
+}
+
+/**
+ * Three goals for the Home pursuit strip and journal: short (claimable or next contract, else the chosen
+ * pursuit), chapter (an open Boss Challenge, else chapter stars, else chapter contracts) and long (crests and
+ * Ironbound, else the whole collection). Pure; adds no currency and changes no odds.
+ */
+export function pursuitTiers(save: SaveState): PursuitTiers {
+  // ---- short
+  let short: Goal;
+  const nc = nextContract(save);
+  if (nc && nc.status === 'complete') {
+    short = { title: `Claim: ${nc.def.title}`, detail: nc.def.text, progress: [nc.target, nc.target], action: { label: 'Claim', route: 'journal', params: { tab: 'contracts' } } };
+  } else if (save.pursuit !== null && itemKind(save.pursuit) !== null) {
+    short = pursuitGoal(save);
+  } else if (nc) {
+    short = { title: nc.def.title, detail: nc.def.text, progress: [Math.min(nc.target, Math.max(nc.progress, nc.def.mode === 'single' ? nc.runBest : 0)), nc.target], action: { label: 'View contracts', route: 'journal', params: { tab: 'contracts' } } };
+  } else {
+    short = pursuitGoal(save);
+  }
+
+  // ---- chapter
+  const ch = currentContractChapter(save);
+  let chapter: Goal;
+  const openChal = CHALLENGES.find((c) => challengeUnlocked(save, c.id) && !challengeRecord(save, c.id).cleared);
+  const stars = chapterStars(save, ch);
+  if (openChal) {
+    chapter = { title: `Boss Challenge: ${openChal.title}`, detail: openChal.lesson, progress: [0, 1], action: { label: 'View challenge', route: 'campaign', params: { challenge: openChal.id } } };
+  } else if (stars < 24) {
+    const prize = ch === 1 ? ' All 24 earn Lanternguard armor.' : ch === 2 ? ' All 24 earn Kingsguard armor.' : '';
+    chapter = { title: `Chapter ${ch} stars`, detail: `Earn every star in ${CHAPTERS[ch - 1].region}.${prize}`, progress: [stars, 24], action: { label: 'Campaign', route: 'campaign', params: { chapter: ch } } };
+  } else {
+    const cs = contractsForChapter(save, ch);
+    const done = cs.filter((c) => c.status === 'claimed').length;
+    chapter = { title: `Chapter ${ch} contracts`, detail: 'Finish and claim all three chapter contracts.', progress: [done, cs.length], action: { label: 'View contracts', route: 'journal', params: { tab: 'contracts' } } };
+  }
+
+  // ---- long
+  let long: Goal;
+  const crests = (save.crests ?? []).filter((c) => !!getCrest(c)).length;
+  const cleared = CHALLENGES.filter((c) => challengeRecord(save, c.id).cleared).length;
+  if (!save.ownedSkins.includes(IRONBOUND_SKIN)) {
+    const detail = challengeUnlocked(save, CHALLENGES[0].id)
+      ? `Clear all three Boss Challenges for Ironbound armor (${cleared}/3 cleared).`
+      : challengeLockText(CHALLENGES[0].id).replace(' to unlock.', ' to open Boss Challenges.');
+    long = { title: 'Ironbound armor', detail, progress: [cleared, CHALLENGES.length], action: { label: 'Challenges', route: 'campaign', params: { challenge: CHALLENGES.find((c) => !challengeRecord(save, c.id).cleared)?.id ?? CHALLENGES[0].id } } };
+  } else if (crests < CRESTS.length) {
+    long = { title: 'Boss crests', detail: 'Meet each Boss Challenge mastery goal for its crest.', progress: [crests, CRESTS.length], action: { label: 'View crests', route: 'journal', params: { tab: 'crests' } } };
+  } else {
+    const total = WEAPONS.length + SKINS.length;
+    const have = save.ownedWeapons.filter((w) => !!getWeapon(w)).length + save.ownedSkins.filter((k) => !!getSkin(k)).length;
+    long = { title: 'Collection', detail: 'Every weapon and armor set in Ironvale.', progress: [Math.min(have, total), total], action: { label: 'Armory', route: 'armory', params: {} } };
+  }
+  return { short, chapter, long };
 }

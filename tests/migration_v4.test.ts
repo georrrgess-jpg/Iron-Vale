@@ -29,7 +29,7 @@ function asV3(s: SaveState): Record<string, unknown> {
 describe('save v4 migration', () => {
   it('fresh v4 saves validate and carry empty v4 fields', () => {
     const s = createNewSave(1, 2);
-    expect(SAVE_VERSION).toBe(4);
+    expect(SAVE_VERSION).toBe(5);
     expect(validateSave(s)).toEqual([]);
     expect(s.entitlements).toEqual([]);
     expect(s.contracts).toEqual({ progress: {}, runs: {}, seen: {} });
@@ -103,7 +103,7 @@ describe('save v4 migration', () => {
     expect(l.status).toBe('migrated');
     expect(l.save).toEqual(first);
     expect(st.data.get(BACKUP_KEY)).toBe(raw);
-    expect(JSON.parse(st.data.get(SAVE_KEY)!).version).toBe(4);
+    expect(JSON.parse(st.data.get(SAVE_KEY)!).version).toBe(SAVE_VERSION);
     // and a reload of the written v4 save is stable
     const again = loadSave(st, 0, 0);
     expect(again.status).toBe('loaded');
@@ -147,7 +147,7 @@ describe('pre-migration original is kept (F-10) and the upgrade is announced onc
     // what store.init() does next, then ordinary play: the backup rotates, the original stays
     writeSave(st, r.save);
     writeSave(st, { ...r.save, tokens: r.save.tokens + 5 });
-    expect(JSON.parse(st.data.get(BACKUP_KEY)!).version).toBe(4);
+    expect(JSON.parse(st.data.get(BACKUP_KEY)!).version).toBe(SAVE_VERSION);
     expect(st.data.get(premigrationKey(3))).toBe(v3raw);
     // a second launch (already v4) neither rewrites the original nor raises a new notice
     st.data.set(MIGRATION_NOTICE_KEY, '');

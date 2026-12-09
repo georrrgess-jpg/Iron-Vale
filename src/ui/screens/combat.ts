@@ -21,7 +21,8 @@ import { sfx, sfxHit, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, stage, openSettings, ribbon, enemyArtKey } from '../components';
 import { buildRig, type Pose } from '../rig';
-import { BoardView, pieceEl, pieceDims } from '../board';
+import { BoardView, pieceEl, pieceDims, tileStrip } from '../board';
+import { perkFx, MAX_PARTICLES } from '../battle_fx';
 import { battleBgKey } from './preview';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
@@ -33,6 +34,9 @@ import {
 } from '../../core/timing';
 import { recordProgressEvents, type ProgressEvent } from '../../core/contracts';
 import { getTrial, trialEncounter, tallyRunStats, trialGoalMet, trialGoalStatus, completeTrial, EMPTY_RUN_STATS, type RunStats } from '../../core/trials';
+import { getChallenge, challengeEncounter, challengeUnlocked, completeChallenge, challengeRecord, challengeGoalStatus, CHALLENGE_REPLAY_TEXT, type ChallengeSession } from '../../core/challenges';
+import { contractsForChapter } from '../../core/contracts';
+import { revealBlock, rewardLine } from './rewards';
 import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
 import { getWeapon, getHero } from '../../core/content/items';
 import { allocateTx, completeMission, startPractice, masteryInfo } from '../../core/progression';
@@ -103,10 +107,22 @@ register('combat', (params) => {
     return { el: stub, onShow: () => { toast('This trial is not available'); setTimeout(() => app.back(), 0); } };
   }
   const trial = trialId && trialDef && trialSess ? { id: trialId, def: trialDef, sess: trialSess } : null;
+  // Boss Challenge: loaner loadout, authored board, full HP. Like practice and trials it is a sandbox: no
+  // progress events, no campaign mastery multiplier and no active-encounter save (a reload restarts it fresh
+  // from the challenge panel; only completeChallenge() writes the result).
+  const challengeId = !practice && !trial && params?.challenge ? String(params.challenge) : null;
+  const chalDef = challengeId ? getChallenge(challengeId) ?? null : null;
+  let chalSess: ChallengeSession | null = null;
+  if (challengeId && chalDef && challengeUnlocked(store.save, challengeId)) { try { chalSess = challengeEncounter(challengeId, store.save); } catch { chalSess = null; } }
+  if (challengeId && !chalSess) {
+    const stub = h('div', { class: 'combat-screen' });
+    return { el: stub, onShow: () => { toast('This challenge is not available yet'); setTimeout(() => app.back(), 0); } };
+  }
+  const challenge = challengeId && chalDef && chalSess ? { id: challengeId, def: chalDef, sess: chalSess } : null;
   let runStats: RunStats = { ...EMPTY_RUN_STATS };
-  /** Trials fold every combat-core event list into their run tally. */
-  const track = (events: readonly CombatEvent[]) => { if (trial) runStats = tallyRunStats(runStats, events, state); };
-  const sandbox = !!practice || !!trial;
+  /** Trials and challenges fold every combat-core event list into their run tally. */
+  const track = (events: readonly CombatEvent[]) => { if (trial || challenge) runStats = tallyRunStats(runStats, events, state); };
+  const sandbox = !!practice || !!trial || !!challenge;
 
   let mission: MissionDef | undefined;
   let encIndex = 0;
@@ -119,13 +135,13 @@ register('combat', (params) => {
   /** Grades already committed in the open timing prompt; saved immediately so a reload never replays them. */
   type PendingTiming = NonNullable<ActiveEnc['pendingTiming']>;
   let pendingTiming: PendingTiming | null = null;
-  const lo = practice ? practice.loadout : trial ? trial.sess.loadout : store.save.loadout;
+  const lo = practice ? practice.loadout : trial ? trial.sess.loadout : challenge ? challenge.sess.loadout : store.save.loadout;
   const resumeAe = (params?.resume || params?.retry) && store.save.activeEncounter && !sandbox ? (store.save.activeEncounter as ActiveEnc) : null;
   const weaponId = resumeAe ? resumeAe.combat.weapon : lo.weapon;
   const weapon = getWeapon(weaponId)!;
   const heroId: HeroId = resumeAe ? resumeAe.combat.hero : lo.hero;
   const heroDef = getHero(heroId)!;
-  const skin = heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
+  const skin = challenge ? challenge.sess.loadout.skin : heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
   const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier });
 
   if (practice) {
@@ -134,6 +150,9 @@ register('combat', (params) => {
   } else if (trial) {
     encounter = trial.sess.encounter;
     state = createCombat(encounter, { hero: heroId, weapon, maxHp: trial.sess.maxHp, seed: (Date.now() >>> 0) });
+  } else if (challenge) {
+    encounter = challenge.sess.encounter;
+    state = createCombat(encounter, { hero: heroId, weapon, maxHp: challenge.sess.maxHp, seed: (Date.now() >>> 0) });
   } else if (resumeAe) {
     const ae = resumeAe;
     mission = getMission(ae.missionId)!;
@@ -158,6 +177,9 @@ register('combat', (params) => {
     state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, seed: seedFor(store.save.rngSeed, txId, 0) });
   }
   let ctx = ctxFor(encounter);
+  /** Contract progress when this fight screen opened, so the victory summary can show what this mission added. */
+  const contractsBefore: Record<string, number> = {};
+  if (mission) for (const v of contractsForChapter(store.save, mission.chapter)) contractsBefore[v.def.id] = Math.max(v.progress, v.runBest);
 
   const persist = () => {
     if (sandbox || !mission) return;
@@ -278,6 +300,8 @@ register('combat', (params) => {
     foeImg.style.height = `${arenaH * (boss ? 0.72 : 0.58)}px`;
     foeBox.classList.toggle('elite', state.enemy.id.endsWith('_elite'));
     foeBox.classList.toggle('phase2', state.enemy.phase > 0 && key === enemyArtKey(state.enemy.id));
+    // later boss phases keep a lasting arena accent (ember rim), so the change reads after the banner
+    arena.classList.toggle('boss-late', boss && state.enemy.phase > 0);
     updateArmorVisual(false);
   };
   const drawActors = () => { drawHero(); drawFoe(); renderPlates(); };
@@ -334,15 +358,31 @@ register('combat', (params) => {
 
   // ---------------------------------------------------------------- bank / tray / ability
   let pending: { strike: number; guard: number } | null = null;
-  let shownBank = { strike: state.bank.strikeUnits, guard: flatGuard(state) };
+  /** Keystone Maul bonus guard (tracked apart from natural guard; expires after the enemy response). */
+  const bonusGuardOf = (s: CombatState) => Math.max(0, (s.bank as { bonusGuard?: number }).bonusGuard ?? 0);
+  /** Guard shown on the Guard counter: natural (capped) + ability guard, without the Keystone bonus chip. */
+  const baseGuard = (s: CombatState) => flatGuard(s) - bonusGuardOf(s);
+  /** Warden's Edge pending bank, usable on the next turn's first natural clear. */
+  const wardenOf = (s: CombatState) => { const w = (s as { wardenBank?: { units: number; turn: number } | null }).wardenBank; return w && w.units > 0 ? w : null; };
+  let shownBank = { strike: state.bank.strikeUnits, guard: baseGuard(state), bonus: bonusGuardOf(state) };
   const renderBank = () => {
     const b = state.bank;
-    const guard = flatGuard(state);
+    const guard = baseGuard(state);
+    const bonus = bonusGuardOf(state);
+    const ward = wardenOf(state);
     const pill = (icon: keyof typeof ICONS, label: string, v: number, add: number, cls: string) =>
       h('div', { class: `pill ${cls}` + (add ? ' adding' : '') }, svg(ICONS[icon], 'ico'), h('span', null, label), h('b', { class: 'num' }, String(v)), add ? h('em', { class: 'num' }, `+${add}`) : null);
     const atk = pill('swords', 'Attack', b.strikeUnits, pending?.strike ?? 0, 'atk');
     const grd = pill('shield', 'Guard', guard, pending?.guard ?? 0, 'grd');
     const kids: Node[] = [atk, grd];
+    // Keystone Maul: a separate bonus-guard chip (steel and gold, dashed), never merged into the Guard counter
+    const bonusChip = bonus > 0 ? h('div', { class: 'pill mini bonus-guard', title: 'Bonus guard: above the cap, expires after this enemy response', 'aria-label': `Bonus guard ${bonus}, expires after the enemy response` },
+      svg(ICONS.shield, 'ico'), h('b', { class: 'num' }, `+${bonus}`)) : null;
+    if (bonusChip) kids.push(bonusChip);
+    // Warden's Edge: banked Attack carried to the next turn
+    const wardChip = ward ? h('div', { class: 'pill mini warden-bank' + (ward.turn === state.turn ? ' live' : ''), title: ward.turn === state.turn ? 'Banked Attack: added to your first clear this turn' : 'Banked Attack: carried to the next turn if you clear',
+      'aria-label': `Banked ${ward.units} Attack, ${ward.turn === state.turn ? 'added to your first clear this turn' : 'for next turn'}` }, svg(ICONS.swords, 'ico'), h('b', { class: 'num' }, `+${ward.units}`), h('span', { class: 'when' }, ward.turn === state.turn ? 'now' : 'next')) : null;
+    if (wardChip) kids.push(wardChip);
     if (weapon.family === 'hammer') {
       const spent = b.hammerReleased && state.hammerCharges === 0;
       kids.push(h('div', { class: 'pill mini' + (spent ? ' done' : ''), title: `Hammer charge: up to ${HAMMER_MAX_CHARGES}, released once per tray`, 'aria-label': `Hammer charge ${state.hammerCharges} of ${HAMMER_MAX_CHARGES}` },
@@ -355,7 +395,10 @@ register('combat', (params) => {
     const bump = (n: HTMLElement) => anim(n, [{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: T.counter, easing: 'ease-out' });
     if (b.strikeUnits > shownBank.strike) void bump(atk);
     if (guard > shownBank.guard) void bump(grd);
-    shownBank = { strike: b.strikeUnits, guard };
+    if (bonusChip && bonus > shownBank.bonus && !reduced()) void anim(bonusChip, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)' }], { duration: T.counter + 60, easing: 'ease-out' });
+    // the chip expires after the response: a short fade where it stood
+    if (!bonusChip && shownBank.bonus > 0 && !reduced()) expireChip('+' + shownBank.bonus);
+    shownBank = { strike: b.strikeUnits, guard, bonus };
   };
 
   const renderTray = () => {
@@ -394,13 +437,16 @@ register('combat', (params) => {
 
   const renderTop = () => {
     const pauseBtn = iconBtn('pause', 'Pause', () => openPause(), 'sm');
-    const title = practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def.title}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
+    const title = practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def.title}` : challenge ? `Challenge • ${challenge.def.title}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
     const sub = !sandbox && mission && mission.encounters.length > 1 ? `Fight ${encIndex + 1}/${mission.encounters.length} • Turn ${state.turn}` : `Turn ${state.turn}`;
     // trials: a persistent goal chip (turn budget or counter) replaces the plain turn count
     const goal = trial ? trialGoalStatus(trial.id, runStats, state.turn) : null;
+    const cgoal = challenge ? challengeGoalStatus(challenge.id, runStats) : null;
     const line = goal
       ? h('small', { class: 'cb-sub' }, trial!.def.title, ' ', h('span', { class: 'trial-goal' + (goal.impossible ? ' lost' : goal.done ? ' met' : ''), role: 'status', 'aria-label': `Trial goal: ${trial!.def.goal} ${goal.label}` }, goal.label))
-      : h('small', { class: 'cb-sub' }, title, ' • ', sub);
+      : cgoal
+        ? h('small', { class: 'cb-sub' }, `Turn ${state.turn} `, h('span', { class: 'trial-goal' + (cgoal.done ? ' met' : ''), role: 'status', 'aria-label': `Mastery goal: ${challenge!.def.masteryGoal.text} ${cgoal.label}` }, cgoal.label))
+        : h('small', { class: 'cb-sub' }, title, ' • ', sub);
     top.replaceChildren(h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, h('div', { class: 'ribbon small' }, 'Battle'), line), pauseBtn);
   };
 
@@ -430,8 +476,13 @@ register('combat', (params) => {
   const updateCoach = () => {
     const m = coachMsg();
     coach.textContent = m;
+    // tutorial example in the same block material as the board: one full row of mixed colours
+    if (m && encounter.tutorial === 'place' && state.turn === 1 && state.bank.placements === 0 && !store.save.flags['tut:place']) {
+      coach.append(h('div', { class: 'coach-example', 'aria-hidden': 'true' }, tileStrip([1, 2, 3, 4, 1, 2, 3, 4], narrowCoach() ? 9 : 12, glyphs()), h('span', null, '= 1 clear')));
+    }
     coach.classList.toggle('show', !!m);
   };
+  const narrowCoach = () => el.clientWidth < 380 || el.clientHeight < 680;
 
   // ---------------------------------------------------------------- drag & drop
   let drag: { pointerId: number; cancel: () => void } | null = null;
@@ -491,12 +542,14 @@ register('combat', (params) => {
           pending = { strike: pv.strikeGain, guard: pv.guardGain };
           renderBank();
           showPerkHint(pv.perkPreview.map((x) => x.label));
+          float.classList.remove('invalid');
           sfx('tick');
         }
       } else {
         if (target !== null) { pending = null; renderBank(); showPerkHint([]); }
         target = null;
         const near = g.fx > -2 && g.fx < 9 && g.fy > -2 && g.fy < 9;
+        float.classList.toggle('invalid', near);
         if (near) board.showLooseGhost(row, col, p); else board.clearGhost();
       }
     };
@@ -514,7 +567,12 @@ register('combat', (params) => {
     };
     const returnHome = (ms: number) => {
       const back = localRect(src);
-      const done = () => { float.remove(); src.style.opacity = ''; renderBank(); if (drag === handle) drag = null; };
+      const done = () => {
+        float.remove(); src.style.opacity = ''; renderBank(); if (drag === handle) drag = null;
+        // recovery: the slot acknowledges the returned piece once
+        const slotEl = src.closest('.slot');
+        if (slotEl && !reduced()) { slotEl.classList.remove('recover'); void (slotEl as HTMLElement).offsetWidth; slotEl.classList.add('recover'); }
+      };
       if (reduced()) { done(); return; }
       anim(float, [{ transform: `translate(${pos.x}px, ${pos.y}px)` }, { transform: `translate(${back.left}px, ${back.top}px) scale(${startScale})` }], { duration: ms, easing: 'cubic-bezier(.3,.6,.4,1)' }).then(done);
     };
@@ -569,14 +627,28 @@ register('combat', (params) => {
     sfx('place'); buzz(10);
     for (const c of clears) {
       board.flashClear(c.cells, (i) => (placed?.cells.includes(i) ? color : prevBoard[i]), c.rows, T.clear);
-      sfx(c.units >= 3 ? 'clear2' : 'clear'); buzz(c.units >= 3 ? 35 : 20);
-      sparkTo(c.cells, bank.querySelector('.pill.atk') as HTMLElement);
+      const lines = c.rows.length + c.cols.length;
+      sfx(lines >= 2 ? 'clear2' : 'clear'); buzz(lines >= 2 ? 35 : 20);
+      // fragments drawn into the counters: Attack always, Guard when the clear added guard
+      sparkTo(c.cells, bank.querySelector('.pill.atk') as HTMLElement, lines >= 2 ? 6 : 4, lines >= 2 ? 'multi' : '');
+      if (c.guard > 0) sparkTo(c.cells.slice().reverse(), bank.querySelector('.pill.grd') as HTMLElement, lines >= 2 ? 4 : 3, 'guard');
+      if (lines >= 2 && !reduced()) board.multiAccent(lines);
+    }
+    renderPlates();
+    for (const e of res.events) {
+      if (e.type !== 'perk') continue;
+      const kind = perkKind(e);
+      if (kind === 'lance') lanceToArmor(clears.flatMap((c) => c.cells));
+      if (kind === 'lance' || kind === 'maul' || kind === 'warden_use') sfx('perk');
+      // perk labels float from the counters, never over the board (the timing scale replaces the board region)
+      floatText(e.label, bank, kind === 'maul' ? 'perk bonus' : kind?.startsWith('warden') ? 'perk warden' : 'perk');
     }
     for (const e of res.events) {
-      if (e.type === 'perk') floatText(e.label, board.el, 'perk');
       // the release itself is announced by its perk label ("Release 1 charge: +1 Attack")
-      if (e.type === 'hammerCharge' && e.charges > 0) floatText(e.charges > prevCharges ? `Hammer charged ${e.charges}/${HAMMER_MAX_CHARGES}` : `Hammer charge full ${e.charges}/${HAMMER_MAX_CHARGES}`, board.el, 'perk');
+      if (e.type === 'hammerCharge' && e.charges > 0) floatText(e.charges > prevCharges ? `Hammer charged ${e.charges}/${HAMMER_MAX_CHARGES}` : `Hammer charge full ${e.charges}/${HAMMER_MAX_CHARGES}`, bank, 'perk');
     }
+    const wardenUsed = res.events.some((e) => e.type === 'perk' && perkKind(e) === 'warden_use');
+    if (wardenUsed) wardenFly();
     renderBank(); renderTray(); renderFoot(); renderPlates(); renderTop(); updateCoach();
     committing = false;
     if (state.phase !== 'placement') {
@@ -639,7 +711,7 @@ register('combat', (params) => {
     const intent = state.enemy.intent;
     const label = h('div', { class: 'tlabel display' }, svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), kind === 'strike' ? 'Strike!' : intent.hits > 1 ? 'Guard each hit!' : 'Guard!');
     const sub = kind === 'strike' ? h('div', { class: 'tsub' }, `${state.bank.strikeUnits} Attack banked`)
-      : h('div', { class: 'tsub' }, `${intent.name}: ${intent.damage} damage, Guard ${flatGuard(state)}`);
+      : h('div', { class: 'tsub' }, `${intent.name}: ${intent.damage} damage, Guard ${baseGuard(state)}${bonusGuardOf(state) ? ` + ${bonusGuardOf(state)} bonus` : ''}`);
     const pulses = h('div', { class: 'tpulses', 'aria-live': 'polite' });
     const result = h('div', { class: 'tresult', 'aria-live': 'assertive' });
     const btn = h('button', { class: `btn big wide tbtn ${kind === 'strike' ? 'gold' : 'guard'}`, type: 'button', 'aria-label': kind === 'strike' ? 'Strike' : 'Guard' },
@@ -815,19 +887,21 @@ register('combat', (params) => {
       }
     }
     contactFx(m, grade);
+    if (grade === 'perfect') signatureSlash();
     if (s) {
       sfxHit(weapon.family, grade);
       buzz(grade === 'perfect' ? 40 : m.heavy ? 26 : 18);
       hitFlash(foeImg);
       // brief hit pause on Perfect: presentation only (scoring and damage are already committed)
       if (grade === 'perfect' && !red) { if (store.save.settings.flash) screenFlash('perf'); await wait(T.hitPause); }
-      if (store.save.settings.shake) shake(foeBox, m.heavy ? 1.4 : grade === 'perfect' ? 1.1 : 0.8);
+      shake(foeBox, m.heavy ? 1.4 : grade === 'perfect' ? 1.1 : 0.8);
       floatNumber(`−${s.damage}`, foeBox, grade === 'perfect' ? 'dmg crit' : 'dmg');
       knockback();
       updateArmorVisual(true);
       if (s.armorBroken && !before.enemy.armorBroken) {
         sfx('armorBreak'); buzz(40);
         playFx('fx_armor_shatter', foeCenter(0.45), Math.min(foeImg.clientHeight, arenaH) * 0.75, 0, 420, 'shatter');
+        armorShards();
         floatText('Armor Broken!', foeBox, 'armor');
       }
       if (s.interrupted) floatText('Interrupted!', foeBox, 'int');
@@ -883,7 +957,9 @@ register('combat', (params) => {
     if (g === 'perfect' || g === 'good') {
       sfx(g === 'perfect' ? 'guardPerfect' : 'guard');
       buzz(g === 'perfect' ? 22 : 14);
-      playFx('fx_guard_shield', { x: hc.x + 14, y: hc.y }, arenaH * (g === 'perfect' ? 0.5 : 0.4), 0, 300, g === 'perfect' ? 'shield-perfect' : 'shield');
+      // Good: shield contact plus a ripple. Perfect: a compact expanding crest over the shield.
+      playFx('fx_guard_shield', { x: hc.x + 14, y: hc.y }, arenaH * (g === 'perfect' ? 0.42 : 0.4), 0, 300, g === 'perfect' ? 'shield-perfect' : 'shield');
+      guardMark(g);
       popGrade(g === 'perfect' ? 'Perfect' : 'Good', g, heroBox);
       if (!reduced()) void anim(heroBox, [{ transform: 'translateX(0)' }, { transform: `translateX(${-W * (g === 'perfect' ? 0.01 : 0.025)}px)` }, { transform: 'translateX(0)' }], { duration: 200 });
     } else {
@@ -901,7 +977,7 @@ register('combat', (params) => {
     const a = events.find((e) => e.type === 'enemyAttack') as Extract<CombatEvent, { type: 'enemyAttack' }> | undefined;
     if (a) {
       if (a.damage > 0) {
-        if (store.save.settings.shake) shake(el, 0.8);
+        shake(st.el, 0.8); shake(heroBox, 0.6);
         if (store.save.settings.flash) screenFlash('hurt');
         floatNumber(`−${a.damage}`, heroBox, 'dmg hurt');
       } else floatText('Blocked!', heroBox, 'gain');
@@ -971,7 +1047,12 @@ register('combat', (params) => {
     el.appendChild(b);
     // silhouette / core change happens under the banner
     drawFoe();
-    if (!reduced()) void anim(foeBox, [{ filter: 'brightness(2.2)' }, { filter: 'none' }], { duration: 420 });
+    arena.classList.remove('phase-accent'); void arena.offsetWidth; arena.classList.add('phase-accent');
+    window.setTimeout(() => arena.classList.remove('phase-accent'), 900);
+    if (!reduced()) {
+      // changed pose: the boss rears up, then settles lower and wider
+      void anim(foeImg, [{ transform: 'none', filter: 'none' }, { transform: 'translateY(-8%) scale(1.08, 1.04)', filter: store.save.settings.flash ? 'brightness(2)' : 'brightness(1.3)', offset: 0.35 }, { transform: 'none', filter: 'none' }], { duration: 520, easing: 'cubic-bezier(.3,.7,.4,1)' });
+    }
     const dur = reduced() ? 900 : 1300;
     const a = b.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.92)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.14 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: dur });
     if (skippable) b.addEventListener('pointerdown', () => a.finish(), { once: true });
@@ -1135,6 +1216,7 @@ register('combat', (params) => {
       return;
     }
     if (trial) { finishTrial(true); return; }
+    if (challenge) { finishChallenge(true); return; }
     if (encounter.tutorial && !store.save.flags[`tut:${encounter.tutorial}`]) store.setFlag(`tut:${encounter.tutorial}`);
     emitProgress(true);
     if (mission && encIndex < mission.encounters.length - 1) {
@@ -1165,7 +1247,7 @@ register('combat', (params) => {
     store.set(r.save);
     await wait(reduced() ? 80 : 350);
     exiting = true;
-    app.replace('victory', { missionId: mission.id, summary: r.summary, hp: state.hp, maxHp: state.maxHp });
+    app.replace('victory', { missionId: mission.id, summary: r.summary, hp: state.hp, maxHp: state.maxHp, weapon: weapon.id, contractsBefore });
   };
 
   /** The trial goal can no longer be met: offer Retry right away (the fight may continue as practice). */
@@ -1204,12 +1286,66 @@ register('combat', (params) => {
     openModal(box, { dismissable: false });
   };
 
+  // ---------------------------------------------------------------- Boss Challenge: rule card and result card
+  const ruleCard = () => {
+    if (!challenge) return;
+    const d = challenge.def;
+    const rec = challengeRecord(store.save, challenge.id);
+    const hero = getHero(challenge.sess.loadout.hero);
+    const best = rec.cleared ? `Best: ${rec.bestTurns ?? '–'} turns, ${rec.bestHp ?? '–'} HP left` : 'Not cleared yet';
+    const box = h('div', { class: 'panel chal-card', role: 'dialog', 'aria-label': `${d.title} rules` },
+      ribbon(d.title, true),
+      h('p', { class: 'chal-lesson' }, d.lesson),
+      h('ul', { class: 'chal-rules' }, ...d.ruleCard.map((r) => h('li', null, r))),
+      h('div', { class: 'chal-loan' }, h('small', null, 'Loaner loadout'),
+        h('b', null, `${hero?.name ?? 'Hero'} • ${weapon.name}`), h('span', { class: 'num' }, `${challenge.sess.maxHp} HP, full on every entry`)),
+      h('div', { class: 'chal-goal' }, h('small', null, 'Mastery goal (optional)'), h('span', null, d.masteryGoal.text), rec.mastered ? h('em', null, 'Earned') : null),
+      h('p', { class: 'chal-note' }, `${best}. ${CHALLENGE_REPLAY_TEXT}`),
+      h('div', { class: 'chal-actions' },
+        button('Start', 'gold big wide', () => { closeModal(); sfx('tap'); }),
+        h('button', { class: 'link-btn', type: 'button', onclick: () => { closeModal(); exitCombat(); } }, 'Back')));
+    openModal(box, { dismissable: false });
+  };
+
+  const finishChallenge = (won: boolean) => {
+    if (!challenge) return;
+    const before = challengeRecord(store.save, challenge.id);
+    runStats = { ...runStats, won, turns: Math.max(runStats.turns, state.turn) };
+    const out = completeChallenge(store.save, challenge.id, { won, stats: runStats, turns: state.turn, hpLeft: Math.max(0, state.hp) });
+    if (!out.error) store.set(out.save);
+    const rec = challengeRecord(store.save, challenge.id);
+    const g = challengeGoalStatus(challenge.id, runStats);
+    const goalMet = won && !!g?.done;
+    const kids: Node[] = [];
+    // first discoveries lead: a skin or crest gets the large silhouette reveal
+    const showcase = out.rewards.find((r) => r.kind === 'skin' || r.kind === 'crest') as { kind: 'skin' | 'crest'; id: string } | undefined;
+    if (showcase) kids.push(revealBlock(showcase.kind, showcase.id));
+    if (out.firstClear) kids.push(h('div', { class: 'chal-row first' }, h('small', null, 'First clear'), h('div', { class: 'chal-rewards' }, ...out.rewards.filter((r) => r !== showcase).map((r) => rewardLine(r)))));
+    else if (won) kids.push(h('div', { class: 'chal-row' }, h('small', null, 'Replay'), h('span', null, 'Rewards were paid on the first clear.')));
+    kids.push(h('div', { class: 'chal-row' + (goalMet ? ' met' : '') }, h('small', null, 'Mastery goal'),
+      h('span', null, challenge.def.masteryGoal.text), h('b', null, out.mastery ? 'Met! Crest earned' : goalMet ? 'Met' : g ? `${g.label}` : 'Not met')));
+    if (won) {
+      const pb = out.personalBest;
+      kids.push(h('div', { class: 'chal-row' + (pb ? ' pb' : '') }, h('small', null, pb ? 'New personal best' : 'Personal best'),
+        h('span', { class: 'num' }, `${plural(rec.bestTurns ?? state.turn, 'turn')} • ${rec.bestHp ?? state.hp} HP left`),
+        pb && before.cleared ? h('em', { class: 'num' }, `was ${before.bestTurns ?? '–'} turns • ${before.bestHp ?? '–'} HP`) : null));
+    } else kids.push(h('p', { class: 'chal-note' }, `Defeated on turn ${state.turn}. ${challenge.def.lesson.replace(/\.$/, '')}. Retry starts fresh at full HP.`));
+    const box = h('div', { class: 'panel chal-card result', role: 'dialog' },
+      ribbon(won ? 'Challenge Cleared' : 'Challenge Failed', true), ...kids,
+      h('div', { class: 'chal-actions two' },
+        button('Retry', won ? 'plum wide' : 'gold wide', () => { closeModal(); exiting = true; app.replace('combat', { challenge: challenge.id }); }),
+        button('Exit', won ? 'gold wide' : 'plum wide', () => { closeModal(); exitCombat(); })));
+    openModal(box, { dismissable: false });
+    if (won) { sfx(out.mastery ? 'mastery' : out.firstClear ? 'fanfare' : 'glint'); buzz(30); }
+  };
+
   const onDefeat = async () => {
     busy = true;
     sfx('defeat'); buzz(80);
     await anim(heroBox, [{ opacity: 1, transform: 'none' }, { opacity: 0.35, transform: 'translateY(10px) rotate(-8deg)' }], { duration: 500, fill: 'forwards' });
     if (practice) { toast('Practice ended'); exiting = true; app.replace('combat', { practice: weapon.id }); return; }
     if (trial) { finishTrial(false); return; }
+    if (challenge) { finishChallenge(false); return; }
     emitProgress(false);
     persist();
     const reason = state.phase === 'defeat' && state.hp > 0 ? 'jam' : 'hp';
@@ -1240,7 +1376,7 @@ register('combat', (params) => {
       ribbon('Paused'),
       button('Resume', 'wide', () => closeModal()),
       button('Settings', 'plum wide', () => { keepPaused = true; closeModal(); openSettings(() => openPause(true)); }),
-      button(sandbox ? (trial ? 'Exit Trial' : 'Exit Practice') : 'Save & Exit', 'plum wide', () => { closeModal(); exitCombat(); }),
+      button(sandbox ? (trial ? 'Exit Trial' : challenge ? 'Exit Challenge' : 'Exit Practice') : 'Save & Exit', 'plum wide', () => { closeModal(); exitCombat(); }),
       h('div', { class: 'pause-sep' }),
       toggle('Sound', 'sound', !store.muted, (v) => store.toggleMute(!v)),
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })));
@@ -1339,7 +1475,9 @@ register('combat', (params) => {
 
   const floatText = (text: string, anchor: HTMLElement, cls: string) => {
     const r = localRect(anchor);
-    const f = h('div', { class: `ftext ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * 0.25}px` } }, text);
+    // labels from the counters start just above them so they never sit on the values
+    const y = anchor === bank ? r.top - 30 : r.top + r.height * 0.25;
+    const f = h('div', { class: `ftext ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${y}px` } }, text);
     fx.appendChild(f);
     void anim(f, [{ transform: 'translate(-50%, 0) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, -14px) scale(1)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -38px)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).then(() => f.remove());
   };
@@ -1349,29 +1487,113 @@ register('combat', (params) => {
     fx.appendChild(f);
     void anim(f, [{ transform: 'translate(-50%, 0) scale(.5)', opacity: 0 }, { transform: 'translate(-50%, -18px) scale(1.25)', opacity: 1, offset: 0.18 }, { transform: 'translate(-50%, -26px) scale(1)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%, -50px)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).then(() => f.remove());
   };
-  const sparkTo = (cells: number[], target: HTMLElement | null) => {
-    if (!target || reduced()) return;
-    const t = localRect(target);
+  /** Live decorative particles (sparks, fragments, shards): capped so effects never pile up. */
+  let liveParticles = 0;
+  const cellLocal = (i: number) => {
     const k = board.screenScale();
     const er = el.getBoundingClientRect();
-    const pick = cells.filter((_, i) => i % 2 === 0).slice(0, 8);
-    for (const i of pick) {
-      const c0 = board.cellCenter(i);
-      const c = { x: (c0.x - er.left) / k, y: (c0.y - er.top) / k };
-      const s = fxEl('spark');
-      s.className = 'fxs spark';
-      s.style.backgroundImage = '';
-      Object.assign(s.style, { display: 'block', width: '', height: '', left: `${c.x}px`, top: `${c.y}px` });
+    const c0 = board.cellCenter(i);
+    return { x: (c0.x - er.left) / k, y: (c0.y - er.top) / k };
+  };
+  /** Fragments from cleared cells drawn into a counter (or the armor bar). */
+  const sparkTo = (cells: number[], target: HTMLElement | null, max = 4, cls = '') => {
+    if (!target || reduced() || !cells.length) return;
+    const t = localRect(target);
+    const step = Math.max(1, Math.floor(cells.length / max));
+    const pick = cells.filter((_, i) => i % step === 0).slice(0, max);
+    pick.forEach((i, n) => {
+      if (liveParticles >= MAX_PARTICLES) return;
+      liveParticles++;
+      const c = cellLocal(i);
+      const sp = fxEl('spark');
+      sp.className = `fxs spark ${cls}`;
+      sp.style.backgroundImage = '';
+      Object.assign(sp.style, { display: 'block', width: '', height: '', left: `${c.x}px`, top: `${c.y}px` });
       const dx = t.left + t.width / 2 - c.x, dy = t.top + t.height / 2 - c.y;
-      const a = s.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.4}px), calc(-50% + ${dy * 0.4 - 30}px)) scale(1.2)`, opacity: 1, offset: 0.4 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.4)`, opacity: 0.2 }],
-        { duration: 420 + (i % 3) * 40, easing: 'cubic-bezier(.5,0,.6,1)' });
-      void a.finished.catch(() => undefined).then(() => { s.style.display = 'none'; });
+      const a = sp.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.4}px), calc(-50% + ${dy * 0.4 - 26}px)) scale(1.15)`, opacity: 1, offset: 0.4 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.4)`, opacity: 0.2 }],
+        { duration: 380 + (n % 3) * 40, easing: 'cubic-bezier(.5,0,.6,1)' });
+      void a.finished.catch(() => undefined).then(() => { sp.style.display = 'none'; liveParticles--; });
+    });
+  };
+  const perkKind = (e: Extract<CombatEvent, { type: 'perk' }>) => perkFx(e, (weapon as { trait?: string }).trait);
+  /** Bastion Lance: break points jump from the edge clear to the armor bar, which flashes its gain. */
+  const lanceToArmor = (cells: number[]) => {
+    const armorEl = plates.querySelector('.armor-row') as HTMLElement | null;
+    if (!armorEl) return;
+    sparkTo(cells, armorEl, 5, 'break');
+    window.setTimeout(() => {
+      const a2 = plates.querySelector('.armor-row') as HTMLElement | null;
+      if (!a2) return;
+      a2.classList.remove('lance-hit'); void a2.offsetWidth; a2.classList.add('lance-hit');
+    }, reduced() ? 0 : 360);
+  };
+  /** Warden's Edge: the banked marker flies into the Attack counter when the first clear uses it. */
+  const wardenFly = () => {
+    const from = bank.querySelector('.warden-bank') as HTMLElement | null;
+    const to = bank.querySelector('.pill.atk') as HTMLElement | null;
+    if (!from || !to || reduced()) return;
+    const f = localRect(from), t = localRect(to);
+    const g = h('div', { class: 'warden-fly' }, from.textContent ?? '');
+    Object.assign(g.style, { left: `${f.left}px`, top: `${f.top}px`, width: `${f.width}px`, height: `${f.height}px` });
+    fx.appendChild(g);
+    void anim(g, [{ transform: 'none', opacity: 1 }, { transform: `translate(${t.left + t.width / 2 - f.left - f.width / 2}px, ${t.top - f.top}px) scale(.6)`, opacity: 0.3 }], { duration: 300, easing: 'cubic-bezier(.4,0,.6,1)' }).then(() => g.remove());
+  };
+  const expireChip = (txt: string) => floatText(`Bonus guard ${txt} expired`, bank, 'block');
+  /** Armor break: cracks resolve into a few purposeful shards that fall away from the plate. */
+  const armorShards = () => {
+    if (reduced()) return;
+    const c = foeCenter(0.42);
+    const n = 7;
+    for (let i = 0; i < n && liveParticles < MAX_PARTICLES; i++) {
+      liveParticles++;
+      const sh = fxEl('shard');
+      sh.className = 'fxs shard';
+      sh.style.backgroundImage = '';
+      Object.assign(sh.style, { display: 'block', width: '', height: '', left: `${c.x}px`, top: `${c.y}px` });
+      const ang = (-150 + (i * 300) / (n - 1)) * (Math.PI / 180);
+      const d = arenaH * (0.22 + (i % 3) * 0.06);
+      const dx = Math.cos(ang) * d, dy = Math.sin(ang) * d * 0.6;
+      const a = sh.animate([{ transform: 'translate(-50%,-50%) rotate(0deg) scale(1)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${(i % 2 ? 1 : -1) * 140}deg) scale(.9)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(calc(-50% + ${dx * 1.15}px), calc(-50% + ${dy + arenaH * 0.25}px)) rotate(${(i % 2 ? 1 : -1) * 220}deg) scale(.7)`, opacity: 0 }],
+      { duration: 520, easing: 'cubic-bezier(.2,.6,.5,1)' });
+      void a.finished.catch(() => undefined).then(() => { sh.style.display = 'none'; liveParticles--; });
     }
   };
-  const hitFlash = (t: HTMLElement) => anim(t, [{ filter: 'brightness(2.2) saturate(.4)' }, { filter: 'none' }], { duration: 220 });
-  const shake = (t: HTMLElement, amt = 1) => { if (!reduced()) void anim(t, [{ translate: '0 0' }, { translate: `${-6 * amt}px ${2 * amt}px` }, { translate: `${5 * amt}px ${-2 * amt}px` }, { translate: `${-3 * amt}px ${amt}px` }, { translate: '0 0' }], { duration: 220 }); };
-  const screenFlash = (kind: 'perf' | 'hurt') => {
+  /** Perfect strike: a sharper signature slash across the foe (on top of the family arc). */
+  const signatureSlash = () => {
     if (reduced()) return;
+    const c = foeCenter(0.42);
+    const w = Math.min(arenaH * 1.1, arena.clientWidth * 0.5);
+    const e = fxEl('sigslash');
+    e.className = 'fxs sig-slash';
+    e.style.backgroundImage = '';
+    Object.assign(e.style, { display: 'block', width: `${w}px`, height: '6px', left: `${c.x - w / 2}px`, top: `${c.y - 3}px` });
+    const a = e.animate([{ transform: 'rotate(-28deg) scaleX(0)', opacity: 1, transformOrigin: '0 50%' }, { transform: 'rotate(-28deg) scaleX(1)', opacity: 1, offset: 0.45, transformOrigin: '0 50%' }, { transform: 'rotate(-28deg) scaleX(1) scaleY(.2)', opacity: 0, transformOrigin: '0 50%' }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1)' });
+    void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
+  };
+  /** Guard contact: a ripple for Good, a compact expanding crest for Perfect. */
+  const guardMark = (g: 'good' | 'perfect') => {
+    const hc = heroCenter();
+    const e = fxEl(g === 'perfect' ? 'guard-crest' : 'guard-ripple');
+    e.className = `fxs ${g === 'perfect' ? 'guard-crest' : 'guard-ripple'}`;
+    e.style.backgroundImage = '';
+    const size = arenaH * (g === 'perfect' ? 0.34 : 0.42);
+    Object.assign(e.style, { display: 'block', width: `${size}px`, height: `${size}px`, left: `${hc.x + 16 - size / 2}px`, top: `${hc.y - size / 2}px` });
+    const frames: Keyframe[] = reduced()
+      ? [{ opacity: 0.9 }, { opacity: 0 }]
+      : g === 'perfect'
+        ? [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.05)', opacity: 1, offset: 0.35 }, { transform: 'scale(1)', opacity: 1, offset: 0.7 }, { transform: 'scale(1.15)', opacity: 0 }]
+        : [{ transform: 'scale(.35)', opacity: 0.9 }, { transform: 'scale(1.25)', opacity: 0 }];
+    const a = e.animate(frames, { duration: g === 'perfect' ? 360 : 300, easing: 'ease-out' });
+    void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
+  };
+  /** Hit flash on an actor; a softer tint when flashes are reduced. */
+  const hitFlash = (t: HTMLElement) => anim(t, [{ filter: store.save.settings.flash ? 'brightness(2.2) saturate(.4)' : 'brightness(1.25)' }, { filter: 'none' }], { duration: 220 });
+  /** Shake moves only scenery and actors (never the HUD, the board or any hit target). */
+  const shake = (t: HTMLElement, amt = 1) => { if (!reduced() && store.save.settings.shake) void anim(t, [{ translate: '0 0' }, { translate: `${-6 * amt}px ${2 * amt}px` }, { translate: `${5 * amt}px ${-2 * amt}px` }, { translate: `${-3 * amt}px ${amt}px` }, { translate: '0 0' }], { duration: 220 }); };
+  const screenFlash = (kind: 'perf' | 'hurt') => {
+    if (reduced() || !store.save.settings.flash) return;
     const f = fxEl(`flash-${kind}`);
     f.className = `fxs screen-flash ${kind}`;
     f.style.backgroundImage = '';
@@ -1413,7 +1635,8 @@ register('combat', (params) => {
           started = true;
           // resumed mid-turn: continue the pending phase. A timing prompt restarts at its first
           // unresolved pulse; grades committed before the reload are kept (activeEncounter.pendingTiming).
-          if (state.phase !== 'placement') void afterAction();
+          if (challenge) ruleCard();
+          else if (state.phase !== 'placement') void afterAction();
           else if (mission?.kind === 'boss' && state.turn === 1 && !params?.resume) toast(`${encounter.enemy.name}: ${encounter.enemy.boss?.phases[0].notice ?? ''}`);
           else if (encounter.enemy.mechanics?.length && state.turn === 1) toast(mechanicNotice(encounter));
         }
@@ -1424,6 +1647,8 @@ register('combat', (params) => {
     onBack: () => { if (exiting) return false; if (!paused) openPause(); return true; },
   };
 });
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function mechanicNotice(enc: EncounterDef): string {
   const m = enc.enemy.mechanics?.[0];

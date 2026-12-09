@@ -29,6 +29,8 @@ import { applyPlacement, canPlace, emptyCount, GUARD_CAP, GUARD_PER_LINE } from 
 import { MISSIONS, bossMissionId, getMission } from '../src/core/content/campaign';
 import { getHero, getWeapon } from '../src/core/content/items';
 import { createPrng, mixSeed, type Prng } from '../src/core/prng';
+import { challengeEncounter, challengeMasteryMet } from '../src/core/challenges';
+import { createNewSave } from '../src/core/save';
 import type { CombatState, EncounterDef, HeroId, MissionDef, TimingGrade, TileColor, WeaponDef } from '../src/core/types';
 
 // ---------------------------------------------------------------- profiles
@@ -50,7 +52,7 @@ function grade(rng: Prng, prof: { perfect: number; good: number }): TimingGrade 
 
 // ---------------------------------------------------------------- fast placement model
 
-interface SimBank { units: number; guardLines: number; chain: number; charges: number; spearRow: boolean; spearCol: boolean; spearDone: boolean; clears: number; breakExtra: number; maxLines: number }
+interface SimBank { units: number; guardLines: number; chain: number; charges: number; spearRow: boolean; spearCol: boolean; spearDone: boolean; clears: number; breakExtra: number; maxLines: number; lanceDone?: boolean; bonusGuard?: number; cross?: number }
 
 function stepPlacement(board: TileColor[], reserved: readonly number[], cells: ReadonlyArray<readonly [number, number]>, anchor: number, bank: SimBank, w: WeaponDef, armored: boolean): { board: TileColor[]; bank: SimBank; lines: number } | null {
   if (!canPlace(board, reserved, cells, anchor)) return null;
@@ -69,12 +71,20 @@ function stepPlacement(board: TileColor[], reserved: readonly number[], cells: R
       if (r.cols.length) b.spearCol = true;
       if (b.spearRow && b.spearCol && !b.spearDone) { b.spearDone = true; b.units++; }
     }
+    // master update traits (mirrors combat.ts so planned policies can use them)
+    const edge = r.rows.includes(0) || r.rows.includes(7) || r.cols.includes(0) || r.cols.includes(7);
+    if (w.trait === 'lance_edge_break' && armored && edge && !b.lanceDone) { b.lanceDone = true; b.breakExtra += 2; }
+    if (w.trait === 'maul_two_line_guard' && r.lines === 2 && !b.bonusGuard) b.bonusGuard = 3;
+    if (r.rows.length && r.cols.length && simCross > 0) { b.units += simCross; b.cross = (b.cross ?? 0) + 1; }
   } else {
     if (w.family === 'twin') b.chain = 0;
     if (w.family === 'hammer') b.charges = Math.min(2, b.charges + 1);
   }
   return { board: r.board, bank: b, lines: r.lines };
 }
+
+/** cross-clear bonus of the encounter being simulated (Boss Challenge rule). */
+let simCross = 0;
 
 function holes(board: TileColor[]): number {
   let n = 0;
@@ -97,17 +107,21 @@ function nearLines(board: TileColor[]): number {
 function leafScore(policy: PolicyId, board: TileColor[], bank: SimBank, w: WeaponDef, s: CombatState, armored: boolean): number {
   let units = bank.units;
   if (w.family === 'bow' && bank.clears > 0 && emptyCount(board) >= 32) units++;
-  const guard = Math.min(GUARD_CAP, bank.guardLines * GUARD_PER_LINE);
+  const natural = Math.min(GUARD_CAP, bank.guardLines * GUARD_PER_LINE);
+  const guard = natural + (bank.bonusGuard ?? 0);
   const dmg = s.enemy.intent.damage;
   const guardW = dmg >= 10 ? 0.35 : 0.15;
+  if (bank.clears > 0 && s.wardenBank && s.wardenBank.turn === s.turn) units += s.wardenBank.units;
+  // Warden's Edge: surplus natural guard banks Attack for next turn (worth a little less than a unit now)
+  const wardenVal = w.trait === 'warden_bank' && !s.wardenBank ? Math.min(2, Math.floor(Math.max(0, natural - dmg) / 3)) * 0.6 : 0;
   const breakNeed = armored ? Math.max(0, s.enemy.armor) : 0;
   const breakVal = armored ? Math.min(breakNeed, units + bank.breakExtra) * 0.5 + (units + bank.breakExtra >= breakNeed ? (s.enemy.intent.interruptible ? 3 : 1.2) : 0) : 0;
   const open = emptyCount(board) * 0.06 - holes(board) * 0.45;
   const hammerBank = w.family === 'hammer' ? bank.charges * 0.6 : 0;
   if (policy === 'setup') {
-    return units * 0.85 + bank.maxLines * 0.9 + nearLines(board) * 0.55 + breakVal + Math.min(guard, dmg) * guardW * 0.6 + open + hammerBank;
+    return units * 0.85 + bank.maxLines * 0.9 + nearLines(board) * 0.55 + breakVal + Math.min(guard, dmg) * guardW * 0.6 + open + hammerBank + wardenVal;
   }
-  return units * 1.0 + breakVal + Math.min(guard, dmg) * guardW + open + hammerBank + nearLines(board) * 0.1;
+  return units * 1.0 + breakVal + Math.min(guard, dmg) * guardW + open + hammerBank + nearLines(board) * 0.1 + wardenVal;
 }
 
 type Plan = Array<[number, number]>;
@@ -159,20 +173,22 @@ function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
 
 // ---------------------------------------------------------------- encounter / mission runner
 
-export interface EncounterResult { won: boolean; turns: number; hp: number; reason?: 'hp' | 'jam' | 'cap'; illegal: number; phases: number; jams: number; breakouts: number; diag: Diag }
+export interface EncounterResult { interrupts?: number; cross?: number; armorBreaks?: number; goodGuards?: number; won: boolean; turns: number; hp: number; reason?: 'hp' | 'jam' | 'cap'; illegal: number; phases: number; jams: number; breakouts: number; diag: Diag }
 export interface Diag { trays: number; units: number; zeroTrays: number; dealt: number; taken: number }
 
 export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: number, seed: number, policy: PolicyId, timing: { perfect: number; good: number }, rng: Prng): EncounterResult {
   const h = getHero(hero)!;
   const ctx: CombatContext = { encounter: enc, weapon: w, attackMultiplier: 1 };
+  simCross = enc.crossBonus ?? 0;
   let s = createCombat(enc, { hero, weapon: w, maxHp: h.maxHp, hp, seed });
   let illegal = 0, phases = 0, jams = 0, breakouts = 0;
   const diag: Diag = { trays: 0, units: 0, zeroTrays: 0, dealt: 0, taken: 0 };
+  const mstat = { cross: 0, armorBreaks: 0, goodGuards: 0, interrupts: 0 };
   let plan: Plan = [];
   for (let guard = 0; guard < 2000; guard++) {
     if (s.turn > 60) return { won: false, turns: s.turn, hp: s.hp, reason: 'cap', illegal, phases, jams, breakouts, diag };
     switch (s.phase) {
-      case 'victory': return { won: true, turns: s.turn, hp: s.hp, illegal, phases, jams, breakouts, diag };
+      case 'victory': return { won: true, turns: s.turn, hp: s.hp, illegal, phases, jams, breakouts, diag, ...mstat };
       case 'defeat': return { won: false, turns: s.turn, hp: s.hp, reason: s.hp <= 0 ? 'hp' : 'jam', illegal, phases, jams, breakouts, diag };
       case 'jam': {
         jams++;
@@ -196,6 +212,7 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
         const r = place(s, ctx, slot, anchor);
         if (r.error) { illegal++; plan = []; if (illegal > 50) throw new Error('policy keeps proposing illegal moves: ' + r.error); break; }
         s = r.state;
+        for (const e of r.events) if (e.type === 'cleared' && e.rows.length && e.cols.length) mstat.cross++;
         const done = r.events.find((e) => e.type === 'trayDone') as { strikeUnits: number } | undefined;
         if (done) { diag.trays++; diag.units += done.strikeUnits; if (!done.strikeUnits) diag.zeroTrays++; }
         if (policy === 'greedy') plan = [];
@@ -204,14 +221,14 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
       case 'strikeCue': case 'strike': {
         const r = resolveStrike(s, ctx, grade(rng, timing));
         if (r.events.some((e) => e.type === 'phaseQueued')) phases++;
-        for (const e of r.events) if (e.type === 'strike') diag.dealt += e.damage;
+        for (const e of r.events) if (e.type === 'strike') { diag.dealt += e.damage; if (e.armorBroken) mstat.armorBreaks++; if (e.interrupted) mstat.interrupts++; }
         s = r.state;
         break;
       }
       case 'defenseCue': case 'defense': {
         const g = Array.from({ length: s.enemy.intent.hits }, () => grade(rng, timing));
         const r = resolveDefense(s, ctx, g);
-        for (const e of r.events) if (e.type === 'enemyAttack') diag.taken += e.damage;
+        for (const e of r.events) if (e.type === 'enemyAttack') { diag.taken += e.damage; mstat.goodGuards += e.grades.filter((x) => x !== 'miss').length; }
         s = r.state;
         break;
       }
@@ -279,6 +296,30 @@ export function runCell(missionId: string, weapon: string, policy: PolicyId, tim
   };
 }
 
+// ---------------------------------------------------------------- Boss Challenges
+
+export interface ChallengeCell { challenge: string; weapon: string; policy: PolicyId; timing: string; n: number; wins: number; medianTurns: number; medianMin: number; meanHpWin: number; mastery: number; illegal: number; jamLoss: number }
+
+/** Run a Boss Challenge with its fixed loaner loadout (or `weaponOverride`), full HP on entry. */
+export function runChallengeCell(id: string, policy: PolicyId, timing: string, n: number, base = 20261209, weaponOverride?: string): ChallengeCell {
+  const sess = challengeEncounter(id, createNewSave(0, 1));
+  const weapon = weaponOverride ?? sess.loadout.weapon;
+  const w = getWeapon(weapon)!;
+  const turns: number[] = [], secs: number[] = [], hps: number[] = [];
+  let wins = 0, mastery = 0, illegal = 0, jamLoss = 0;
+  for (let i = 0; i < n; i++) {
+    const seed = mixSeed(base, i * 7919 + 13);
+    const rng = createPrng(mixSeed(seed, 0x51ab));
+    const r = runEncounter(sess.encounter, sess.loadout.hero, w, sess.maxHp, mixSeed(seed, 1), policy, TIMING_PROFILES[timing], rng);
+    illegal += r.illegal;
+    if (!r.won) { if (r.reason === 'jam') jamLoss++; continue; }
+    wins++;
+    turns.push(r.turns); secs.push(r.turns * SECONDS_PER_TURN + r.phases * SECONDS_PER_PHASE_NOTICE); hps.push(r.hp / sess.maxHp);
+    if (challengeMasteryMet(id, { won: true, crossClears: r.cross ?? 0, armorBreaks: r.armorBreaks ?? 0, goodGuards: r.goodGuards ?? 0, interrupts: r.interrupts ?? 0 })) mastery++;
+  }
+  return { challenge: id, weapon, policy, timing, n, wins, medianTurns: median(turns), medianMin: median(secs) / 60, meanHpWin: hps.length ? hps.reduce((a, b) => a + b, 0) / hps.length : 0, mastery, illegal, jamLoss };
+}
+
 // ---------------------------------------------------------------- CLI
 
 const isMain = process.argv[1] && /sim_combat\.ts$/.test(process.argv[1]);
@@ -289,6 +330,19 @@ if (isMain) {
   const only = args.includes('--missions') ? args[args.indexOf('--missions') + 1].split(',') : null;
   const policies: PolicyId[] = args.includes('--policies') ? args[args.indexOf('--policies') + 1].split(',') as PolicyId[] : ['greedy', 'planned', 'setup'];
   const timings = args.includes('--timings') ? args[args.indexOf('--timings') + 1].split(',') : Object.keys(TIMING_PROFILES);
+  const challengeIds = args.includes('--challenges') ? args[args.indexOf('--challenges') + 1].split(',') : null;
+  const weaponList = args.includes('--weapons') ? args[args.indexOf('--weapons') + 1].split(',') : null;
+  const seedBase = args.includes('--seed') ? Number(args[args.indexOf('--seed') + 1]) : 20261209;
+  if (challengeIds) {
+    const out: ChallengeCell[] = [];
+    for (const id of challengeIds) for (const policy of policies) for (const timing of timings) for (const wo of weaponList ?? [undefined]) {
+      const c = runChallengeCell(id, policy, timing, n, seedBase, wo);
+      out.push(c);
+      console.log(`${id.padEnd(12)} ${c.weapon.padEnd(15)} ${policy.padEnd(7)} ${timing.padEnd(10)} win ${(100 * c.wins / c.n).toFixed(0).padStart(3)}%  turns ${String(c.medianTurns).padStart(3)}  ~${c.medianMin.toFixed(1)} min  hp ${(c.meanHpWin * 100).toFixed(0)}%  mastery ${(100 * c.mastery / c.n).toFixed(0)}%  jamLoss ${c.jamLoss} illegal ${c.illegal}`);
+    }
+    if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ n, challenges: out }, null, 1));
+    process.exit(0);
+  }
   const sample = only ?? [...['c1m1', 'c1m2', 'c1m3', 'c1m4', 'c1m5', 'c1m6', 'c1m7', 'c1m8'], ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map(bossMissionId)];
   const cells: Cell[] = [];
   const t0 = Date.now();
@@ -299,9 +353,9 @@ if (isMain) {
     const isHammer = (id: string) => getWeapon(id)!.family === 'hammer';
     const nonHammer = gear.filter((g) => !isHammer(g));
     const hammer = gear.filter(isHammer);
-    const weapons = [nonHammer[nonHammer.length - 1], ...(hammer.length ? [hammer[hammer.length - 1]] : [])];
+    const weapons = weaponList ?? [nonHammer[nonHammer.length - 1], ...(hammer.length ? [hammer[hammer.length - 1]] : [])];
     for (const weapon of weapons) for (const policy of policies) for (const timing of timings) {
-      const c = runCell(mid, weapon, policy, timing, n);
+      const c = runCell(mid, weapon, policy, timing, n, seedBase);
       cells.push(c);
       console.log(`${mid.padEnd(5)} ${weapon.padEnd(15)} ${policy.padEnd(7)} ${timing.padEnd(10)} win ${(100 * c.wins / c.n).toFixed(0).padStart(3)}%  turns ${String(c.medianTurns).padStart(3)}  ~${c.medianMin.toFixed(1)} min  hp ${(c.meanHpWin * 100).toFixed(0)}%  jamLoss ${c.jamLoss} illegal ${c.illegal}`);
     }

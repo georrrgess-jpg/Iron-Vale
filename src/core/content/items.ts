@@ -16,6 +16,11 @@ import { SKIN_TOKEN_PRICE, WEAPON_ATTACK, WEAPON_TOKEN_PRICE } from '../balance'
 export interface WeaponContent extends WeaponDef {
   /** chapter whose boss awards this weapon directly; it joins chest pools only after that clear. */
   signatureBoss?: number;
+  /**
+   * Deterministic milestone weapon (master update sidegrades): granted only by this fixed milestone, never
+   * in Victory Chests or the token catalog. `mission` = campaign first clear, `challenge` = Boss Challenge first clear.
+   */
+  fixedUnlock?: { mission?: string; challenge?: string; text: string };
 }
 
 export interface SkinContent extends SkinDef {
@@ -52,6 +57,11 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     trait: 'dawn_perfect_heal',
     description: 'A sunburst spear. Clear a row and a column in one tray for +1 Attack; a Perfect Strike heals 2 HP.',
   },
+  {
+    id: 'wardens_edge', name: 'Warden\'s Edge', family: 'greatsword', rarity: 'rare', baseAttack: 9, region: 2,
+    trait: 'warden_bank', fixedUnlock: { challenge: 'chal_bell', text: 'First clear of the Bell Tyrant Boss Challenge.' },
+    description: 'A watch-captain\'s blade. Clear two or more lines with one piece to double its armor break. Each 3 guard from clears left unused by an attack banks +1 Attack (max 2) for your next turn, if you clear.',
+  },
   // ---- Region 2: Thorn Market ----
   {
     id: 'briarbow', name: 'Briarbow', family: 'bow', rarity: 'rare', baseAttack: 9, region: 2,
@@ -62,6 +72,11 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     signatureBoss: 2,
     description: 'The Duchess\'s rose-twined pike. Clear a row and a column in one tray for +1 Attack.',
   },
+  {
+    id: 'bastion_lance', name: 'Bastion Lance', family: 'spear', rarity: 'rare', baseAttack: 10, region: 2,
+    trait: 'lance_edge_break', fixedUnlock: { mission: 'c2m4', text: 'First clear of 2-4 Bramble Alley.' },
+    description: 'A rampart lance. Clear a row and a column in one tray for +1 Attack. A clear on an outer row or column adds +2 armor break, once per tray. No effect once armor is gone.',
+  },
   // ---- Region 3: Saltgrave Docks ----
   {
     id: 'harbor_hooks', name: 'Harbor Hooks', family: 'twin', rarity: 'common', baseAttack: 9, region: 3,
@@ -71,6 +86,11 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     id: 'anchorfall', name: 'Anchorfall', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 3,
     signatureBoss: 3,
     description: 'Anchorjaw\'s anchor, rehafted. A non-clearing placement banks 1 charge; your next clear releases it for +1 Attack, once per tray.',
+  },
+  {
+    id: 'keystone_maul', name: 'Keystone Maul', family: 'hammer', rarity: 'rare', baseAttack: 6, region: 3,
+    trait: 'maul_two_line_guard', fixedUnlock: { mission: 'c3m4', text: 'First clear of 3-4 Brine Cellars.' },
+    description: 'A keystone on an iron haft. A non-clearing placement banks 1 charge; your next clear releases it for +1 Attack, once per tray. Clear exactly 2 lines with one piece for +3 bonus guard this turn, once per tray.',
   },
   // ---- Region 4: Lantern Marsh ----
   {
@@ -181,6 +201,9 @@ const SKIN_DATA: readonly SkinContent[] = [
   { id: 'garrick_kingsguard', hero: 'garrick', name: 'Kingsguard', rarity: 'epic', source: 'mastery', unlockText: 'Earn all 24 stars in Chapter 2.' },
   { id: 'garrick_wayfarer', hero: 'garrick', name: 'Wayfarer', rarity: 'rare', source: 'chest', region: 1, unlockText: 'Victory Chests from Crooked Ward onward, or 30 tokens.' },
   { id: 'garrick_duskguard', hero: 'garrick', name: 'Duskguard', rarity: 'epic', source: 'chest', region: 1, unlockText: 'Victory Chests from Crooked Ward onward, or 60 tokens.' },
+  // master update: earnable, never sold
+  { id: 'garrick_lanternguard', hero: 'garrick', name: 'Lanternguard', rarity: 'rare', source: 'milestone', unlockText: 'Earn all 24 stars in Chapter 1.' },
+  { id: 'garrick_ironbound', hero: 'garrick', name: 'Ironbound', rarity: 'epic', source: 'challenge', unlockText: 'Clear all three Boss Challenges.' },
   // Bast
   { id: 'bast_mossback', hero: 'bast', name: 'Mossback', rarity: 'common', source: 'default', unlockText: 'Unlocked with Bast.' },
   { id: 'bast_bronzeshell', hero: 'bast', name: 'Bronzeshell', rarity: 'rare', source: 'chest', region: 2, unlockText: 'Victory Chests from Thorn Market onward, or 30 tokens.' },
@@ -201,6 +224,26 @@ const SKIN_DATA: readonly SkinContent[] = [
 /** Skins with their catalog price (balance.ts) attached to chest skins. */
 export const SKINS: readonly SkinContent[] = SKIN_DATA.map((s) =>
   (s.source === 'chest' && SKIN_TOKEN_PRICE[s.id] !== undefined ? { ...s, tokenPrice: SKIN_TOKEN_PRICE[s.id] } : s));
+
+/** Boss crests: cosmetic Boss Challenge mastery rewards (journal and optional profile decoration). */
+export interface CrestDef {
+  id: string;
+  name: string;
+  /** boss whose challenge awards it */
+  boss: string;
+  challengeId: string;
+  unlockText: string;
+}
+
+export const CRESTS: readonly CrestDef[] = [
+  { id: 'crest_bell', name: 'Bell Crest', boss: 'Bell Tyrant', challengeId: 'chal_bell', unlockText: 'Bell Tyrant challenge: cancel 2 Great Tolls in one winning run.' },
+  { id: 'crest_briar', name: 'Briar Crest', boss: 'Duchess of Briars', challengeId: 'chal_briar', unlockText: 'Duchess of Briars challenge: make 3 cross clears in one winning run.' },
+  { id: 'crest_anchor', name: 'Anchor Crest', boss: 'Anchorjaw', challengeId: 'chal_anchor', unlockText: 'Anchorjaw challenge: make 15 Good or Perfect guards in one winning run.' },
+];
+const crestById = new Map(CRESTS.map((c) => [c.id, c]));
+export function getCrest(id: string): CrestDef | undefined {
+  return crestById.get(id);
+}
 
 /** Token catalog weapon prices by rarity (brief §16); the numbers live in balance.ts. */
 export { WEAPON_TOKEN_PRICE };
@@ -239,7 +282,7 @@ export function itemName(id: string): string {
 /** Token price for a catalog item, or null if not sold (milestone/mastery/default skins). */
 export function tokenPrice(id: string): number | null {
   const w = weaponById.get(id);
-  if (w) return WEAPON_TOKEN_PRICE[w.rarity];
+  if (w) return w.fixedUnlock ? null : WEAPON_TOKEN_PRICE[w.rarity];
   const s = skinById.get(id);
   return s?.source === 'chest' && SKIN_TOKEN_PRICE[s.id] !== undefined ? SKIN_TOKEN_PRICE[s.id] : null;
 }

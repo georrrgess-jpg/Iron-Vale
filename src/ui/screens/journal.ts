@@ -5,13 +5,16 @@
  *  - Contracts: the three tasks of the current chapter (plus claimable ones from earlier chapters) with
  *    clear claim states. Claiming grants the one-time reward in place; no extra reward screen.
  *  - Trials: weapon mastery trials with goal, reward, badge state and Start (app.push('combat', {trial})).
- * Params: { tab?: 'pursuit' | 'contracts' | 'trials' }.
+ *  - Crests: the three boss crests (Boss Challenge mastery rewards) and the optional profile crest.
+ * The Journal is a main tab root (bottom bar); opened with push() from a result screen it shows Back.
+ * The Pursuit tab starts with the shared three-tier panel (`pursuitTiers`): next, chapter and collection goals.
+ * Params: { tab?: 'pursuit' | 'contracts' | 'trials' | 'crests' }.
  */
 import '../css/progress.css';
 import { h, svg, toast } from '../dom';
 import { register, app } from '../../app/app';
 import { store } from '../../app/store';
-import { sfx, buzz } from '../../game/audio';
+import { sfx, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, itemArt, rarityTag, familyLabel, FAMILY_SHORT } from '../components';
 import { buildRig } from '../rig';
@@ -24,11 +27,22 @@ import {
 } from '../../core/contracts';
 import { TRIALS, trialCompleted, trialUnlocked } from '../../core/trials';
 import type { Rarity } from '../../core/types';
+import { img } from '../../game/assets';
+import { pursuitTiers, CHALLENGE_LIST, challengeUnlocked, challengeLockText, challengeRecord, type Goal } from '../core_adapters';
 
-type Tab = 'pursuit' | 'contracts' | 'trials';
+type Tab = 'pursuit' | 'contracts' | 'trials' | 'crests';
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'pursuit', label: 'Pursuit' }, { id: 'contracts', label: 'Contracts' }, { id: 'trials', label: 'Trials' },
+  { id: 'pursuit', label: 'Pursuit' }, { id: 'contracts', label: 'Contracts' }, { id: 'trials', label: 'Trials' }, { id: 'crests', label: 'Crests' },
 ];
+const TAB_IDS = TABS.map((t) => t.id);
+
+/** Crest art; renders nothing until the art is processed. */
+export function crestArt(id: string, size: number, locked = false): HTMLElement {
+  const src = img(id);
+  const box = h('span', { class: 'crest-art' + (locked ? ' locked' : ''), style: { width: `${size}px`, height: `${size}px` } });
+  if (src) box.append(h('img', { src, alt: '' }));
+  return box;
+}
 
 const pct = (v: number) => `${(v * 100 >= 10 ? (v * 100).toFixed(0) : (v * 100).toFixed(1)).replace(/\.0$/, '')}%`;
 
@@ -39,9 +53,11 @@ function bar(value: number, max: number, label: string): HTMLElement {
 }
 
 register('journal', (params) => {
-  let tab: Tab = (['pursuit', 'contracts', 'trials'] as Tab[]).includes(params?.tab as Tab) ? params!.tab as Tab : 'pursuit';
+  let tab: Tab = TAB_IDS.includes(params?.tab as Tab) ? params!.tab as Tab : 'pursuit';
   let picking = false;
   const el = h('div', { class: 'journal-screen' });
+  /** Root (bottom-bar tab) or pushed over another screen (shows Back, no bar). */
+  const isPushed = () => app.stack.length > 1 && app.stack[0]?.screen.el !== el;
   const head = h('div', { class: 'jr-head' });
   const tabs = h('div', { class: 'jr-tabs', role: 'tablist' });
   const body = h('div', { class: 'jr-body scroll-y', role: 'tabpanel' });
@@ -49,8 +65,9 @@ register('journal', (params) => {
   const scrollMemo: Partial<Record<Tab, number>> = {};
 
   const renderHead = () => {
+    el.classList.toggle('is-root', !isPushed());
     head.replaceChildren(
-      iconBtn('back', 'Back', () => app.back(), 'sm'),
+      isPushed() ? iconBtn('back', 'Back', () => app.back(), 'sm') : h('span', { style: { width: '48px' } }),
       h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon small' }, 'Journal')),
       h('div', { class: 'token-pill', 'aria-label': `${store.save.tokens} tokens` }, h('span', { class: 'coin' }), h('b', { class: 'num' }, String(store.save.tokens))));
   };
@@ -76,7 +93,7 @@ register('journal', (params) => {
     const p = pursuitInfo(s);
     const w = getWeapon(p.itemId);
     const sk = getSkin(p.itemId);
-    const out: HTMLElement[] = [];
+    const out: HTMLElement[] = [tiersPanel()];
 
     const status = p.owned ? 'Owned' : p.purchasable ? 'Ready to buy' : p.unlockText ? p.unlockText : p.tokenPrice !== null && p.tokensNeeded > 0 ? `${p.tokensNeeded} more tokens` : 'Earned, not sold';
     const card = h('section', { class: `panel jr-goal r-${p.rarity}` },
@@ -113,7 +130,7 @@ register('journal', (params) => {
         if (r.ok) { store.set(setPursuit(r.save, null)); sfx('glint'); toast(`${p.name} added to your collection`); render(); }
       }));
     }
-    if (w && !p.owned) actions.append(button('Try Weapon', 'sm', () => app.push('combat', { practice: w.id }), 'swords'));
+    if (w && !p.owned) actions.append(button('Try weapon', 'sm', () => app.push('combat', { practice: w.id }), 'swords'));
     actions.append(button(picking ? 'Close list' : 'Change goal', 'plum sm', () => { picking = !picking; render(); }));
     card.append(actions);
     card.append(h('ul', { class: 'jr-routes', 'aria-label': 'Where to get it' }, ...p.routes.map((r) => h('li', null, r))));
@@ -152,6 +169,54 @@ register('journal', (params) => {
       }
       out.push(list);
     }
+    return out;
+  };
+
+  // ------------------------------------------------------------ Three pursuit tiers (shared panel)
+  const tiersPanel = (): HTMLElement => {
+    const t = pursuitTiers(store.save);
+    const row = (label: string, g: Goal) => {
+      const [n, of] = g.progress;
+      const act = g.action;
+      return h('div', { class: 'jt-row' },
+        h('div', { class: 'jt-txt' }, h('small', null, label), h('b', null, g.title), h('span', null, g.detail)),
+        h('div', { class: 'jt-prog' }, bar(n, of, `${g.title} progress`), h('span', { class: 'num' }, `${n} / ${of}`)),
+        act ? button(act.label, 'sm' + (act.label === 'Claim' ? ' gold' : ' plum'), () => {
+          if (act.route === 'journal') { const nt = act.params?.tab as Tab | undefined; if (nt && TAB_IDS.includes(nt) && nt !== tab) { tab = nt; picking = false; render(); body.scrollTop = 0; } }
+          else app.reset(act.route, act.params);
+        }) : null);
+    };
+    return h('section', { class: 'panel thin jr-tiers', 'aria-label': 'Goals' },
+      row('Next', t.short), row('This chapter', t.chapter), row('Collection', t.long));
+  };
+
+  // ------------------------------------------------------------ Crests
+  const crestsView = (): HTMLElement[] => {
+    const s = store.save;
+    const owned = s.crests ?? [];
+    const out: HTMLElement[] = [h('div', { class: 'jr-sec' }, h('h2', null, 'Boss crests'),
+      h('p', null, 'Master a Boss Challenge to earn its crest. Pick one to show on your profile. Crests are decoration only.'))];
+    for (const c of CHALLENGE_LIST) {
+      const crest = c.masteryReward.kind === 'crest' ? c.masteryReward.id : `crest_${c.id.replace(/^chal_/, '')}`;
+      const have = owned.includes(crest);
+      const shown = s.profileCrest === crest;
+      const rec = challengeRecord(s, c.id);
+      const unlocked = challengeUnlocked(s, c.id);
+      const how = !unlocked ? challengeLockText(c.id) : `Master ${c.title}: ${c.masteryGoal.text}`;
+      const row = h('article', { class: 'panel thin jr-crest' + (have ? ' have' : ' locked') },
+        crestArt(crest, 64, !have),
+        h('div', { class: 'jr-crest-txt' },
+          h('b', null, crestName(crest)),
+          h('p', null, have ? 'Earned' : how),
+          rec.cleared && !have ? h('small', null, 'Challenge cleared. Mastery goal still open.') : null));
+      if (have) {
+        row.append(shown
+          ? button('Shown', 'sm state', () => undefined, 'check')
+          : button('Show', 'sm', () => { store.set({ ...store.save, profileCrest: crest }); sfx('crest'); buzz(10); render(); }));
+      }
+      out.push(row);
+    }
+    if (s.profileCrest) out.push(button('Hide profile crest', 'plum sm wide', () => { const n = { ...store.save }; delete n.profileCrest; store.set(n); render(); }));
     return out;
   };
 
@@ -204,7 +269,7 @@ register('journal', (params) => {
   // ------------------------------------------------------------ Trials
   const trialsView = (): HTMLElement[] => {
     const s = store.save;
-    const out: HTMLElement[] = [h('div', { class: 'jr-sec' }, h('h2', null, 'Weapon mastery trials'), h('p', null, 'Short set challenges. Clear one once for its badge and mastery reward. Replays and Try Weapon give no rewards.'))];
+    const out: HTMLElement[] = [h('div', { class: 'jr-sec' }, h('h2', null, 'Weapon mastery trials'), h('p', null, 'Short set challenges. Clear one once for its badge and mastery reward. Replays and Try weapon give no rewards.'))];
     for (const t of TRIALS) {
       const w = getWeapon(t.weaponId)!;
       const unlocked = trialUnlocked(s, t.id);
@@ -229,11 +294,19 @@ register('journal', (params) => {
   const render = () => {
     renderHead();
     renderTabs();
-    body.replaceChildren(...(tab === 'pursuit' ? pursuitView() : tab === 'contracts' ? contractsView() : trialsView()));
+    body.replaceChildren(...(tab === 'pursuit' ? pursuitView() : tab === 'contracts' ? contractsView() : tab === 'crests' ? crestsView() : trialsView()));
   };
 
   return {
     el,
-    onShow: () => render(),
+    tab: 'journal',
+    onParams: (p) => {
+      const nt = p.tab as Tab | undefined;
+      if (nt && TAB_IDS.includes(nt) && nt !== tab) { scrollMemo[tab] = body.scrollTop; tab = nt; picking = false; }
+    },
+    onShow: () => { playMusic('home'); render(); },
   };
 });
+
+const CREST_NAMES: Record<string, string> = { crest_bell: 'Bell crest', crest_briar: 'Briar crest', crest_anchor: 'Anchor crest' };
+export function crestName(id: string): string { return CREST_NAMES[id] ?? id.replace(/^crest_/, '').replace(/^./, (c) => c.toUpperCase()) + ' crest'; }

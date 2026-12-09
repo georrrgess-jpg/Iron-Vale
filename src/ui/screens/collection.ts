@@ -1,5 +1,5 @@
 /**
- * Collection: weapon cards (2 columns) with family filter, rarity borders, NEW markers, and a
+ * Armory (route `armory`; `collection` is an alias that keeps filters and focus): weapon cards (2 columns) with family filter, rarity borders, NEW markers, and a
  * selected-detail panel (attack, mastery, the family perk + trait, Preview = Try Weapon demo,
  * Equip). Unowned weapons show their exact source; a token catalog sells discovered-region items.
  * Opened from another screen (pushed), Equip returns there.
@@ -15,6 +15,7 @@ import { CHAPTERS, highestUnlockedChapter, MISSIONS } from '../../core/content/c
 import { equip, markSeen, masteryInfo, weaponAttack, setPursuit, pursuitInfo } from '../../core/progression';
 import { catalog, buy, TOKEN_RATE_TEXT, MASTERY_THRESHOLDS } from '../../core/chest';
 import type { WeaponFamily } from '../../core/types';
+import { CHALLENGE_LIST } from '../core_adapters';
 
 const FAMILIES: Array<WeaponFamily | 'all'> = ['all', 'greatsword', 'twin', 'hammer', 'spear', 'bow'];
 const RARITY_ORDER = { common: 0, rare: 1, epic: 2, legendary: 3 } as const;
@@ -27,11 +28,13 @@ export function weaponSource(id: string): string {
     return `Defeat ${c.boss} (${c.id}-8)`;
   }
   if (w.region > discovered) return `Discover ${CHAPTERS[w.region - 1].region}`;
+  const chal = CHALLENGE_LIST.find((c) => c.firstClearReward.some((r) => r.id === id));
+  if (chal) return `First clear of the ${chal.title} (Boss Challenge)`;
   const fixed = MISSIONS.find((m) => m.firstClearReward?.some((r) => r.id === id) || m.tutorialChest === id);
   return fixed ? `Clear ${fixed.chapter}-${fixed.index} ${fixed.name} or Victory Chests` : 'Victory Chests or tokens';
 }
 
-register('collection', (params) => {
+register('armory', (params) => {
   const pushed = !!params?.pushed;
   const el = h('div', { class: 'collection-screen' + (pushed ? ' pushed' : '') });
   const head = h('div', { class: 'col-head' });
@@ -52,7 +55,7 @@ register('collection', (params) => {
       h('span', { class: 'coin' }), h('b', { class: 'num' }, String(store.save.tokens)));
     head.replaceChildren(
       pushed ? iconBtn('back', 'Back', () => app.back(), 'sm') : h('span', { style: { width: '48px' } }),
-      h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon' }, 'Collection')),
+      h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon' }, 'Armory')),
       tokens);
   };
 
@@ -128,7 +131,7 @@ register('collection', (params) => {
 
     const p = pursuitInfo(s);
     const isGoal = p.itemId === w.id;
-    const tryBtn = button('Preview', 'plum sm', () => app.push('combat', { practice: w.id }), 'swords');
+    const tryBtn = button('Try', 'plum sm', () => app.push('combat', { practice: w.id }), 'swords');
     if (hidden) tryBtn.classList.add('disabled');
     const actions = h('div', { class: 'col-actions' });
     if (have) {
@@ -167,8 +170,10 @@ register('collection', (params) => {
 
   return {
     el,
-    tab: 'collection',
+    tab: 'armory',
     onParams: (p) => {
+      // A family filter passed by an old `collection` link is kept; a focus request shows that weapon.
+      if (p.family && FAMILIES.includes(p.family as WeaponFamily)) { fam = p.family as WeaponFamily; renderFilters(); }
       if (p.focus && getWeapon(String(p.focus))) { sel = String(p.focus); fam = 'all'; scrollToSel = true; renderFilters(); }
     },
     onShow: () => {
@@ -181,7 +186,7 @@ register('collection', (params) => {
 
 export function confirmBuy(id: string, price: number, done: () => void): void {
   const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', justifyItems: 'center', textAlign: 'center' } },
-    ribbon('Token Catalog', true),
+    ribbon('Token catalog', true),
     itemArt(id, 120),
     h('div', null, h('b', { class: 'display', style: { fontSize: '22px' } }, itemName(id)), ' ', rarityTag(itemRarity(id)!)),
     h('p', { style: { margin: '0' } }, `Spend ${price} tokens? You have ${store.save.tokens}.`),
@@ -208,7 +213,7 @@ export function openCatalog(done: () => void): void {
     return row;
   }) : [h('p', null, 'Everything in your discovered regions is owned. Discover new regions to expand the catalog.')]));
   const box = h('div', { class: 'panel cat', style: { display: 'grid', gap: '10px' } },
-    ribbon('Token Catalog', true),
+    ribbon('Token catalog', true),
     h('div', { class: 'cat-balance' }, h('span', { class: 'coin' }), h('b', { class: 'num' }, `${s.tokens} tokens`)),
     h('p', { class: 'cat-note' }, TOKEN_RATE_TEXT),
     list,

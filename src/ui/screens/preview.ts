@@ -127,7 +127,7 @@ function confirmAbandon(activeId: string, nextId: string): void {
     h('h2', null, `Abandon ${label} in progress?`),
     h('p', null, 'That fight ends as a loss. Contract progress you already earned in it still counts.'),
     h('div', { class: 'confirm-actions' },
-      button('Abandon & Start', 'gold wide', () => {
+      button('Abandon and start', 'gold wide', () => {
         closeModal();
         store.set(abandonEncounter(store.save));
         app.replace('combat', { missionId: nextId });

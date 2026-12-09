@@ -157,3 +157,47 @@ or a new weapon whose first clear has already happened). It never duplicates own
 - The `collection` route stays an alias of `armory`, keeping filters.
 - Settings stays a gear in the top bar of Home and Heroes.
 - The bar is hidden in combat and in full-screen reward sequences.
+
+## Battle effects map
+
+Each committed core event owns exactly one visual and one audio result. The feedback is started from the code
+path that commits the event (`commitPlace`, `runStrike` after `resolveStrike`, the per-pulse `onPulse` callback,
+`runEndTurn`), never from a render, so it plays once. The table lists what plays and why it cannot repeat.
+Pure rules: `src/ui/battle_fx.ts`, tested in `tests/battle_fx.test.ts`.
+
+| Committed event | Visual | Audio (src/game/audio.ts) | Plays once because |
+| --- | --- | --- | --- |
+| Pickup | The piece lifts (75 ms) with a teal focus ring. The source slot dims. | `pick` | Pointer-down on a slot; only one drag can be active. |
+| Valid hover | The ghost shows the exact footprint as a translucent fill with a border. The lines that will clear are marked, with a gain badge. | `tick` (once per new anchor) | The ghost key is cached, so it redraws only when the anchor changes. |
+| Invalid hover | Dashed (broken) footprint outline plus a small cross. The lifted piece desaturates and carries the cross too. | — | Same ghost cache. |
+| Invalid release / cancel | Returns to the slot (130 / 110 ms); the slot pulses once (`recover`, 140 ms). | `invalid` (release only) | `finish()` runs once per drag; cancel paths consume nothing. |
+| `placed` | The placed cells snap (`settle`, 90 ms). | `place` | Fired in `commitPlace`, which is guarded by `committing`. |
+| `cleared`, 1 line | Directional sweep (170 ms). Up to 4 fragments fly into Attack, and up to 3 into Guard when guard was added. Each counter bumps once (220 ms). | `clear` | Per `cleared` event in `commitPlace`. A counter bumps only when its committed value rises. |
+| `cleared`, 2+ lines | The same sweep with more fragments (6 + 4), plus a board-rim accent: mint for 2 lines, gold for 3+. | `clear2` | As above. |
+| Good strike | Clean family arc (greatsword arc, twin pair, hammer slam, spear thrust, bow trail) and a short result chip. | `good`, then `sfxHit(family, 'good')` | `onPulse` fires once per pulse (`timing.seen`). `animateStrike` runs once, after `resolveStrike`. |
+| Perfect strike | Family arc at 115 % plus a sharper lime signature slash, a 50 ms hit pause and a light flash. | `perfect`, then `sfxHit(family, 'perfect')` (ducks music) | As above. The hit pause is presentation only (damage is already committed). |
+| Miss strike | Normal impact with a "Base damage" label and an Early/Late hint. | `tap`, then `sfxHit(family, 'miss')` | As above. |
+| Good guard | Shield contact with a teal ripple. | `guard` | `onPulse`, once per scored pulse (sequential timeline). |
+| Perfect guard | Shield contact with a compact expanding lime crest. | `guardPerfect` | As above. |
+| Guard miss / hit | A hit flash on the hero and a "Hit" pop. | `hurt` | As above. |
+| Armor break | Crack stages resolve into the shatter sprite, plus 7 shards that fall away. The core glow shows the exposed state, and the plate reads "Armor broken". | `armorBreak` | The `strike` event with `armorBroken && !before.armorBroken`, so the break state and the damage arrive in one event. |
+| Boss phase (`phaseStart`) | A pose change (the boss rears up and settles), an ember arena accent, and a persistent ember rim in later phases. Banner with the next notice (skippable once seen). | `phase` | In the `runEndTurn` event loop. The banner is skippable only after the phase has been seen once (a `seen:phase` flag). |
+| Lance edge break (`perk`, Bastion Lance) | Break fragments jump from the cleared cells to the armor bar, which flashes. The perk label rises from the counters. | none (uses `clear`) | `perk` event in `commitPlace`. The core grants it once per tray. |
+| Maul bonus guard (`perk`, Keystone Maul) | A dashed steel-and-gold `+3` chip appears next to Guard (separate from natural guard). After the enemy response, a "Bonus guard +3 expired" label replaces it. | none | The chip is drawn from `bank.bonusGuard`, so a reload shows it without replaying the pop. |
+| Warden bank (`perk`, Warden's Edge) | A violet `+N next` marker next to the counters; it reads `+N now` on the turn it is usable. When the first clear uses it, the marker flies into Attack. | none | The marker is drawn from `state.wardenBank`; the fly animation plays only on the `perk` event that consumes the bank. |
+| Enemy damage | The hero and the background shake (the HUD, board and buttons never move). Red flash, and a damage number. | `hurt` | `settleEnemyAttack` runs once after `resolveDefense`. |
+| Victory | The enemy fades (combat), then the hero settles, a crest flourishes with a glint, and ONE grouped summary card appears. Skip, or a tap on the scene, finishes on the same card. | `victory` (in combat), then `glint` | `completeMission` commits the rewards before `app.replace('victory')`. Skip only finishes animations. |
+| New skin / crest | A large silhouette that resolves into colour, then a material glint. A skin shows the hero wearing it. | `glint` | Built once by `revealBlock` when the summary or result is created. |
+
+Safeguards:
+- Particles are capped at 24 alive at once (`MAX_PARTICLES`).
+- Reduced motion turns off sweeps, fragments, shards, slashes, ripples, accents and the shake, and gives instant results.
+- Reduced flash (`settings.flash` off) skips the screen flashes and softens actor hit flashes.
+- Shake moves only the arena background and actors, and only when `settings.shake` is on.
+- No label, number, particle or lifted piece covers the active timing target: perk labels rise from the counters, not the board. `scripts/combat_audit.cjs` checks this (`fx-cover`).
+- Pause and backgrounding freeze the timing clock, and no committed effect replays on resume.
+- After a reload, effects are not replayed. Resume continues from the committed state (`pendingTiming` keeps resolved pulses).
+
+**Boss Challenge persistence:** a challenge is not saved as an `activeEncounter`, so a reload returns to the normal
+start flow and the challenge restarts fresh from its panel. Only `completeChallenge()` writes the result, and it pays first-clear
+and mastery rewards once. A challenge emits no contract events, ignores campaign mastery multipliers and consumes nothing.

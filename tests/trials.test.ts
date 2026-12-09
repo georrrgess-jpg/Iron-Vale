@@ -61,7 +61,7 @@ describe('weapon mastery trials', () => {
     ];
     expect(tallyRunStats(EMPTY_RUN_STATS, evs, { turn: 4 })).toEqual({
       perfectStrikes: 1, goodStrikes: 0, goodGuards: 2, perfectGuards: 1, maxLinesOnePlacement: 2, multiClears: 1,
-      turns: 4, armorBreaks: 1, abilityUses: 1, won: true,
+      turns: 4, armorBreaks: 1, abilityUses: 1, crossClears: 0, interrupts: 0, won: true,
     });
   });
 });

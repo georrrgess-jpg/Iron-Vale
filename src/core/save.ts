@@ -26,13 +26,14 @@
 import type {
   CombatPhase, CombatState, ChestOutcome, HeroId, Intent, Piece, SaveState, Settings, TileColor, Tray, TurnBank,
 } from './types';
-import { DEFAULT_SKIN, HEROES, getSkin, getWeapon, itemKind } from './content/items';
+import { DEFAULT_SKIN, HEROES, getCrest, getSkin, getWeapon, itemKind } from './content/items';
 import { getMission, frontierMission, highestUnlockedChapter } from './content/campaign';
 import { chapterPool } from './chest';
 import { emptyContractSave } from './contracts';
 import { reconcileMilestones } from './progression';
+import { initChallengeRecords } from './challenges';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SAVE_KEY = 'ironvale.save';
 export const BACKUP_KEY = 'ironvale.save.backup';
 export const CORRUPT_KEY = 'ironvale.save.corrupt';
@@ -82,6 +83,8 @@ export function createNewSave(now: number, seed: number): SaveState {
     rngSeed: seed >>> 0,
     entitlements: [],
     contracts: emptyContractSave(),
+    crests: [],
+    challenges: initChallengeRecords(undefined),
   };
 }
 
@@ -112,6 +115,9 @@ export function validateSave(v: unknown): string[] {
   if (!isObj(v.flags)) e.push('flags');
   if (!isStrArr(v.entitlements)) e.push('entitlements');
   if (!isObj(v.contracts) || !isObj(v.contracts.progress) || !isObj(v.contracts.runs) || !isObj(v.contracts.seen)) e.push('contracts');
+  if (!isStrArr(v.crests)) e.push('crests');
+  if (!isObj(v.challenges)) e.push('challenges');
+  if (v.profileCrest !== undefined && typeof v.profileCrest !== 'string') e.push('profileCrest');
   return e;
 }
 
@@ -127,7 +133,7 @@ export function normalizeSave(s: SaveState): SaveState {
   if (!unlockedHeroes.includes(hero)) hero = 'garrick';
   if (!ownedWeapons.includes(weapon)) weapon = 'gatekeeper';
   if (!ownedSkins.includes(skin) || getSkin(skin)?.hero !== hero) skin = DEFAULT_SKIN[hero];
-  return {
+  const out: SaveState = {
     ...s,
     unlockedHeroes: [...new Set(unlockedHeroes)],
     ownedWeapons: [...new Set(ownedWeapons)],
@@ -136,7 +142,12 @@ export function normalizeSave(s: SaveState): SaveState {
     settings: { ...DEFAULT_SETTINGS, ...s.settings },
     entitlements: [...new Set(s.entitlements ?? [])],
     contracts: s.contracts ?? emptyContractSave(),
+    crests: [...new Set((s.crests ?? []).filter((c) => !!getCrest(c)))],
+    challenges: initChallengeRecords(s.challenges),
+    ...(s.profileCrest !== undefined && (s.crests ?? []).includes(s.profileCrest) ? { profileCrest: s.profileCrest } : {}),
   };
+  if (out.profileCrest === undefined) delete (out as Partial<SaveState>).profileCrest;
+  return out;
 }
 
 // ---------------- Persistence ----------------
@@ -165,8 +176,10 @@ export function migrationNotice(raw: Record<string, unknown>): MigrationNotice |
   if (!isNum(raw.version) || raw.version >= SAVE_VERSION) return null;
   let cur: any = raw;
   while (cur.version < 3) cur = MIGRATIONS[cur.version](cur);
-  const before = normalizeSave({ ...(cur as SaveState), entitlements: [], contracts: emptyContractSave() });
-  const after = migrateV3toV4(cur);
+  const before = cur.version === 3
+    ? normalizeSave({ ...(cur as SaveState), entitlements: [], contracts: emptyContractSave(), crests: [], challenges: {} })
+    : normalizeSave({ ...(cur as SaveState), crests: [], challenges: {} });
+  const after = migrate(cur);
   const heroes = after.unlockedHeroes.filter((h) => !before.unlockedHeroes.includes(h));
   const defaults = new Set(heroes.map((h) => DEFAULT_SKIN[h]));
   const items = [
@@ -560,11 +573,31 @@ export function migrateV3toV4(v3: Omit<SaveState, 'entitlements' | 'contracts'> 
   return { ...r.save, flags: { ...r.save.flags, migratedV4: true } };
 }
 
+/**
+ * v4 -> v5 (master update): crests, challenge records and the optional profile crest, then reconcile the new
+ * fixed milestones exactly once: Lanternguard (all 24 Chapter 1 stars) and the sidegrade weapons whose
+ * first-clear mission (2-4 Bastion Lance, 3-4 Keystone Maul) was already cleared. Owned items mark their
+ * entitlement fulfilled with no duplicate compensation. Pure: running it twice (interrupted migration, or on
+ * an already-migrated object) gives the identical result.
+ */
+export function migrateV4toV5(v4: Omit<SaveState, 'crests' | 'challenges'> & Partial<Pick<SaveState, 'crests' | 'challenges' | 'profileCrest'>>): SaveState {
+  const base: SaveState = {
+    ...(v4 as SaveState),
+    version: 5,
+    crests: isStrArr(v4.crests) ? [...v4.crests] : [],
+    challenges: initChallengeRecords(isObj(v4.challenges) ? (v4.challenges as SaveState['challenges']) : undefined),
+    flags: { ...(v4.flags ?? {}) },
+  };
+  const r = reconcileMilestones(normalizeSave(base));
+  return { ...r.save, flags: { ...r.save.flags, migratedV5: true } };
+}
+
 /** Ordered migration table: MIGRATIONS[n] upgrades version n -> n+1. */
 export const MIGRATIONS: Readonly<Record<number, (s: any) => any>> = {
   1: migrateV1toV2,
   2: migrateV2toV3,
   3: migrateV3toV4,
+  4: migrateV4toV5,
 };
 
 export function migrate(obj: Record<string, unknown>): SaveState {

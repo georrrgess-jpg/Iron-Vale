@@ -1,10 +1,21 @@
 /**
- * Screen router. Main tabs (Home, Campaign, Heroes, Collection) are roots; other screens push on
+ * Screen router. Main tabs (Home, Campaign, Armory, Heroes, Journal) are roots; other screens push on
  * top and pop back, preserving the previous screen's DOM (selection + scroll position survive).
+ *
+ * Shell rules:
+ *  - One navigation bar is mounted once beside the screens and only updated (src/ui/navbar.ts). It shows
+ *    on tab roots and hides on pushed screens, combat and full-screen reward sequences.
+ *  - `collection` is an alias of `armory` (same cached screen, filters kept).
+ *  - Only the incoming screen accepts input: outgoing screens are `inert` at once and fade for 120 ms.
+ *  - Rapid A -> B -> C ends on C: every switch is synchronous, so there is never a pending transition to
+ *    cancel; exit timers check the stack before parking a screen.
+ *  - Back: pops a pushed screen; on a tab root other than Home it returns Home; on Home it does nothing.
+ *  - After a tab root becomes interactive, the likely next destinations' art is preloaded in idle time.
  */
 import { h, clear } from '../ui/dom';
-import { ICONS } from '../ui/icons';
-import { sfx, buzz } from '../game/audio';
+import { sfx } from '../game/audio';
+import { preload } from '../game/assets';
+import { createNavBar, type NavBar, type Tab } from '../ui/navbar';
 import { store } from './store';
 
 export interface Screen {
@@ -19,11 +30,16 @@ export interface Screen {
   onParams?: (params: Record<string, unknown>) => void;
   tab?: Tab;
 }
-export type Tab = 'home' | 'campaign' | 'heroes' | 'collection';
+export type { Tab };
 export type ScreenFactory = (params?: Record<string, unknown>) => Screen;
 
 const registry = new Map<string, ScreenFactory>();
 export function register(name: string, f: ScreenFactory): void { registry.set(name, f); }
+
+/** Old route names that resolve to a current one (params, e.g. Armory filters/focus, pass through). */
+export const ROUTE_ALIAS: Record<string, string> = { collection: 'armory' };
+const route = (name: string) => ROUTE_ALIAS[name] ?? name;
+export const TAB_ROUTES: string[] = ['home', 'campaign', 'armory', 'heroes', 'journal'];
 
 type Enter = 'tab' | 'push' | 'pop' | 'plain';
 
@@ -37,9 +53,13 @@ class App {
    * CSS loops; screens stop their own timers in onHide.
    */
   private tabCache = new Map<string, Screen>();
+  nav!: NavBar;
+  /** Count of completed route changes (diagnostics for scripts/route_stress.cjs). */
+  switches = 0;
 
   mount(root: HTMLElement): void {
     this.root = root;
+    this.nav = createNavBar((tab) => this.reset(tab));
     this.watchToasts(root);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); });
     // iOS only applies :active (press compression) when a touch listener exists.
@@ -50,7 +70,7 @@ class App {
   get topName(): string | undefined { return this.stack[this.stack.length - 1]?.name; }
 
   private create(name: string, params?: Record<string, unknown>): Screen {
-    const f = registry.get(name);
+    const f = registry.get(name) ?? registry.get(route(name));
     if (!f) throw new Error('no screen ' + name);
     const s = f(params);
     s.el.classList.add('screen');
@@ -59,11 +79,12 @@ class App {
 
   /** Cacheable = a main tab opened as a root (not a pushed variant such as Collection from the preview). */
   private cacheable(name: string, params?: Record<string, unknown>): boolean {
-    return ['home', 'campaign', 'heroes', 'collection'].includes(name) && !params?.pushed;
+    return TAB_ROUTES.includes(name) && !params?.pushed;
   }
 
   /** Replace the whole stack with one screen (used for tabs and major transitions). */
   reset(name: string, params?: Record<string, unknown>): void {
+    name = route(name);
     if (this.stack.length === 1 && this.topName === name && this.cacheable(name, params)) {
       if (params) this.top!.onParams?.(params);
       this.top!.onShow?.();
@@ -83,6 +104,7 @@ class App {
   }
 
   push(name: string, params?: Record<string, unknown>): void {
+    name = route(name);
     const prev = this.top;
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });
@@ -92,6 +114,7 @@ class App {
 
   /** Replace the top screen. */
   replace(name: string, params?: Record<string, unknown>): void {
+    name = route(name);
     const old = this.stack.pop();
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });
@@ -108,8 +131,10 @@ class App {
   back(): void {
     if (this.modalLayer) { closeModal(); return; }
     if (this.top?.onBack?.()) return;
-    if (this.stack.length > 1) sfx('back');
-    this.pop();
+    if (this.stack.length > 1) { sfx('back'); this.pop(); return; }
+    // A tab root other than Home steps back to Home; Home itself stays.
+    const t = this.top;
+    if (t?.tab && t.tab !== 'home' && !t.el.classList.contains('pushed')) { sfx('back'); this.reset('home'); }
   }
 
   /** Drop cached tab screens (e.g. after a save wipe). */
@@ -177,26 +202,54 @@ class App {
 
   private attach(s: Screen, how: Enter): void {
     this.clearToasts();
+    const focusWasInside = !!document.activeElement && document.activeElement !== document.body && !this.nav.el.contains(document.activeElement)
+      && [...this.root.querySelectorAll(':scope > .screen')].some((e) => e !== s.el && e.contains(document.activeElement));
     s.el.style.display = '';
-    if (!s.el.isConnected) this.root.appendChild(s.el);
+    s.el.inert = false;
+    if (!s.el.isConnected) this.root.insertBefore(s.el, this.nav.el.isConnected ? this.nav.el : null);
     s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'screen-exit');
     void s.el.offsetWidth;
     s.el.classList.add('screen-enter');
     if (how !== 'plain') s.el.classList.add(how + '-enter');
-    if (s.tab) {
-      // Tab bar is rebuilt on every show so its NEW dots reflect the current save.
-      const fresh = tabBar(s.tab);
-      const cur = s.el.querySelector(':scope > .tabbar');
-      if (cur) cur.replaceWith(fresh);
-      else if (!s.el.classList.contains('pushed')) s.el.appendChild(fresh);
-    }
+    // Tab roots show the shared bar with their tab selected; everything else (pushed screens, combat,
+    // full-screen rewards) hides it, so a tab tap can never abandon an encounter.
+    const isRoot = !!s.tab && !s.el.classList.contains('pushed') && this.stack.length === 1;
+    if (!this.nav.el.isConnected) this.root.appendChild(this.nav.el);
+    this.nav.set(isRoot ? s.tab! : null);
+    this.root.classList.toggle('has-nav', isRoot);
     s.onShow?.();
     this.restoreScroll(s);
+    // Keyboard focus that was inside the outgoing screen moves to the incoming one, never to a ghost.
+    if (focusWasInside) { if (!s.el.hasAttribute('tabindex')) s.el.setAttribute('tabindex', '-1'); s.el.focus({ preventScroll: true }); }
+    this.switches++;
+    if (isRoot) this.preloadNext(s.tab!);
+  }
+
+  /** Warm the art of the destinations a player is likely to open next, once this one is interactive. */
+  private preloaded = new Set<string>();
+  private preloadNext(tab: Tab): void {
+    const run = () => {
+      const s = store.save;
+      const ch = Number(/^c(\d+)/.exec(s.selectedMission ?? '')?.[1] ?? 1);
+      const want: Record<string, string[]> = {
+        home: [`bg_map_c${ch}`, 'bg_hall', 'chest_closed', `wpn_${s.loadout.weapon}`],
+        campaign: ['chest_closed', 'crest_bell', 'crest_briar', 'crest_anchor', `bg_map_c${Math.min(10, ch + 1)}`],
+        armory: s.ownedWeapons.slice(0, 12).map((w) => `wpn_${w}`),
+        heroes: s.ownedSkins.map((k) => `${k.split('_')[0]}_${k.split('_').slice(1).join('_')}_idle`),
+        journal: ['crest_bell', 'crest_briar', 'crest_anchor'],
+      };
+      const keys = (want[tab] ?? []).filter((k) => !this.preloaded.has(k));
+      keys.forEach((k) => this.preloaded.add(k));
+      if (keys.length) void preload(keys);
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(run, { timeout: 1500 }); else window.setTimeout(run, 400);
   }
 
   private hide(s: Screen): void {
     s.onHide?.();
     this.saveScroll(s);
+    s.el.inert = true;
     s.el.style.display = 'none';
   }
 
@@ -212,6 +265,7 @@ class App {
       return;
     }
     s.onHide?.();
+    s.el.inert = true;
     if (cached) {
       this.saveScroll(s);
       // Cross-fade out quickly, then park the screen hidden.
@@ -228,32 +282,6 @@ class App {
 }
 
 export const app = new App();
-
-// ---------------- tab bar ----------------
-const TABS: Array<{ id: Tab; label: string; icon: keyof typeof ICONS; screen: string }> = [
-  { id: 'home', label: 'Home', icon: 'home', screen: 'home' },
-  { id: 'campaign', label: 'Campaign', icon: 'campaign', screen: 'campaign' },
-  { id: 'heroes', label: 'Heroes', icon: 'heroes', screen: 'heroes' },
-  { id: 'collection', label: 'Collection', icon: 'collection', screen: 'collection' },
-];
-
-export function tabBar(active: Tab): HTMLElement {
-  const s = store.save;
-  const dots: Partial<Record<Tab, boolean>> = {
-    home: s.chests.length > 0,
-    heroes: s.newItems.some((i) => i.includes('_') ? i.split('_')[0] && s.ownedSkins.includes(i) : s.unlockedHeroes.includes(i as never)),
-    collection: s.newItems.some((i) => s.ownedWeapons.includes(i)),
-  };
-  return h('nav', { class: 'tabbar', 'aria-label': 'Main' },
-    ...TABS.map((t) => {
-      const b = h('button', { class: 'tab' + (t.id === active ? ' on' : ''), 'aria-current': t.id === active ? 'page' : null,
-        onclick: () => { if (t.id === active) return; sfx('tap'); buzz(8); app.reset(t.screen); } });
-      b.innerHTML = ICONS[t.icon];
-      b.appendChild(h('span', null, t.label));
-      if (dots[t.id] && t.id !== active) b.appendChild(h('i', { class: 'dot' }));
-      return b;
-    }));
-}
 
 // ---------------- modal ----------------
 export function openModal(content: HTMLElement, opts: { dismissable?: boolean; onClose?: () => void } = {}): void {

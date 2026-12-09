@@ -131,4 +131,30 @@ export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 7: 0.82, 8
 /** Weapon base attack overrides by id (tuning; the authored value in content/items.ts is the default). */
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,
+  // master update sidegrades (see docs/balance_report.md, "Master update")
+  bastion_lance: 10, keystone_maul: 6, wardens_edge: 9,
 };
+
+// ---------------------------------------------------------------- Master update: sidegrade weapons
+
+/** Bastion Lance: armor-break points added once per tray when a natural clear touches row 0/7 or col 0/7. */
+export const LANCE_EDGE_BREAK = 2;
+/** Keystone Maul: bonus guard (above the natural cap) once per tray when one placement clears exactly 2 lines. */
+export const MAUL_BONUS_GUARD = 3;
+/** Warden's Edge: unused natural guard per banked strike unit, and the bank cap. */
+export const WARDEN_GUARD_PER_UNIT = 3;
+export const WARDEN_BANK_MAX = 2;
+
+// ---------------------------------------------------------------- Master update: Boss Challenges
+
+/** Boss Challenge enemy tuning: HP, armor and a multiplier on the authored intent damage. */
+export interface ChallengeTuning { hp: number; armor: number; damage: number }
+export const CHALLENGE_TUNING: Readonly<Record<string, ChallengeTuning>> = {
+  chal_bell: { hp: 280, armor: 8, damage: 0.95 },
+  chal_briar: { hp: 320, armor: 0, damage: 1 },
+  chal_anchor: { hp: 260, armor: 0, damage: 1.05 },
+};
+/** Cross-clear bonus (Attack) in the Duchess challenge. */
+export const CHALLENGE_CROSS_UNITS = 2;
+/** One-time token part of each challenge's first-clear reward (the chest or weapon is set in challenges.ts). */
+export const CHALLENGE_FIRST_CLEAR_TOKENS: Readonly<Record<string, number>> = { chal_bell: 0, chal_briar: 20, chal_anchor: 25 };

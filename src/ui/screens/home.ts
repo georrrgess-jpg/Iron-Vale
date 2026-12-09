@@ -54,7 +54,10 @@ register('home', () => {
     const w = getWeapon(lo.weapon);
     const equip = h('button', { class: 'equip-chip', type: 'button', 'aria-label': `Equipped: ${getHero(lo.hero)?.name ?? ''} with ${w?.name ?? ''}. Change hero`, onclick: () => app.reset('heroes') },
       h('b', null, getHero(lo.hero)?.name ?? ''), h('span', null, w ? w.name : ''));
-    top.replaceChildren(equip, iconBtn('gear', 'Settings', () => openSettings(), 'round'));
+    // Optional profile crest (Journal > Crests) sits beside the equipped hero; nothing when none is chosen.
+    const crestSrc = s.profileCrest ? img(s.profileCrest) : '';
+    const crest = crestSrc ? h('img', { class: 'profile-crest', src: crestSrc, alt: '' }) : null;
+    top.replaceChildren(h('div', { class: 'home-id' }, crest, equip), iconBtn('gear', 'Settings', () => openSettings(), 'round'));
 
     // The card always shows the mission Play/Resume will open: the encounter in progress first (F-09).
     const missionId = homeMission(s);

@@ -18,6 +18,11 @@ import { chapterStars, starFlags, selectMission, pursuitInfo, missionRewardPrevi
 import { oddsPct } from './rewards';
 import { itemName, itemRarity } from '../../core/content/items';
 import type { MissionDef } from '../../core/types';
+import { openModal, closeModal } from '../../app/app';
+import { CHALLENGE_LIST, challengeUnlocked, challengeLockText, challengeRecord, challengePanelOpen, type ChallengeDef, type Reward } from '../core_adapters';
+import { getHero, getSkin, getWeapon, itemKind } from '../../core/content/items';
+import { crestArt, crestName } from './journal';
+import { bodyThumb } from './preview';
 
 /** Node positions along the painted path, in painting fractions (shared map composition). */
 export const NODE_POS: Array<[number, number]> = [
@@ -42,7 +47,13 @@ register('campaign', () => {
   const nodeLayer = h('div', { class: 'cmp-nodes' });
   const goal = h('button', { class: 'goal-chip', type: 'button' });
   const drawer = h('div', { class: 'cmp-drawer panel' });
-  el.append(scroller, header, goal, drawer);
+  const chalBtn = h('button', { class: 'bc-chip', type: 'button' });
+  el.append(scroller, header, goal, chalBtn, drawer);
+  // The map always scrolls far enough for its lowest node to clear the drawer and the bottom bar.
+  const fitMapEnd = () => { if (el.clientHeight && drawer.offsetTop) map.style.paddingBottom = `${Math.max(330, el.clientHeight - drawer.offsetTop + 48)}px`; };
+  if ('ResizeObserver' in window) new ResizeObserver(fitMapEnd).observe(drawer);
+  /** Which challenge card is expanded in the panel (kept while the screen lives). */
+  let chalOpen: string | null = null;
 
   const select = (id: string, scrollTo = false) => {
     selected = id;
@@ -183,8 +194,34 @@ register('campaign', () => {
   map.appendChild(h('div', { class: 'map-fade' }));
   map.appendChild(nodeLayer);
 
-  /** Keep the goal chip just under the header, whose height varies with the region name. */
-  const placeGoal = () => { goal.style.top = `${Math.max(0, header.offsetHeight - 10)}px`; };
+  /** Keep the goal and challenge chips just under the header, whose height varies with the region name. */
+  const placeGoal = () => { const t = `${Math.max(0, header.offsetHeight - 10)}px`; goal.style.top = t; chalBtn.style.top = t; };
+
+  const renderChalBtn = () => {
+    const s = store.save;
+    const open = challengePanelOpen(s);
+    chalBtn.hidden = !open;
+    if (!open) return;
+    const ready = CHALLENGE_LIST.filter((c) => challengeUnlocked(s, c.id)).length;
+    const cleared = CHALLENGE_LIST.filter((c) => challengeRecord(s, c.id).cleared).length;
+    const ico = svg(ICONS.skull, 'ico');
+    chalBtn.replaceChildren(ico, h('b', null, 'Challenges'), h('small', { class: 'num' }, `${cleared}/${CHALLENGE_LIST.length}`));
+    chalBtn.setAttribute('aria-label', `Boss challenges: ${cleared} of ${CHALLENGE_LIST.length} cleared, ${ready} unlocked`);
+    chalBtn.onclick = () => { sfx('tap'); buzz(8); openChallenges(); };
+  };
+
+  const openChallenges = () => {
+    const s = store.save;
+    if (chalOpen === null) chalOpen = (CHALLENGE_LIST.find((c) => challengeUnlocked(s, c.id) && !challengeRecord(s, c.id).cleared) ?? CHALLENGE_LIST.find((c) => challengeUnlocked(s, c.id)))?.id ?? null;
+    const list = h('div', { class: 'bc-list' });
+    const draw = () => list.replaceChildren(...CHALLENGE_LIST.map((c) => challengeCard(c, chalOpen === c.id, () => { chalOpen = chalOpen === c.id ? '' : c.id; sfx('tick'); draw(); })));
+    draw();
+    const panel = h('div', { class: 'panel bc-panel' },
+      h('div', { class: 'bc-top' }, h('div', { class: 'ribbon-wrap' }, h('h2', { class: 'ribbon small' }, 'Boss challenges')), iconBtn('close', 'Close', () => closeModal(), 'sm')),
+      h('p', { class: 'bc-intro' }, 'Optional rematches with set rules and a fixed loadout. HP is full on entry and nothing is spent.'),
+      list);
+    openModal(panel);
+  };
 
   let firstShow = true;
   return {
@@ -201,13 +238,75 @@ register('campaign', () => {
       }
       renderHeader();
       renderGoal();
+      renderChalBtn();
       placeGoal();
       document.fonts?.ready.then(placeGoal);
       renderNodes();
       renderDrawer();
+      fitMapEnd();
       if (firstShow) { firstShow = false; requestAnimationFrame(() => centerOn(selected)); }
     },
   };
 });
 
 export { MAP_ASPECT };
+
+// ---------------------------------------------------------------- Boss Challenge panel
+function rewardText(r: Reward): string {
+  if (r.kind === 'tokens') return `${r.amount ?? 0} tokens`;
+  if (r.kind === 'chest') return 'Victory Chest';
+  if (r.kind === 'crest') return crestName(r.id ?? '');
+  return r.id ? itemName(r.id) : r.kind;
+}
+function rewardArt(r: Reward, size: number, dim = false): HTMLElement {
+  if (r.kind === 'crest') return crestArt(r.id ?? '', size, dim);
+  if (r.kind === 'chest') return h('span', { class: 'bc-rw-img' }, h('img', { src: img('chest_closed'), alt: '', style: { width: `${size}px` } }));
+  if (r.kind === 'tokens') return h('span', { class: 'coin', style: { width: `${size * 0.6}px`, height: `${size * 0.6}px` } });
+  if (r.id && (itemKind(r.id) === 'weapon' || getSkin(r.id))) return itemArt(r.id, size, { locked: false });
+  return h('span');
+}
+
+function challengeCard(c: ChallengeDef, open: boolean, toggle: () => void): HTMLElement {
+  const s = store.save;
+  const unlocked = challengeUnlocked(s, c.id);
+  const rec = challengeRecord(s, c.id);
+  const crest = c.masteryReward.kind === 'crest' ? c.masteryReward.id : '';
+  const state = !unlocked ? 'Locked' : rec.mastered ? 'Mastered' : rec.cleared ? 'Cleared' : 'New';
+  const head = h('button', { class: 'bc-head', type: 'button', 'aria-expanded': String(open && unlocked), disabled: !unlocked },
+    crest ? crestArt(crest, 44, !rec.mastered) : h('span', { class: 'crest-art' }),
+    h('span', { class: 'bc-name' }, h('b', null, c.title), h('small', null, c.lesson)),
+    h('span', { class: `bc-state st-${state.toLowerCase()}` }, rec.mastered || rec.cleared ? svg(ICONS.check, 'ico') : !unlocked ? svg(ICONS.lock, 'ico') : null, state));
+  head.addEventListener('click', toggle);
+  const card = h('article', { class: 'bc-card' + (unlocked ? '' : ' locked') + (open && unlocked ? ' open' : '') }, head);
+  if (!unlocked) { card.append(h('p', { class: 'bc-lock' }, challengeLockText(c.id))); return card; }
+  if (rec.cleared) {
+    card.append(h('p', { class: 'bc-pb num' }, 'Personal best: ',
+      h('b', null, rec.bestTurns !== undefined ? `${rec.bestTurns} turns` : '—'), rec.bestHp !== undefined ? ` · ${rec.bestHp} HP left` : ''));
+  }
+  if (!open) return card;
+  const lo = c.loadout;
+  const w = getWeapon(lo.weapon);
+  const skin = lo.skin ?? `${lo.hero}_default`;
+  const first = c.firstClearReward;
+  const mastery: Reward = { kind: c.masteryReward.kind, id: c.masteryReward.id };
+  card.append(
+    h('section', { class: 'bc-sec' }, h('h3', null, 'Rules'), h('ul', { class: 'bc-rules' }, ...c.ruleCard.map((r) => h('li', null, r)))),
+    h('section', { class: 'bc-sec' }, h('h3', null, 'Loaner loadout'),
+      h('div', { class: 'bc-load' },
+        h('span', { class: 'bc-hero' }, h('img', { src: img(bodyThumb(lo.hero, skin)), alt: '' })),
+        h('span', { class: 'bc-wpn' }, w ? itemArt(w.id, 44) : null),
+        h('span', { class: 'bc-load-txt' }, h('b', null, `${getHero(lo.hero)?.name ?? lo.hero} · ${w?.name ?? lo.weapon}`),
+          h('small', { class: 'num' }, `${lo.maxHp} HP · ${w ? familyLabelShort(w.family) : ''}`)))),
+    h('section', { class: 'bc-sec' }, h('h3', null, 'Rewards'),
+      h('div', { class: 'bc-rw' + (rec.cleared ? ' got' : '') },
+        h('span', { class: 'bc-rw-art' }, ...first.map((r) => rewardArt(r, 40))),
+        h('span', null, h('small', null, 'First clear'), h('b', null, first.map(rewardText).join(' + ') || '—'), rec.cleared ? h('em', null, 'Claimed') : null)),
+      h('div', { class: 'bc-rw' + (rec.mastered ? ' got' : '') },
+        h('span', { class: 'bc-rw-art' }, rewardArt(mastery, 40)),
+        h('span', null, h('small', null, `Mastery: ${c.masteryGoal.text}`), h('b', null, `${rewardText(mastery)} (cosmetic)`), rec.mastered ? h('em', null, 'Claimed') : null)),
+      h('p', { class: 'bc-note' }, 'Replays record personal bests only — no repeat rewards')),
+    button(rec.cleared ? 'Play again' : 'Start', 'wide' + (rec.cleared ? ' plum' : ' glow'), () => { closeModal(); app.push('combat', { challenge: c.id }); }),
+  );
+  return card;
+}
+const familyLabelShort = (f: string) => ({ greatsword: 'Greatsword', twin: 'Twin blades', hammer: 'Hammer', spear: 'Spear', bow: 'Bow' } as Record<string, string>)[f] ?? f;

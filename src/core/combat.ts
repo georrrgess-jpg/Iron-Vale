@@ -48,6 +48,9 @@ import { dealTray, generateStartLayout, type DealResult } from './solver';
 import { getShape, NYX_BAR_SHAPE_ID } from './pieces';
 import { pick, seedState, shuffle } from './rng';
 import { GUARD_REDUCTION, STRIKE_MULT } from './timing';
+import { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_GUARD_PER_UNIT } from './balance';
+
+export { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_GUARD_PER_UNIT };
 
 // ---------------------------------------------------------------- constants
 
@@ -131,7 +134,33 @@ export function freshBank(): TurnBank {
     spearAwarded: false,
     timingWiden: 0,
     perkUnits: 0,
+    bonusGuard: 0,
+    lanceUsed: false,
+    maulUsed: false,
   };
+}
+
+/** Armor still stands (break points would count). */
+function isArmored(s: CombatState): boolean {
+  const e = s.enemy;
+  return e.maxArmor > 0 && !e.armorBroken && e.armor > 0;
+}
+
+/** Outermost line: row 0 or 7, or column 0 or 7. */
+function touchesEdge(rows: readonly number[], cols: readonly number[]): boolean {
+  const last = BOARD_SIZE - 1;
+  return rows.includes(0) || rows.includes(last) || cols.includes(0) || cols.includes(last);
+}
+
+/** Warden's Edge strike units a nonlethal, non-interrupted response would bank (natural guard only). */
+export function wardenBankFor(naturalGuard: number, announcedDamage: number): number {
+  const unused = Math.max(0, naturalGuard - Math.max(0, announcedDamage));
+  return Math.min(WARDEN_BANK_MAX, Math.floor(unused / WARDEN_GUARD_PER_UNIT));
+}
+
+/** Encounter end: an unused Warden bank never carries out of the encounter. */
+function endEncounter(s: CombatState): void {
+  s.wardenBank = null;
 }
 
 function getMechanic<K extends EncounterMechanic['kind']>(enc: EncounterDef, kind: K): Extract<EncounterMechanic, { kind: K }> | undefined {
@@ -222,6 +251,7 @@ function enterJamOrDefeat(s: CombatState, events: CombatEvent[]): void {
     s.phase = 'jam';
   } else {
     s.phase = 'defeat';
+    endEncounter(s);
     events.push({ type: 'playerDefeated' });
   }
 }
@@ -341,6 +371,7 @@ export function createCombat(encounter: EncounterDef, opts: CreateCombatOptions)
     interruptedThisTurn: false,
     bellBonusUsed: false,
     dawnHealUsed: false,
+    wardenBank: null,
     stats: { perfectStrikes: 0, perfectGuards: 0, maxLinesOneTray: 0, maxLinesOnePlacement: 0, damageTaken: 0, turns: 1 },
     witness: null,
   };
@@ -422,6 +453,27 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
         addPerk(s, events, 'spear', 1, 'Row and column: +1 Attack');
       }
     }
+    // ---- master update sidegrade traits (stack order: docs/Ironvale_Game_Design.md "Perk stack order")
+    const trait = ctx.weapon.trait;
+    if (trait === 'lance_edge_break' && !s.bank.lanceUsed && isArmored(s) && touchesEdge(res.rows, res.cols)) {
+      // added to this tray's break amount; resolved in the single armor calculation at strike time
+      s.bank.lanceUsed = true;
+      s.bank.armorBreak += LANCE_EDGE_BREAK;
+      events.push({ type: 'perk', source: 'trait', units: 0, label: `Edge clear: +${LANCE_EDGE_BREAK} armor break` });
+    }
+    if (trait === 'maul_two_line_guard' && !s.bank.maulUsed && res.lines === 2) {
+      s.bank.maulUsed = true;
+      s.bank.bonusGuard = Math.min(MAUL_BONUS_GUARD, (s.bank.bonusGuard ?? 0) + MAUL_BONUS_GUARD);
+      events.push({ type: 'perk', source: 'trait', units: 0, label: `Two lines: +${MAUL_BONUS_GUARD} bonus guard` });
+    }
+    if (s.wardenBank && s.wardenBank.turn === s.turn && s.wardenBank.units > 0) {
+      const n = s.wardenBank.units;
+      s.wardenBank = null;
+      addPerk(s, events, 'trait', n, `Warden's bank: +${n} Attack`);
+    }
+    // ---- Boss Challenge cross rule (encounter rule, not a weapon perk)
+    const cross = ctx.encounter.crossBonus ?? 0;
+    if (cross > 0 && res.rows.length > 0 && res.cols.length > 0) addPerk(s, events, 'trait', cross, `Cross clear: +${cross} Attack`);
     // ---- ch9 stance (encounter rule, not a weapon perk)
     if (s.enemy.stance === 'rows' && res.rows.length > 0) addPerk(s, events, 'trait', res.rows.length, `Row stance: +${res.rows.length} Attack`);
     if (s.enemy.stance === 'cols' && res.cols.length > 0) addPerk(s, events, 'trait', res.cols.length, `Column stance: +${res.cols.length} Attack`);
@@ -561,6 +613,7 @@ export function useAbility(state: CombatState, ctx: CombatContext, args: Ability
     if (hasMove(s)) s.phase = 'placement';
     else if (s.breakoutUsed || breakoutOptions(s).length === 0) {
       s.phase = 'defeat';
+      endEncounter(s);
       events.push({ type: 'playerDefeated' });
     }
   }
@@ -669,6 +722,7 @@ export function resolveStrike(state: CombatState, ctx: CombatContext, grade: Tim
 
   if (e.hp <= 0) {
     s.phase = 'victory';
+    endEncounter(s);
     events.push({ type: 'enemyDefeated' });
     return { state: s, events };
   }
@@ -698,9 +752,14 @@ export function beginDefense(state: CombatState): ActionResult {
   return { state: s, events: [] };
 }
 
-/** Flat guard applied to this turn's attack budget (clears capped at 9 + ability guard above cap). */
+/** Natural guard this turn: guard from natural clears only, capped at 9 (no Brace/Shell, no bonus guard). */
+export function naturalGuard(state: CombatState): number {
+  return Math.min(GUARD_CAP, state.bank.guard);
+}
+
+/** Flat guard applied to this turn's attack budget: natural (capped at 9) + ability guard + Keystone bonus guard. */
 export function flatGuard(state: CombatState): number {
-  return Math.min(GUARD_CAP, state.bank.guard) + state.bank.abilityGuard;
+  return naturalGuard(state) + state.bank.abilityGuard + (state.bank.bonusGuard ?? 0);
 }
 
 /**
@@ -721,7 +780,6 @@ export function computeIncoming(intent: Intent, guard: number, grades: readonly 
  * zero-damage intent in 'enemyResolve'). Applies the intent's status (unless cancelled by Brann).
  */
 export function resolveDefense(state: CombatState, ctx: CombatContext, grades: readonly TimingGrade[]): ActionResult {
-  void ctx;
   if (state.phase !== 'defenseCue' && state.phase !== 'defense' && state.phase !== 'enemyResolve') {
     return reject(state, `cannot resolve defense in phase '${state.phase}'`);
   }
@@ -748,8 +806,18 @@ export function resolveDefense(state: CombatState, ctx: CombatContext, grades: r
 
   if (s.hp <= 0) {
     s.phase = 'defeat';
+    endEncounter(s);
     events.push({ type: 'playerDefeated' });
   } else {
+    // Warden's Edge: only after a nonlethal, non-interrupted response (an interrupted or lethal strike never
+    // reaches here), only from natural guard before timing, and never while a bank is still pending.
+    if (ctx.weapon.trait === 'warden_bank' && !s.wardenBank) {
+      const units = wardenBankFor(naturalGuard(s), intent.damage);
+      if (units > 0) {
+        s.wardenBank = { units, turn: s.turn + 1 };
+        events.push({ type: 'perk', source: 'trait', units: 0, label: `Warden's bank: +${units} Attack next turn if you clear` });
+      }
+    }
     s.phase = 'transition';
   }
   return { state: s, events };
@@ -794,11 +862,18 @@ export function endTurn(state: CombatState, ctx: CombatContext): ActionResult {
 
   if (s.hp <= 0) {
     s.phase = 'defeat';
+    endEncounter(s);
     events.push({ type: 'playerDefeated' });
     return { state: s, events };
   }
 
-  // expire turn effects, advance cooldown
+  // Warden's bank expires at the end of the turn it was usable in (even with no attack)
+  if (s.wardenBank && s.wardenBank.turn <= s.turn) {
+    s.wardenBank = null;
+    events.push({ type: 'perk', source: 'trait', units: 0, label: "Warden's bank expired" });
+  }
+
+  // expire turn effects (bonus guard included), advance cooldown
   s.bank = freshBank();
   s.abilityCooldown = Math.max(0, s.abilityCooldown - 1);
   s.strikeGrade = null;

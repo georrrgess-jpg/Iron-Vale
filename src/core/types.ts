@@ -66,6 +66,20 @@ export interface Intent {
   tempo?: number;
 }
 
+/**
+ * Named weapon traits (rules in combat.ts). Master update sidegrades:
+ *  lance_edge_break   (Bastion Lance)  natural clear touching row 0/7 or col 0/7: +2 armor break, once per tray.
+ *  maul_two_line_guard (Keystone Maul) one placement clearing exactly 2 lines: +3 bonus guard, once per tray.
+ *  warden_bank        (Warden's Edge)  unused natural guard banks up to 2 Attack for the next turn's clear.
+ */
+export type WeaponTrait =
+  | 'rift_triple_break'
+  | 'bell_bonus_unit'
+  | 'dawn_perfect_heal'
+  | 'lance_edge_break'
+  | 'maul_two_line_guard'
+  | 'warden_bank';
+
 export interface WeaponDef {
   id: WeaponId;
   name: string;
@@ -73,7 +87,7 @@ export interface WeaponDef {
   rarity: Rarity;
   baseAttack: number;
   /** explicit named trait; undefined = standard family perk only. */
-  trait?: 'rift_triple_break' | 'bell_bonus_unit' | 'dawn_perfect_heal';
+  trait?: WeaponTrait;
   description: string;
   region: number; // chapter whose pool it belongs to
 }
@@ -92,7 +106,7 @@ export interface SkinDef {
   hero: HeroId;
   name: string;
   rarity: Rarity;
-  source: 'default' | 'milestone' | 'chest' | 'mastery';
+  source: 'default' | 'milestone' | 'chest' | 'mastery' | 'challenge';
   unlockText: string;
   tokenPrice?: number;
 }
@@ -135,6 +149,8 @@ export interface EncounterDef {
   /** optional authored opening trays (tutorial), each three shapeIds. */
   authoredTrays?: string[][];
   tutorial?: 'place' | 'strike' | 'defense' | 'twin';
+  /** Boss Challenge rule: one placement clearing a row AND a column at the same time adds this many Attack. */
+  crossBonus?: number;
 }
 
 // ---------------- Combat state machine ----------------
@@ -177,6 +193,25 @@ export interface TurnBank {
   timingWiden: number; // Kite: 0.4 when active
   /** bonus units already attributed to perks, for UI breakdown. */
   perkUnits: number;
+  /**
+   * Keystone Maul bonus guard: above the natural cap, expires with this turn's enemy response.
+   * Kept apart from `guard` (natural) and `abilityGuard` so Warden's Edge never reads it. Optional for old saves.
+   */
+  bonusGuard?: number;
+  /** Bastion Lance edge break already used this tray. */
+  lanceUsed?: boolean;
+  /** Keystone Maul two-line guard already used this tray. */
+  maulUsed?: boolean;
+}
+
+/**
+ * Warden's Edge bank: strike units carried from unused natural guard. Usable only during `turn`
+ * (the turn after it was created); added on that tray's first natural clear, otherwise it expires
+ * at the end of `turn`. Cleared at encounter end. Never replaced while pending.
+ */
+export interface WardenBank {
+  units: number;
+  turn: number;
 }
 
 export interface CombatState {
@@ -219,6 +254,8 @@ export interface CombatState {
   interruptedThisTurn: boolean;
   bellBonusUsed: boolean;
   dawnHealUsed: boolean;
+  /** Warden's Edge pending bank (optional: absent in states saved before the master update). */
+  wardenBank?: WardenBank | null;
   /** stats for star objectives */
   stats: { perfectStrikes: number; perfectGuards: number; maxLinesOneTray: number; maxLinesOnePlacement: number; damageTaken: number; turns: number };
   /** witness solution for the current tray (diagnostics): list of [slot, index]. */
@@ -302,6 +339,10 @@ export interface RunStats {
   turns: number;
   armorBreaks: number;
   abilityUses?: number;
+  /** placements that cleared at least one row AND one column at the same time (Boss Challenge mastery). */
+  crossClears?: number;
+  /** strikes that broke armor on an interruptible attack and cancelled it */
+  interrupts?: number;
   won: boolean;
 }
 
@@ -315,8 +356,20 @@ export interface ContractSave {
   seen: Record<string, string[]>;
 }
 
+/** Boss Challenge record (save v5). Replays only improve personal bests. */
+export interface ChallengeSave {
+  cleared: boolean;
+  mastered: boolean;
+  /** fewest turns in a winning run */
+  bestTurns?: number;
+  /** most HP left in a winning run */
+  bestHp?: number;
+  /** finished attempts (won or lost), for the preview only */
+  attempts?: number;
+}
+
 export interface SaveState {
-  version: number; // current = 4
+  version: number; // current = 5
   createdAt: number;
   /** monotonic counter for transaction ids */
   nextTx: number;
@@ -358,6 +411,12 @@ export interface SaveState {
   entitlements: string[];
   /** v4: chapter contract progress. */
   contracts: ContractSave;
+  /** v5: boss crests earned (Boss Challenge mastery rewards). */
+  crests: string[];
+  /** v5: Boss Challenge records by challenge id. */
+  challenges: Record<string, ChallengeSave>;
+  /** v5: crest shown as optional profile decoration (must be an earned crest). */
+  profileCrest?: string;
   settings: Settings;
   flags: Record<string, boolean>;
   rngSeed: number;

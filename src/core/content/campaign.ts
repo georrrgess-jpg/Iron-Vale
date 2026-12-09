@@ -181,6 +181,9 @@ function buildMission(ch: number, idx: number): MissionDef {
   }
   if (ch === 1 && idx === 3) m.firstClearReward = [{ kind: 'weapon', id: 'cindermaul' }];
   if (ch === 1 && idx === 4) m.firstClearReward = [{ kind: 'skin', id: 'garrick_blackguard' }];
+  // Master update sidegrades (deterministic; these slots were free).
+  if (ch === 2 && idx === 4) m.firstClearReward = [{ kind: 'weapon', id: 'bastion_lance' }];
+  if (ch === 3 && idx === 4) m.firstClearReward = [{ kind: 'weapon', id: 'keystone_maul' }];
   return m;
 }
 
