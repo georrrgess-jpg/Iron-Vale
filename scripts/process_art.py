@@ -53,6 +53,12 @@ def process(name: str, spec: dict, log: dict) -> None:
         if scale < 1:
             im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
         im.save(dst, 'WEBP', quality=spec.get('q', 86), method=6)
+    elif kind == 'layer':  # full-canvas transparent parallax layer: keep the frame so layers align
+        im = clean_alpha(im.convert('RGBA'))
+        scale = min(1.0, target / im.width)
+        if scale < 1:
+            im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+        im.save(dst, 'WEBP', quality=spec.get('q', 84), method=6)
     else:
         im = im.convert('RGB')
         if 'crop' in spec:  # [x0,y0,x1,y1] fractions
@@ -63,7 +69,7 @@ def process(name: str, spec: dict, log: dict) -> None:
             im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
         im.save(dst, 'WEBP', quality=spec.get('q', 80), method=6)
     log[out_name] = {'w': im.width, 'h': im.height, 'bytes': os.path.getsize(dst), 'kind': kind,
-                     'alpha': kind == 'sprite'}
+                     'alpha': kind in ('sprite', 'layer')}
     print(f'{out_name}: {im.width}x{im.height} {os.path.getsize(dst)//1024}KB')
 
 

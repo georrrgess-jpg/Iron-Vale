@@ -454,6 +454,55 @@
   "kind": "sprite",
   "w": 448
  },
+ "fx_armor_shatter": {
+  "alpha": true,
+  "bytes": 57510,
+  "h": 358,
+  "kind": "sprite",
+  "w": 360
+ },
+ "fx_arrow_trail": {
+  "alpha": true,
+  "bytes": 20084,
+  "h": 135,
+  "kind": "sprite",
+  "w": 512
+ },
+ "fx_guard_shield": {
+  "alpha": true,
+  "bytes": 46156,
+  "h": 360,
+  "kind": "sprite",
+  "w": 360
+ },
+ "fx_impact_hammer": {
+  "alpha": true,
+  "bytes": 33574,
+  "h": 207,
+  "kind": "sprite",
+  "w": 400
+ },
+ "fx_slash_greatsword": {
+  "alpha": true,
+  "bytes": 25986,
+  "h": 285,
+  "kind": "sprite",
+  "w": 512
+ },
+ "fx_slash_twin": {
+  "alpha": true,
+  "bytes": 24896,
+  "h": 348,
+  "kind": "sprite",
+  "w": 400
+ },
+ "fx_thrust_spear": {
+  "alpha": true,
+  "bytes": 19112,
+  "h": 116,
+  "kind": "sprite",
+  "w": 512
+ },
  "garrick_attack": {
   "alpha": true,
   "bytes": 60770,
@@ -663,6 +712,27 @@
   "h": 900,
   "kind": "sprite",
   "w": 573
+ },
+ "title_fore": {
+  "alpha": true,
+  "bytes": 51306,
+  "h": 1344,
+  "kind": "layer",
+  "w": 752
+ },
+ "title_ruins": {
+  "alpha": true,
+  "bytes": 127604,
+  "h": 1344,
+  "kind": "layer",
+  "w": 752
+ },
+ "title_sky": {
+  "alpha": false,
+  "bytes": 24612,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
  },
  "trophy_bell": {
   "alpha": true,

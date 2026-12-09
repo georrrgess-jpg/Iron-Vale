@@ -6,7 +6,8 @@
   "refs": [
    "41b43fe7-76dd-489e-8d0b-18301dea3d10"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "f06dabb8-56f7-458c-a2c7-dcf38cdc366e": {
   "prompt": "Full-body side-view game sprite of Garrick, the exact knight from the reference (closed helmet with narrow visor, teal plume, purple tabard with gold cross, gold-trimmed steel armor, teal half-cape), in a battle-ready fighting stance facing RIGHT, knees bent, weight forward, right fist held forward at chest height gripping nothing (empty hand, NO weapon), left fist back. Cape flowing behind to the left. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -15,7 +16,8 @@
   "refs": [
    "41b43fe7-76dd-489e-8d0b-18301dea3d10"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "6e9da288-f637-4ec6-8cb0-a83e2eff4f19": {
   "prompt": "Full-body side-view game sprite of Garrick, the exact knight from the reference (closed helmet with narrow visor, teal plume, purple tabard with gold cross, gold-trimmed steel armor, teal half-cape), performing a deep forward lunge attack facing RIGHT, right arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), left arm back for balance, cape whipping behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
@@ -24,7 +26,8 @@
   "refs": [
    "41b43fe7-76dd-489e-8d0b-18301dea3d10"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "7576d6b9-33b5-4c3f-975c-7c3f90606633": {
   "prompt": "Vertical mobile game title-screen background painting matching the reference's world and style, with NO characters, NO logo, NO text, NO UI: ruined lavender stone castle arches and towers overgrown with yellow-green ivy, hanging purple banners with gold cross, warm low sunset sun, soft purple and peach clouds in the sky (upper third left fairly open for a logo), and a flat rocky stone outcrop platform in the lower-center foreground where a hero will stand, with ivy bushes in the bottom corners. Clean cartoon mobile game art, soft painterly cel shading, moderately bright lavender/plum/gold palette.",
@@ -33,7 +36,8 @@
   "refs": [
    "9da23342-7633-4e54-a9e4-2037dfc28ef4"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "2c1cb02a-ac9e-43fb-a947-3d636994bd7d": {
   "prompt": "Horizontal side-view battle arena background for a mobile game, matching the reference's style, with NO characters, NO UI, NO text: ruined lavender castle courtyard with stone arches, purple banners with gold cross on the left and right, warm sunset sky with soft clouds, ivy, and a flat cobblestone floor strip across the lower third where two fighters will stand. Clean cartoon mobile game art, soft cel shading, moderately bright lavender/plum/gold palette.",
@@ -42,7 +46,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "715f4c4a-98c4-4335-953a-5abe1d43cb5b": {
   "prompt": "Game item sprite: the closed Victory Chest from the reference, a rounded-lid treasure chest with quilted purple panels, thick polished gold frame bands, and a gold crowned-sword latch on the front with a small magenta gem. Front three-quarter view, closed lid. Whole chest visible with margin. Clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no glow rays, no text.",
@@ -51,7 +56,8 @@
   "refs": [
    "b21bf099-5e13-4666-8e3b-0bdd9487bdd5"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "21b36e66-d8d2-4024-99b3-3ed943ea7158": {
   "prompt": "Game logo wordmark reading exactly 'IRONVALE' in bold chunky golden fantasy serif letters with dark plum outline and bevel, a small gold crown with three points centered above the word, a dark plum ribbon banner behind the letters, and a small magenta diamond gem under the center, matching the reference logo. Centered, whole logo visible. Fully transparent background.",
@@ -60,7 +66,8 @@
   "refs": [
    "f4cf20d4-fef5-4353-82df-cf01ebe80268"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "503c9364-bf23-4b97-8884-1edf17810433": {
   "prompt": "Full-body game enemy sprite: a 'Ward Cultist', a hooded robed cultist in dark plum robes with a deep hood hiding the face except two small glowing violet eyes, tattered hem, holding a short crooked iron staff with a small bell, slightly hunched menacing stance facing LEFT. Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -69,7 +76,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "3e2cecee-5b68-47eb-8e6c-9ae2a33eadd5": {
   "prompt": "Game item sprite: 'Gatekeeper', a plain common straight steel greatsword, clean silver blade with central fuller, leather-wrapped grip, simple brass crossguard and round brass pommel. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin, flat front view. Clean cartoon mobile game art style matching the reference, smooth dark outline, soft cel shading. Fully transparent background, no glow, no text.",
@@ -78,7 +86,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "1722663c-f78d-4f54-9ffc-21c8978997ac": {
   "prompt": "Game item sprite: 'Twin Fangs', a pair of two unequal curved hooked daggers with copper-gold hooked crossguards and teal-wrapped grips, one larger and one smaller, standing side by side, both pointing UP, grips at the bottom, slight outward tilt. Whole items visible with margin. Clean cartoon mobile game art style matching the reference, smooth dark outline, soft cel shading. Fully transparent background, no glow, no text.",
@@ -87,7 +96,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "84b0a2fc-6436-4e0e-b9ff-1b5aa51ba522": {
   "prompt": "Full-body game boss sprite: the Bell Tyrant from the reference, a hulking bronze bell golem whose head and torso is a giant church bell with glowing amber eye slits, chunky segmented bronze arms and legs, ring on top. Standing in a menacing stance facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading, warm bronze tones. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -96,7 +106,8 @@
   "refs": [
    "0c57052a-5aca-4ede-988c-5b4d55e4cad1"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "82ae47a6-5cd8-4701-bfbf-571be2836789": {
   "prompt": "Game item sprite: the same Victory Chest, but OPEN with the lid raised back, quilted purple panels, thick polished gold frame bands, gold crowned-sword latch hanging open, empty dark purple interior with a soft warm glow inside. Front three-quarter view. Whole chest visible with margin. Clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no rays, no text.",
@@ -105,7 +116,8 @@
   "refs": [
    "b21bf099-5e13-4666-8e3b-0bdd9487bdd5"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "4a5705e4-4230-4e5d-99d4-2bcaf866619a": {
   "prompt": "Full-body side-view game sprite of Garrick, the exact knight from the reference (closed helmet with narrow visor, teal plume, purple tabard with gold cross, gold-trimmed steel armor, teal half-cape), in a defensive guard brace facing RIGHT: low wide stance, body angled behind his raised left forearm held across in front of his helmet like a shield, right fist held low and back gripping nothing (empty hand, NO weapon), cape settling behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
@@ -114,7 +126,8 @@
   "refs": [
    "41b43fe7-76dd-489e-8d0b-18301dea3d10"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "2e3ddb8c-941b-4701-8cfc-2301b33ae393": {
   "prompt": "Full-body game sprite of Garrick, the exact knight from the reference (closed helmet with narrow visor, teal plume, purple tabard with gold cross, gold-trimmed steel armor, teal half-cape), victory celebration pose, front three-quarter view: right fist raised high above his helmet gripping nothing (empty hand, NO weapon), left fist on hip, chest proud, cape billowing. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -123,7 +136,8 @@
   "refs": [
    "41b43fe7-76dd-489e-8d0b-18301dea3d10"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "4ca0235b-edaf-4b2b-986b-2a317dc458d2": {
   "prompt": "Game item sprite: 'Cindermaul', a huge two-handed war hammer with a square dark iron head with glowing orange furnace slit cracks, long dark wooden haft with iron bands and leather grip at the bottom. Perfectly vertical, hammer head at the TOP, grip end at the bottom, centered, whole weapon visible with margin. Clean cartoon mobile game art matching the reference, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -132,7 +146,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "9ba3ee5e-3472-400a-84c7-ff0640628bc0": {
   "prompt": "Game item sprite: 'Riftbreaker', an epic greatsword with a split glowing violet crystal blade (a thin glowing rift down the middle), compact angular gold crossguard with a magenta gem, dark purple wrapped grip and gold pommel, exactly like the glowing sword in the reference. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -141,7 +156,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "ee805787-814a-49e3-87a7-edf77f9a0d0c": {
   "prompt": "Game item sprite: 'Bellbreaker', an epic greatsword with a broad polished bronze blade and a crossguard shaped like a small bronze church bell, dark leather grip and bronze pommel, matching the bell sword in the reference. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -150,7 +166,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "54123526-dc5e-472c-8337-ffbf3885a23e": {
   "prompt": "Game item sprite: 'Dawnspike', a legendary long spear with a bright polished steel leaf-shaped spearhead, a golden sunburst guard below the head with a small magenta gem, a short cream ribbon tied under it, long slender gold-banded dark shaft. Perfectly vertical, spearhead pointing straight UP, butt at the bottom, centered, whole spear visible with margin. Clean cartoon mobile game art matching the reference, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -159,7 +176,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "48b10c6e-e44e-49d6-a83a-b16d41d6b15f": {
   "prompt": "Full-body game enemy sprite: an 'Iron Sentry', a stocky armored castle soldier in dented dark gunmetal plate armor with a closed bucket helmet with a T-shaped visor glowing faint violet, tattered plum tabard, holding a large rectangular iron tower shield and a short mace, guarded stance facing LEFT. Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -168,7 +186,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "474e6691-52cd-41f0-a2c7-17315977c0d5": {
   "prompt": "Full-body game boss sprite: the Bell Tyrant in its enraged second phase \u2014 the same hulking bronze bell golem whose head and torso is a giant church bell, but now cracked with glowing molten orange-red light leaking through the cracks, eye slits blazing red, one arm raised overhead as a heavy fist, bronze darker and scorched. Facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -177,7 +196,8 @@
   "refs": [
    "0c57052a-5aca-4ede-988c-5b4d55e4cad1"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90": {
   "prompt": "Vertical mobile game campaign map illustration of the region 'Crooked Ward', matching the reference style, with NO numbers, NO nodes, NO text, NO UI: a winding golden dirt path climbing from the bottom-left foreground up through ruined lavender stone arches, cliffs, a small waterfall, purple flowering trees and ivy, to a ruined bell tower gate with a large golden bell and purple banners at the top. Warm sunset sky at the very top. Clean cartoon mobile game art, soft painterly cel shading, moderately bright lavender/plum/gold palette, slight top-down perspective.",
@@ -186,7 +206,8 @@
   "refs": [
    "ffabda55-2bc7-4c57-b55e-39063900e7b8"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "0cfe6971-144d-45cf-8037-6d50cfff8fe5": {
   "prompt": "Vertical mobile game menu background matching the HEROES screen backdrop in the reference: a grand ruined lavender castle hall interior with tall stone pillars, hanging purple banners with gold cross on both sides, distant broken arches with soft warm light, ivy, and a raised round stone pedestal platform in the center of the lower half where a hero will stand. NO characters, NO text, NO UI. Clean cartoon mobile game art, soft painterly cel shading, moderately bright lavender/plum/gold palette.",
@@ -196,7 +217,8 @@
    "0a313238-67a9-4e01-9dc3-dbc64711be04",
    "cc7c2d9d-a171-4689-a6ca-8f8009be78b6"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "3db5b907-ab92-4746-9043-aeb53c938439": {
   "prompt": "Full-body game hero sprite: 'Bast', a broad, sturdy anthropomorphic tortoise warrior hero standing upright, big domed shell on his back plated with bronze and teal trim, wearing a gold-trimmed steel chest plate and pauldrons and a purple sash, calm wise face with small eyes, friendly heavy build, standing front three-quarter view, right hand a closed fist at hip height holding nothing (empty hand, NO weapon), left arm at side. Same cartoon art style, line weight and palette as the reference knight. Entire figure visible with margin. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -205,7 +227,8 @@
   "refs": [
    "41b43fe7-76dd-489e-8d0b-18301dea3d10"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "f6882318-761b-419f-a5ba-e2ea145bb155": {
   "prompt": "Full-body side-view game hero sprite: 'Bast', a broad sturdy anthropomorphic tortoise warrior with a big domed bronze-and-teal plated shell, gold-trimmed steel chest plate, pauldrons and purple sash, in a battle-ready fighting stance facing RIGHT, knees bent, right fist held forward at chest height gripping nothing (empty hand, NO weapon), left fist back. Same cartoon art style, line weight and palette as the reference knight. Entire figure visible with margin. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -214,7 +237,8 @@
   "refs": [
    "41b43fe7-76dd-489e-8d0b-18301dea3d10"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "05562233-0b24-49dc-aa74-c31cc45a31ab": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Blackguard' skin: charcoal black-steel armor plates with dark silver highlights and muted gold trim, a deep purple plume, deep purple half-cape, charcoal tabard with a faint silver cross. Hands stay empty. Fully transparent background, no text.",
@@ -223,7 +247,8 @@
   "refs": [
    "455764c4-8506-4da3-a6e9-99d960fc531c"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "4b8ad2cb-73bf-4aa4-8421-e3600704d93e": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Blackguard' skin: charcoal black-steel armor plates with dark silver highlights and muted gold trim, a deep purple plume, deep purple half-cape, charcoal tabard with a faint silver cross. Hands stay empty. Fully transparent background, no text.",
@@ -232,7 +257,8 @@
   "refs": [
    "f06dabb8-56f7-458c-a2c7-dcf38cdc366e"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "76a48627-a170-4bf9-a49f-ecdd9b46cab5": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Blackguard' skin: charcoal black-steel armor plates with dark silver highlights and muted gold trim, a deep purple plume, deep purple half-cape, charcoal tabard with a faint silver cross. Hands stay empty. Fully transparent background, no text.",
@@ -241,7 +267,8 @@
   "refs": [
    "6e9da288-f637-4ec6-8cb0-a83e2eff4f19"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "45964e77-b100-4d52-be23-3f6d6a60752a": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Blackguard' skin: charcoal black-steel armor plates with dark silver highlights and muted gold trim, a deep purple plume, deep purple half-cape, charcoal tabard with a faint silver cross. Hands stay empty. Fully transparent background, no text.",
@@ -250,7 +277,8 @@
   "refs": [
    "4a5705e4-4230-4e5d-99d4-2bcaf866619a"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "8f673a72-2589-4947-a5c5-061fd37b0388": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Kingsguard' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
@@ -259,7 +287,8 @@
   "refs": [
    "455764c4-8506-4da3-a6e9-99d960fc531c"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "ea6a7e2d-d2e9-4360-ac56-3ea2d34277f7": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Kingsguard' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
@@ -268,7 +297,8 @@
   "refs": [
    "f06dabb8-56f7-458c-a2c7-dcf38cdc366e"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "f141b25e-89fc-4c34-aec1-de8f252a1a29": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Kingsguard' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
@@ -277,7 +307,8 @@
   "refs": [
    "6e9da288-f637-4ec6-8cb0-a83e2eff4f19"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "4ccb605a-d6bb-4704-ad87-997b7e27ae38": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Kingsguard' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
@@ -286,7 +317,8 @@
   "refs": [
    "4a5705e4-4230-4e5d-99d4-2bcaf866619a"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "506df4fb-71a7-4696-b03c-8739a421642f": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Wayfarer' skin: the same steel armor but slightly weathered and travel-worn, a sand-colored tan tabard with a brown leather trim and a simple compass-rose emblem, a weathered faded teal cape with a frayed hem, brown leather straps. Hands stay empty. Fully transparent background, no text.",
@@ -295,7 +327,8 @@
   "refs": [
    "455764c4-8506-4da3-a6e9-99d960fc531c"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "abecc187-4851-42c9-8c4e-6de5b2ed1326": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Wayfarer' skin: the same steel armor but slightly weathered and travel-worn, a sand-colored tan tabard with a brown leather trim and a simple compass-rose emblem, a weathered faded teal cape with a frayed hem, brown leather straps. Hands stay empty. Fully transparent background, no text.",
@@ -304,7 +337,8 @@
   "refs": [
    "f06dabb8-56f7-458c-a2c7-dcf38cdc366e"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "e63585d4-c33d-47d0-80e1-02d3ebe117b0": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Wayfarer' skin: the same steel armor but slightly weathered and travel-worn, a sand-colored tan tabard with a brown leather trim and a simple compass-rose emblem, a weathered faded teal cape with a frayed hem, brown leather straps. Hands stay empty. Fully transparent background, no text.",
@@ -313,7 +347,8 @@
   "refs": [
    "6e9da288-f637-4ec6-8cb0-a83e2eff4f19"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "c2d4c122-b606-4421-837b-7dd057405904": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Wayfarer' skin: the same steel armor but slightly weathered and travel-worn, a sand-colored tan tabard with a brown leather trim and a simple compass-rose emblem, a weathered faded teal cape with a frayed hem, brown leather straps. Hands stay empty. Fully transparent background, no text.",
@@ -322,7 +357,8 @@
   "refs": [
    "4a5705e4-4230-4e5d-99d4-2bcaf866619a"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "e2ba83cf-4f21-498d-9a64-f09c33397512": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Duskguard' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
@@ -331,7 +367,8 @@
   "refs": [
    "455764c4-8506-4da3-a6e9-99d960fc531c"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "6ff04225-e72e-4f14-88c3-1d5e539b2a68": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Duskguard' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
@@ -340,7 +377,8 @@
   "refs": [
    "f06dabb8-56f7-458c-a2c7-dcf38cdc366e"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "0b721170-75fc-4f08-899c-00c9db2cdf41": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Duskguard' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
@@ -349,7 +387,8 @@
   "refs": [
    "6e9da288-f637-4ec6-8cb0-a83e2eff4f19"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "4778f958-23f9-43e4-97f7-1187a32cc6ed": {
   "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Duskguard' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
@@ -358,7 +397,32 @@
   "refs": [
    "4a5705e4-4230-4e5d-99d4-2bcaf866619a"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
+ },
+ "5c9b8908-8d5e-4f74-94f0-8b0b0184b06c": {
+  "prompt": "Warm, hopeful heroic fantasy adventure theme for a cozy cartoon mobile game main menu. Gentle orchestral: plucked harp arpeggios, soft strings, light woodwind melody (flute and clarinet), subtle glockenspiel sparkles, soft horn swell. Medium-slow tempo around 92 BPM, major key, calm and inviting, not epic or loud, loop-friendly steady ending that flows back to the start. No vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 80
+ },
+ "1125e6cb-dc94-4732-b260-b0df8f3e2ef4": {
+  "prompt": "Light, focused puzzle-battle music for a cartoon fantasy mobile game. Bouncy pizzicato strings, marimba and plucked lute ostinato, light frame drum and tambourine groove, playful brass stabs, a catchy woodwind motif. Upbeat but not stressful, around 112 BPM, minor-to-major heroic feel, consistent energy for thinking while placing blocks, loop-friendly steady ending. No vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 80
+ },
+ "890ecf3f-b1b9-4582-ad69-42dc65ef3b48": {
+  "prompt": "Boss battle music for a cartoon fantasy mobile game against a giant bronze bell golem. Driving low strings ostinato, deep taiko and timpani hits, tolling church bells, bold brass melody, choir-like synth pads without words. Tense but fun, around 126 BPM, minor key, steady energy suitable for a puzzle game, loop-friendly ending. No vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 80
  },
  "59a1addf-c46d-4430-9672-c3f079f91c24": {
   "prompt": "Full-body game hero sprite: 'Kite', a lean anthropomorphic hawk duelist hero standing upright, sleek brown and cream feathers, sharp yellow beak and keen eyes, a very long flowing teal scarf trailing in the wind, fitted light leather armor with gold-trimmed steel bracers and a purple sash, front three-quarter view, confident stance, right hand a closed fist at hip height holding nothing (empty hand, NO weapon). Same cartoon art style, line weight, shading and palette as the reference characters. Entire figure visible with margin. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -368,7 +432,8 @@
    "41b43fe7-76dd-489e-8d0b-18301dea3d10",
    "3db5b907-ab92-4746-9043-aeb53c938439"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "72dd4e5b-921d-487a-a15c-7f028e6221ad": {
   "prompt": "Full-body game hero sprite: 'Vela', a small nimble anthropomorphic moth scout hero standing upright, fuzzy cream and lavender body, soft dusty-violet moth wings folded behind with eye-spot patterns, feathery antennae, large brass lantern goggles pushed up on the forehead, a glowing little lantern on her belt, light padded scout armor with gold trim and teal cloth, front three-quarter view, right hand a closed fist at hip height holding nothing (empty hand, NO weapon). Same cartoon art style, line weight, shading and palette as the reference characters. Entire figure visible with margin. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -378,7 +443,8 @@
    "41b43fe7-76dd-489e-8d0b-18301dea3d10",
    "3db5b907-ab92-4746-9043-aeb53c938439"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "69887d07-b478-4259-8dac-f2d5adc5d0e8": {
   "prompt": "Full-body game hero sprite: 'Brann', a burly anthropomorphic boar guard hero standing upright, bristly dark brown fur, short tusks, a friendly gruff face, heavy steel armor with gold trim and a purple tabard, carrying a round chipped wooden-and-iron shield on his left arm, front three-quarter view, right hand a closed fist at hip height holding nothing (empty hand, NO weapon). Same cartoon art style, line weight, shading and palette as the reference characters. Entire figure visible with margin. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -388,7 +454,8 @@
    "41b43fe7-76dd-489e-8d0b-18301dea3d10",
    "3db5b907-ab92-4746-9043-aeb53c938439"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "eaa07dca-0007-4fd8-babb-c5dca14eb65b": {
   "prompt": "Full-body game hero sprite: 'Nyx', an athletic anthropomorphic snow leopard exile hero standing upright, white and pale grey spotted fur, long thick tail, ice-blue eyes, a hooded dark indigo traveling cloak with silver clasps over fitted dark leather armor with pale silver trim, front three-quarter view, cool composed stance, right hand a closed fist at hip height holding nothing (empty hand, NO weapon). Same cartoon art style, line weight, shading and palette as the reference characters. Entire figure visible with margin. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -398,7 +465,8 @@
    "41b43fe7-76dd-489e-8d0b-18301dea3d10",
    "3db5b907-ab92-4746-9043-aeb53c938439"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "31354040-c4f5-408c-a1c2-973858bf42b2": {
   "prompt": "Game trophy item sprite: a small golden bronze bell trophy mounted on a dark plum stone plinth with a gold laurel wreath around the base, small magenta gem, front view. Clean cartoon mobile game art matching the reference, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -407,7 +475,8 @@
   "refs": [
    "fbc09d13-5885-46b5-a8c2-0a4c96705412"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "813e5d45-efa8-4655-883e-8a52657faab4": {
   "prompt": "Full-body game enemy sprite: a 'Thornling', a small mischievous walking bramble creature made of twisted green-brown thorny vines with a little rosebud head with two glowing amber eyes and sharp thorn claws, bouncy hunched stance, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -416,7 +485,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "03af4147-709a-413e-86b0-53badac26507": {
   "prompt": "Full-body game enemy sprite: a 'Briar Peddler', a hunched cloaked hedge merchant in a mossy green hooded coat with a big wicker backpack overflowing with thorny vines and potted roses, long crooked nose, holding a thorny cane, sly grin, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -425,7 +495,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "60176349-118a-48f6-923a-a78095d483dc": {
   "prompt": "Full-body game boss sprite: a boss 'Duchess of Briars', a tall elegant noblewoman dryad whose gown is woven from dark green briars and crimson roses, a crown of thorns and roses, pale green skin, wielding a long rose-vine whip, regal menacing pose, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -434,7 +505,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "a8e6093e-828d-48fd-b436-a7a45d7e198e": {
   "prompt": "Full-body game enemy sprite: a 'Drowned Dockhand', a soggy cartoon ghost sailor with pale blue-green skin, barnacles and seaweed on his striped shirt and knit cap, glowing teal eyes, dripping water, holding a rusty boat hook, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -443,7 +515,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "e6dd6e56-a0d7-4a57-90cb-f9cd482389c2": {
   "prompt": "Full-body game enemy sprite: a 'Gull Harrier', an anthropomorphic seagull pirate raider in a tattered teal sailor coat and bandana, wings spread, yellow beak open in a squawk, holding a small curved cutlass, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -452,7 +525,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "566db7c9-6ed9-4ee7-b7b9-5e0125d60a35": {
   "prompt": "Full-body game boss sprite: a boss 'Anchorjaw', a hulking anthropomorphic shark brute with a massive underbite of jagged teeth, grey-blue skin, barnacle-crusted ship-plank armor and heavy chains, swinging a giant rusty ship anchor on a chain, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -461,7 +535,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "3edc2a39-449d-4214-a72b-d5ace0f222c9": {
   "prompt": "Full-body game enemy sprite: a 'Bog Wisp', a floating ghostly swamp will-o-wisp: a teardrop of glowing sickly green flame with a small mischievous face, wispy tail, tiny dripping marsh-weed strands, floating, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -470,7 +545,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "853c6d44-61ff-4e00-b779-c119254c8887": {
   "prompt": "Full-body game enemy sprite: a 'Mire Stalker', a lean anthropomorphic swamp frog hunter with mottled green-brown skin, big yellow eyes, wearing reed-woven armor and a mossy hood, crouched with a barbed fishing spear, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -479,7 +555,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "ad0d350e-71ab-4a79-8f78-92e6a1b3dcf3": {
   "prompt": "Full-body game boss sprite: a boss 'The Lantern Eater', a huge hunched swamp anglerfish-toad monster with a gaping wide mouth of needle teeth, dark murky green-violet skin, a glowing yellow lantern lure dangling from a stalk on its head, several swallowed lanterns glowing through its belly, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -488,7 +565,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "63d6f297-fbc4-40a4-afb9-7578202f277e": {
   "prompt": "Full-body game enemy sprite: a 'Slag Golem', a chunky stocky golem made of cooled dark iron slag rocks with glowing orange molten cracks and a glowing furnace core in the chest, big heavy fists, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -497,7 +575,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "4f11fcc4-b689-40a2-9150-94b191f18e6e": {
   "prompt": "Full-body game enemy sprite: a 'Bellows Imp', a small impish red-orange fire gremlin with bat-like ears, a sooty leather apron, carrying a large leather forge bellows that puffs sparks, cheeky grin, hopping, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -506,7 +585,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "6227b8dc-9150-43b4-831b-41a7b3cdf934": {
   "prompt": "Full-body game boss sprite: a boss 'Furnace King', a massive royal blacksmith giant with a body of black iron plates and a glowing open furnace grate in his belly, a molten gold crown with flames, a long ember beard, holding a huge glowing forge hammer, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -515,7 +595,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "157878c8-d321-4c71-8a01-747451770c06": {
   "prompt": "Full-body game enemy sprite: a 'Shard Wraith', a floating ghostly figure made of jagged pale-cyan glass shards and violet mist, hollow glowing eyes, two long glass-blade arms, ethereal tail instead of legs, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -524,7 +605,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "0fc4cdb2-81cb-4bdf-88ce-f1d1959b36e3": {
   "prompt": "Full-body game enemy sprite: a 'Glass Sentinel', a tall armored knight statue made of faceted translucent cyan and lavender crystal glass with silver joints, holding a crystal tower shield and a crystal halberd, rigid guarded stance, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -533,7 +615,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "f714e005-8700-4a44-9c64-25bd5418886d": {
   "prompt": "Full-body game boss sprite: a boss 'Mirror Knight', an imposing knight in polished mirror-silver plate armor reflecting violet light, a faceless mirror visor, a flowing dark violet cape, wielding two mirrored longswords crossed, a faint ghostly afterimage outline behind him, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -542,7 +625,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "f132c3f2-006d-4d3d-8b34-05952514d7d8": {
   "prompt": "Full-body game enemy sprite: a 'Gaolhound', a lean snarling dungeon hound with dark grey fur, an iron studded collar with a broken chain, glowing ember-orange eyes, crouched to pounce, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -551,7 +635,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "aec470af-b8ba-4b4d-ac8e-b657a5272ab5": {
   "prompt": "Full-body game enemy sprite: a 'Beastkeeper', a burly jailer in a leather apron and iron mask-helmet with a big ring of keys on the belt, cracking a long whip, holding a lantern on a pole, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -560,7 +645,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "a8e98227-080a-4812-811f-4cab9c2d2179": {
   "prompt": "Full-body game boss sprite: a boss 'Crownmaw', a huge ferocious maned beast like a lion-wolf with a wild dark purple mane, a heavy tilted golden crown, broken iron shackles on its forelegs, roaring with big fangs, prowling stance, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -569,7 +655,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "9f0d0657-4ec1-42b5-8079-6404821f0ff3": {
   "prompt": "Full-body game enemy sprite: a 'Storm Acolyte', a hooded choir acolyte in slate-blue and white robes, holding a small handbell crackling with blue lightning, singing with an open mouth, sparks around, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -578,7 +665,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "fecca7a9-07b8-49bc-be59-93fde694a7fc": {
   "prompt": "Full-body game enemy sprite: a 'Belfry Gargoyle', a stone gargoyle with bat wings, horns and a grinning fanged face, grey weathered stone with lichen, crouched on clawed feet, a small bronze bell hanging from its neck, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -587,7 +675,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "b42dbcc8-91cc-4d16-a31b-b30ca51e756c": {
   "prompt": "Full-body game boss sprite: a boss 'The Thunder Choir', a towering storm spirit formed of dark thundercloud robes with three hooded singing faces stacked like a choir, crackling blue-white lightning between them, a ring of floating bronze bells around it, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -596,7 +685,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "1a027492-ec28-4546-ade4-458e28abd4f3": {
   "prompt": "Full-body game enemy sprite: a 'Pale Duelist', a slim pale masked court fencer in an elegant white and violet doublet with a ruffled collar, a feathered hat, holding a rapier in an en garde fencing stance, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -605,7 +695,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "6046c075-7687-4f61-964e-ff48b946c958": {
   "prompt": "Full-body game enemy sprite: a 'Court Herald', a pompous royal herald in a quartered purple and gold tabard with a plumed hat, blowing a long golden trumpet with a hanging banner, holding a sharpened banner pole, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -614,7 +705,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "629ad99d-9bb1-4656-8d82-35449115c440": {
   "prompt": "Full-body game boss sprite: a boss 'Queen of Knives', a regal sinister queen in a dark crimson and black gown with a high collar, a crown of upright daggers, many throwing knives fanned in both hands like a hand of cards, cold smile, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -623,7 +715,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "354d5fb9-a31e-4222-b242-60d800fb5374": {
   "prompt": "Full-body game enemy sprite: a 'Crown Revenant', a spectral undead knight in ruined royal armor with a cracked golden circlet, glowing violet eyes inside an empty helm, ghostly purple wisps, holding a notched longsword (cartoon, not gory), facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -632,7 +725,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "23f603d6-3292-467a-bcb6-32f3e871b636": {
   "prompt": "Full-body game enemy sprite: a 'Regent's Guard', an elite royal guard in heavy black-and-gold ornate plate armor with a tall crested helmet and red plume, holding a long halberd and a kite shield bearing a black crown emblem, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -641,7 +735,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "6e5a98b7-d234-4d98-8dad-1133d0731a4b": {
   "prompt": "Full-body game boss sprite: a boss 'The Dread Regent', a tall ominous usurper king in dark violet and black royal robes with a jagged black iron crown floating above his head, a long tattered ermine-trimmed cape, glowing magenta eyes, holding a thorned black scepter crackling with dark energy, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -650,7 +745,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "55400149-79f4-40e7-9c13-0b209e67ece3": {
   "prompt": "Full-body side-view game hero sprite: 'Kite', the exact hawk duelist from the second reference (sleek brown and cream feathers, yellow beak, very long flowing teal scarf, fitted light leather armor with gold-trimmed steel bracers and a purple sash), in a battle-ready fighting stance facing RIGHT, knees bent, weight forward, right fist held forward at chest height gripping nothing (empty hand, NO weapon), left fist back, scarf streaming behind to the left. Same cartoon art style, line weight and palette as the reference knight. Entire figure visible with margin. Isolated on a fully transparent background, no ground, no shadow, no text.",
@@ -660,7 +756,8 @@
    "41b43fe7-76dd-489e-8d0b-18301dea3d10",
    "59a1addf-c46d-4430-9672-c3f079f91c24"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "4c0b7000-3c6c-4e19-8bcf-4effd4e3c8e6": {
   "prompt": "Game item sprite: a rare longbow made of dark twisted briar wood with small thorns along its limbs, green leather grip, a single taut pale string. Perfectly vertical bow, limbs pointing up and down, grip centered, string on the right side, centered, whole bow visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -669,7 +766,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "f5620bad-af20-4922-81fd-ca5eacb95137": {
   "prompt": "Game item sprite: an epic pike with a long crimson-steel blade, a shaft wound with thorny rose vines and two small red roses below the head, gold bands. Perfectly vertical, spearhead pointing straight UP, butt at the bottom, centered, whole weapon visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -678,7 +776,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "7f9c4352-78d5-47f6-a751-829efa9ae646": {
   "prompt": "Game item sprite: a common salt-worn iron cargo hook dagger with a curved hooked blade, rope-wrapped grip and a small brass ring pommel. A single dagger only. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole dagger visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -687,7 +786,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "67142d62-fd6e-4aa9-847a-f854e38e7e2a": {
   "prompt": "Game item sprite: an epic war hammer whose head is a heavy iron ship anchor turned sideways, barnacle-crusted, on a thick rope-bound dark wooden haft. Perfectly vertical, hammer head at the TOP, handle pointing straight down, centered, whole weapon visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -696,7 +796,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "9ddf845a-4f14-48b3-bfcb-3da96efa5fb6": {
   "prompt": "Game item sprite: a common slender marsh-reed bow bound with twine, a small glowing pale-green wisp light at the nock, simple grey string. Perfectly vertical bow, limbs pointing up and down, grip centered, string on the right side, centered, whole bow visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -705,7 +806,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "aca09258-a9d2-499a-86c8-0f0783d489cc": {
   "prompt": "Game item sprite: an epic lance with a long bright steel point and a small caged brass lantern with a warm glowing flame mounted below the head, dark shaft with gold bands. Perfectly vertical, spearhead pointing straight UP, butt at the bottom, centered, whole weapon visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -714,7 +816,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "6cc3952f-2372-4823-ab32-c01af7f6ac82": {
   "prompt": "Game item sprite: a rare curved dagger with a blackened blade streaked with glowing orange slag cracks, iron crossguard and soot-dark grip. A single dagger only. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole dagger visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -723,7 +826,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "85e491eb-0725-43e0-8399-d577392b7f87": {
   "prompt": "Game item sprite: an epic forging hammer with a massive square dark-iron head with a glowing molten-orange crown emblem, gold-banded heavy haft. Perfectly vertical, hammer head at the TOP, handle pointing straight down, centered, whole weapon visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -732,7 +836,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "ec4f3692-4681-45ff-9803-4e94bdca774e": {
   "prompt": "Game item sprite: a rare bow carved from pale blue crystal shaped like two dragonfly wings, glinting facets, silver grip and a thin bright string. Perfectly vertical bow, limbs pointing up and down, grip centered, string on the right side, centered, whole bow visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -741,7 +846,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "7959b341-5527-4d0c-803b-bd3e6bbdcabd": {
   "prompt": "Game item sprite: an epic greatsword with a mirror-polished silvery-violet blade reflecting light, angular crystal crossguard and violet-wrapped grip. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -750,7 +856,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "6ba575b5-a1f9-47cd-8345-27534d206e92": {
   "prompt": "Game item sprite: a legendary white-and-gold longbow with elegant swept limbs shaped like bird wings, trailing soft golden light motes, gold string. Perfectly vertical bow, limbs pointing up and down, grip centered, string on the right side, centered, whole bow visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -759,7 +866,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "ecd53918-3ab8-47c2-81d2-e58102f0c667": {
   "prompt": "Game item sprite: a rare beast-tamer's pike with a long steel point and a curved side hook, leather straps and a small brass bell tied below the head. Perfectly vertical, spearhead pointing straight UP, butt at the bottom, centered, whole weapon visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -768,7 +876,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "8d50d717-7496-476d-a1fb-4d29192ddc4a": {
   "prompt": "Game item sprite: an epic dagger made from a huge curved lion fang set in a gold crown-shaped crossguard, purple leather grip. A single dagger only. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole dagger visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -777,7 +886,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "05c24554-26c7-4e84-aa2c-0cbafccbd15e": {
   "prompt": "Game item sprite: a rare dark-steel recurve bow strung with crackling blue lightning wire, small storm-cloud engraving on the grip. Perfectly vertical bow, limbs pointing up and down, grip centered, string on the right side, centered, whole bow visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -786,7 +896,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "7cc401f2-3eff-44f5-8d8d-9965d0e07987": {
   "prompt": "Game item sprite: an epic hammer whose head is a large bronze bell clapper crackling with small blue lightning arcs, long dark haft with bronze bands. Perfectly vertical, hammer head at the TOP, handle pointing straight down, centered, whole weapon visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -795,7 +906,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "70e7b411-9674-4e08-b738-11f59d0c963f": {
   "prompt": "Game item sprite: a common elegant dueling knife with a slim silver blade, purple-and-gold swept hilt and a small pearl pommel. A single dagger only. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole dagger visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -804,7 +916,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "1e4ba877-545f-45cc-9c05-2e83da74281b": {
   "prompt": "Game item sprite: an epic slim stiletto dagger with a crimson-tinted blade, a gold crossguard shaped like lips and tiny crown, black grip. A single dagger only. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole dagger visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -813,7 +926,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "5cf94e3d-e50a-42d2-99f1-050f9cf7116b": {
   "prompt": "Game item sprite: a legendary greatsword forged from a shattered royal crown: a broad bright steel blade with gold crown-spike fragments forming the crossguard and glowing violet cracks, purple grip. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -822,7 +936,8 @@
   "refs": [
    "b1d48280-972b-4499-a9ad-cc8612304820"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "f0b856f9-22dd-4cd4-af64-e8ffd67d3aed": {
   "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable stone ground across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Thorn Market, an overgrown rose bazaar with striped market awnings, hanging baskets of roses, bramble-covered stalls, warm afternoon light, sage green and rose pink palette. No characters, no creatures, no text, no UI.",
@@ -831,7 +946,8 @@
   "refs": [
    "2c1cb02a-ac9e-43fb-a947-3d636994bd7d"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "75cd2c2b-d91e-4615-87f1-f4cc174a8a22": {
   "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable wooden pier floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Saltgrave Docks, a foggy teal harbor with lantern-lit piers, moored ships, crates, nets and mooring posts, misty sea behind, teal and pale sand palette. No characters, no creatures, no text, no UI.",
@@ -840,7 +956,8 @@
   "refs": [
    "2c1cb02a-ac9e-43fb-a947-3d636994bd7d"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "fdf771db-e2e9-458b-aa9f-4662dfe9340b": {
   "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable mossy boardwalk and earth ground across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Lantern Marsh, a night swamp with gnarled trees, reeds, still dark water and many floating warm-yellow lantern lights, deep green and gold palette. No characters, no creatures, no text, no UI.",
@@ -849,7 +966,8 @@
   "refs": [
    "2c1cb02a-ac9e-43fb-a947-3d636994bd7d"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "cd048b7a-243a-42a5-bbd0-5d8775beb335": {
   "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable iron-plated foundry floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Cinder Foundry, glowing forges, molten metal channels, chains and anvils, drifting ember haze, deep brick red and orange palette. No characters, no creatures, no text, no UI.",
@@ -858,7 +976,8 @@
   "refs": [
    "2c1cb02a-ac9e-43fb-a947-3d636994bd7d"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "ef1bd1e5-a843-4641-a0e8-6ffbc1057010": {
   "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable snowy stone ledge across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Glass Peaks, crystal mountains with giant pale-blue and violet crystal formations catching prismatic light, snowy summits, ice-blue and lilac palette. No characters, no creatures, no text, no UI.",
@@ -867,7 +986,8 @@
   "refs": [
    "2c1cb02a-ac9e-43fb-a947-3d636994bd7d"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "65992f4c-cac7-4de2-b4b9-f6a7676d25d5": {
   "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable cracked flagstone ground across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Hollow Menagerie, an abandoned royal zoo with rusted ornate iron cages, overgrown topiary, broken gilded gates, dusty amber light, brown and old-gold palette. No characters, no creatures, no text, no UI.",
@@ -876,7 +996,8 @@
   "refs": [
    "2c1cb02a-ac9e-43fb-a947-3d636994bd7d"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "4268c154-746c-4f23-a743-c8becd1555c1": {
   "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable wet stone belfry floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Storm Belfry, a rain-lashed bell tower interior open to the sky with huge bronze bells, bell ropes, arched windows and bright cyan lightning in dark storm clouds, slate blue and cyan palette. No characters, no creatures, no text, no UI.",
@@ -885,7 +1006,8 @@
   "refs": [
    "2c1cb02a-ac9e-43fb-a947-3d636994bd7d"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "f47e3087-6b16-4021-a28e-12a0dd804d03": {
   "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable polished marble ballroom floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Pale Court, an ivory palace masked ballroom with tall white columns, hanging masquerade masks, crystal chandeliers and pale lilac curtains, ivory and soft purple palette. No characters, no creatures, no text, no UI.",
@@ -894,7 +1016,8 @@
   "refs": [
    "2c1cb02a-ac9e-43fb-a947-3d636994bd7d"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "63413dda-7032-4617-a666-31aa385e5692": {
   "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable broken stone throne-hall floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: The Broken Crown, a shattered throne citadel under a violet sky, torn royal banners, a cracked giant crown sculpture, floating stone debris and gold trim, deep violet and gold palette. No characters, no creatures, no text, no UI.",
@@ -903,7 +1026,8 @@
   "refs": [
    "2c1cb02a-ac9e-43fb-a947-3d636994bd7d"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "00eb31ad-1266-4fca-992f-957dd630e6d0": {
   "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Thorn Market: cobbled market lanes with striped awnings, rose hedges, bramble arches, fountains and stall roofs, a grand thorn-wrapped terrace at the top, sage green and rose pink palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
@@ -912,7 +1036,8 @@
   "refs": [
    "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "744940b4-9261-4096-aa0d-93e89e7de4aa": {
   "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Saltgrave Docks: wooden boardwalks and piers over teal water, moored ships, net lofts, crates, a lighthouse at the top, fog patches and lanterns, teal and pale sand palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
@@ -921,7 +1046,8 @@
   "refs": [
    "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "3af1ede4-3063-4403-adc6-a014f8c07e5d": {
   "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Lantern Marsh at night: mossy boardwalk path through a swamp, reeds, gnarled trees, dark water pools, floating warm lantern lights, a sunken shrine and a glowing pool at the top, deep green and gold palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
@@ -930,7 +1056,8 @@
   "refs": [
    "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "e7cdb66f-b964-4e5a-a9e9-f44985f7039d": {
   "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Cinder Foundry: iron walkways over glowing lava channels, chimneys, forges, conveyor bridges, ember haze, a great furnace throne at the top, brick red and orange palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
@@ -939,7 +1066,8 @@
   "refs": [
    "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "175fd5e4-2ffc-4c26-9f03-4129d3ffebce": {
   "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Glass Peaks: a snowy mountain trail among giant pale-blue and violet crystal formations catching prismatic light, a frozen mirror lake, a crystal summit gate at the top, ice-blue and lilac palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
@@ -948,7 +1076,8 @@
   "refs": [
    "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "5f73233e-e493-4d77-9d09-eb56a5bde146": {
   "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Hollow Menagerie: an abandoned royal zoo with rusted ornate cages, overgrown topiary, a ruined aviary dome, broken gilded gates and a great golden cage at the top, brown and old-gold palette with dusty amber light. Keep the clearings empty. No characters, no animals, no text, no labels, no UI, no numbers.",
@@ -957,7 +1086,8 @@
   "refs": [
    "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "bc8fd37f-8f1e-46e7-809f-fc7bda7f2672": {
   "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Storm Belfry: wet stone stairs and rope bridges climbing a stormy cliff toward a tall bell tower spire at the top, bronze bells, rain streaks and cyan lightning in dark clouds, slate blue and cyan palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
@@ -966,7 +1096,8 @@
   "refs": [
    "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "633ffdeb-6533-4d68-826b-66ca82ba29b9": {
   "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Pale Court: white marble garden walkways through an ivory palace, manicured hedges, statues, fountains, masquerade decorations, an ornate ivory palace hall at the top, ivory and soft purple palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
@@ -975,7 +1106,8 @@
   "refs": [
    "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "0e890886-8154-4fa6-94d4-15dc2254abaa": {
   "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as The Broken Crown: a shattered causeway climbing through a ruined citadel under a violet sky, floating stone fragments, torn royal banners, and a cracked dark throne with a giant broken crown at the top, deep violet and gold palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
@@ -984,7 +1116,8 @@
   "refs": [
    "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "3e94cd38-b0ec-4f20-a6ed-881e845147c0": {
   "prompt": "Game enemy sprite: a friendly wooden training dummy for sword practice, a straw-stuffed burlap sack body tied with rope on a wooden post with crossbar arms, a dented iron pot helmet, a painted target circle on its chest, a few arrows and nicks, standing on a small wooden base, facing left. Same clean cartoon mobile game style as the reference, smooth dark outline, soft cel shading. Full body, centered, fully transparent background, no text.",
@@ -993,7 +1126,8 @@
   "refs": [
    "503663b4-e88e-4017-94d1-4d7c3440fd37"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "3f7553e8-a6de-4206-b602-319d6cd188a1": {
   "prompt": "Mobile game app icon, square with no border text: the knight from the reference (silver armor, closed visor helmet, teal plume) in a heroic close-up bust, raising a steel greatsword, in front of a glowing gold and purple puzzle-block grid of colorful square tiles (teal, coral, gold, violet) with light rays, rich purple background. Bold readable silhouette at small size, clean cartoon mobile game style, smooth dark outline. No text, no letters.",
@@ -1002,7 +1136,8 @@
   "refs": [
    "41b43fe7-76dd-489e-8d0b-18301dea3d10"
   ],
-  "background": null
+  "background": null,
+  "duration": null
  },
  "361f0042-6bd6-410a-ab6e-3aaa3d367b59": {
   "prompt": "The exact same character as the reference, same costume, colors and proportions, now in a side-view combat-ready stance facing RIGHT: knees bent, weight forward, front arm extended forward at shoulder height with an EMPTY closed fist (as if gripping a weapon handle), rear fist held back near the hip. No weapon, no props in hands. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -1011,7 +1146,8 @@
   "refs": [
    "72dd4e5b-921d-487a-a15c-7f028e6221ad"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "47de5ef6-f44f-46b5-8ef8-c9042812306c": {
   "prompt": "The exact same character as the reference, same costume, colors and proportions, now in a side-view combat-ready stance facing RIGHT: knees bent, weight forward, front arm extended forward at shoulder height with an EMPTY closed fist (as if gripping a weapon handle), rear fist held back near the hip. No weapon, no props in hands. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -1020,7 +1156,8 @@
   "refs": [
    "69887d07-b478-4259-8dac-f2d5adc5d0e8"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "cb9c5d89-806e-4eac-8e0b-7282eb0cc1de": {
   "prompt": "The exact same character as the reference, same costume, colors and proportions, now in a side-view combat-ready stance facing RIGHT: knees bent, weight forward, front arm extended forward at shoulder height with an EMPTY closed fist (as if gripping a weapon handle), rear fist held back near the hip. No weapon, no props in hands. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -1029,7 +1166,8 @@
   "refs": [
    "eaa07dca-0007-4fd8-babb-c5dca14eb65b"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "272311c8-14b2-43ba-a15f-be44810d131b": {
   "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Bronzeshell': polished bronze shell armor plates with engraved gold trim and a deep teal cloth sash replacing the mossy look. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -1038,7 +1176,8 @@
   "refs": [
    "3db5b907-ab92-4746-9043-aeb53c938439"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "0bb8f677-6dcd-4f1a-8096-83e0734061a9": {
   "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Stormfeather': slate-grey and white storm feathers with electric-blue tips, a dark navy tunic with silver trim, and a scarf crackling with faint blue lightning. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -1047,7 +1186,8 @@
   "refs": [
    "59a1addf-c46d-4430-9672-c3f079f91c24"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "de468791-43e1-4bff-a0ab-4feef599ed12": {
   "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Moonwing': a midnight-blue outfit with silver crescent-moon embroidery, pale silver accents and a soft moonlight glow on the trim. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -1056,7 +1196,8 @@
   "refs": [
    "72dd4e5b-921d-487a-a15c-7f028e6221ad"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "a12549e7-4ee3-4d70-b613-9a9c510dae8c": {
   "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Ironbristle': dark riveted iron plate armor with steel spikes along the shoulders, a charcoal fur mantle and red leather straps. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -1065,7 +1206,8 @@
   "refs": [
    "69887d07-b478-4259-8dac-f2d5adc5d0e8"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "bc303afa-9cd8-4370-90c2-5391ca9f9338": {
   "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Ashen Exile': a tattered ash-grey hooded cloak over charcoal leathers with ember-orange stitching and smudged soot markings. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
@@ -1074,7 +1216,8 @@
   "refs": [
    "eaa07dca-0007-4fd8-babb-c5dca14eb65b"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "c8f494b3-356d-4aa9-b0af-5a77757a2d47": {
   "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance, clothing and wings whipping behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
@@ -1083,7 +1226,8 @@
   "refs": [
    "361f0042-6bd6-410a-ab6e-3aaa3d367b59"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "b98992e2-3f3e-420e-8d9d-887c71754f79": {
   "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance, tabard whipping behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
@@ -1092,7 +1236,8 @@
   "refs": [
    "47de5ef6-f44f-46b5-8ef8-c9042812306c"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "ef77e9da-880a-46d1-8147-43706e3b6ec2": {
   "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance, cloak and tail whipping behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
@@ -1101,7 +1246,8 @@
   "refs": [
    "cb9c5d89-806e-4eac-8e0b-7282eb0cc1de"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "c764c44f-e100-48b2-ab7a-014dc7d260bd": {
   "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance, scarf and tail feathers whipping behind. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
@@ -1110,7 +1256,8 @@
   "refs": [
    "55400149-79f4-40e7-9c13-0b209e67ece3"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
  },
  "79b2f0ef-8614-43b1-a769-c9113ca91184": {
   "prompt": "Full-body side-view game sprite of the exact same character as the reference (same costume, colors, proportions), performing a deep forward lunge attack facing RIGHT, front arm fully extended forward at shoulder height with closed fist gripping nothing (empty hand, NO weapon), rear arm back for balance. Entire figure visible with margin. Clean cartoon mobile game art, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no effects, no text.",
@@ -1119,6 +1266,381 @@
   "refs": [
    "f6882318-761b-419f-a5ba-e2ea145bb155"
   ],
-  "background": "transparent"
+  "background": "transparent",
+  "duration": null
+ },
+ "4f6a6a76-fcc8-4589-b224-814120c7cc2b": {
+  "prompt": "Sky layer only for a 2D cartoon fantasy game title parallax: lavender and pink sunset sky, soft pastel clouds, warm glowing sun low near the lower middle, gentle gradient from violet at top to peach near the horizon. Absolutely no buildings, no ruins, no ground, no characters, no text. Clean painterly mobile game style, same palette as the reference.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "9:16",
+  "refs": [
+   "7576d6b9-33b5-4c3f-975c-7c3f90606633"
+  ],
+  "background": null,
+  "duration": null
+ },
+ "300941fb-ddc7-4611-b941-b6f9983f3107": {
+  "prompt": "Midground parallax layer for a 2D cartoon fantasy game title screen: ruined lavender stone castle walls with arches and towers, two purple banners with gold cross emblems, yellow-green ivy, occupying the middle band of the frame. Transparent background everywhere else: no sky, no clouds, no sun, no foreground rocks, no characters, no text. Clean outlines, readable shading, match the reference style and palette.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "9:16",
+  "refs": [
+   "7576d6b9-33b5-4c3f-975c-7c3f90606633"
+  ],
+  "background": "transparent",
+  "duration": null
+ },
+ "33c5ddcb-2ce2-4f6b-a282-8ba2726bb61c": {
+  "prompt": "Game VFX sprite: one wide heavy crescent sword slash arc sweeping from upper left to lower right, thick bright core of warm white-gold fading to teal edges, a few small sparks, 2D cartoon game effect with clean shapes. Transparent background, isolated, no weapon, no character, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "16:9",
+  "refs": [],
+  "background": "transparent",
+  "duration": null
+ },
+ "b92bc1f5-56a7-46bd-ac5e-f68ffedcbe8b": {
+  "prompt": "Game VFX sprite: two crisp thin crossed dagger slash streaks forming an X, sharp teal-white blades of light with tiny glints, 2D cartoon game effect, clean shapes. Transparent background, isolated, no weapon, no character, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "1:1",
+  "refs": [],
+  "background": "transparent",
+  "duration": null
+ },
+ "bf6c02d3-4bf5-409d-8fad-f9db3567210e": {
+  "prompt": "Game VFX sprite: a straight horizontal spear thrust streak pointing right, long tapered beam of teal-white light with a bright pointed tip and speed lines, 2D cartoon game effect, clean shapes. Transparent background, isolated, no weapon, no character, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "16:9",
+  "refs": [],
+  "background": "transparent",
+  "duration": null
+ },
+ "269abc3c-277e-47da-8d66-e78b3e0fe66a": {
+  "prompt": "Game VFX sprite: a glowing arrow flying horizontally to the right leaving a curved trail of teal light and small gold sparkles, 2D cartoon game effect, clean outlines. Transparent background, isolated, no character, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "16:9",
+  "refs": [],
+  "background": "transparent",
+  "duration": null
+ },
+ "ac7a5f19-2616-4247-a1c4-a3eab4e534c6": {
+  "prompt": "Game VFX sprite: a round defensive shield block flash, a translucent teal hexagon-patterned energy shield disc with bright gold rim and a white impact spark at its center, 2D cartoon game effect. Transparent background, isolated, no character, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "1:1",
+  "refs": [],
+  "background": "transparent",
+  "duration": null
+ },
+ "b9a8f7bf-fb7e-440d-b350-9cc756b5f7f2": {
+  "prompt": "Game VFX sprite: shattering steel armor plates bursting apart, several angular grey-blue metal shards with bright white crack lines and a purple glow at the center, 2D cartoon game effect, clean outlines. Transparent background, isolated, no character, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "1:1",
+  "refs": [],
+  "background": "transparent",
+  "duration": null
+ },
+ "9ce89906-7a4c-4ddc-ba24-a7c6785f84da": {
+  "prompt": "Foreground parallax layer for a 2D cartoon fantasy game title screen: a flat-topped lavender rock plateau in the lower third with bright yellow-green leafy plants framing the bottom corners. Transparent background above and around it: no sky, no ruins, no characters, no text. Clean outlines, readable shading, matches the reference.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "9:16",
+  "refs": [
+   "7576d6b9-33b5-4c3f-975c-7c3f90606633"
+  ],
+  "background": "transparent",
+  "duration": null
+ },
+ "f8033ada-d6c3-498c-976b-54a4edce6683": {
+  "prompt": "Game VFX sprite: heavy hammer impact burst seen from the side, a compressed radial shockwave ring with chunky gold and white star-shaped flash, small stone debris chunks flying outward, 2D cartoon game effect, clean outlines. Transparent background, isolated, no weapon, no character, no text.",
+  "model": "gpt_image_2_6",
+  "aspect_ratio": "1:1",
+  "refs": [],
+  "background": "transparent",
+  "duration": null
+ },
+ "6d49c3f6-afed-4a93-9702-5a9080a4b631": {
+  "prompt": "Original instrumental main theme for a bright cartoon fantasy adventure game about a young knight. A memorable six-note heroic motif stated clearly first by solo French horn, then answered by warm strings: rising perfect fifth, two stepwise notes up, then falling back to rest on the tonic. Orchestral palette: warm legato strings, controlled brass, pizzicato and harp accents, glockenspiel and small chime colors, light timpani. D major, moderate tempo around 96 BPM, hopeful and adventurous with a hint of mystery in a minor-chord turn. Clean modern film-score mix, no vocals, ends on a resolved cadence.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 30
+ },
+ "04a8d212-f9fa-47a3-b4b3-a1825101a4f8": {
+  "prompt": "Original instrumental main theme for a storybook cartoon fantasy game with lavender castles and a steel-helmeted knight. A five-note motif that starts gently on solo oboe over harp arpeggios, mysterious and curious, then blooms into a triumphant restatement by full strings and noble brass with a cymbal swell. Plucked strings, celesta sparkle, soft frame drums. E-flat major with a modal flat-six color, 90 BPM, warm, whimsical and noble rather than aggressive. Polished cinematic mix, no vocals, ends on a clean resolved chord.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 30
+ },
+ "719d79c0-85e0-498e-9cba-2c7cee0c1a06": {
+  "prompt": "Short orchestral logo sting for a bright cartoon fantasy knight game: solo French horn states a six-note heroic motif (rising perfect fifth, two stepwise notes up, falling back to the tonic) over a soft string swell and a harp glissando, ending on a bright sustained D major chord with a small chime. 96 BPM, warm and confident, no vocals, clean ending.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 6
+ },
+ "934844d0-cd40-4834-b4d3-a6ea4866d8c9": {
+  "prompt": "Seamlessly looping title-menu music for a bright cartoon fantasy knight game. D major, 96 BPM. Warm legato strings and harp ostinato form a calm bed; the six-note heroic horn motif (rising fifth, two steps up, falling back to the tonic) appears once softly in the middle, answered by woodwinds; glockenspiel sparkles. Gentle, inviting, unhurried, low percussion. Starts and ends on the same quiet sustained string texture so the loop point is seamless. No vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 70
+ },
+ "7595f63c-ccd3-461a-98b7-10ccf7179492": {
+  "prompt": "Loopable home and collection browsing music for a cozy cartoon fantasy knight game. D major with gentle excursions to B minor, 92 BPM. Light pizzicato strings, harp, celesta, solo flute and clarinet trading fragments of a six-note heroic motif (rising fifth, two steps up, falling back), soft brushed percussion, warm low strings. Calm anticipation with enough melodic variation for several minutes of browsing; never busy. Begins and ends on the same soft texture for a seamless loop. No vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 90
+ },
+ "7d6ce19e-7009-42fd-807e-c13b5eec9309": {
+  "prompt": "Loopable battle planning music for a fantasy block-puzzle knight game. D minor, 96 BPM. Focused steady rhythmic pulse from staccato low strings and soft frame drum, sparse harp and plucked accents, a muted horn hint of a six-note heroic motif, lots of space for sound effects and thinking; restrained, not aggressive, no big crescendos. Even energy throughout; starts and ends with the same pulse so it loops seamlessly. No vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 90
+ },
+ "2ac89ce7-2227-4443-8be5-682f8554a5ff": {
+  "prompt": "Loopable battle action music for a fantasy knight game, the higher-intensity companion to a D minor 96 BPM planning track. D minor, 96 BPM. Driving ostinato strings, punchy toms and taiko accents, bold brass statements of a six-note heroic motif (rising fifth, two steps up, falling back), metallic anvil and cymbal colors, controlled low end. Energetic but leaves room for hit sounds. Constant energy, starts and ends on the same driving figure for a seamless loop. No vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 90
+ },
+ "2fc26dd5-e8ca-40d8-9ff6-6db71105443b": {
+  "prompt": "Loopable boss battle music for a cartoon fantasy knight game, menacing yet fun. B minor, 104 BPM. Dark low brass and choir-like synth pads, heavy timpani and taiko, tolling bell accents, tense tremolo strings, the six-note heroic motif fighting back on horns in counterpoint against a descending villain figure. Weighty but restrained low end, clear mid-range. Steady intensity, begins and ends on the same ominous ostinato for a seamless loop. No vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 100
+ },
+ "005d4035-832a-43c2-8337-61fef6baad35": {
+  "prompt": "Loopable final-phase boss music for a cartoon fantasy knight game, an escalated version of a B minor 104 BPM boss theme. B minor, 104 BPM. Urgent full orchestra, faster string runs, triumphant horns pushing the six-note heroic motif higher, pounding drums and bells, rising stakes without harshness. Constant high intensity, starts and ends on the same driving ostinato for a seamless loop. No vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 80
+ },
+ "4f49343e-6265-485e-92ba-e9d88d2465ef": {
+  "prompt": "Short victory fanfare for a cartoon fantasy knight game: bright brass and strings play a triumphant six-note heroic motif (rising fifth, two steps up, falling back to the tonic) ending on a sustained D major chord with cymbal roll, harp glissando and chimes. Joyful, earned triumph, clean ending, no vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 8
+ },
+ "13bb52d1-466b-460f-ba4b-4bce4e44854a": {
+  "prompt": "Very short magical item discovery accent for a cartoon fantasy game: a rising harp and celesta sparkle into a warm bright D major chord from strings and soft horn, shimmering chimes, delighted and glowing, clean ending, no vocals, no percussion hits.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 4
+ },
+ "c2d2089a-f07b-4c0d-bbaf-b235a9e43557": {
+  "prompt": "Short defeat cue for a cartoon fantasy knight game: a gentle reflective cadence, solo cello and soft horn play a slow descending version of a heroic motif over muted strings, ending on a calm unresolved-then-resolved chord that feels like 'try again', not tragic. Clean ending, no vocals.",
+  "model": "elevenlabs_music_v2_5",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 6
+ },
+ "c5069a5c-ddd7-4ad9-82a2-b8e99195b49a": {
+  "prompt": "Soft wooden game tile picked up, a light tactile click with a tiny airy lift, clean, close, no reverb tail, mobile game UI",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "6c4e8e10-ba4e-4464-8231-4c8b68459a72": {
+  "prompt": "Satisfying soft stone tile snapping into a grid slot, short muted thock with a gentle click, clean, comfortable for repeated play",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "02a51ee5-ad4f-43a0-9144-758a2be17314": {
+  "prompt": "Gentle soft rejection sound, a muted low wooden bonk sliding back, short and friendly, not harsh",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "456ab704-4443-4e9b-b257-96e4494541b3": {
+  "prompt": "Puzzle line clear, a bright crystalline swoosh sweeping left to right with sparkling chime shimmer, satisfying, magical, clean",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 2
+ },
+ "e380fa69-5bd7-4a82-bd3f-05317f5f0276": {
+  "prompt": "Big multi-line combo clear, ascending sparkling magical chimes with a whoosh and a warm bell ring, triumphant but not loud",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 2
+ },
+ "9480cbf3-54ef-479c-a64a-2743e8ebb83a": {
+  "prompt": "Heavy greatsword swing and hit on armored enemy, a deep whoosh followed by a weighty metallic slash impact, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 2
+ },
+ "44a12efb-3081-4e92-8692-dbfb6167bca8": {
+  "prompt": "Two quick crisp dagger slashes in rapid succession, sharp light metallic swish-swish with a bright cut, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "c63332e3-752e-404b-af0a-1bf8fe5ef181": {
+  "prompt": "Heavy war hammer slam impact, compressed windup grunt-free whoosh then a deep weighty thud with stone crunch and short metallic ring, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 2
+ },
+ "cc17c20c-70dc-4cad-ad6c-1d869ae7951e": {
+  "prompt": "Fast spear thrust, a sharp air zip followed by a piercing metallic stab impact, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "f13f8649-74e3-4f84-9267-379a7c25ef28": {
+  "prompt": "Bow string twang releasing an arrow, short flight whistle, then a solid thunk hitting armor, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 2
+ },
+ "659739b0-cca5-43d2-883e-8a2e892f2728": {
+  "prompt": "Metal shield blocking a hit, a solid clang with a short ring, clean transient, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "8b0434be-73ec-4d87-aa8a-6c00e73da6bb": {
+  "prompt": "Perfect shield parry, bright resonant metallic ring with a magical shimmer and sparkle tail, satisfying, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 2
+ },
+ "a6bd9a76-87c6-49f6-a80f-cbcf6dcceaef": {
+  "prompt": "Enemy armor cracking and shattering, heavy steel plates splitting with a crunchy break and falling metal shards, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 2
+ },
+ "e819c665-0f10-4b39-89e1-0caaae9d84c5": {
+  "prompt": "Enemy attack windup, a short ominous rising low whoosh with a faint metallic scrape, readable threat cue, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "faa69473-0943-4e81-9606-f1170cf17b90": {
+  "prompt": "Cartoon enemy taking a hit, a punchy padded thud with a short armor rattle, no voice, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "4649f828-96cf-4585-b0c5-7033101983f4": {
+  "prompt": "Boss phase transition, a deep cinematic boom with a low rumble and a tolling bell swell, dramatic but short, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 3
+ },
+ "681b60aa-4429-4e62-b8ac-9877eb35f5f1": {
+  "prompt": "Ornate treasure chest latch unlocking, a heavy brass click and clack, crisp, fantasy game",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "0979028a-8698-41d3-ae54-bce3875c15c5": {
+  "prompt": "Treasure chest lid swinging open with a short wooden creak and a burst of warm magical sparkle shimmer, fantasy game reward",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 2
+ },
+ "c50355f1-575c-4417-a1b8-7660e30ba822": {
+  "prompt": "Single small wooden ratchet tick, very short dry click like a prize wheel pointer, clean, no tail",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "519e7e02-77f7-407f-83b3-1475e92e63d0": {
+  "prompt": "Rare item reveal, a glowing magical burst with rising shimmering chimes and a warm bloom, celebratory, fantasy game reward",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 2
+ },
+ "2d6e5fbd-0d10-4027-b15f-6f8c6722d168": {
+  "prompt": "Mobile game UI button press, a soft rounded tactile pop with a tiny wooden click, very short, clean",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "f90cb120-52fd-4a6f-b1f1-c249829d486e": {
+  "prompt": "Mobile game UI back or close, a soft short downward wooden tap, gentle, very short, clean",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "0adcfdff-7242-4532-aff9-1ac9b52ddc17": {
+  "prompt": "Equipping armor or a weapon, a short satisfying metal clink and leather strap snap, fantasy game UI",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
+ },
+ "88317b60-9069-4c6b-9e98-a040a35295d5": {
+  "prompt": "Timing cue, a single clear soft bell ping with a short decay, bright and recognizable, game rhythm prompt",
+  "model": "mirelo_text_to_audio",
+  "aspect_ratio": null,
+  "refs": [],
+  "background": null,
+  "duration": 1
  }
 }

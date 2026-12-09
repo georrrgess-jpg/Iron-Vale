@@ -420,5 +420,38 @@
  },
  "bast_attack": {
   "max": 720
+ },
+ "title_sky": {
+  "kind": "bg",
+  "max": 752
+ },
+ "title_ruins": {
+  "kind": "layer",
+  "max": 752
+ },
+ "title_fore": {
+  "kind": "layer",
+  "max": 752
+ },
+ "fx_slash_greatsword": {
+  "max": 512
+ },
+ "fx_slash_twin": {
+  "max": 400
+ },
+ "fx_impact_hammer": {
+  "max": 400
+ },
+ "fx_thrust_spear": {
+  "max": 512
+ },
+ "fx_arrow_trail": {
+  "max": 512
+ },
+ "fx_guard_shield": {
+  "max": 360
+ },
+ "fx_armor_shatter": {
+  "max": 360
  }
 }
