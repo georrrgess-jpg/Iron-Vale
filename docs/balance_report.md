@@ -1,0 +1,159 @@
+# Ironvale balance report (progression overhaul, save v4)
+
+This report has two parts that answer different questions and use different models. Keep them separate.
+
+- **Part A, economy simulation** (`scripts/sim_economy.ts`): how fast rewards arrive. It runs the shipped core reward code and makes fixed assumptions about fight outcomes.
+- **Part B, combat simulation** (`scripts/sim_combat.ts`): how hard fights are. It plays real fights through the public combat API (`createCombat`, `place`, `useAbility`, `breakout`, `resolveStrike`, `resolveDefense`, `endTurn`) using scripted solvers.
+
+Neither part is a player study, and no players were tested. Minutes, retention and how a fight "feels" still need playtests.
+
+All tunable numbers live in `src/core/balance.ts`. Content files read from it. The combat rules in `src/core/combat.ts` were not changed by this workstream.
+
+---
+
+## Part A: Economy simulation
+
+**Command:** `npx tsx scripts/sim_economy.ts 10000` (master seed 20261209; 10,000 independent paths per ruleset; about 200 s).
+
+### Assumptions
+
+- Each path plays the campaign in order and replays when a mission fails. Failure chances per attempt are standard 5%, challenge 12% and boss 30%, taken roughly from the combat simulation's planned / mostly-Good profile.
+- Minutes per attempt: standard 3.5, challenge 4, boss 4.5.
+- The path opens every chest at once.
+- Equip and Play: the path always equips the newest weapon.
+- The path buys the cheapest pursuit it can afford, then the next.
+- The path claims every claimable contract.
+- Each unlocked trial is attempted once per mission until it is cleared, with a 60% success chance.
+- **v3** means the rules before this overhaul (no contracts, no trials, no chapter bounty). **v4** means contracts, trials and bounty are on.
+- Both rulesets use the same seeded chest and behaviour streams, so the differences come from the rules, not from luck.
+- A **meaningful unlock** is a new weapon or skin, a mastery level, a purchase, or a contract or trial reward that grants an item or mastery.
+- **Lucky / median / unlucky** are the 10th, 50th and 90th percentiles across paths.
+
+### Results
+
+| Metric (lucky / median / unlucky) | v3 before | v4 after |
+| --- | --- | --- |
+| Mission attempts per meaningful unlock | 1.6 / 1.7 / 1.8 | **1.3 / 1.3 / 1.4** |
+| Meaningful unlocks over the campaign | 54 / 52 / 50 | **69 / 67 / 65** |
+| Attempts to 5th meaningful unlock | 5 / 8 / 10 | **1 / 2 / 3** |
+| Attempts to 15th meaningful unlock | 16 / 18 / 22 | **8 / 9 / 10** |
+| Longest run of attempts with no visible progress (unlock, purchase or claim) | 7 / 9 / 11 | **6 / 7 / 9** |
+| Longest run of attempts with no meaningful unlock | 6 / 8 / 10 | 7 / 8 / 10 |
+| Longest dead-chest streak (no new item, no mastery level) | 8 / 12 / 17 | 12 / 16 / 22 (see note) |
+| Minutes to first new usable weapon | 3.5 | 3.5 |
+| Catalog purchases | 12 / 11 / 11 | 17 / 16 / 15 |
+| Items owned at end (of 39 tradeable) | 38 | 38 |
+| Campaign hours (estimate) | 5.4 / 5.6 / 6.0 | 5.7 / 6.0 / 6.4 |
+| Duplicate share of chest results | 90.9% | 96.1% |
+| Contracts claimed / trials cleared (median) | 0 / 0 | 24.9 / 7 |
+
+Per chapter, the median number of attempts per meaningful unlock:
+
+| Chapter | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| v3 | 1.1 | 1.1 | 2.3 | 1.3 | 2.3 | 1.5 | 2.3 | 1.3 | 3.0 | 3.3 |
+| v4 | 0.5 | 0.8 | 1.8 | 1.3 | 2.3 | 1.3 | 2.3 | 1.3 | 4.0 | 4.0 |
+
+### Notes
+
+- **Dead-chest streaks are longer in v4, and that is expected.** Contracts, trials and purchases now deliver items that chests used to deliver. The collection fills sooner, so more chest results are duplicates. Duplicates still give mastery and tokens, and the "no visible progress" streak, which is what the player actually feels, got shorter.
+- **Chapters 9–10 are thin in both versions.** By then the player owns about 37 of 39 items, so little is left to unlock. A future content or reward pass would need new late-game items or sinks; balance numbers alone cannot fix this.
+- Chest odds, pity (`PITY_LIMIT`), prices and duplicate conversion are unchanged from v3. A pursuit never changes odds.
+
+---
+
+## Part B: Combat simulation
+
+**Command:** `npx tsx scripts/sim_combat.ts 40 --missions <ids> --json <file>`. Each cell (mission × weapon × policy × timing) runs 40 seeded missions (base seed 20261209). Hero HP carries across a mission's encounters.
+
+### How the simulated player plays
+
+- **Policies:**
+  - `greedy`: one-step best placement.
+  - `planned`: beam search over tray orders, with a model of each weapon family's perks.
+  - `setup`: favours near-complete lines.
+- **Timing profiles** (chance of a Perfect / Good strike or guard; the rest are Misses):
+  - `mostlyGood`: 15 / 65
+  - `mixed`: 8 / 42
+  - `mostlyMiss`: 3 / 17
+- **Placements:** every placement goes through the real `place()`. Illegal placements: 0 in every cell.
+- **Other behaviour:**
+  - Garrick's Brace is used against hits of 12 or more.
+  - Breakout is taken when the board jams.
+- **Time estimate:** 15 s per turn.
+- **Weapon choice:** for each mission, the newest weapon the campaign guarantees by then, plus the newest hammer.
+- **Sample:** all of chapter 1 plus every boss (cXm8).
+
+**Limitation:** `greedy` jams far more often than a person would, because it has no lookahead. Treat it as a floor, not as a typical player. `planned` with `mostlyGood` is the closest stand-in for an engaged player.
+
+### Changes made (all in `src/core/balance.ts` and `src/core/content/enemies.ts`)
+
+| Knob | Before | After | Why |
+| --- | --- | --- | --- |
+| `ENEMY_HP_PER_CHAPTER` | 0.06 | 0.02 | Later bosses were 0% winnable with their signature non-hammer weapons. |
+| `ENEMY_DAMAGE_PER_CHAPTER` | 0.07 | 0.03 | Same as above. |
+| `BOSS_HP_FACTOR` / `BOSS_DAMAGE_FACTOR` | 1 / 1 | 0.9 / 0.9 | Brings the chapter 1 boss with Twin Fangs into the 60–80% band. |
+| `ELITE_DAMAGE_FACTOR` | 1.1 | 1.2 | Keeps elites distinct from standard fights after the flatter scaling. |
+| Hammer `baseAttack` (cindermaul / anchorfall / kingsforge / thunderpeal) | 11 / 12 / 12 / 12 | 8 / 9 / 9 / 9 | Reduces the hammer lead. Not enough on its own (see below). |
+| Duchess (2-8) thorns | every 2, deadline 10 | every 3, deadline 6 | 2-8 was 0% for every weapon. |
+| Furnace King (5-8) base HP | 300 | 250 | 5-8 was 0% with Lantern Lance. |
+
+### Results (win %, 40 runs per cell)
+
+"All-policy avg" averages all nine policy × timing cells. "Min" is estimated minutes for planned / mostlyGood.
+
+| Mission | Weapon | Before: all-policy avg | Before: planned good | After: all-policy avg | After: planned good | After: planned mixed | After: greedy mixed | Min |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1-1 | Gatekeeper | 93% | 100% | 93% | 100% | 100% | 80% | 3.0 |
+| 1-2 | Twin Fangs | 83% | 100% | 83% | 100% | 100% | 50% | 4.3 |
+| 1-3 | Twin Fangs | 83% | 100% | 83% | 100% | 100% | 50% | 4.3 |
+| 1-4 | Twin Fangs | – | – | 84% | 100% | 100% | 55% | 4.3 |
+| 1-5 | Twin Fangs | – | – | 83% | 100% | 100% | 50% | 4.3 |
+| 1-6 (elite) | Twin Fangs | – | – | 56% | 100% | 88% | 13% | 5.0 |
+| 1-7 (elite) | Twin Fangs | – | – | 54% | 93% | 83% | 10% | 4.8 |
+| 1-4 … 1-7 | Cindermaul | 93–96% | 100% | 84–91% | 100% | 100% | 50–75% | 2.5–3.0 |
+| **1-8 boss** | **Twin Fangs** | **1%** | **10%** | **25%** | **73%** | 30% | 0% | 4.3 |
+| 1-8 boss | Cindermaul | 86% | 100% | 82% | 100% | 100% | 45% | 2.8 |
+| 2-8 boss | Bellbreaker | 0% | 0% | 22% | 60% | 33% | 0% | 4.1 |
+| 3-8 boss | Rosethorn Pike | 7% | 15% | 60% | 98% | 85% | 10% | 3.8 |
+| 4-8 boss | Anchorfall (hammer) | 71% | 100% | 79% | 100% | 100% | 38% | 2.6 |
+| 5-8 boss | Lantern Lance | 0% | 0% | 16% | 43% | 13% | 0% | 4.1 |
+| 6-8 boss | Kingsforge (hammer) | 30% | 80% | 78% | 100% | 100% | 38% | 2.6 |
+| 7-8 boss | Mirrorbrand | 0% | 0% | 1% | 5% | 0% | 0% | 4.3 |
+| 8-8 boss | Crownmaw Fangs | 0% | 0% | 6% | 23% | 3% | 0% | 3.8 |
+| 9-8 boss | Thunderpeal (hammer) | 16% | 45% | 77% | 100% | 98% | 30% | 2.3 |
+| 10-8 boss | Queen's Kiss | 0% | 0% | 12% | 38% | 13% | 0% | 3.1 |
+
+Before-run gaps ("–"): the baseline run sampled only Cindermaul for 1-4 to 1-7.
+
+The after runs also include other non-hammer weapons:
+
+- 4-8 with Rosethorn: 83% planned good.
+- 5-8 and 6-8 with Lantern Lance: 43–45%.
+- 9-8 with Crownmaw: 60%.
+
+Each later boss also has a hammer row, at 70–100% planned good.
+
+### Against the target bands
+
+- **Intro missions (target 80–95%).**
+  - 1-1 to 1-5 average 83–93% across all policies and timings. Inside the band.
+  - The 1-6 and 1-7 elites with Twin Fangs average 54–56%. They are inside the band only for `planned` play (83–100%). They read as the chapter's skill check. If playtests find them too steep, lower `ELITE_DAMAGE_FACTOR` back to 1.1.
+- **Chapter 1 boss (target 60–80%).**
+  - Twin Fangs, planned / mostlyGood: 73%. Inside the band.
+  - The all-policy average is 25%.
+  - Cindermaul: 100%. Outside the band (see the hammer finding).
+- **Later bosses.** They improved from 0% to 5–98% (planned good) for signature non-hammer weapons. Bosses 5, 7, 8 and 10 are still well below 60% for non-hammer weapons. Mirrorbrand at 7-8 (5%) is the clearest outlier.
+
+### Key finding for the combat owner: hammers are overtuned by a rule, not a number
+
+The `planned` solver gets about 1.5 strike units per tray with most families and about 3.1 with hammers, because of the hammer charge rule in `src/core/combat.ts`. Cutting hammer attack from 11–12 to 7 still left Cindermaul at 100% against the chapter 1 boss. No balance number can close this gap without making non-hammer fights unwinnable or hammers useless. The charge rule itself needs a cap or a slower build-up, and that code is owned by the combat workstream.
+
+After that fix, chapter scaling and `BOSS_*_FACTOR` should be re-run against non-hammer signatures. Command: `sim_combat.ts 40 --missions c5m8,c7m8,c8m8,c10m8`.
+
+### Caveats
+
+- 40 runs per cell gives about ±15 points of 95% interval near 50%. The ordering is reliable; single-digit differences are not.
+- These runs used the combat code as it stood at 21:05 UTC on 2026-12-09. Later combat changes would shift the numbers.
+- Minutes = turns × 15 s, which is an estimate, not a measurement.
+- The trial encounters (`TRIAL_ENEMIES`) were not run through the solver. They are tuned by hand to be short fights.

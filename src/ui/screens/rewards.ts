@@ -123,12 +123,18 @@ register('victory', (params) => {
 
   el.append(top, scene, info, actions);
 
-  const onResize = () => st.layout();
+  // Keep the hero inside the scene (below the ribbon) on short screens.
+  const fitHero = () => {
+    rig.style.scale = '';
+    const room = scene.clientHeight - 6, tall = rig.getBoundingClientRect().height;
+    if (room > 0 && tall > room) { rig.style.transformOrigin = '0 100%'; rig.style.scale = String(Math.max(0.5, room / tall)); }
+  };
+  const onResize = () => { st.layout(); fitHero(); };
   return {
     el,
     onShow: () => {
       playMusic('menu');
-      requestAnimationFrame(() => st.layout());
+      requestAnimationFrame(() => { st.layout(); fitHero(); });
       window.addEventListener('resize', onResize);
       if (!chestOnly) { sfx('glint'); buzz(30); }
       if (!store.reduced) {
@@ -435,11 +441,18 @@ register('defeat', (params) => {
   const rig = buildRig({ hero: lo.hero, skin: lo.skin, weapon: lo.weapon, family: getWeapon(lo.weapon)?.family, pose: 'guard', height: 260 });
   rig.classList.add('df-hero');
   const title = reason === 'jam' ? 'No room left' : 'You fell';
+  const causeKind = reason === 'jam' ? 'jam' : String(params?.causeKind ?? 'attack');
+  const cause = String(params?.cause ?? '');
   const why = reason === 'jam'
     ? `No piece in the tray fit the board, and the breakout was not taken. ${enemy} holds the field.`
+    : causeKind === 'burn' ? `The burn wore you down. ${enemy} outlasted you.`
+    : causeKind === 'thorns' ? `A thorn burst landed the final blow. ${enemy} holds the field.`
+    : cause && cause !== enemy ? `${enemy}'s ${cause} broke through your guard.`
     : `${enemy} broke through your guard.`;
   const tip = reason === 'jam'
     ? 'Tip: keep an open 3×3 pocket, and use Breakout or your hero ability before the board locks up.'
+    : causeKind === 'burn' ? 'Tip: burn hurts at the end of every turn for a while. Guard the attacks that set it, and press the fight before it adds up.'
+    : causeKind === 'thorns' ? 'Tip: thorn cells burst after a few turns. Clear a line through them before they go off.'
     : 'Tip: tap in the shield zones to guard — a Perfect guard blocks nearly everything. Watch the enemy intent.';
   const ae = s.activeEncounter;
   const canRetry = !!ae && ae.missionId === missionId;

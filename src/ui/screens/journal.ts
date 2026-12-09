@@ -78,7 +78,7 @@ register('journal', (params) => {
     const sk = getSkin(p.itemId);
     const out: HTMLElement[] = [];
 
-    const status = p.owned ? 'Owned' : p.purchasable ? 'Ready to buy' : p.tokenPrice !== null ? `${p.tokensNeeded} more tokens` : 'Earned, not sold';
+    const status = p.owned ? 'Owned' : p.purchasable ? 'Ready to buy' : p.blocked === 'not_in_pool' ? 'Not in the catalog yet' : p.tokenPrice !== null && p.tokensNeeded > 0 ? `${p.tokensNeeded} more tokens` : 'Earned, not sold';
     const card = h('section', { class: `panel jr-goal r-${p.rarity}` },
       h('div', { class: 'jr-goal-top' },
         h('div', { class: `jr-goal-art r-${p.rarity}` }, itemArt(p.itemId, 92)),
@@ -88,34 +88,14 @@ register('journal', (params) => {
           h('div', { class: 'jr-tags' }, rarityTag(p.rarity as Rarity), h('span', { class: 'jr-kind' }, w ? familyLabel(w.family) : `${getHero(sk?.hero ?? '')?.name ?? ''} skin`)))),
     );
     if (p.tokenPrice !== null) {
-      card.append(h('div', { class: 'jr-row' }, h('span', null, 'Catalog price'), h('b', { class: 'num' }, h('span', { class: 'coin sm' }), ` ${p.tokensHave} / ${p.tokenPrice}`)),
+      card.append(h('div', { class: 'jr-row' }, h('span', null, 'Catalog price'), h('b', { class: 'num' }, h('span', { class: 'coin sm' }), p.owned ? ' Owned' : p.purchasable || (p.tokenPrice !== null && p.tokensHave >= p.tokenPrice) ? ' Affordable' : ` ${Math.min(p.tokensHave, p.tokenPrice)} / ${p.tokenPrice}`)),
         bar(p.owned ? p.tokenPrice : p.tokensHave, p.tokenPrice, 'Token progress'),
         h('div', { class: 'jr-row dim' }, h('span', null, status), p.chestChance !== null ? h('span', null, `${pct(p.chestChance)} per Victory Chest now`) : null));
     } else {
       card.append(h('div', { class: 'jr-row dim' }, h('span', null, status)));
     }
-    card.append(h('ul', { class: 'jr-routes', 'aria-label': 'Where to get it' }, ...p.routes.map((r) => h('li', null, r))));
-    if (p.blocked === 'not_in_pool') card.append(h('p', { class: 'jr-note' }, 'Joins the catalog and chests after its boss is defeated.'));
-    card.append(h('p', { class: 'jr-note dim' }, 'Your goal never changes chest odds or prices.'));
-
-    // Equip preview
-    const preview = h('div', { class: 'jr-preview' });
+    // Actions first so they stay reachable on short screens.
     const lo = s.loadout;
-    if (w) {
-      const cur = getWeapon(lo.weapon)!;
-      preview.append(
-        h('div', { class: 'jr-cmp' },
-          h('div', null, h('small', null, 'Equipped'), h('b', null, cur.name), h('span', { class: 'num' }, `ATK ${weaponAttack(s, cur.id).toFixed(1).replace(/\.0$/, '')}`), h('em', null, FAMILY_SHORT[cur.family])),
-          h('div', { class: 'jr-cmp-arrow', 'aria-hidden': 'true' }, '›'),
-          h('div', null, h('small', null, 'Goal'), h('b', null, w.name), h('span', { class: 'num' }, `ATK ${w.baseAttack}`), h('em', null, FAMILY_SHORT[w.family]))),
-        h('p', { class: 'jr-desc' }, w.description));
-    } else if (sk) {
-      const hero = sk.hero;
-      const rig = buildRig({ hero, skin: sk.id, weapon: hero === lo.hero ? lo.weapon : s.heroLoadouts[hero]?.weapon ?? lo.weapon, family: getWeapon(lo.weapon)?.family, pose: 'battle', height: 150, breathe: !store.reduced });
-      preview.append(h('div', { class: 'jr-rig' }, rig), h('p', { class: 'jr-desc' }, 'Appearance only. It never changes stats.'));
-    }
-    card.append(preview);
-
     const actions = h('div', { class: 'jr-actions' });
     if (p.owned) {
       const equipped = lo.weapon === p.itemId || lo.skin === p.itemId;
@@ -132,6 +112,27 @@ register('journal', (params) => {
     if (w && !p.owned) actions.append(button('Try Weapon', 'sm', () => app.push('combat', { practice: w.id }), 'swords'));
     actions.append(button(picking ? 'Close list' : 'Change goal', 'plum sm', () => { picking = !picking; render(); }));
     card.append(actions);
+    card.append(h('ul', { class: 'jr-routes', 'aria-label': 'Where to get it' }, ...p.routes.map((r) => h('li', null, r))));
+    if (p.blocked === 'not_in_pool') card.append(h('p', { class: 'jr-note' }, 'Joins the catalog and chests after its boss is defeated.'));
+    card.append(h('p', { class: 'jr-note dim' }, 'Your goal never changes chest odds or prices.'));
+
+    // Equip preview
+    const preview = h('div', { class: 'jr-preview' });
+    if (w) {
+      const cur = getWeapon(lo.weapon)!;
+      preview.append(
+        h('div', { class: 'jr-cmp' },
+          h('div', null, h('small', null, 'Equipped'), h('b', null, cur.name), h('span', { class: 'num' }, `ATK ${weaponAttack(s, cur.id).toFixed(1).replace(/\.0$/, '')}`), h('em', null, FAMILY_SHORT[cur.family])),
+          h('div', { class: 'jr-cmp-arrow', 'aria-hidden': 'true' }, '›'),
+          h('div', null, h('small', null, 'Goal'), h('b', null, w.name), h('span', { class: 'num' }, `ATK ${w.baseAttack}`), h('em', null, FAMILY_SHORT[w.family]))),
+        h('p', { class: 'jr-desc' }, w.description));
+    } else if (sk) {
+      const hero = sk.hero;
+      const rig = buildRig({ hero, skin: sk.id, weapon: hero === lo.hero ? lo.weapon : s.heroLoadouts[hero]?.weapon ?? lo.weapon, family: getWeapon(lo.weapon)?.family, pose: 'battle', height: 150, breathe: !store.reduced });
+      preview.append(h('div', { class: 'jr-rig' }, rig), h('p', { class: 'jr-desc' }, 'Appearance only. It never changes stats.'));
+    }
+    card.append(preview);
+
     out.push(card);
 
     if (picking) {
