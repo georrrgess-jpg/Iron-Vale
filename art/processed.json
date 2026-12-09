@@ -230,6 +230,27 @@
   "kind": "sprite",
   "w": 514
  },
+ "crest_anchor": {
+  "alpha": true,
+  "bytes": 31028,
+  "h": 360,
+  "kind": "sprite",
+  "w": 289
+ },
+ "crest_bell": {
+  "alpha": true,
+  "bytes": 29248,
+  "h": 360,
+  "kind": "sprite",
+  "w": 259
+ },
+ "crest_briar": {
+  "alpha": true,
+  "bytes": 30310,
+  "h": 360,
+  "kind": "sprite",
+  "w": 276
+ },
  "enemy_c10_crown_revenant": {
   "alpha": true,
   "bytes": 74296,
@@ -587,6 +608,34 @@
   "kind": "sprite",
   "w": 511
  },
+ "garrick_ironbound_attack": {
+  "alpha": true,
+  "bytes": 70614,
+  "h": 484,
+  "kind": "sprite",
+  "w": 720
+ },
+ "garrick_ironbound_battle": {
+  "alpha": true,
+  "bytes": 89808,
+  "h": 720,
+  "kind": "sprite",
+  "w": 718
+ },
+ "garrick_ironbound_guard": {
+  "alpha": true,
+  "bytes": 91956,
+  "h": 720,
+  "kind": "sprite",
+  "w": 657
+ },
+ "garrick_ironbound_idle": {
+  "alpha": true,
+  "bytes": 89592,
+  "h": 900,
+  "kind": "sprite",
+  "w": 511
+ },
  "garrick_kingsguard_attack": {
   "alpha": true,
   "bytes": 71164,
@@ -611,6 +660,34 @@
  "garrick_kingsguard_idle": {
   "alpha": true,
   "bytes": 92682,
+  "h": 900,
+  "kind": "sprite",
+  "w": 511
+ },
+ "garrick_lanternguard_attack": {
+  "alpha": true,
+  "bytes": 82000,
+  "h": 484,
+  "kind": "sprite",
+  "w": 720
+ },
+ "garrick_lanternguard_battle": {
+  "alpha": true,
+  "bytes": 107806,
+  "h": 720,
+  "kind": "sprite",
+  "w": 718
+ },
+ "garrick_lanternguard_guard": {
+  "alpha": true,
+  "bytes": 111074,
+  "h": 720,
+  "kind": "sprite",
+  "w": 657
+ },
+ "garrick_lanternguard_idle": {
+  "alpha": true,
+  "bytes": 113756,
   "h": 900,
   "kind": "sprite",
   "w": 511
@@ -776,6 +853,13 @@
   "kind": "sprite",
   "w": 252
  },
+ "wpn_bastion_lance": {
+  "alpha": true,
+  "bytes": 10396,
+  "h": 512,
+  "kind": "sprite",
+  "w": 77
+ },
  "wpn_bellbreaker": {
   "alpha": true,
   "bytes": 12806,
@@ -845,6 +929,13 @@
   "h": 512,
   "kind": "sprite",
   "w": 115
+ },
+ "wpn_keystone_maul": {
+  "alpha": true,
+  "bytes": 15912,
+  "h": 512,
+  "kind": "sprite",
+  "w": 193
  },
  "wpn_kingsforge": {
   "alpha": true,
@@ -943,6 +1034,13 @@
   "h": 512,
   "kind": "sprite",
   "w": 211
+ },
+ "wpn_wardens_edge": {
+  "alpha": true,
+  "bytes": 17476,
+  "h": 512,
+  "kind": "sprite",
+  "w": 151
  },
  "wpn_wisplight": {
   "alpha": true,

@@ -97,6 +97,10 @@ export const WEAPON_RIGS: Record<string, WeaponRig> = {
   rosethorn_pike: { key: 'wpn_rosethorn_pike', gx: 0.461, gy: 0.66, len: 0.95, aspect: 90 / 560 },
   harbor_hooks: { key: 'wpn_harbor_hooks', gx: 0.504, gy: 0.734, len: 0.3, aspect: 115 / 512, off: { key: 'wpn_harbor_hooks', gx: 0.504, gy: 0.734, len: 0.26, aspect: 115 / 512 } },
   anchorfall: { key: 'wpn_anchorfall', gx: 0.498, gy: 0.86, len: 0.66, aspect: 252 / 512 },
+  // Master-update sidegrades: grips measured from the processed sprites' alpha profiles.
+  bastion_lance: { key: 'wpn_bastion_lance', gx: 0.494, gy: 0.66, len: 0.95, aspect: 77 / 512 },
+  keystone_maul: { key: 'wpn_keystone_maul', gx: 0.497, gy: 0.86, len: 0.66, aspect: 193 / 512 },
+  wardens_edge: { key: 'wpn_wardens_edge', gx: 0.493, gy: 0.82, len: 0.62, aspect: 151 / 512 },
   wisplight: { key: 'wpn_wisplight', gx: 0.207, gy: 0.5, len: 0.62, aspect: 111 / 512 },
   lantern_lance: { key: 'wpn_lantern_lance', gx: 0.494, gy: 0.66, len: 0.95, aspect: 82 / 560 },
   slagfangs: { key: 'wpn_slagfangs', gx: 0.5, gy: 0.789, len: 0.3, aspect: 161 / 512, off: { key: 'wpn_slagfangs', gx: 0.5, gy: 0.789, len: 0.26, aspect: 161 / 512 } },

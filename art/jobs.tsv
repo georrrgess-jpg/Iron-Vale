@@ -168,3 +168,17 @@ sfx_ui_press	2d6e5fbd-0d10-4027-b15f-6f8c6722d168
 sfx_ui_back	f90cb120-52fd-4a6f-b1f1-c249829d486e
 sfx_equip	0adcfdff-7242-4532-aff9-1ac9b52ddc17
 sfx_cue	88317b60-9069-4c6b-9e98-a040a35295d5
+wpn_bastion_lance	58077da5-ed17-4ed4-92d5-3ffdcfea8278
+wpn_keystone_maul	dbb051e1-391d-4896-9dd4-4d332d2ca6e7
+wpn_wardens_edge	0e82104b-585e-4be9-8640-ed9956e82351
+crest_bell	ca3a2bb0-eda0-4cb6-b67d-1710a01ec645
+crest_anchor	668c3ac1-4c61-45f2-96db-ecdcf220783d
+garrick_lanternguard_idle	a8b93e71-a854-4f8f-868b-a57880e1d776
+crest_briar	3214bcde-a29e-4082-8fd2-f7e2c696ce6c
+garrick_ironbound_idle	e5c0441c-2c60-42e8-a0ef-377153164006
+garrick_lanternguard_battle	34354a51-6e92-48fd-bf9a-3e91b6aa72d9
+garrick_lanternguard_attack	46b175de-2cac-4677-99b7-6b7981628611
+garrick_lanternguard_guard	42547a0d-3ff8-46db-b886-f44d407a624f
+garrick_ironbound_battle	2d75ab3f-0fa2-4436-ab92-d17e0dff2ed2
+garrick_ironbound_attack	44b39126-e02a-4751-b0f6-820be136bd0a
+garrick_ironbound_guard	638285de-dc5f-4289-96dc-024dfe090985

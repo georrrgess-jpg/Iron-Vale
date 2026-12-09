@@ -453,5 +453,55 @@
  },
  "fx_armor_shatter": {
   "max": 360
+ },
+ "wpn_bastion_lance": {
+  "max": 512
+ },
+ "wpn_keystone_maul": {
+  "max": 512
+ },
+ "wpn_wardens_edge": {
+  "max": 512
+ },
+ "crest_bell": {
+  "max": 360
+ },
+ "crest_briar": {
+  "max": 360
+ },
+ "crest_anchor": {
+  "max": 360
+ },
+ "garrick_ironbound_idle": {
+  "max": 900,
+  "like": "garrick_idle"
+ },
+ "garrick_ironbound_battle": {
+  "max": 720,
+  "like": "garrick_battle"
+ },
+ "garrick_ironbound_attack": {
+  "max": 720,
+  "like": "garrick_attack"
+ },
+ "garrick_ironbound_guard": {
+  "max": 720,
+  "like": "garrick_guard"
+ },
+ "garrick_lanternguard_idle": {
+  "max": 900,
+  "like": "garrick_idle"
+ },
+ "garrick_lanternguard_battle": {
+  "max": 720,
+  "like": "garrick_battle"
+ },
+ "garrick_lanternguard_attack": {
+  "max": 720,
+  "like": "garrick_attack"
+ },
+ "garrick_lanternguard_guard": {
+  "max": 720,
+  "like": "garrick_guard"
  }
 }
