@@ -200,5 +200,210 @@
  },
  "enemy_c3_anchorjaw": {
   "max": 760
+ },
+ "enemy_c6_shard_wraith": {
+  "max": 600
+ },
+ "enemy_c6_glass_sentinel": {
+  "max": 600
+ },
+ "enemy_c6_mirror_knight": {
+  "max": 760
+ },
+ "enemy_c7_gaolhound": {
+  "max": 600
+ },
+ "enemy_c7_beastkeeper": {
+  "max": 600
+ },
+ "enemy_c7_crownmaw": {
+  "max": 760
+ },
+ "enemy_c8_storm_acolyte": {
+  "max": 600
+ },
+ "enemy_c8_belfry_gargoyle": {
+  "max": 600
+ },
+ "enemy_c8_thunder_choir": {
+  "max": 760
+ },
+ "enemy_c9_pale_duelist": {
+  "max": 600
+ },
+ "enemy_c9_court_herald": {
+  "max": 600
+ },
+ "enemy_c9_queen_of_knives": {
+  "max": 760
+ },
+ "enemy_c10_crown_revenant": {
+  "max": 600
+ },
+ "enemy_c10_regent_guard": {
+  "max": 600
+ },
+ "enemy_c10_dread_regent": {
+  "max": 760
+ },
+ "kite_battle": {
+  "max": 900
+ },
+ "wpn_briarbow": {
+  "max": 512
+ },
+ "wpn_rosethorn_pike": {
+  "max": 560
+ },
+ "wpn_harbor_hooks": {
+  "max": 512
+ },
+ "wpn_anchorfall": {
+  "max": 512
+ },
+ "wpn_wisplight": {
+  "max": 512
+ },
+ "wpn_lantern_lance": {
+  "max": 560
+ },
+ "wpn_slagfangs": {
+  "max": 512
+ },
+ "wpn_kingsforge": {
+  "max": 512
+ },
+ "wpn_glasswing": {
+  "max": 512
+ },
+ "wpn_mirrorbrand": {
+  "max": 512
+ },
+ "wpn_skylark": {
+  "max": 512
+ },
+ "wpn_tamers_pike": {
+  "max": 560
+ },
+ "wpn_crownmaw_fangs": {
+  "max": 512
+ },
+ "wpn_stormstring": {
+  "max": 512
+ },
+ "wpn_thunderpeal": {
+  "max": 512
+ },
+ "wpn_courtly_pair": {
+  "max": 512
+ },
+ "wpn_queens_kiss": {
+  "max": 512
+ },
+ "wpn_crownfall": {
+  "max": 512
+ },
+ "bg_battle_c2": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c2": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_battle_c3": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c3": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_battle_c4": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c4": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_battle_c5": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c5": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_battle_c6": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c6": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_battle_c7": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c7": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_battle_c8": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c8": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_battle_c9": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c9": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "bg_battle_c10": {
+  "kind": "bg",
+  "max": 1280
+ },
+ "bg_map_c10": {
+  "kind": "bg",
+  "max": 1080
+ },
+ "enemy_practice_dummy": {
+  "max": 600
+ },
+ "app_icon": {
+  "kind": "bg",
+  "max": 512
+ },
+ "vela_battle": {
+  "max": 900
+ },
+ "brann_battle": {
+  "max": 900
+ },
+ "nyx_battle": {
+  "max": 900
+ },
+ "bast_bronzeshell_idle": {
+  "max": 900
+ },
+ "kite_stormfeather_idle": {
+  "max": 900
+ },
+ "vela_moonwing_idle": {
+  "max": 900
+ },
+ "brann_ironbristle_idle": {
+  "max": 900
+ },
+ "nyx_ashen_exile_idle": {
+  "max": 900
  }
 }

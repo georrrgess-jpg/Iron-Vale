@@ -149,8 +149,10 @@ export function openSettings(onClose?: () => void): void {
     toggle('Reduced motion', 'eye', s.reducedMotion, (v) => { store.setFlag('motionChosen'); store.setSettings({ reducedMotion: v }); }),
     toggle('Screen flash', 'bolt', s.flash, (v) => store.setSettings({ flash: v })),
     toggle('Screen shake', 'swords', s.shake, (v) => store.setSettings({ shake: v })),
+    toggle('Shape glyphs on tiles (color-blind aid)', 'eye', !!store.save.flags.glyphs, (v) => store.setFlag('glyphs', v)),
     toggle('Timing assist (wider windows, same loot)', 'hourglass', s.timingAssist, (v) => store.setSettings({ timingAssist: v })),
     h('div', { class: 'toggle-row' }, h('span', null, 'Tap latency offset'), h('span', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, minus, latency, plus)),
+    button('Calibrate timing', 'plum sm wide', () => calibrate(() => openSettings(onClose)), 'hourglass'),
     button('Done', 'wide', () => closeModal()),
   );
   openModal(panel, { onClose });
@@ -177,4 +179,40 @@ export function starRow(n: number, size = 18): HTMLElement {
     row.appendChild(s);
   }
   return row;
+}
+
+/** Tap-along calibration: 10 beats, median offset of the taps (ignoring outliers) becomes the latency setting. */
+export function calibrate(done: () => void): void {
+  const N = 10, GAP = 700;
+  const pulse = h('div', { class: 'cal-pulse' });
+  const status = h('p', { class: 'cal-status' }, 'Tap the button on every beat.');
+  const tapBtn = h('button', { class: 'btn gold big wide', type: 'button' }, 'Tap');
+  const panel = h('div', { class: 'panel cal-panel' }, ribbon('Calibrate', true), pulse, status, tapBtn);
+  openModal(panel, { dismissable: false });
+  const beats: number[] = [];
+  const taps: number[] = [];
+  const start = performance.now() + 900;
+  const timers: number[] = [];
+  for (let i = 0; i < N; i++) {
+    beats.push(start + i * GAP);
+    timers.push(window.setTimeout(() => {
+      sfx('cue');
+      pulse.classList.remove('on'); void pulse.offsetWidth; pulse.classList.add('on');
+      status.textContent = `Beat ${i + 1} / ${N}`;
+    }, start + i * GAP - performance.now()));
+  }
+  tapBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); taps.push(e.timeStamp); buzz(5); });
+  timers.push(window.setTimeout(() => {
+    const offs = taps.map((t) => { let best = Infinity; for (const b of beats) if (Math.abs(t - b) < Math.abs(best)) best = t - b; return best; })
+      .filter((o) => Math.abs(o) < 300).sort((a, b) => a - b);
+    if (offs.length < 5) {
+      status.textContent = 'Not enough taps on the beat. Try again.';
+    } else {
+      const med = offs[Math.floor(offs.length / 2)];
+      const v = Math.max(-120, Math.min(200, Math.round(med / 5) * 5));
+      store.setSettings({ latencyMs: v });
+      status.textContent = `Offset set to ${v} ms.`;
+    }
+    tapBtn.replaceWith(button('Done', 'wide', () => { closeModal(); done(); }));
+  }, start + N * GAP + 300 - performance.now()));
 }

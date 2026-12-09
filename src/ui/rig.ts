@@ -6,6 +6,7 @@
  */
 import { h } from './dom';
 import { img } from '../game/assets';
+import { DEFAULT_SKIN } from '../core/content/items';
 
 export type Pose = 'idle' | 'battle' | 'attack' | 'guard' | 'victory';
 
@@ -52,10 +53,10 @@ export const POSES: Record<string, Record<Pose, PoseRig>> = {
     guard: { aspect: 710 / 720, figH: 0.95, ax: 0.93, ay: 0.36, rot: 20, fr: 0.065 },
     victory: { aspect: 616 / 900, figH: 1, ax: 0.30, ay: 0.50, rot: 180, fr: 0.08 },
   },
-  kite: idleOnly(525 / 900, 0.52, 0.435, 0.06),
-  vela: idleOnly(513 / 900, 0.43, 0.48, 0.06),
-  brann: idleOnly(599 / 900, 0.18, 0.47, 0.07),
-  nyx: idleOnly(573 / 900, 0.33, 0.47, 0.06),
+  kite: { ...idleOnly(525 / 900, 0.52, 0.435, 0.06), battle: { aspect: 890 / 900, figH: 0.95, ax: 0.95, ay: 0.33, rot: 62, bx: 0.40, by: 0.50, brot: 120, fr: 0.045 } },
+  vela: { ...idleOnly(513 / 900, 0.43, 0.48, 0.06), battle: { aspect: 856 / 900, figH: 0.95, ax: 0.955, ay: 0.355, rot: 62, fr: 0.045 } },
+  brann: { ...idleOnly(599 / 900, 0.18, 0.47, 0.07), battle: { aspect: 867 / 900, figH: 0.95, ax: 0.95, ay: 0.31, rot: 62, fr: 0.05 } },
+  nyx: { ...idleOnly(573 / 900, 0.33, 0.47, 0.06), battle: { aspect: 900 / 870, figH: 0.92, ax: 0.955, ay: 0.35, rot: 62, fr: 0.045 } },
 };
 
 function idleOnly(aspect: number, ax: number, ay: number, fr: number): Record<Pose, PoseRig> {
@@ -76,7 +77,7 @@ export function resolvePose(hero: string, skin: string, pose: Pose): Pose {
 }
 
 function skinSuffix(skin: string): string {
-  if (!skin || skin.endsWith('_vanguard')) return '';
+  if (!skin || skin.endsWith('_vanguard') || Object.values(DEFAULT_SKIN).includes(skin)) return '';
   const suf = skin.replace(/^[a-z]+_/, '');
   return suf;
 }
@@ -91,12 +92,31 @@ export const WEAPON_RIGS: Record<string, WeaponRig> = {
     key: 'wpn_twin_main', gx: 0.62, gy: 0.84, len: 0.3, aspect: 215 / 512,
     off: { key: 'wpn_twin_off', gx: 0.37, gy: 0.80, len: 0.26, aspect: 211 / 512 },
   },
+  // Later-chapter weapons: grips measured by scripts on the processed sprites; twin weapons mirror one dagger.
+  briarbow: { key: 'wpn_briarbow', gx: 0.33, gy: 0.5, len: 0.62, aspect: 100 / 512 },
+  rosethorn_pike: { key: 'wpn_rosethorn_pike', gx: 0.461, gy: 0.66, len: 0.95, aspect: 90 / 560 },
+  harbor_hooks: { key: 'wpn_harbor_hooks', gx: 0.504, gy: 0.734, len: 0.3, aspect: 115 / 512, off: { key: 'wpn_harbor_hooks', gx: 0.504, gy: 0.734, len: 0.26, aspect: 115 / 512 } },
+  anchorfall: { key: 'wpn_anchorfall', gx: 0.498, gy: 0.86, len: 0.66, aspect: 252 / 512 },
+  wisplight: { key: 'wpn_wisplight', gx: 0.207, gy: 0.5, len: 0.62, aspect: 111 / 512 },
+  lantern_lance: { key: 'wpn_lantern_lance', gx: 0.494, gy: 0.66, len: 0.95, aspect: 82 / 560 },
+  slagfangs: { key: 'wpn_slagfangs', gx: 0.5, gy: 0.789, len: 0.3, aspect: 161 / 512, off: { key: 'wpn_slagfangs', gx: 0.5, gy: 0.789, len: 0.26, aspect: 161 / 512 } },
+  kingsforge: { key: 'wpn_kingsforge', gx: 0.496, gy: 0.86, len: 0.66, aspect: 239 / 512 },
+  glasswing: { key: 'wpn_glasswing', gx: 0.329, gy: 0.5, len: 0.62, aspect: 108 / 512 },
+  mirrorbrand: { key: 'wpn_mirrorbrand', gx: 0.5, gy: 0.805, len: 0.64, aspect: 171 / 512 },
+  skylark: { key: 'wpn_skylark', gx: 0.431, gy: 0.5, len: 0.62, aspect: 153 / 512 },
+  tamers_pike: { key: 'wpn_tamers_pike', gx: 0.351, gy: 0.66, len: 0.95, aspect: 104 / 560 },
+  crownmaw_fangs: { key: 'wpn_crownmaw_fangs', gx: 0.492, gy: 0.721, len: 0.3, aspect: 189 / 512, off: { key: 'wpn_crownmaw_fangs', gx: 0.492, gy: 0.721, len: 0.26, aspect: 189 / 512 } },
+  stormstring: { key: 'wpn_stormstring', gx: 0.296, gy: 0.5, len: 0.62, aspect: 130 / 512 },
+  thunderpeal: { key: 'wpn_thunderpeal', gx: 0.503, gy: 0.86, len: 0.66, aspect: 153 / 512 },
+  courtly_pair: { key: 'wpn_courtly_pair', gx: 0.497, gy: 0.768, len: 0.3, aspect: 151 / 512, off: { key: 'wpn_courtly_pair', gx: 0.497, gy: 0.768, len: 0.26, aspect: 151 / 512 } },
+  queens_kiss: { key: 'wpn_queens_kiss', gx: 0.494, gy: 0.764, len: 0.3, aspect: 157 / 512, off: { key: 'wpn_queens_kiss', gx: 0.494, gy: 0.764, len: 0.26, aspect: 157 / 512 } },
+  crownfall: { key: 'wpn_crownfall', gx: 0.5, gy: 0.752, len: 0.64, aspect: 188 / 512 },
 };
 
 /** Fallback rig for later-chapter weapons by family until their own sprites exist. */
 export function weaponRig(id: string, family?: string): WeaponRig {
   if (WEAPON_RIGS[id]) return WEAPON_RIGS[id];
-  const fam: Record<string, string> = { greatsword: 'gatekeeper', twin: 'twin_fangs', hammer: 'cindermaul', spear: 'dawnspike', bow: 'gatekeeper' };
+  const fam: Record<string, string> = { greatsword: 'gatekeeper', twin: 'twin_fangs', hammer: 'cindermaul', spear: 'dawnspike', bow: 'briarbow' };
   return WEAPON_RIGS[fam[family ?? ''] ?? 'gatekeeper'];
 }
 
@@ -104,6 +124,7 @@ export function weaponRig(id: string, family?: string): WeaponRig {
 const FAMILY_ROT: Record<string, Partial<Record<Pose, number>>> = {
   spear: { idle: 0, victory: 0 },
   hammer: { attack: 48, victory: 2 },
+  bow: { idle: 0, battle: 12, attack: 0, guard: 24, victory: 0 },
 };
 
 export function bodyKey(hero: string, skin: string, pose: Pose): string {

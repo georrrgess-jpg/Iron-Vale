@@ -208,3 +208,8 @@ input[type=range] { width: 130px; accent-color: var(--teal); height: 32px; }
 .stars { display: inline-flex; gap: 2px; }
 .stars .star svg { width: 100%; height: 100%; }
 .stars .star { color: #4b3a5c; } .stars .star.on { color: var(--gold-hi); filter: drop-shadow(0 0 3px rgba(255,210,120,.6)); }
+.cal-panel { width: min(90vw, 360px); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.cal-pulse { width: 90px; height: 90px; border-radius: 50%; border: 4px solid var(--gold); background: radial-gradient(circle, var(--teal-hi), var(--teal-lo)); opacity: .45; }
+.cal-pulse.on { animation: calp .35s ease-out; }
+@keyframes calp { 0% { transform: scale(1.25); opacity: 1; box-shadow: 0 0 30px var(--gold-hi); } 100% { transform: scale(1); opacity: .45; } }
+.cal-status { margin: 0; font-size: 16px; text-align: center; min-height: 1.3em; }

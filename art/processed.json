@@ -1,10 +1,24 @@
 {
+ "app_icon": {
+  "alpha": false,
+  "bytes": 50496,
+  "h": 512,
+  "kind": "bg",
+  "w": 512
+ },
  "bast_battle": {
   "alpha": true,
   "bytes": 118208,
   "h": 720,
   "kind": "sprite",
   "w": 710
+ },
+ "bast_bronzeshell_idle": {
+  "alpha": true,
+  "bytes": 132474,
+  "h": 900,
+  "kind": "sprite",
+  "w": 561
  },
  "bast_idle": {
   "alpha": true,
@@ -20,6 +34,69 @@
   "kind": "bg",
   "w": 1280
  },
+ "bg_battle_c10": {
+  "alpha": false,
+  "bytes": 117524,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
+ "bg_battle_c2": {
+  "alpha": false,
+  "bytes": 122030,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
+ "bg_battle_c3": {
+  "alpha": false,
+  "bytes": 110754,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
+ "bg_battle_c4": {
+  "alpha": false,
+  "bytes": 133616,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
+ "bg_battle_c5": {
+  "alpha": false,
+  "bytes": 98600,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
+ "bg_battle_c6": {
+  "alpha": false,
+  "bytes": 108622,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
+ "bg_battle_c7": {
+  "alpha": false,
+  "bytes": 133678,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
+ "bg_battle_c8": {
+  "alpha": false,
+  "bytes": 138066,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
+ "bg_battle_c9": {
+  "alpha": false,
+  "bytes": 105988,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
  "bg_hall": {
   "alpha": false,
   "bytes": 136856,
@@ -34,6 +111,69 @@
   "kind": "bg",
   "w": 1080
  },
+ "bg_map_c10": {
+  "alpha": false,
+  "bytes": 222430,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
+ },
+ "bg_map_c2": {
+  "alpha": false,
+  "bytes": 269196,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
+ },
+ "bg_map_c3": {
+  "alpha": false,
+  "bytes": 221066,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
+ },
+ "bg_map_c4": {
+  "alpha": false,
+  "bytes": 250424,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
+ },
+ "bg_map_c5": {
+  "alpha": false,
+  "bytes": 223108,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
+ },
+ "bg_map_c6": {
+  "alpha": false,
+  "bytes": 225374,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
+ },
+ "bg_map_c7": {
+  "alpha": false,
+  "bytes": 238234,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
+ },
+ "bg_map_c8": {
+  "alpha": false,
+  "bytes": 237766,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
+ },
+ "bg_map_c9": {
+  "alpha": false,
+  "bytes": 249930,
+  "h": 1344,
+  "kind": "bg",
+  "w": 752
+ },
  "bg_title": {
   "alpha": false,
   "bytes": 159738,
@@ -41,12 +181,26 @@
   "kind": "bg",
   "w": 1080
  },
+ "brann_battle": {
+  "alpha": true,
+  "bytes": 127048,
+  "h": 900,
+  "kind": "sprite",
+  "w": 867
+ },
  "brann_idle": {
   "alpha": true,
   "bytes": 115956,
   "h": 900,
   "kind": "sprite",
   "w": 599
+ },
+ "brann_ironbristle_idle": {
+  "alpha": true,
+  "bytes": 113456,
+  "h": 900,
+  "kind": "sprite",
+  "w": 514
  },
  "chest_closed": {
   "alpha": true,
@@ -61,6 +215,27 @@
   "h": 560,
   "kind": "sprite",
   "w": 514
+ },
+ "enemy_c10_crown_revenant": {
+  "alpha": true,
+  "bytes": 74296,
+  "h": 501,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c10_dread_regent": {
+  "alpha": true,
+  "bytes": 128546,
+  "h": 760,
+  "kind": "sprite",
+  "w": 747
+ },
+ "enemy_c10_regent_guard": {
+  "alpha": true,
+  "bytes": 83906,
+  "h": 600,
+  "kind": "sprite",
+  "w": 511
  },
  "enemy_c1_bell_tyrant": {
   "alpha": true,
@@ -173,6 +348,97 @@
   "h": 587,
   "kind": "sprite",
   "w": 600
+ },
+ "enemy_c6_glass_sentinel": {
+  "alpha": true,
+  "bytes": 89394,
+  "h": 600,
+  "kind": "sprite",
+  "w": 532
+ },
+ "enemy_c6_mirror_knight": {
+  "alpha": true,
+  "bytes": 130752,
+  "h": 760,
+  "kind": "sprite",
+  "w": 694
+ },
+ "enemy_c6_shard_wraith": {
+  "alpha": true,
+  "bytes": 77186,
+  "h": 590,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c7_beastkeeper": {
+  "alpha": true,
+  "bytes": 72700,
+  "h": 533,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c7_crownmaw": {
+  "alpha": true,
+  "bytes": 105136,
+  "h": 612,
+  "kind": "sprite",
+  "w": 760
+ },
+ "enemy_c7_gaolhound": {
+  "alpha": true,
+  "bytes": 52286,
+  "h": 376,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c8_belfry_gargoyle": {
+  "alpha": true,
+  "bytes": 90868,
+  "h": 571,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c8_storm_acolyte": {
+  "alpha": true,
+  "bytes": 74196,
+  "h": 600,
+  "kind": "sprite",
+  "w": 471
+ },
+ "enemy_c8_thunder_choir": {
+  "alpha": true,
+  "bytes": 136522,
+  "h": 760,
+  "kind": "sprite",
+  "w": 663
+ },
+ "enemy_c9_court_herald": {
+  "alpha": true,
+  "bytes": 84898,
+  "h": 600,
+  "kind": "sprite",
+  "w": 582
+ },
+ "enemy_c9_pale_duelist": {
+  "alpha": true,
+  "bytes": 53706,
+  "h": 521,
+  "kind": "sprite",
+  "w": 600
+ },
+ "enemy_c9_queen_of_knives": {
+  "alpha": true,
+  "bytes": 91232,
+  "h": 760,
+  "kind": "sprite",
+  "w": 573
+ },
+ "enemy_practice_dummy": {
+  "alpha": true,
+  "bytes": 52456,
+  "h": 600,
+  "kind": "sprite",
+  "w": 448
  },
  "garrick_attack": {
   "alpha": true,
@@ -321,6 +587,13 @@
   "kind": "sprite",
   "w": 511
  },
+ "kite_battle": {
+  "alpha": true,
+  "bytes": 133326,
+  "h": 900,
+  "kind": "sprite",
+  "w": 890
+ },
  "kite_idle": {
   "alpha": true,
   "bytes": 106012,
@@ -328,12 +601,33 @@
   "kind": "sprite",
   "w": 525
  },
+ "kite_stormfeather_idle": {
+  "alpha": true,
+  "bytes": 103498,
+  "h": 900,
+  "kind": "sprite",
+  "w": 497
+ },
  "logo": {
   "alpha": true,
   "bytes": 58822,
   "h": 365,
   "kind": "sprite",
   "w": 820
+ },
+ "nyx_ashen_exile_idle": {
+  "alpha": true,
+  "bytes": 105844,
+  "h": 900,
+  "kind": "sprite",
+  "w": 508
+ },
+ "nyx_battle": {
+  "alpha": true,
+  "bytes": 114498,
+  "h": 870,
+  "kind": "sprite",
+  "w": 900
  },
  "nyx_idle": {
   "alpha": true,
@@ -349,12 +643,33 @@
   "kind": "sprite",
   "w": 372
  },
+ "vela_battle": {
+  "alpha": true,
+  "bytes": 131450,
+  "h": 900,
+  "kind": "sprite",
+  "w": 856
+ },
  "vela_idle": {
   "alpha": true,
   "bytes": 103064,
   "h": 900,
   "kind": "sprite",
   "w": 513
+ },
+ "vela_moonwing_idle": {
+  "alpha": true,
+  "bytes": 104576,
+  "h": 900,
+  "kind": "sprite",
+  "w": 507
+ },
+ "wpn_anchorfall": {
+  "alpha": true,
+  "bytes": 27274,
+  "h": 512,
+  "kind": "sprite",
+  "w": 252
  },
  "wpn_bellbreaker": {
   "alpha": true,
@@ -363,12 +678,40 @@
   "kind": "sprite",
   "w": 126
  },
+ "wpn_briarbow": {
+  "alpha": true,
+  "bytes": 15914,
+  "h": 512,
+  "kind": "sprite",
+  "w": 100
+ },
  "wpn_cindermaul": {
   "alpha": true,
   "bytes": 16680,
   "h": 512,
   "kind": "sprite",
   "w": 188
+ },
+ "wpn_courtly_pair": {
+  "alpha": true,
+  "bytes": 14506,
+  "h": 512,
+  "kind": "sprite",
+  "w": 151
+ },
+ "wpn_crownfall": {
+  "alpha": true,
+  "bytes": 21198,
+  "h": 512,
+  "kind": "sprite",
+  "w": 188
+ },
+ "wpn_crownmaw_fangs": {
+  "alpha": true,
+  "bytes": 20080,
+  "h": 512,
+  "kind": "sprite",
+  "w": 189
  },
  "wpn_dawnspike": {
   "alpha": true,
@@ -384,12 +727,96 @@
   "kind": "sprite",
   "w": 125
  },
+ "wpn_glasswing": {
+  "alpha": true,
+  "bytes": 21152,
+  "h": 512,
+  "kind": "sprite",
+  "w": 108
+ },
+ "wpn_harbor_hooks": {
+  "alpha": true,
+  "bytes": 19886,
+  "h": 512,
+  "kind": "sprite",
+  "w": 115
+ },
+ "wpn_kingsforge": {
+  "alpha": true,
+  "bytes": 21646,
+  "h": 512,
+  "kind": "sprite",
+  "w": 239
+ },
+ "wpn_lantern_lance": {
+  "alpha": true,
+  "bytes": 12638,
+  "h": 560,
+  "kind": "sprite",
+  "w": 82
+ },
+ "wpn_mirrorbrand": {
+  "alpha": true,
+  "bytes": 16258,
+  "h": 512,
+  "kind": "sprite",
+  "w": 171
+ },
+ "wpn_queens_kiss": {
+  "alpha": true,
+  "bytes": 15248,
+  "h": 512,
+  "kind": "sprite",
+  "w": 157
+ },
  "wpn_riftbreaker": {
   "alpha": true,
   "bytes": 15510,
   "h": 512,
   "kind": "sprite",
   "w": 151
+ },
+ "wpn_rosethorn_pike": {
+  "alpha": true,
+  "bytes": 16738,
+  "h": 560,
+  "kind": "sprite",
+  "w": 90
+ },
+ "wpn_skylark": {
+  "alpha": true,
+  "bytes": 30286,
+  "h": 512,
+  "kind": "sprite",
+  "w": 153
+ },
+ "wpn_slagfangs": {
+  "alpha": true,
+  "bytes": 17846,
+  "h": 512,
+  "kind": "sprite",
+  "w": 161
+ },
+ "wpn_stormstring": {
+  "alpha": true,
+  "bytes": 23816,
+  "h": 512,
+  "kind": "sprite",
+  "w": 130
+ },
+ "wpn_tamers_pike": {
+  "alpha": true,
+  "bytes": 14768,
+  "h": 560,
+  "kind": "sprite",
+  "w": 104
+ },
+ "wpn_thunderpeal": {
+  "alpha": true,
+  "bytes": 18264,
+  "h": 512,
+  "kind": "sprite",
+  "w": 153
  },
  "wpn_twin_fangs_pair": {
   "alpha": true,
@@ -411,5 +838,12 @@
   "h": 512,
   "kind": "sprite",
   "w": 211
+ },
+ "wpn_wisplight": {
+  "alpha": true,
+  "bytes": 15608,
+  "h": 512,
+  "kind": "sprite",
+  "w": 111
  }
 }
