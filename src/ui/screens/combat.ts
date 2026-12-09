@@ -482,17 +482,24 @@ register('combat', (params) => {
       coach.append(h('div', { class: 'coach-example', 'aria-hidden': 'true' }, tileStrip([1, 2, 3, 4, 1, 2, 3, 4], 12, glyphs()), h('span', null, '= 1 clear')));
     }
     coach.classList.toggle('show', !!m);
-    coach.classList.remove('tight', 'wide');
+    coach.classList.remove('tight', 'clip');
+    coach.style.maxHeight = '';
     if (m) requestAnimationFrame(fitCoach);
   };
-  /** Keep the coach clear of the hero name and HP plate on small arenas: tighter type first, then the full width. */
+  /**
+   * Keep the coach clear of the hero name and HP plate on small arenas: tighter type first; a tip that still
+   * does not fit becomes a short scrollable box (it never grows over the plates, the intent or the board).
+   */
   const fitCoach = () => {
     const plate = plates.querySelector('.plate:not(.foe)');
     if (!plate || !coach.classList.contains('show')) return;
-    const clear = () => coach.getBoundingClientRect().top >= plate.getBoundingClientRect().bottom + 2;
-    if (clear()) return;
+    const limit = () => plate.getBoundingClientRect().bottom + 2;
+    if (coach.getBoundingClientRect().top >= limit()) return;
     coach.classList.add('tight');
-    if (!clear()) coach.classList.add('wide');
+    const r = coach.getBoundingClientRect();
+    if (r.top >= limit()) return;
+    coach.classList.add('clip');
+    coach.style.maxHeight = `${Math.max(32, Math.floor(r.bottom - limit()))}px`;
   };
   const narrowCoach = () => el.clientWidth < 380 || el.clientHeight < 680;
 

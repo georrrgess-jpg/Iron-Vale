@@ -369,4 +369,5 @@
 
 /* coach fit pass (combat.ts fitCoach): long tips on small arenas must not cover the hero name or HP plate */
 .coach.tight { font-size: 12px; line-height: 1.15; padding: 3px 8px; }
-.combat-screen .coach.wide { left: 50%; transform: translateX(-50%); width: 96%; }
+.coach.clip { overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; touch-action: pan-y; scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,.35)); mask-image: linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,.35)); }

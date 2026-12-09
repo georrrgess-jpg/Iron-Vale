@@ -15,7 +15,7 @@ Conventions applied in the shell/menu pass (master prompt §7):
 
 Type roles (CSS tokens in `src/ui/styles.css`): `--t-display`, `--t-title`, `--t-body` (16 px), `--t-secondary` (14 px), `--t-label` (13 px), `--t-numeric`, `--t-button`. All are rem-based so the root text size scales them.
 
-Status column: **ok** = reviewed, no change; **edited** = changed in this pass (old text in the note); **owner** = belongs to another workstream (listed, not edited).
+Status column: **ok** = reviewed, no change (combat and rewards rows were re-checked in the battle copy pass, line numbers refreshed); **edited** = changed in this pass (old text in the note); **owner** = belongs to another workstream (listed, not edited).
 
 ## Shell and navigation
 
@@ -391,263 +391,265 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | {crests}/3 boss crests | `src/ui/core_adapters.ts:114` | ok |
 | Armory | `src/ui/core_adapters.ts:114` | edited — was “Collection” (tab renamed; `collection` route kept as alias) |
 
-## Combat (listed only; edits belong to the battle owner)
+## Combat (battle owner)
+
+Battle copy pass: buttons, ribbons and modal titles use sentence case with short verbs (“Save and exit”, “Try weapon”, “Keep current”). The timing banners (“Strike!”, “Guard!”) and the product name “Victory Chest” keep their capitals.
 
 | String | Where | Status / note |
 | --- | --- | --- |
-| Burn | `src/ui/screens/combat.ts:52` | owner |
-| Weaken | `src/ui/screens/combat.ts:52` | owner |
-| Seal | `src/ui/screens/combat.ts:52` | owner |
-| Your guard from clears is halved | `src/ui/screens/combat.ts:53` | owner |
-| Ability cooldown +2 | `src/ui/screens/combat.ts:53` | owner |
-| This trial is not available | `src/ui/screens/combat.ts:107` | owner |
-| This challenge is not available yet | `src/ui/screens/combat.ts:119` | owner |
-| bar {cls} | `src/ui/screens/combat.ts:326` | owner |
-| {max}% | `src/ui/screens/combat.ts:327` | owner |
-| {hits} hits | `src/ui/screens/combat.ts:333` | owner |
-| Interruptible | `src/ui/screens/combat.ts:335` | owner |
-| tag st-{status} | `src/ui/screens/combat.ts:336` | owner |
-| Slow | `src/ui/screens/combat.ts:337` | owner |
-| Fast | `src/ui/screens/combat.ts:338` | owner |
-| {damage} damage after tray | `src/ui/screens/combat.ts:339` | owner |
-| Enemy intent: {name}, {intentText} | `src/ui/screens/combat.ts:340` | owner |
-| Shielded −50% | `src/ui/screens/combat.ts:343` | owner |
-| Favors {stance} | `src/ui/screens/combat.ts:344` | owner |
-| Phase {phase + 1} of {n} | `src/ui/screens/combat.ts:347` | owner |
-| Armor broken | `src/ui/screens/combat.ts:350` | owner |
-| Armor {armor} of {maxArmor} | `src/ui/screens/combat.ts:350` | owner |
-| {maxArmor) * 100}% | `src/ui/screens/combat.ts:350` | owner |
-| tag st-{id} | `src/ui/screens/combat.ts:352` | owner |
-| {id]} {turns} | `src/ui/screens/combat.ts:352` | owner |
-| pill {cls} | `src/ui/screens/combat.ts:374` | owner |
-| Attack | `src/ui/screens/combat.ts:375` | owner |
-| Guard | `src/ui/screens/combat.ts:376` | owner |
-| Bonus guard: above the cap, expires after this enemy response | `src/ui/screens/combat.ts:379` | owner |
-| Bonus guard {bonus}, expires after the enemy response | `src/ui/screens/combat.ts:379` | owner |
-| Banked Attack: added to your first clear this turn | `src/ui/screens/combat.ts:383` | owner |
-| Banked Attack: carried to the next turn if you clear | `src/ui/screens/combat.ts:383` | owner |
-| Banked {units} Attack, {turn ? 'added to y} | `src/ui/screens/combat.ts:384` | owner |
-| Hammer charge: up to {HAMMER_MAX_CHARGES}, released once per tray | `src/ui/screens/combat.ts:388` | owner |
-| Hammer charge {hammerCharges} of {HAMMER_MAX_CHARGES} | `src/ui/screens/combat.ts:388` | owner |
-| Chain | `src/ui/screens/combat.ts:391` | owner |
-| {spearRow ? '✓' : '}Row {spearCol ? '✓' : '}Col | `src/ui/screens/combat.ts:392` | owner |
-| Piece {i + 1} | `src/ui/screens/combat.ts:408` | owner |
-| Placed | `src/ui/screens/combat.ts:408` | owner |
-| {label} • ${ready ? (statusBlocked ? 'No status' : 'Ready') :  | `src/ui/screens/combat.ts:430` | owner |
-| Pause | `src/ui/screens/combat.ts:439` | owner |
-| Practice • {name} | `src/ui/screens/combat.ts:440` | owner |
-| Trial • {title} | `src/ui/screens/combat.ts:440` | owner |
-| Challenge • {title} | `src/ui/screens/combat.ts:440` | owner |
-| {chapter}-{index} {name} | `src/ui/screens/combat.ts:440` | owner |
-| Battle | `src/ui/screens/combat.ts:440` | owner |
-| Fight {encIndex + 1}/{length} • Turn {turn} | `src/ui/screens/combat.ts:441` | owner |
-| Turn {turn} | `src/ui/screens/combat.ts:441` | owner |
-| Trial goal: {goal} {label} | `src/ui/screens/combat.ts:446` | owner |
-| Turn {turn}  | `src/ui/screens/combat.ts:448` | owner |
-| Mastery goal: {text} {label} | `src/ui/screens/combat.ts:448` | owner |
-| Goal: {goal} | `src/ui/screens/combat.ts:461` | owner |
-| Drag a piece onto the board. Fill a whole row to clear it. | `src/ui/screens/combat.ts:463` | owner |
-| Each cleared line banks an Attack. Place all three pieces to strike. | `src/ui/screens/combat.ts:464` | owner |
-| Lines can be columns too. Clearing 2+ lines with one piece earns a bonus Attack. | `src/ui/screens/combat.ts:465` | owner |
-| Stuck? If no piece fits, Breakout clears a 2×2 area once per fight for 15% HP. | `src/ui/screens/combat.ts:466` | owner |
-| {name}: {\s*/, '')} | `src/ui/screens/combat.ts:471` | owner |
-| Perfect | `src/ui/screens/combat.ts:706` | owner |
-| Good | `src/ui/screens/combat.ts:707` | owner |
-| Timing scale: tap when the cursor is in the green | `src/ui/screens/combat.ts:711` | owner — screen-reader label |
-| btn big wide tbtn {kind === 'strike' } | `src/ui/screens/combat.ts:718` | owner |
-| Strike | `src/ui/screens/combat.ts:718` | owner |
-| Hit {pulses)} of {pulses} | `src/ui/screens/combat.ts:761` | owner |
-| chip pop g-{grade} | `src/ui/screens/combat.ts:774` | owner |
-| Armor broken! | `src/ui/screens/combat.ts:906` | owner |
-| Interrupted! | `src/ui/screens/combat.ts:908` | owner |
-| Hit | `src/ui/screens/combat.ts:972` | owner |
-| Blocked! | `src/ui/screens/combat.ts:987` | owner |
-| {blocked} blocked | `src/ui/screens/combat.ts:988` | owner |
-| No damage | `src/ui/screens/combat.ts:1005` | owner |
-| Stance: clearing {stance} adds +1 Attack | `src/ui/screens/combat.ts:1038` | owner |
-| Shielded turn: damage halved. Save big clears! | `src/ui/screens/combat.ts:1039` | owner |
-| Marked sockets are reserved this tray | `src/ui/screens/combat.ts:1040` | owner |
-| New phase | `src/ui/screens/combat.ts:1050` | owner |
-| Armor restored | `src/ui/screens/combat.ts:1051` | owner |
-| Tap to continue | `src/ui/screens/combat.ts:1051` | owner |
-| No piece fits — use {label} first | `src/ui/screens/combat.ts:1074` | owner |
-| No moves | `src/ui/screens/combat.ts:1081` | owner |
-| No remaining piece fits. Breakout clears one 2×2 area for {breakoutCost} HP. It grants no Attack or Guard, and can be used once per fight. Jamming again ends the fight. | `src/ui/screens/combat.ts:1082` | owner |
-| Choose area | `src/ui/screens/combat.ts:1083` | owner |
-| That area cannot restore a move | `src/ui/screens/combat.ts:1117` | owner |
-| Cancel | `src/ui/screens/combat.ts:1138` | owner |
-| Remove {n} | `src/ui/screens/combat.ts:1139` | owner |
-| Swap | `src/ui/screens/combat.ts:1139` | owner |
-| No status to cancel this turn | `src/ui/screens/combat.ts:1169` | owner |
-| Ability not available | `src/ui/screens/combat.ts:1169` | owner |
-| Practice done | `src/ui/screens/combat.ts:1216` | owner |
-| {name}: {description} | `src/ui/screens/combat.ts:1216` | owner |
-| Again | `src/ui/screens/combat.ts:1218` | owner |
-| Done | `src/ui/screens/combat.ts:1219` | owner |
-| Fight {encIndex + 1}: {name} | `src/ui/screens/combat.ts:1243` | owner |
-| Goal missed | `src/ui/screens/combat.ts:1264` | owner |
-| {goal} {unmet ?? ''} | `src/ui/screens/combat.ts:1265` | owner |
-| Retry | `src/ui/screens/combat.ts:1268` | owner |
-| Keep playing | `src/ui/screens/combat.ts:1269` | owner |
-| Exit trial | `src/ui/screens/combat.ts:1270` | owner |
-| {title}: {goal} | `src/ui/screens/combat.ts:1279` | owner |
-| Badge earned: {badge}. +{masteryGain} mastery, +{tokenGain} tokens. | `src/ui/screens/combat.ts:1282` | owner |
-| Goal met again. Rewards were already claimed. | `src/ui/screens/combat.ts:1283` | owner |
-| Enemy defeated, but the goal was not met. {unmet} {tip} | `src/ui/screens/combat.ts:1284` | owner |
-| Defeated. Goal: {goal} {tip} | `src/ui/screens/combat.ts:1285` | owner |
-| Trial complete | `src/ui/screens/combat.ts:1287` | owner |
-| Trial failed | `src/ui/screens/combat.ts:1287` | owner |
-| Best: {bestTurns) : '– tu}, {bestHp ?? '–'} HP left | `src/ui/screens/combat.ts:1300` | owner |
-| Not cleared yet | `src/ui/screens/combat.ts:1300` | owner |
-| {title} rules | `src/ui/screens/combat.ts:1301` | owner |
-| Loaner loadout | `src/ui/screens/combat.ts:1305` | owner |
-| {name ?? 'Hero'} • {name} | `src/ui/screens/combat.ts:1306` | owner |
-| {maxHp} HP, full on every entry | `src/ui/screens/combat.ts:1306` | owner |
-| Mastery goal (optional) | `src/ui/screens/combat.ts:1307` | owner |
-| Earned | `src/ui/screens/combat.ts:1307` | owner |
-| {best}. {CHALLENGE_REPLAY_T} | `src/ui/screens/combat.ts:1308` | owner |
-| Start | `src/ui/screens/combat.ts:1310` | owner |
-| First clear | `src/ui/screens/combat.ts:1328` | owner |
-| Replay | `src/ui/screens/combat.ts:1329` | owner |
-| Rewards were paid on the first clear. | `src/ui/screens/combat.ts:1329` | owner |
-| Mastery goal | `src/ui/screens/combat.ts:1330` | owner |
-| Met! Crest earned | `src/ui/screens/combat.ts:1331` | owner |
-| Met | `src/ui/screens/combat.ts:1331` | owner |
-| Not met | `src/ui/screens/combat.ts:1331` | owner |
-| New personal best | `src/ui/screens/combat.ts:1334` | owner |
-| Personal best | `src/ui/screens/combat.ts:1334` | owner |
-| {turn, 'turn')} • {hp} HP left | `src/ui/screens/combat.ts:1335` | owner |
-| was {bestTurns) : '– tu} • {bestHp ?? '–'} HP | `src/ui/screens/combat.ts:1336` | owner |
-| Defeated on turn {turn}. {$/, '')}. Retry starts fresh at full HP. | `src/ui/screens/combat.ts:1337` | owner |
-| Challenge cleared | `src/ui/screens/combat.ts:1339` | owner |
-| Challenge failed | `src/ui/screens/combat.ts:1339` | owner |
-| Exit | `src/ui/screens/combat.ts:1342` | owner |
-| Practice ended | `src/ui/screens/combat.ts:1351` | owner |
-| Paused | `src/ui/screens/combat.ts:1381` | owner |
-| Resume | `src/ui/screens/combat.ts:1382` | owner |
-| Settings | `src/ui/screens/combat.ts:1383` | owner |
-| Exit challenge | `src/ui/screens/combat.ts:1384` | owner |
-| Exit practice | `src/ui/screens/combat.ts:1384` | owner |
-| Save and exit | `src/ui/screens/combat.ts:1384` | owner |
-| Sound | `src/ui/screens/combat.ts:1386` | owner |
-| Haptics | `src/ui/screens/combat.ts:1387` | owner |
-| fxs spark {cls} | `src/ui/screens/combat.ts:1514` | owner |
-| Bonus guard {txt} expired | `src/ui/screens/combat.ts:1546` | owner |
-| {name}: {notice ?? ''} | `src/ui/screens/combat.ts:1645` | owner |
-| {round}% | `src/ui/defeat_copy.ts:11` | owner |
-| {enemy}'s {cause} | `src/ui/defeat_copy.ts:18` | owner |
-|  Your guard of {guard} absorbed {absorbed} first. | `src/ui/defeat_copy.ts:28` | owner |
-|  over {hits} hits | `src/ui/defeat_copy.ts:29` | owner |
-| {who} hit you for {dmg}{over}. {hits > 1 ? 'None o}.{flat} | `src/ui/defeat_copy.ts:31` | owner |
-| a Perfect guard | `src/ui/defeat_copy.ts:34` | owner |
-| a Good guard | `src/ui/defeat_copy.ts:34` | owner |
-| {perfect} Perfect | `src/ui/defeat_copy.ts:36` | owner |
-| {good} Good | `src/ui/defeat_copy.ts:36` | owner |
-| {perfect + good} of {hits} guards ({parts}) | `src/ui/defeat_copy.ts:37` | owner |
-| {who} hit you for {dmg}{over}, through {through}.{flat} | `src/ui/defeat_copy.ts:39` | owner |
-| Tip: tap Guard while the cursor is in the green: Good blocks {good)}, Perfect {perfect)}.{extra} Watch the enemy intent. | `src/ui/defeat_copy.ts:48` | owner |
+| Burn | `src/ui/screens/combat.ts:52` | ok |
+| Weaken | `src/ui/screens/combat.ts:52` | ok |
+| Seal | `src/ui/screens/combat.ts:52` | ok |
+| Your guard from clears is halved | `src/ui/screens/combat.ts:53` | ok |
+| Ability cooldown +2 | `src/ui/screens/combat.ts:53` | ok |
+| This trial is not available | `src/ui/screens/combat.ts:107` | ok |
+| This challenge is not available yet | `src/ui/screens/combat.ts:119` | ok |
+| bar {cls} | `src/ui/screens/combat.ts:326` | ok |
+| {max}% | `src/ui/screens/combat.ts:327` | ok |
+| {hits} hits | `src/ui/screens/combat.ts:333` | ok |
+| Interruptible | `src/ui/screens/combat.ts:335` | ok |
+| tag st-{status} | `src/ui/screens/combat.ts:336` | ok |
+| Slow | `src/ui/screens/combat.ts:337` | ok |
+| Fast | `src/ui/screens/combat.ts:338` | ok |
+| {damage} damage after tray | `src/ui/screens/combat.ts:339` | ok |
+| Enemy intent: {name}, {intentText} | `src/ui/screens/combat.ts:340` | ok |
+| Shielded −50% | `src/ui/screens/combat.ts:343` | ok |
+| Favors {stance} | `src/ui/screens/combat.ts:344` | ok |
+| Phase {phase + 1} of {n} | `src/ui/screens/combat.ts:347` | ok |
+| Armor broken | `src/ui/screens/combat.ts:350` | ok |
+| Armor {armor} of {maxArmor} | `src/ui/screens/combat.ts:350` | ok |
+| {maxArmor) * 100}% | `src/ui/screens/combat.ts:350` | ok |
+| tag st-{id} | `src/ui/screens/combat.ts:352` | ok |
+| {id]} {turns} | `src/ui/screens/combat.ts:352` | ok |
+| pill {cls} | `src/ui/screens/combat.ts:374` | ok |
+| Attack | `src/ui/screens/combat.ts:375` | ok |
+| Guard | `src/ui/screens/combat.ts:376` | ok |
+| Bonus guard: above the cap, expires after this enemy response | `src/ui/screens/combat.ts:379` | ok |
+| Bonus guard {bonus}, expires after the enemy response | `src/ui/screens/combat.ts:379` | ok |
+| Banked Attack: added to your first clear this turn | `src/ui/screens/combat.ts:383` | ok |
+| Banked Attack: carried to the next turn if you clear | `src/ui/screens/combat.ts:383` | ok |
+| Banked {units} Attack, {turn ? 'added to y} | `src/ui/screens/combat.ts:384` | ok |
+| Hammer charge: up to {HAMMER_MAX_CHARGES}, released once per tray | `src/ui/screens/combat.ts:388` | ok |
+| Hammer charge {hammerCharges} of {HAMMER_MAX_CHARGES} | `src/ui/screens/combat.ts:388` | ok |
+| Chain | `src/ui/screens/combat.ts:391` | ok |
+| {spearRow ? '✓' : '}Row {spearCol ? '✓' : '}Col | `src/ui/screens/combat.ts:392` | ok |
+| Piece {i + 1} | `src/ui/screens/combat.ts:408` | ok |
+| Placed | `src/ui/screens/combat.ts:408` | ok |
+| {label} • ${ready ? (statusBlocked ? 'No status' : 'Ready') :  | `src/ui/screens/combat.ts:430` | ok |
+| Pause | `src/ui/screens/combat.ts:439` | ok |
+| Practice • {name} | `src/ui/screens/combat.ts:440` | ok |
+| Trial • {title} | `src/ui/screens/combat.ts:440` | ok |
+| Challenge • {title} | `src/ui/screens/combat.ts:440` | ok |
+| {chapter}-{index} {name} | `src/ui/screens/combat.ts:440` | ok |
+| Battle | `src/ui/screens/combat.ts:440` | ok |
+| Fight {encIndex + 1}/{length} • Turn {turn} | `src/ui/screens/combat.ts:441` | ok |
+| Turn {turn} | `src/ui/screens/combat.ts:441` | ok |
+| Trial goal: {goal} {label} | `src/ui/screens/combat.ts:446` | ok |
+| Turn {turn}  | `src/ui/screens/combat.ts:448` | ok |
+| Mastery goal: {text} {label} | `src/ui/screens/combat.ts:448` | ok |
+| Goal: {goal} | `src/ui/screens/combat.ts:461` | ok |
+| Drag a piece onto the board. Fill a whole row to clear it. | `src/ui/screens/combat.ts:463` | ok |
+| Each cleared line banks an Attack. Place all three pieces to strike. | `src/ui/screens/combat.ts:464` | ok |
+| Lines can be columns too. Clearing 2+ lines with one piece earns a bonus Attack. | `src/ui/screens/combat.ts:465` | ok |
+| Stuck? If no piece fits, Breakout clears a 2×2 area once per fight for 15% HP. | `src/ui/screens/combat.ts:466` | ok |
+| {name}: {\s*/, '')} | `src/ui/screens/combat.ts:471` | ok |
+| Perfect | `src/ui/screens/combat.ts:724` | ok |
+| Good | `src/ui/screens/combat.ts:725` | ok |
+| Timing scale: tap when the cursor is in the green | `src/ui/screens/combat.ts:729` | ok — screen-reader label |
+| btn big wide tbtn {kind === 'strike' } | `src/ui/screens/combat.ts:736` | ok |
+| Strike | `src/ui/screens/combat.ts:736` | ok |
+| Hit {pulses)} of {pulses} | `src/ui/screens/combat.ts:761` | ok |
+| chip pop g-{grade} | `src/ui/screens/combat.ts:792` | ok |
+| Armor broken! | `src/ui/screens/combat.ts:924` | edited — was “Armor Broken!” |
+| Interrupted! | `src/ui/screens/combat.ts:926` | ok |
+| Hit | `src/ui/screens/combat.ts:758` | ok |
+| Blocked! | `src/ui/screens/combat.ts:1005` | ok |
+| {blocked} blocked | `src/ui/screens/combat.ts:1006` | ok |
+| No damage | `src/ui/screens/combat.ts:1023` | ok |
+| Stance: clearing {stance} adds +1 Attack | `src/ui/screens/combat.ts:1056` | ok |
+| Shielded turn: damage halved. Save big clears! | `src/ui/screens/combat.ts:1057` | ok |
+| Marked sockets are reserved this tray | `src/ui/screens/combat.ts:1058` | ok |
+| New phase | `src/ui/screens/combat.ts:1068` | edited — was “New Phase” |
+| Armor restored | `src/ui/screens/combat.ts:1069` | ok |
+| Tap to continue | `src/ui/screens/combat.ts:1069` | ok |
+| No piece fits — use {label} first | `src/ui/screens/combat.ts:1092` | ok |
+| No moves | `src/ui/screens/combat.ts:1099` | edited — was “No Moves” |
+| No remaining piece fits. Breakout clears one 2×2 area for {breakoutCost} HP. It grants no Attack or Guard, and can be used once per fight. Jamming again ends the fight. | `src/ui/screens/combat.ts:1100` | ok |
+| Choose area | `src/ui/screens/combat.ts:1101` | ok |
+| That area cannot restore a move | `src/ui/screens/combat.ts:1135` | ok |
+| Cancel | `src/ui/screens/combat.ts:1156` | ok |
+| Remove {n} | `src/ui/screens/combat.ts:1157` | ok |
+| Swap | `src/ui/screens/combat.ts:1157` | ok |
+| No status to cancel this turn | `src/ui/screens/combat.ts:1187` | ok |
+| Ability not available | `src/ui/screens/combat.ts:1187` | ok |
+| Practice done | `src/ui/screens/combat.ts:1234` | edited — was “Practice Done” |
+| {name}: {description} | `src/ui/screens/combat.ts:1216` | ok |
+| Again | `src/ui/screens/combat.ts:1236` | ok |
+| Done | `src/ui/screens/combat.ts:1237` | ok |
+| Fight {encIndex + 1}: {name} | `src/ui/screens/combat.ts:1243` | ok |
+| Goal missed | `src/ui/screens/combat.ts:1282` | edited — was “Goal Missed” |
+| {goal} {unmet ?? ''} | `src/ui/screens/combat.ts:1265` | ok |
+| Retry | `src/ui/screens/combat.ts:1286` | ok |
+| Keep playing | `src/ui/screens/combat.ts:1287` | edited — was “Keep Playing” |
+| Exit trial | `src/ui/screens/combat.ts:1288` | edited — was “Exit Trial” |
+| {title}: {goal} | `src/ui/screens/combat.ts:1279` | ok |
+| Badge earned: {badge}. +{masteryGain} mastery, +{tokenGain} tokens. | `src/ui/screens/combat.ts:1300` | ok |
+| Goal met again. Rewards were already claimed. | `src/ui/screens/combat.ts:1301` | ok |
+| Enemy defeated, but the goal was not met. {unmet} {tip} | `src/ui/screens/combat.ts:1302` | ok |
+| Defeated. Goal: {goal} {tip} | `src/ui/screens/combat.ts:1303` | ok |
+| Trial complete | `src/ui/screens/combat.ts:1305` | edited — was “Trial Complete” |
+| Trial failed | `src/ui/screens/combat.ts:1305` | edited — was “Trial Failed” |
+| Best: {bestTurns) : '– tu}, {bestHp ?? '–'} HP left | `src/ui/screens/combat.ts:1318` | ok |
+| Not cleared yet | `src/ui/screens/combat.ts:1318` | ok |
+| {title} rules | `src/ui/screens/combat.ts:1319` | ok |
+| Loaner loadout | `src/ui/screens/combat.ts:1323` | ok |
+| {name ?? 'Hero'} • {name} | `src/ui/screens/combat.ts:1306` | ok |
+| {maxHp} HP, full on every entry | `src/ui/screens/combat.ts:1324` | ok |
+| Mastery goal (optional) | `src/ui/screens/combat.ts:1325` | ok |
+| Earned | `src/ui/screens/combat.ts:1325` | ok |
+| {best}. {CHALLENGE_REPLAY_T} | `src/ui/screens/combat.ts:1308` | ok |
+| Start | `src/ui/screens/combat.ts:1328` | ok |
+| First clear | `src/ui/screens/combat.ts:1346` | ok |
+| Replay | `src/ui/screens/combat.ts:1347` | ok |
+| Rewards were paid on the first clear. | `src/ui/screens/combat.ts:1347` | ok |
+| Mastery goal | `src/ui/screens/combat.ts:1348` | ok |
+| Met! Crest earned | `src/ui/screens/combat.ts:1349` | ok |
+| Met | `src/ui/screens/combat.ts:1349` | ok |
+| Not met | `src/ui/screens/combat.ts:1349` | ok |
+| New personal best | `src/ui/screens/combat.ts:1352` | ok |
+| Personal best | `src/ui/screens/combat.ts:1352` | ok |
+| {turn, 'turn')} • {hp} HP left | `src/ui/screens/combat.ts:1335` | ok |
+| was {bestTurns) : '– tu} • {bestHp ?? '–'} HP | `src/ui/screens/combat.ts:1336` | ok |
+| Defeated on turn {turn}. {$/, '')}. Retry starts fresh at full HP. | `src/ui/screens/combat.ts:1355` | ok |
+| Challenge cleared | `src/ui/screens/combat.ts:1357` | edited — was “Challenge Cleared” |
+| Challenge failed | `src/ui/screens/combat.ts:1357` | edited — was “Challenge Failed” |
+| Exit | `src/ui/screens/combat.ts:1360` | ok |
+| Practice ended | `src/ui/screens/combat.ts:1369` | ok |
+| Paused | `src/ui/screens/combat.ts:1399` | ok |
+| Resume | `src/ui/screens/combat.ts:1400` | ok |
+| Settings | `src/ui/screens/combat.ts:1401` | ok |
+| Exit challenge | `src/ui/screens/combat.ts:1402` | edited — was “Exit Challenge” |
+| Exit practice | `src/ui/screens/combat.ts:1402` | edited — was “Exit Practice” |
+| Save and exit | `src/ui/screens/combat.ts:1402` | edited — was “Save & Exit” |
+| Sound | `src/ui/screens/combat.ts:1404` | ok |
+| Haptics | `src/ui/screens/combat.ts:1405` | ok |
+| fxs spark {cls} | `src/ui/screens/combat.ts:1532` | ok |
+| Bonus guard {txt} expired | `src/ui/screens/combat.ts:1546` | ok |
+| {name}: {notice ?? ''} | `src/ui/screens/combat.ts:1645` | ok |
+| {round}% | `src/ui/defeat_copy.ts:11` | ok |
+| {enemy}'s {cause} | `src/ui/defeat_copy.ts:18` | ok |
+|  Your guard of {guard} absorbed {absorbed} first. | `src/ui/defeat_copy.ts:28` | ok |
+|  over {hits} hits | `src/ui/defeat_copy.ts:29` | ok |
+| {who} hit you for {dmg}{over}. {hits > 1 ? 'None o}.{flat} | `src/ui/defeat_copy.ts:31` | ok |
+| a Perfect guard | `src/ui/defeat_copy.ts:34` | ok |
+| a Good guard | `src/ui/defeat_copy.ts:34` | ok |
+| {perfect} Perfect | `src/ui/defeat_copy.ts:36` | ok |
+| {good} Good | `src/ui/defeat_copy.ts:36` | ok |
+| {perfect + good} of {hits} guards ({parts}) | `src/ui/defeat_copy.ts:37` | ok |
+| {who} hit you for {dmg}{over}, through {through}.{flat} | `src/ui/defeat_copy.ts:39` | ok |
+| Tip: tap Guard while the cursor is in the green: Good blocks {good)}, Perfect {perfect)}.{extra} Watch the enemy intent. | `src/ui/defeat_copy.ts:48` | ok |
 
-## Rewards, victory, defeat, reveal (listed only; battle owner)
+## Rewards, victory, defeat, reveal (battle owner)
 
 | String | Where | Status / note |
 | --- | --- | --- |
-| Common | `src/ui/screens/rewards.ts:29` | owner |
-| Rare | `src/ui/screens/rewards.ts:29` | owner |
-| Epic | `src/ui/screens/rewards.ts:29` | owner |
-| Legendary | `src/ui/screens/rewards.ts:29` | owner |
-| Tutorial chest: a guaranteed new weapon. It does not change the Epic+ counter. | `src/ui/screens/rewards.ts:42` | owner |
-| This chest is a guaranteed Epic or Legendary. | `src/ui/screens/rewards.ts:44` | owner |
-| Epic or better guaranteed within {pityLimit} chests • {pity}/{pityLimit - 1} without one. | `src/ui/screens/rewards.ts:45` | owner |
-| Chest odds | `src/ui/screens/rewards.ts:47` | owner |
-| Items within a tier are equally likely. Owned skins are excluded; duplicate weapons convert into mastery. | `src/ui/screens/rewards.ts:51` | owner |
-| Close | `src/ui/screens/rewards.ts:52` | owner |
-| Boss crest | `src/ui/screens/rewards.ts:81` | owner |
-| New skin | `src/ui/screens/rewards.ts:88` | owner |
-| New crest | `src/ui/screens/rewards.ts:88` | owner |
-| {kind === 'skin' ? }: {name} | `src/ui/screens/rewards.ts:89` | owner |
-| vs-line r-{id) ?? 'common'} | `src/ui/screens/rewards.ts:102` | owner |
-| New weapon | `src/ui/screens/rewards.ts:102` | owner |
-| Victory Chest | `src/ui/screens/rewards.ts:104` | owner |
-| {region ?? 'Chapter} chest | `src/ui/screens/rewards.ts:104` | owner |
-| Chest | `src/ui/screens/rewards.ts:104` | owner |
-| Tokens | `src/ui/screens/rewards.ts:105` | owner |
-| +{amount ?? 0} | `src/ui/screens/rewards.ts:105` | owner |
-| Victory | `src/ui/screens/rewards.ts:132` | owner |
-| View chest odds | `src/ui/screens/rewards.ts:151` | owner — screen-reader label |
-| Guaranteed new weapon | `src/ui/screens/rewards.ts:152` | owner |
-| Epic or better inside! | `src/ui/screens/rewards.ts:152` | owner |
-| Weapon or skin inside | `src/ui/screens/rewards.ts:152` | owner |
-| Odds | `src/ui/screens/rewards.ts:152` | owner |
-| {region ?? 'Victory} chest | `src/ui/screens/rewards.ts:159` | owner |
-| Open | `src/ui/screens/rewards.ts:162` | owner |
-| Continue | `src/ui/screens/rewards.ts:164` | owner |
-| Open chest | `src/ui/screens/rewards.ts:172` | owner |
-| Skip to the summary | `src/ui/screens/rewards.ts:186` | owner — screen-reader label |
-| Skip | `src/ui/screens/rewards.ts:186` | owner — screen-reader label |
-| Equip {id)} | `src/ui/screens/rewards.ts:253` | owner |
-| {id)} equipped | `src/ui/screens/rewards.ts:258` | owner |
-| Victory summary | `src/ui/screens/rewards.ts:268` | owner — screen-reader label |
-| {chapter}-{index} {name} | `src/ui/screens/rewards.ts:269` | owner |
-| First clear | `src/ui/screens/rewards.ts:269` | owner |
-| Cleared | `src/ui/screens/rewards.ts:269` | owner |
-| vs-line new r-{id) ?? 'common'} | `src/ui/screens/rewards.ts:280` | owner |
-| Hero joins | `src/ui/screens/rewards.ts:281` | owner |
-| Trophy | `src/ui/screens/rewards.ts:284` | owner |
-| Boss trophy | `src/ui/screens/rewards.ts:284` | owner |
-| +{mastery} mastery | `src/ui/screens/rewards.ts:285` | owner |
-| Chapter bounty | `src/ui/screens/rewards.ts:286` | owner |
-| +{amount} tokens | `src/ui/screens/rewards.ts:286` | owner |
-| Complete | `src/ui/screens/rewards.ts:292` | owner |
-| Above {hpStarThreshold * }% HP | `src/ui/screens/rewards.ts:292` | owner |
-| Mastery | `src/ui/screens/rewards.ts:303` | owner |
-| {points / max) * 10}% | `src/ui/screens/rewards.ts:304` | owner |
-| Mastered | `src/ui/screens/rewards.ts:305` | owner |
-| Lv {level}${gain ?  | `src/ui/screens/rewards.ts:305` | owner |
-| Contract | `src/ui/screens/rewards.ts:313` | owner |
-| {target) * 100}% | `src/ui/screens/rewards.ts:314` | owner |
-| Claim in Journal | `src/ui/screens/rewards.ts:315` | owner |
-| {have}/{target}${added > 0 ?  | `src/ui/screens/rewards.ts:315` | owner |
-| Next goal: {title} | `src/ui/screens/rewards.ts:322` | owner |
-| Next goal | `src/ui/screens/rewards.ts:322` | owner — screen-reader label |
-| No chest to open. | `src/ui/screens/rewards.ts:348` | owner |
-| Back | `src/ui/screens/rewards.ts:348` | owner |
-| rarity {r} | `src/ui/screens/rewards.ts:436` | owner |
-| Duplicate | `src/ui/screens/rewards.ts:504` | owner |
-| New! | `src/ui/screens/rewards.ts:504` | owner |
-| {family)} • ATK {baseAttack} | `src/ui/screens/rewards.ts:510` | owner |
-| {name ?? ''} skin | `src/ui/screens/rewards.ts:513` | owner |
-| Added to your wardrobe. Wear it from Heroes, then Skins. | `src/ui/screens/rewards.ts:513` | owner |
-| {}% | `src/ui/screens/rewards.ts:522` | owner |
-| +{masteryGain} mastery | `src/ui/screens/rewards.ts:523` | owner |
-| Fully mastered | `src/ui/screens/rewards.ts:524` | owner |
-| Level {level} • ATK ×{toFixed} | `src/ui/screens/rewards.ts:524` | owner |
-| +{tokenGain} tokens | `src/ui/screens/rewards.ts:524` | owner |
-| Collection | `src/ui/screens/rewards.ts:527` | owner |
-| {owned} / {length} weapons | `src/ui/screens/rewards.ts:527` | owner |
-| Guaranteed Epic+ chest | `src/ui/screens/rewards.ts:530` | owner |
-| Compared with your equipped weapon | `src/ui/screens/rewards.ts:538` | owner — screen-reader label |
-| Equipped | `src/ui/screens/rewards.ts:539` | owner |
-| ATK {fmt} | `src/ui/screens/rewards.ts:539` | owner |
-| This weapon | `src/ui/screens/rewards.ts:541` | owner |
-| New | `src/ui/screens/rewards.ts:541` | owner |
-| ATK {fmt}${a1 !== a0 ?  | `src/ui/screens/rewards.ts:542` | owner |
-| Same family ability | `src/ui/screens/rewards.ts:543` | owner |
-| Open journal | `src/ui/screens/rewards.ts:548` | owner — screen-reader label |
-| Goal reached! Pick your next goal | `src/ui/screens/rewards.ts:551` | owner |
-| Goal owned. Pick your next goal | `src/ui/screens/rewards.ts:551` | owner |
-| {tokenProgress * 10}% | `src/ui/screens/rewards.ts:553` | owner |
+| Common | `src/ui/screens/rewards.ts:29` | ok |
+| Rare | `src/ui/screens/rewards.ts:29` | ok |
+| Epic | `src/ui/screens/rewards.ts:29` | ok |
+| Legendary | `src/ui/screens/rewards.ts:29` | ok |
+| Tutorial chest: a guaranteed new weapon. It does not change the Epic+ counter. | `src/ui/screens/rewards.ts:42` | ok |
+| This chest is a guaranteed Epic or Legendary. | `src/ui/screens/rewards.ts:44` | ok |
+| Epic or better guaranteed within {pityLimit} chests • {pity}/{pityLimit - 1} without one. | `src/ui/screens/rewards.ts:45` | ok |
+| Chest odds | `src/ui/screens/rewards.ts:47` | edited — was “Chest Odds” |
+| Items within a tier are equally likely. Owned skins are excluded; duplicate weapons convert into mastery. | `src/ui/screens/rewards.ts:51` | ok |
+| Close | `src/ui/screens/rewards.ts:52` | ok |
+| Boss crest | `src/ui/screens/rewards.ts:81` | ok |
+| New skin | `src/ui/screens/rewards.ts:88` | ok |
+| New crest | `src/ui/screens/rewards.ts:88` | ok |
+| {kind === 'skin' ? }: {name} | `src/ui/screens/rewards.ts:89` | ok |
+| vs-line r-{id) ?? 'common'} | `src/ui/screens/rewards.ts:102` | ok |
+| New weapon | `src/ui/screens/rewards.ts:102`, `:280`, ribbon `:364` | edited — ribbon was “New Weapon” |
+| Victory Chest | `src/ui/screens/rewards.ts:104` | ok |
+| {region ?? 'Chapter} chest | `src/ui/screens/rewards.ts:104` | ok |
+| Chest | `src/ui/screens/rewards.ts:104` | ok |
+| Tokens | `src/ui/screens/rewards.ts:105` | ok |
+| +{amount ?? 0} | `src/ui/screens/rewards.ts:105` | ok |
+| Victory | `src/ui/screens/rewards.ts:132` | ok |
+| View chest odds | `src/ui/screens/rewards.ts:151` | ok — screen-reader label |
+| Guaranteed new weapon | `src/ui/screens/rewards.ts:152` | ok |
+| Epic or better inside! | `src/ui/screens/rewards.ts:152` | ok |
+| Weapon or skin inside | `src/ui/screens/rewards.ts:152` | ok |
+| Odds | `src/ui/screens/rewards.ts:152` | ok |
+| {region ?? 'Victory} chest | `src/ui/screens/rewards.ts:159` | ok |
+| Open | `src/ui/screens/rewards.ts:162` | ok |
+| Continue | `src/ui/screens/rewards.ts:164` | ok |
+| Open chest | `src/ui/screens/rewards.ts:172` | edited — was “Open Chest” |
+| Skip to the summary | `src/ui/screens/rewards.ts:186` | ok — screen-reader label |
+| Skip | `src/ui/screens/rewards.ts:186` | ok — screen-reader label |
+| Equip {id)} | `src/ui/screens/rewards.ts:253` | ok |
+| {id)} equipped | `src/ui/screens/rewards.ts:258` | ok |
+| Victory summary | `src/ui/screens/rewards.ts:268` | ok — screen-reader label |
+| {chapter}-{index} {name} | `src/ui/screens/rewards.ts:269` | ok |
+| First clear | `src/ui/screens/rewards.ts:269` | ok |
+| Cleared | `src/ui/screens/rewards.ts:269` | ok |
+| vs-line new r-{id) ?? 'common'} | `src/ui/screens/rewards.ts:280` | ok |
+| Hero joins | `src/ui/screens/rewards.ts:281` | ok |
+| Trophy | `src/ui/screens/rewards.ts:284` | ok |
+| Boss trophy | `src/ui/screens/rewards.ts:284` | ok |
+| +{mastery} mastery | `src/ui/screens/rewards.ts:285` | ok |
+| Chapter bounty | `src/ui/screens/rewards.ts:286` | ok |
+| +{amount} tokens | `src/ui/screens/rewards.ts:286` | ok |
+| Complete | `src/ui/screens/rewards.ts:292` | ok |
+| Above {hpStarThreshold * }% HP | `src/ui/screens/rewards.ts:292` | ok |
+| Mastery | `src/ui/screens/rewards.ts:303` | ok |
+| {points / max) * 10}% | `src/ui/screens/rewards.ts:304` | ok |
+| Mastered | `src/ui/screens/rewards.ts:305` | ok |
+| Lv {level}${gain ?  | `src/ui/screens/rewards.ts:305` | ok |
+| Contract | `src/ui/screens/rewards.ts:313` | ok |
+| {target) * 100}% | `src/ui/screens/rewards.ts:314` | ok |
+| Claim in Journal | `src/ui/screens/rewards.ts:315` | ok |
+| {have}/{target}${added > 0 ?  | `src/ui/screens/rewards.ts:315` | ok |
+| Next goal: {title} | `src/ui/screens/rewards.ts:322` | ok |
+| Next goal | `src/ui/screens/rewards.ts:322` | ok — screen-reader label |
+| No chest to open. | `src/ui/screens/rewards.ts:348` | ok |
+| Back | `src/ui/screens/rewards.ts:348` | ok |
+| rarity {r} | `src/ui/screens/rewards.ts:436` | ok |
+| Duplicate | `src/ui/screens/rewards.ts:504` | ok |
+| New! | `src/ui/screens/rewards.ts:504` | ok |
+| {family)} • ATK {baseAttack} | `src/ui/screens/rewards.ts:510` | ok |
+| {name ?? ''} skin | `src/ui/screens/rewards.ts:513` | ok |
+| Added to your wardrobe. Wear it from Heroes, then Skins. | `src/ui/screens/rewards.ts:513` | ok |
+| {}% | `src/ui/screens/rewards.ts:522` | ok |
+| +{masteryGain} mastery | `src/ui/screens/rewards.ts:523` | ok |
+| Fully mastered | `src/ui/screens/rewards.ts:524` | ok |
+| Level {level} • ATK ×{toFixed} | `src/ui/screens/rewards.ts:524` | ok |
+| +{tokenGain} tokens | `src/ui/screens/rewards.ts:524` | ok |
+| Collection | `src/ui/screens/rewards.ts:527` | ok |
+| {owned} / {length} weapons | `src/ui/screens/rewards.ts:527` | ok |
+| Guaranteed Epic+ chest | `src/ui/screens/rewards.ts:530` | ok |
+| Compared with your equipped weapon | `src/ui/screens/rewards.ts:538` | ok — screen-reader label |
+| Equipped | `src/ui/screens/rewards.ts:246` | ok |
+| ATK {fmt} | `src/ui/screens/rewards.ts:539` | ok |
+| This weapon | `src/ui/screens/rewards.ts:541` | ok |
+| New | `src/ui/screens/rewards.ts:541` | ok |
+| ATK {fmt}${a1 !== a0 ?  | `src/ui/screens/rewards.ts:542` | ok |
+| Same family ability | `src/ui/screens/rewards.ts:543` | ok |
+| Open journal | `src/ui/screens/rewards.ts:548` | ok — screen-reader label |
+| Goal reached! Pick your next goal | `src/ui/screens/rewards.ts:551` | ok |
+| Goal owned. Pick your next goal | `src/ui/screens/rewards.ts:551` | ok |
+| {tokenProgress * 10}% | `src/ui/screens/rewards.ts:553` | ok |
 | Try weapon | `src/ui/screens/rewards.ts:587` | edited — was “Try Weapon” |
-| Equip and play | `src/ui/screens/rewards.ts:590` | owner |
-| Keep current • Open next ({remaining}) | `src/ui/screens/rewards.ts:598` | owner |
-| Keep current | `src/ui/screens/rewards.ts:598` | owner |
-| Open next • {remaining} | `src/ui/screens/rewards.ts:600` | owner |
-| The enemy | `src/ui/screens/rewards.ts:640` | owner |
-| No piece in the tray fit the board, and the breakout was not taken. {enemy} holds the field. | `src/ui/screens/rewards.ts:652` | owner |
-| Tip: keep an open 3×3 pocket, and use Breakout or your hero ability before the board locks up. | `src/ui/screens/rewards.ts:657` | owner |
-| Defeat | `src/ui/screens/rewards.ts:668` | owner |
-| Retry | `src/ui/screens/rewards.ts:676` | owner |
-| Practice {name} | `src/ui/screens/rewards.ts:677` | owner |
-| Change loadout | `src/ui/screens/rewards.ts:678` | owner |
+| Equip and play | `src/ui/screens/rewards.ts:590` | edited — was “Equip & Play” |
+| Keep current • Open next ({remaining}) | `src/ui/screens/rewards.ts:598` | ok |
+| Keep current | `src/ui/screens/rewards.ts:598` | edited — was “Keep Current” |
+| Open next • {remaining} | `src/ui/screens/rewards.ts:600` | edited — was “Open Next • {remaining}” |
+| The enemy | `src/ui/screens/rewards.ts:640` | ok |
+| No piece in the tray fit the board, and the breakout was not taken. {enemy} holds the field. | `src/ui/screens/rewards.ts:652` | ok |
+| Tip: keep an open 3×3 pocket, and use Breakout or your hero ability before the board locks up. | `src/ui/screens/rewards.ts:657` | ok |
+| Defeat | `src/ui/screens/rewards.ts:668` | ok |
+| Retry | `src/ui/screens/rewards.ts:676` | ok |
+| Practice {name} | `src/ui/screens/rewards.ts:677` | ok |
+| Change loadout | `src/ui/screens/rewards.ts:678` | edited — was “Change Loadout” |
 
 ## Data-driven strings (rendered by the menus above)
 
