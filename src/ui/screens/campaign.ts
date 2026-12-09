@@ -239,11 +239,11 @@ register('campaign', () => {
       renderHeader();
       renderGoal();
       renderChalBtn();
-      placeGoal();
-      document.fonts?.ready.then(placeGoal);
       renderNodes();
       renderDrawer();
-      fitMapEnd();
+      // Layout reads wait for the frame (before paint), so a switch does not force an early synchronous layout.
+      requestAnimationFrame(() => { placeGoal(); fitMapEnd(); });
+      if (firstShow) document.fonts?.ready.then(placeGoal);
       if (firstShow) { firstShow = false; requestAnimationFrame(() => centerOn(selected)); }
     },
   };

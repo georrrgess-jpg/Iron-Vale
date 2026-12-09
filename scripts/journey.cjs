@@ -151,8 +151,8 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
     await page.waitForTimeout(1600);
     await shot(page, `victory_${fights}_settled`);
     let again = false;
-    for (let k = 0; k < 10; k++) {
-      const st = await page.evaluate(() => ({ cb: !!(window.__cb && document.querySelector('.board .cell')), tabs: !!document.querySelector('nav.tabbar, nav[aria-label=Main]') && !document.querySelector('.modal-back') }));
+    for (let k = 0; k < 12; k++) {
+      const st = await page.evaluate(() => ({ cb: !!(window.__cb && document.querySelector('.board .cell')), tabs: (() => { const n = [...document.querySelectorAll('nav.tabbar, nav[aria-label=Main]')].find((e) => e.getBoundingClientRect().height > 0); if (!n || document.querySelector('.modal-back')) return false; const r = n.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && n.contains(hit); })() }));
       if (st.cb) { again = true; break; }
       if (st.tabs && k > 0) break;
       const clicked = await clickText(page, PRIMARY);
@@ -174,7 +174,11 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
   if (!(await clickText(page, /^\s*(Armory|Collection)\s*$/i, 'nav button, nav a, .tabbar button'))) await page.evaluate(() => window.__iv.app.reset('collection'));
   await page.waitForTimeout(1200);
   await shot(page, 'armory');
-  const opened = await page.evaluate(() => { const c = document.querySelector('.col-grid .card:not(.locked), .armory .card:not(.locked), .wcard:not(.locked), .item-card:not(.locked)'); if (!c) return false; c.click(); return true; });
+  const opened = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('.col-grid .card, .armory .card, .wcard, .item-card, [data-item], [data-weapon]')].filter((c) => c.getBoundingClientRect().height > 0);
+    const txt = (c) => (c.innerText || '').toLowerCase();
+    const c = cards.find((c) => /\bnew\b/.test(txt(c)) && !/not owned|equipped/.test(txt(c))) || cards.find((c) => !/not owned|equipped|locked/.test(txt(c)));
+    if (!c) return false; c.click(); return true; });
   await page.waitForTimeout(900);
   if (opened) await shot(page, 'item_detail');
   if (await clickText(page, /^\s*Equip\b/i)) { await page.waitForTimeout(1100); await shot(page, 'equipped'); }

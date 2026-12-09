@@ -82,7 +82,16 @@ export function challengePanelOpen(save: SaveState): boolean {
 }
 
 // ---------------------------------------------------------------- pursuit tiers
+const tiersMemo = new WeakMap<SaveState, PursuitTiers>();
+/** Memoised per save object: the strip and the Journal read it on every show, the save only changes on commit. */
 export function pursuitTiers(save: SaveState): PursuitTiers {
+  const hit = tiersMemo.get(save);
+  if (hit) return hit;
+  const v = computeTiers(save);
+  tiersMemo.set(save, v);
+  return v;
+}
+function computeTiers(save: SaveState): PursuitTiers {
   if (tiersFn) { try { return tiersFn(save); } catch { /* fall through to the stand-in */ } }
   // short: the next contract, else the selected pursuit
   const c = nextContract(save);

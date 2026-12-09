@@ -34,6 +34,7 @@ register('home', () => {
   const body = h('div', { class: 'home-body' });
   el.append(v.el, top, logo, body);
   let heroKey = '';
+  let shownSave: unknown = null;
 
   const placeHero = (force = false) => {
     const lo = store.save.loadout;
@@ -107,7 +108,8 @@ register('home', () => {
     tab: 'home',
     onShow: () => {
       playMusic('home');
-      render();
+      // Warm return with an unchanged save keeps the built card and strip (no rebuild per tab switch).
+      if (shownSave !== store.save || !body.firstChild) { shownSave = store.save; render(); }
       window.addEventListener('resize', onResize);
       // A committed chest result that was never shown resumes its reveal.
       if (store.save.pendingReveal) setTimeout(() => app.push('reveal', { resume: true }), 250);

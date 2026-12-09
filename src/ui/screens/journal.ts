@@ -63,6 +63,8 @@ register('journal', (params) => {
   const body = h('div', { class: 'jr-body scroll-y', role: 'tabpanel' });
   el.append(head, tabs, body);
   const scrollMemo: Partial<Record<Tab, number>> = {};
+  let shownSave: unknown = null;
+  let shownKey = '';
 
   const renderHead = () => {
     el.classList.toggle('is-root', !isPushed());
@@ -302,9 +304,13 @@ register('journal', (params) => {
     tab: 'journal',
     onParams: (p) => {
       const nt = p.tab as Tab | undefined;
-      if (nt && TAB_IDS.includes(nt) && nt !== tab) { scrollMemo[tab] = body.scrollTop; tab = nt; picking = false; }
+      if (nt && TAB_IDS.includes(nt) && nt !== tab) { scrollMemo[tab] = body.scrollTop; tab = nt; picking = false; shownSave = null; }
     },
-    onShow: () => { playMusic('home'); render(); },
+    onShow: () => {
+      playMusic('home');
+      const key = `${app.stack.length > 1}`;
+      if (shownSave !== store.save || shownKey !== key || !body.firstChild) { shownSave = store.save; shownKey = key; render(); }
+    },
   };
 });
 

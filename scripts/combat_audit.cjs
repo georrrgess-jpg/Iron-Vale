@@ -35,6 +35,17 @@ fs.mkdirSync(OUT, { recursive: true });
 const failures = [];
 const fail = (vp, kind, detail) => { failures.push({ vp: `${vp.width}x${vp.height}`, kind, detail }); console.log(`  FAIL ${kind}: ${JSON.stringify(detail)}`); };
 
+/** Start a mission and measure it; if the dev server reloads the page mid-check, start again (max 3 tries). */
+async function startAndMeasure(page, missionId, flags = {}) {
+  for (let i = 0; i < 3; i++) {
+    await page.waitForFunction(() => window.__iv && window.__iv.app, null, { timeout: 15000 });
+    await startMission(page, missionId, flags);
+    const b = await bounds(page);
+    if (b) return b;
+  }
+  throw new Error('combat screen kept reloading');
+}
+
 async function startMission(page, missionId, flags = {}) {
   await page.evaluate(([m, flags]) => {
     const { store, app } = window.__iv;
@@ -125,6 +136,7 @@ const bounds = (page) => page.evaluate(() => {
   const W = innerWidth, H = innerHeight;
   const check = (e, name) => { if (!vis(e)) return; const r = rect(e); if (r.t < 0 || r.l < 0 || r.b > H || r.r > W) out.push({ name, ...r }); };
   const scr = document.querySelector('.combat-screen');
+  if (!scr || !window.__cb) return null; // the dev server reloaded the page: the caller starts the fight again
   for (const b of scr.querySelectorAll('button')) check(b, (b.getAttribute('aria-label') || b.textContent).trim().slice(0, 30));
   for (const sel of ['.board', '.cb-tray', '.cb-foot', '.cb-top', '.cb-arena', '.cb-bank']) check(scr.querySelector(sel), sel);
   const truncated = [...scr.querySelectorAll('*')].filter((e) => vis(e) && e.children.length === 0 && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible').map((e) => e.textContent.trim().slice(0, 40));
@@ -148,21 +160,19 @@ const bounds = (page) => page.evaluate(() => {
     await page.waitForFunction(() => window.__iv && window.__iv.app, null, { timeout: 15000 });
 
     // ---- tutorial coach + placement layout (fresh flags: the coach is showing)
-    await startMission(page, 'c1m1');
-    let b = await bounds(page);
+    let b = await startAndMeasure(page, 'c1m1');
     await page.screenshot({ path: path.join(OUT, `${vp.width}x${vp.height}_coach.png`) });
     if (b.coachOverlap > 0) fail(vp, 'coach-overlap', { px: b.coachOverlap });
 
     // ---- placement + timing layout on a normal mission
-    await startMission(page, 'c1m3', { 'tut:strike': true, 'tut:defense': true });
-    b = await bounds(page);
+    b = await startAndMeasure(page, 'c1m3', { 'tut:strike': true, 'tut:defense': true });
     await page.screenshot({ path: path.join(OUT, `${vp.width}x${vp.height}_placement.png`) });
     for (const o of b.offscreen) fail(vp, 'offscreen', { state: 'placement', ...o });
     for (const t of b.truncated) fail(vp, 'truncated', { state: 'placement', text: t });
 
     // ---- invalid ghost: broken outline + cross (drag a piece over an occupied spot and hold)
     const inv = await page.evaluate(() => {
-      const cb = window.__cb; const s = cb.state;
+      const cb = window.__cb; if (!cb || !document.querySelector(".combat-screen")) return null; const s = cb.state;
       for (let slot = 0; slot < 3; slot++) {
         const pc = s.tray[slot]; if (!pc) continue; const ok = new Set(cb.anchorsForSlot(s, slot));
         let rows = 1, cols = 1; for (const [r, c] of pc.cells) { rows = Math.max(rows, r + 1); cols = Math.max(cols, c + 1); }
@@ -207,7 +217,7 @@ const bounds = (page) => page.evaluate(() => {
       if (!v) { fail(vp, 'cursor-offset', { error: 'no timing prompt reached', ms }); break; }
       await page.waitForFunction(() => { const v = window.__cb && window.__cb.timing(); return v && v.stage === 'cue'; }, null, { timeout: 4000 }).catch(() => {});
       if (checked === 0) {
-        b = await bounds(page);
+        b = (await bounds(page)) ?? { offscreen: [], truncated: [], coachOverlap: 0 };
         await page.screenshot({ path: path.join(OUT, `${vp.width}x${vp.height}_timing.png`) });
         for (const c of await fxCover(page)) fail(vp, 'fx-cover', c);
         for (const o of b.offscreen) fail(vp, 'offscreen', { state: 'timing', ...o });

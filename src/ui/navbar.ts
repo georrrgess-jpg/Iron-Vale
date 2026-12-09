@@ -71,8 +71,12 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
     list.appendChild(b);
   }
 
+  // Dots are recomputed only when the save changes (claimable-contract scans are not free), not per switch.
+  let dotsFor: SaveState | null = null;
+  let dots: Record<Tab, string | null> | null = null;
   const refreshDots = () => {
-    const d = navDots(store.save);
+    if (dotsFor !== store.save || !dots) { dots = navDots(store.save); dotsFor = store.save; }
+    const d = dots;
     for (const t of TABS) {
       const { b, dot } = btns.get(t.id)!;
       const on = !!d[t.id] && t.id !== active;
@@ -97,7 +101,9 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
         b.classList.toggle('on', on);
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
         // The 120-180 ms selection accent plays only on a real change of tab.
-        if (on && was && was !== tab) { b.classList.remove('accent'); void b.offsetWidth; b.classList.add('accent'); }
+        // (restarted without a forced reflow: the class is re-added on the next frame)
+        if (on && was && was !== tab) { b.classList.remove('accent'); requestAnimationFrame(() => b.classList.add('accent')); }
+        else if (!on) b.classList.remove('accent');
       }
       refreshDots();
     },

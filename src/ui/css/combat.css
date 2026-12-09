@@ -355,3 +355,14 @@
   border: 2px solid #f08c8c; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
 .coach-example { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 800; color: #6a4a2a; }
 .combat-screen.narrow .coach-example { justify-content: flex-start; }
+.chal-card .chal-actions { position: sticky; bottom: -2px; padding-top: 4px; background: linear-gradient(rgba(63,48,79,0), #3f304f 30%); }
+@media (max-height: 700px) {
+  .chal-card { gap: 6px; padding: 12px 14px; }
+  .chal-card .ribbon { font-size: 20px; }
+  .chal-lesson { font-size: 14px; }
+  .chal-rules { font-size: 13.5px; gap: 2px; line-height: 1.25; }
+  .chal-loan, .chal-goal, .chal-row { padding: 5px 8px; font-size: 13px; }
+  .chal-note { font-size: 12px; }
+  .chal-card .chal-actions .btn.big { min-height: 52px; font-size: 24px; }
+  .chal-card .chal-actions .link-btn { min-height: 40px; }
+}

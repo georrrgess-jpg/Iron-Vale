@@ -61,6 +61,7 @@ class App {
     this.root = root;
     this.nav = createNavBar((tab) => this.reset(tab));
     this.watchToasts(root);
+    this.trackScroll(root);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); });
     // iOS only applies :active (press compression) when a touch listener exists.
     document.addEventListener('touchstart', () => undefined, { passive: true });
@@ -145,9 +146,27 @@ class App {
 
   /** Scroll offsets of a parked screen: display:none drops them, so they are saved and put back. */
   private scrolls = new WeakMap<HTMLElement, Array<[Element, number, number]>>();
+  /**
+   * Scroll offsets are recorded as the player scrolls (one passive capture listener on the root), so parking a
+   * screen never reads layout. Walking and reading every element cost 30-40 ms per switch at 4x CPU.
+   */
+  private scrolled = new Set<Element>();
+  private scrollPos = new WeakMap<Element, [number, number]>();
+  private trackScroll(root: HTMLElement): void {
+    root.addEventListener('scroll', (e) => {
+      const t = e.target as Element;
+      if (!(t instanceof Element)) return;
+      this.scrollPos.set(t, [t.scrollLeft, t.scrollTop]);
+      this.scrolled.add(t);
+    }, { capture: true, passive: true });
+  }
   private saveScroll(s: Screen): void {
     const list: Array<[Element, number, number]> = [];
-    s.el.querySelectorAll('*').forEach((e) => { if (e.scrollTop || e.scrollLeft) list.push([e, e.scrollLeft, e.scrollTop]); });
+    for (const e of this.scrolled) {
+      if (!e.isConnected) { this.scrolled.delete(e); continue; }
+      const p = this.scrollPos.get(e);
+      if (p && s.el.contains(e) && (p[0] || p[1])) list.push([e, p[0], p[1]]);
+    }
     this.scrolls.set(s.el, list);
   }
   private restoreScroll(s: Screen): void {
@@ -155,7 +174,7 @@ class App {
     if (!list) return;
     this.scrolls.delete(s.el);
     const put = () => list.forEach(([e, x, y]) => { if (e.isConnected) { e.scrollLeft = x; e.scrollTop = y; } });
-    put();
+    // Applied in the next frame callback (before paint) so a switch never forces a synchronous layout.
     requestAnimationFrame(put);
   }
 
@@ -207,8 +226,9 @@ class App {
     s.el.style.display = '';
     s.el.inert = false;
     if (!s.el.isConnected) this.root.insertBefore(s.el, this.nav.el.isConnected ? this.nav.el : null);
+    // No forced reflow: a parked screen comes back from display:none and a fading one swaps animation-name
+    // (scr-out -> enter), so the enter animation always restarts on its own.
     s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'screen-exit');
-    void s.el.offsetWidth;
     s.el.classList.add('screen-enter');
     if (how !== 'plain') s.el.classList.add(how + '-enter');
     // Tab roots show the shared bar with their tab selected; everything else (pushed screens, combat,

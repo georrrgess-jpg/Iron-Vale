@@ -477,8 +477,9 @@ register('combat', (params) => {
     const m = coachMsg();
     coach.textContent = m;
     // tutorial example in the same block material as the board: one full row of mixed colours
-    if (m && encounter.tutorial === 'place' && state.turn === 1 && state.bank.placements === 0 && !store.save.flags['tut:place']) {
-      coach.append(h('div', { class: 'coach-example', 'aria-hidden': 'true' }, tileStrip([1, 2, 3, 4, 1, 2, 3, 4], narrowCoach() ? 9 : 12, glyphs()), h('span', null, '= 1 clear')));
+    // (compact screens skip it: the coach must stay small there)
+    if (m && !narrowCoach() && encounter.tutorial === 'place' && state.turn === 1 && state.bank.placements === 0 && !store.save.flags['tut:place']) {
+      coach.append(h('div', { class: 'coach-example', 'aria-hidden': 'true' }, tileStrip([1, 2, 3, 4, 1, 2, 3, 4], 12, glyphs()), h('span', null, '= 1 clear')));
     }
     coach.classList.toggle('show', !!m);
   };
@@ -945,6 +946,9 @@ register('combat', (params) => {
     persist();
     lastHit = { kind: 'attack', name: intent.name };
     await settleEnemyAttack(res.events);
+    // Warden's Edge: surplus natural guard banked for next turn (marker drawn from state.wardenBank)
+    for (const e of res.events) if (e.type === 'perk' && perkKind(e) === 'warden_bank') { floatText(e.label.replace(/ if you clear$/, ''), bank, 'perk warden'); sfx('perk'); }
+    renderBank();
     busy = false;
   };
 
@@ -1018,6 +1022,7 @@ register('combat', (params) => {
       if (e.type === 'thornBurst') { lastHit = { kind: 'thorns', name: 'Thorns' }; board.cells[e.index]?.classList.add('burst'); floatNumber(`−${e.damage}`, heroBox, 'dmg hurt'); sfx('hurt'); buzz(30); await wait(reduced() ? 20 : 200); }
       if (e.type === 'statusTick' && e.damage) { lastHit = { kind: 'burn', name: 'Burn' }; floatNumber(`−${e.damage}`, heroBox, 'dmg burn'); sfx('hurt'); await wait(reduced() ? 20 : 180); }
       if (e.type === 'phaseStart') await phaseBeat(e.phase, e.notice, e.armorRestored);
+      if (e.type === 'perk' && perkKind(e) === 'warden_expire') floatText('Banked Attack expired', bank, 'block');
     }
     if (prev.enemy.phase !== state.enemy.phase) drawFoe();
     renderAll();

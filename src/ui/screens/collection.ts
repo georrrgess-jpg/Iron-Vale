@@ -49,6 +49,7 @@ register('armory', (params) => {
   let sel = String(params?.focus && getWeapon(String(params.focus)) ? params.focus : store.save.loadout.weapon);
   let moreOpen = false;
   let scrollToSel = true;
+  let shownSave: unknown = null;
 
   const renderHead = () => {
     const tokens = h('button', { class: 'token-pill', type: 'button', 'aria-label': `${store.save.tokens} tokens. Open token catalog`, onclick: () => openCatalog(() => renderAll()) },
@@ -166,7 +167,7 @@ register('armory', (params) => {
       actions);
   };
 
-  const renderAll = () => { renderHead(); renderGrid(); renderDetail(); };
+  const renderAll = () => { shownSave = store.save; renderHead(); renderGrid(); renderDetail(); };
 
   return {
     el,
@@ -178,6 +179,9 @@ register('armory', (params) => {
     },
     onShow: () => {
       playMusic('home');
+      // A warm return with an unchanged save keeps the existing cards (no rebuild of the whole grid).
+      if (shownSave === store.save && !scrollToSel) return;
+      shownSave = store.save;
       renderFilters();
       renderAll();
     },
