@@ -39,7 +39,7 @@ import { contractsForChapter } from '../../core/contracts';
 import { revealBlock, rewardLine, equipChoice } from './rewards';
 import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
 import { getWeapon, getHero } from '../../core/content/items';
-import { allocateTx, completeMission, startPractice, masteryInfo } from '../../core/progression';
+import { allocateTx, completeMission, startPractice, masteryInfo, mercyPct, withMercy, MERCY_MAX_LOSSES } from '../../core/progression';
 import type { CombatEvent, CombatState, EncounterDef, MissionDef, TimingGrade, StatusId, HeroId, SaveState, WeaponFamily } from '../../core/types';
 
 type Stats = CombatState['stats'];
@@ -163,7 +163,7 @@ register('combat', (params) => {
     const ae = resumeAe;
     mission = getMission(ae.missionId)!;
     encIndex = ae.encounterIndex; txId = ae.txId; hpCarry = ae.hpCarry; prior = ae.prior ?? { ...ZERO };
-    encounter = mission.encounters[encIndex];
+    encounter = withMercy(mission.encounters[encIndex], mercyPct(store.save, mission.id));
     const saved = ae.progressTally && ae.progressTally.enc === encIndex ? ae.progressTally : null;
     if (params?.retry) {
       state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: ae.combat.seed });
@@ -179,7 +179,7 @@ register('combat', (params) => {
     txId = a.txId;
     store.set(a.save);
     hpCarry = heroDef.maxHp;
-    encounter = mission.encounters[0];
+    encounter = withMercy(mission.encounters[0], mercyPct(store.save, mission.id));
     state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, seed: seedFor(store.save.rngSeed, txId, 0) });
   }
   let ctx = ctxFor(encounter);
@@ -590,7 +590,7 @@ register('combat', (params) => {
   const coachMsg = (): string => {
     const f = store.save.flags;
     const t = encounter.tutorial;
-    if (selectMode?.kind === 'breakout') return `Breakout: tap a 2×2 area to clear it (${breakoutCost(state)} HP).`;
+    if (selectMode?.kind === 'breakout') return `Breakout: tap a 2×2 area to clear it (${breakoutCost(state) ? breakoutCost(state) + ' HP' : 'free this time'}).`;
     if (selectMode?.kind === 'lantern') return 'Lantern: tap up to 2 tiles to remove them, then confirm.';
     if (selectMode?.kind === 'swap') return 'Swap: tap a piece in your tray to replace it with a 2-cell bar.';
     if (state.phase !== 'placement') return '';
@@ -1330,7 +1330,7 @@ register('combat', (params) => {
     if (state.breakoutUsed || !opts.length) return;
     const box = h('div', { class: 'panel', style: { display: 'grid', gap: '10px', textAlign: 'center' } },
       ribbon('No moves', true),
-      h('p', { style: { margin: '0' } }, `No remaining piece fits. Breakout clears one 2×2 area for ${breakoutCost(state)} HP. It grants no Attack or Guard, and can be used once per fight. Jamming again ends the fight.`),
+      h('p', { style: { margin: '0' } }, `No remaining piece fits. Breakout clears one 2×2 area ${breakoutCost(state) ? 'for ' + breakoutCost(state) + ' HP' : 'for free (your first this fight)'}. It grants no Attack or Guard. Jamming a third time ends the fight.`),
       button('Choose area', 'wide', () => { closeModal(); selectMode = { kind: 'breakout', picks: [] }; highlightOptions(opts); updateCoach(); }));
     openModal(box, { dismissable: false });
   };
@@ -1480,7 +1480,7 @@ register('combat', (params) => {
       prior = mergeStats(prior, state.stats);
       hpCarry = state.hp;
       encIndex += 1;
-      encounter = mission.encounters[encIndex];
+      encounter = withMercy(mission.encounters[encIndex], mercyPct(store.save, mission.id));
       ctx = ctxFor(encounter);
       state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex) });
       tally = freshTally(encIndex);
@@ -1608,6 +1608,8 @@ register('combat', (params) => {
     if (trial) { finishTrial(false); return; }
     if (challenge) { finishChallenge(false); return; }
     emitProgress(false);
+    // Retry mercy: count this loss (boss and challenge missions; the retry keeps its active encounter).
+    { const id = mission!.id; const n = Math.min(MERCY_MAX_LOSSES, (store.save.mercy?.[id] ?? 0) + 1); store.set({ ...store.save, mercy: { ...(store.save.mercy ?? {}), [id]: n } }); }
     persist();
     const reason = state.phase === 'defeat' && state.hp > 0 ? 'jam' : 'hp';
     // the actual cause: the killing attack, a burn tick or a thorn burst

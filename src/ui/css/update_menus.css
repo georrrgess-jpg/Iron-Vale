@@ -196,3 +196,9 @@
 .hs-panel .hs-name { flex-wrap: nowrap; min-width: 0; }
 .hs-panel .hs-name > b, .hs-panel .hs-name > .rarity, .hs-panel .hs-name > .hs-chip { flex: none; }
 .hs-panel .hs-name > span:not(.rarity):not(.hs-chip) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 320px polish: locked-hero captions and identity line stay readable */
+@media (max-width: 340px) {
+  .heroes-screen .hs-card .cap { font-size: 0.5625rem; letter-spacing: 0; padding-inline: 2px; }
+  .heroes-screen .hs-name span { white-space: normal; overflow: visible; text-overflow: clip; font-size: 0.8125rem; line-height: 1.15; }
+}
