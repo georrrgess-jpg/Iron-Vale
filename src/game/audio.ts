@@ -18,6 +18,7 @@
  * so muted settings never blip.
  */
 import { MUSIC_META, SFX_FILES } from './audio_meta';
+import { INLINE } from './assets';
 
 type Sfx =
   | 'tap' | 'back' | 'equip' | 'pick' | 'place' | 'invalid' | 'clear' | 'clear2' | 'cue' | 'strike' | 'good' | 'perfect'
@@ -52,15 +53,28 @@ let noiseBuf: AudioBuffer | null = null;
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Map<string, Promise<AudioBuffer | null>>();
 
+/** Bytes of an audio file: inlined base64 in single-file builds, otherwise fetched. */
+async function audioBytes(name: string): Promise<ArrayBuffer | null> {
+  const inline = INLINE?.['audio/' + name];
+  if (inline) {
+    const bin = atob(inline.slice(inline.indexOf(',') + 1));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out.buffer;
+  }
+  if (INLINE) return null;
+  const res = await fetch(`./assets/audio/${name}.mp3`);
+  return res.ok ? res.arrayBuffer() : null;
+}
+
 function load(file: string, dir = ''): Promise<AudioBuffer | null> {
   const hit = loading.get(file);
   if (hit) return hit;
   const p = (async () => {
     if (!ctx) return null;
     try {
-      const res = await fetch(`./assets/audio/${dir}${file}.mp3`);
-      if (!res.ok) return null;
-      const data = await res.arrayBuffer();
+      const data = await audioBytes(`${dir}${file}`);
+      if (!data) return null;
       const buf = await new Promise<AudioBuffer>((ok, bad) => ctx!.decodeAudioData(data, ok, bad));
       buffers.set(file, buf);
       return buf;

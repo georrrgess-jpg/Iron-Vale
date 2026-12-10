@@ -5,8 +5,12 @@ const LIST = processed as Record<string, { w: number; h: number; bytes: number }
 const BASE = './assets/img/';
 const cache = new Map<string, HTMLImageElement>();
 
+/** Single-file builds inline every asset as a data URI in window.__IV_ASSETS (see scripts/build_single.py). */
+export const INLINE = (globalThis as unknown as { __IV_ASSETS?: Record<string, string> }).__IV_ASSETS;
+
 export function img(key: string): string {
-  return LIST[key] ? `${BASE}${key}.webp` : '';
+  if (!LIST[key]) return '';
+  return INLINE?.['img/' + key] ?? `${BASE}${key}.webp`;
 }
 export function has(key: string): boolean { return !!LIST[key]; }
 export function dims(key: string): { w: number; h: number } | null { return LIST[key] ?? null; }
