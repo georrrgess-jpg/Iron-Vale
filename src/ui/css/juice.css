@@ -74,3 +74,7 @@
 .toggle-btn:active .toggle.on::after { transform: translateX(18px); }
 .toggle.on { box-shadow: 0 0 12px rgba(255, 205, 90, .45); }
 .reduced .toggle, .reduced .toggle::after { transition: none; }
+
+/* Modal close button sits top-right: keep the header ribbon clear of it */
+.modal > .modal-x ~ .ribbon-wrap:first-of-type { padding-inline: 40px; }
+.modal > .modal-x ~ .ribbon-wrap:first-of-type > .ribbon { min-width: 0; max-width: 100%; text-align: center; white-space: normal; }

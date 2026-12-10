@@ -682,3 +682,22 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | `src/core/chest.ts` | `TOKEN_RATE_TEXT`, catalog reasons | Token catalog |
 
 Notes for data owners: the tier title "Chapter 1 stars" repeats the "Chapter" label on the Home strip (suggest "1-star goal" style title such as "24 stars" or the region name).
+
+## Retention strings returned by core (`src/core/daily.ts`, `src/core/balance.ts`; listed for the UI owner)
+
+These come back from the exported APIs and are shown as-is by the UI. Edit them in `src/core/balance.ts` only.
+
+| String | Where | Status / note |
+| --- | --- | --- |
+| 5 tokens / 8 tokens / 15 tokens | `DAILY_REWARDS` days 1, 2, 5 | new |
+| Mastery +2 / Mastery +3 | `DAILY_REWARDS` days 3, 6 (returned label becomes "Mastery +N for {weapon}") | new |
+| Streak Shield | `DAILY_REWARDS` day 4 | new — saves one missed day; one stored at most |
+| Victory Chest | `DAILY_REWARDS` day 7 | new — same term as campaign chests |
+| {n} tokens (Streak Shield already held) | `claimDaily`, second shield | new |
+| {n} tokens ({weapon} is mastered) | `claimDaily`, Mastery day on a mastered weapon | new |
+| Win 10 / 50 / 100 fights | `RECORD_MILESTONES` | new — one-time token rewards (10 / 25 / 50) |
+| Land 25 / 100 / 250 Perfect strikes | `RECORD_MILESTONES` | new — 10 / 20 / 40 tokens |
+| Clear a line 5 / 10 trays in a row | `RECORD_MILESTONES` | new — 10 / 20 tokens |
+| {weapon} Mastery {n} | `nextUnlockHint` label | new |
+| {n} token(s) to go / {n} Mastery points to go / Pays {reward} | `nextUnlockHint` detail | new |
+| Your next hunt / Win a fight to start earning | `nextUnlockHint` fallback | new |
