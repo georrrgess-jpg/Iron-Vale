@@ -44,7 +44,7 @@ import {
   placementCells,
   validAnchors,
 } from './board';
-import { dealTray, generateStartLayout, type DealResult } from './solver';
+import { dealTray, generateStartLayout, type DealMemory, type DealResult } from './solver';
 import { getShape, NYX_BAR_SHAPE_ID } from './pieces';
 import { pick, seedState, shuffle } from './rng';
 import { GUARD_REDUCTION, STRIKE_MULT } from './timing';
@@ -288,7 +288,15 @@ function checkJam(s: CombatState, events: CombatEvent[]): void {
   if (!hasMove(s)) enterJamOrDefeat(s, events);
 }
 
+/**
+ * Dealer memory rides on the combat state as an optional `dealMemory` field (old saves simply lack it:
+ * the dealer then treats the fight as fresh). It is plain JSON so resume/replay stay deterministic.
+ */
+type WithDealMemory = CombatState & { dealMemory?: DealMemory };
+const memoryOf = (s: CombatState): DealMemory | undefined => (s as WithDealMemory).dealMemory;
+
 function chooseReservedAndDeal(s: CombatState, enc: EncounterDef): { deal: DealResult; reserved: number[] } {
+  const memory = memoryOf(s);
   const mech = getMechanic(enc, 'reserved');
   const want = mech && s.turn % Math.max(1, mech.every) === 0 ? Math.min(RESERVED_CAP, mech.count) : 0;
   const authored = enc.authoredTrays?.[s.turn - 1];
@@ -303,14 +311,16 @@ function chooseReservedAndDeal(s: CombatState, enc: EncounterDef): { deal: DealR
       let order: number[];
       [order, rng] = shuffle(rng, empties);
       const reserved = order.slice(0, count).sort((a, b) => a - b);
-      const deal = dealTray({ board: s.board, reserved, rngState: rng, turn: s.turn, authored });
+      const deal = dealTray({ board: s.board, reserved, rngState: rng, turn: s.turn, authored, memory });
       rng = deal.rngState;
       if (!deal.jam && deal.source !== 'fallback') return { deal, reserved };
     }
   }
-  const deal = dealTray({ board: s.board, reserved: [], rngState: rng, turn: s.turn, authored });
+  const deal = dealTray({ board: s.board, reserved: [], rngState: rng, turn: s.turn, authored, memory });
   return { deal, reserved: [] };
 }
+
+const memory0Dry = (s: CombatState): number => memoryOf(s)?.dry ?? 0;
 
 /** Per-turn setup after the intent is set: hazards, deal, jam check. */
 function startTurn(s: CombatState, enc: EncounterDef, events: CombatEvent[]): void {
@@ -333,6 +343,7 @@ function startTurn(s: CombatState, enc: EncounterDef, events: CombatEvent[]): vo
   s.reserved = reserved;
   s.tray = deal.tray;
   s.witness = deal.witness;
+  (s as WithDealMemory).dealMemory = { last: deal.tray.map((p) => (p ? p.shapeId : '')), dry: memory0Dry(s) };
   s.phase = 'placement';
   events.push({ type: 'newTray', reserved: reserved.slice() });
   if (deal.jam) enterJamOrDefeat(s, events);
@@ -531,6 +542,10 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
       if (STREAK.bonus > 0 && (prior + 1) % STREAK.every === 0) addPerk(s, events, 'trait', STREAK.bonus, `Streak ×${prior + 1}: +${STREAK.bonus} Attack`);
       s.clearStreak = prior + 1;
     } else s.clearStreak = 0;
+    {
+      const m = memoryOf(s);
+      (s as WithDealMemory).dealMemory = { last: m?.last ?? [], dry: s.bank.clears.length > 0 ? 0 : (m?.dry ?? 0) + 1 };
+    }
     s.stats.maxLinesOneTray = Math.max(s.stats.maxLinesOneTray, trayLines(s.bank));
     events.push({ type: 'trayDone', strikeUnits: s.bank.strikeUnits });
     if (s.bank.strikeUnits > 0) s.phase = 'strikeCue';

@@ -8,7 +8,8 @@ import { h } from '../dom';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
-import { button, iconBtn, itemArt, openSettings, rarityTag, ribbon } from '../components';
+import { button, iconBtn, itemArt, openSettings, rarityTag, ribbon, compactNum, countUp, flyTo, stagger } from '../components';
+import { dailyButton, freeChestPill, milestonePill, nextUnlockHint, openDaily } from '../retention';
 import { vista } from './title';
 import { bodyThumb } from './preview';
 import { pursuitStrip } from '../journal';
@@ -16,7 +17,7 @@ import { getMission, CHAPTERS } from '../../core/content/campaign';
 import { homeMission, missionRewardPreview } from '../../core/progression';
 import { oddsPct } from './rewards';
 import { getWeapon, itemName, itemRarity, getHero } from '../../core/content/items';
-import { playMusic } from '../../game/audio';
+import { playMusic, sfx, buzz } from '../../game/audio';
 
 export function mapKey(chapter: number): string {
   return img(`bg_map_c${chapter}`) ? `bg_map_c${chapter}` : 'bg_map_c1';
@@ -36,6 +37,11 @@ register('home', () => {
   el.append(v.el, top, logo, body);
   let heroKey = '';
   let shownSave: unknown = null;
+  let shownTokens: number | null = null;
+  let tick = 0;
+  let tickers: Array<() => void> = [];
+  let tokenNum: HTMLElement | null = null;
+  let tokenChip: HTMLElement | null = null;
 
   const placeHero = (force = false) => {
     const lo = store.save.loadout;
@@ -60,7 +66,17 @@ register('home', () => {
       crestSrc ? h('img', { class: 'hm-crest', src: crestSrc, alt: '' }) : null);
     const equip = h('button', { class: 'equip-chip', type: 'button', 'aria-label': `Equipped: ${getHero(lo.hero)?.name ?? ''} with ${w?.name ?? ''}. Change hero`, onclick: () => app.reset('heroes') },
       avatar, h('span', { class: 'hm-names' }, h('b', null, getHero(lo.hero)?.name ?? ''), h('span', null, w ? w.name : '')));
-    top.replaceChildren(h('div', { class: 'home-id' }, equip), iconBtn('gear', 'Settings', () => openSettings(), 'round'));
+    tickers = [];
+    // Currency counter (landing spot for coin fly-ins), the daily-gift button, the short-screen free-chest circle and Settings.
+    tokenNum = h('b', { class: 'num fx-num' }, compactNum(s.tokens));
+    tokenChip = h('button', { class: 'home-tokens', type: 'button', 'data-fly': 'tokens', 'aria-label': `${s.tokens} tokens. Open the Armory to spend them` }, h('span', { class: 'coin' }), tokenNum);
+    tokenChip.addEventListener('click', () => { sfx('tap'); buzz(8); app.reset('armory'); });
+    const daily = dailyButton();
+    const free = freeChestPill();
+    if (daily) tickers.push(daily.update);
+    if (free) tickers.push(free.update);
+    top.replaceChildren(h('div', { class: 'home-id' }, equip),
+      h('div', { class: 'home-tools' }, tokenChip, daily?.el, free?.circle, iconBtn('gear', 'Settings', () => openSettings(), 'round')));
 
     // The card always shows the mission Play/Resume will open: the encounter in progress first (F-09).
     const missionId = homeMission(s);
@@ -91,17 +107,42 @@ register('home', () => {
       else app.push('preview', { missionId });
     });
 
+    play.classList.add('play-cta');
     const kids: Node[] = [card, play];
+    // One row of quiet "something to do" pills under the one primary Play button.
+    const pills: Node[] = [];
     if (s.chests.length > 0) {
-      const chest = h('button', { class: 'chest-pill', type: 'button' }, h('img', { src: img('chest_closed'), alt: '' }), h('span', null, 'Open chest'), h('b', { class: 'num' }, String(s.chests.length)));
-      chest.addEventListener('click', () => app.push('victory', { chestOnly: true }));
-      kids.push(chest);
+      const chest = h('button', { class: 'pill-btn open-chest ready', type: 'button', 'aria-label': `Open chest, ${s.chests.length} waiting` },
+        h('span', { class: 'fc-ring plain' }, h('img', { src: img('chest_closed'), alt: '' })),
+        h('span', { class: 'pb-txt' }, h('small', null, 'Open chest'), h('b', { class: 'num' }, `×${s.chests.length}`)), h('i', { class: 'rb-dot' }));
+      chest.addEventListener('click', () => { sfx('tap'); buzz(8); app.push('victory', { chestOnly: true }); });
+      pills.push(chest);
     }
+    if (free) pills.push(free.el);
+    const ms = milestonePill();
+    if (ms) pills.push(ms);
+    if (pills.length) kids.push(h('div', { class: 'home-pills', 'data-n': String(pills.length) }, ...pills));
+    const hint = nextUnlockHint();
+    if (hint) kids.push(hint);
     let strip: HTMLElement | null = null;
     try { strip = pursuitStrip(); } catch { strip = null; }
     if (strip) kids.push(h('div', { class: 'home-pursuit' }, strip));
     body.replaceChildren(...kids);
+    stagger(body, { cap: 6 });
     requestAnimationFrame(() => placeHero());
+  };
+
+  /** Tokens earned since the last visit (a result screen, a daily gift) tick up and coins fly into the counter. */
+  const settleTokens = () => {
+    const now = store.save.tokens;
+    if (tokenNum && tokenChip && shownTokens !== null && now > shownTokens && !store.reduced) {
+      const from = shownTokens;
+      const origin = { x: el.getBoundingClientRect().left + el.clientWidth / 2, y: el.getBoundingClientRect().top + el.clientHeight * 0.5 };
+      const num = tokenNum;
+      void flyTo(origin, tokenChip, 'coin', { count: Math.min(8, 3 + Math.floor((now - from) / 25)) });
+      countUp(num, from, now, 900, { format: (n) => compactNum(Math.round(n)) });
+    }
+    shownTokens = now;
   };
 
   const onResize = () => placeHero(true);
@@ -111,13 +152,19 @@ register('home', () => {
     onShow: () => {
       playMusic('home');
       // Warm return with an unchanged save keeps the built card and strip (no rebuild per tab switch).
-      if (shownSave !== store.save || !body.firstChild) { shownSave = store.save; render(); }
+      const fresh = shownSave !== store.save || !body.firstChild;
+      const prevTokens = shownTokens;
+      if (fresh) { shownSave = store.save; render(); }
+      if (prevTokens !== null) { shownTokens = prevTokens; setTimeout(settleTokens, 350); } else shownTokens = store.save.tokens;
+      window.clearInterval(tick);
+      tick = window.setInterval(() => tickers.forEach((f) => f()), 1000);
+      tickers.forEach((f) => f());
       window.addEventListener('resize', onResize);
       // A committed chest result that was never shown resumes its reveal.
       if (store.save.pendingReveal) setTimeout(() => app.push('reveal', { resume: true }), 250);
       else if (store.migrationNotice) showMigrationNotice();
     },
-    onHide: () => window.removeEventListener('resize', onResize),
+    onHide: () => { window.removeEventListener('resize', onResize); window.clearInterval(tick); },
   };
 });
 

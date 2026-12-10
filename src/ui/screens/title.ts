@@ -1,20 +1,21 @@
 /**
  * Startup + Title.
  *
- * Layered parallax vista (sky / ruins / equipped hero / foreground plateau) that shares one painted frame.
- * First launch plays a ~2.1 s sequence once the core art is decoded:
- *   0.00–0.90  vista settles: sky, ruins and plateau slide into place at different depths
- *   0.30–0.95  the equipped hero arrives on the plateau
- *   0.95–1.15  the blade is set down (small rotation onto its rest angle)
- *   1.15–1.60  one restrained glint runs along the blade
- *   1.20–1.75  logo reveals from the centre with a small crest drop
- *   1.75–2.10  Continue rises in
- * Skip is available from the first frame (even while loading) and jumps to the composed final state.
- * Returning launches show the composed state at once and Continue is live as soon as the art is ready.
- * Reduced Motion always shows the composed state with no loops.
- * Loading progress is real (bytes of the core art) and failures offer Retry.
- * Audio only starts inside a gesture: the first tap unlocks it; the logo sting plays only if that tap
- * happened before the logo reveal.
+ * The branded boot splash (index.html) stays up while the core art decodes (its bar shows the real byte progress),
+ * then fades into a ~4.4 s cinematic opening, played once per first launch:
+ *   0.00-1.0  splash dissolves; plum grade lifts; god rays and ambient particles fade up; letterbox bars frame the shot
+ *   0.00-3.6  camera push (four depth layers settle with different parallax)
+ *   0.55-2.45 the hero, a rim-lit silhouette, walks forward out of the haze into a spotlight and colours in
+ *   2.45-2.75 settle into the idle pose
+ *   2.60      LOGO SLAM: scale-down hit, white-gold flash, shockwave ring, spark burst, camera shake; bars slide away
+ *   2.72-3.7  metallic shine pass; tagline; weapon glint
+ *   3.70-4.4  Play rises in with its glow; settings + version fade up; idle loops begin
+ * Tap anywhere (or any key) skips straight to the composed state, landing the logo with the slam effects.
+ * Returning launches (introSeen flag), reduced motion and later visits in a session show the composed state at once
+ * (returning players still get a short fade-up). The synthesized sting is scheduled against the audio clock when the
+ * audio context is already running; otherwise the first tap (the skip) unlocks audio and plays the logo hit.
+ * Play leaves through a gate-open push-in and light flood into Home. Everything animated is transform/opacity.
+ * Open the page with ?intro to replay the cinematic regardless of the flag.
  */
 import { h, anim } from '../dom';
 import { register, app } from '../../app/app';
@@ -24,7 +25,9 @@ import { buildRig, bodyKey, weaponRig } from '../rig';
 import { button, iconBtn, openSettings } from '../components';
 import { getWeapon } from '../../core/content/items';
 import { highestUnlockedChapter } from '../../core/content/campaign';
-import { sfx, unlockAudio, playMusic, stinger } from '../../game/audio';
+import { sfx, unlockAudio, playMusic, audioUnlocked } from '../../game/audio';
+import { createFx, type TitleFx } from './title_fx';
+import { version } from '../../../package.json';
 import processed from '../../../art/processed.json';
 
 const BYTES = processed as Record<string, { bytes: number }>;
@@ -33,6 +36,15 @@ const FRAME_W = 752, FRAME_H = 1344;
 /** Where a figure's feet rest on the plateau, as a fraction of the frame height. */
 export const PLATEAU_Y = 0.718;
 const INTRO_FLAG = 'introSeen';
+const TAGLINE = 'Place. Strike. Conquer.';
+
+/** Intro timeline (ms from the start of the sequence). */
+const T = { walk: 550, walkLen: 1900, slam: 2600, slamLen: 380, bars: 2600, shine: 2720, tag: 3000, glint: 3300, cta: 3700, done: 4400 };
+/** The logo lands at this fraction of its slam animation; the audio hit is scheduled for this moment. */
+const IMPACT = T.slam + T.slamLen * 0.55;
+
+/** Set once a title has shown its first frame in this page session (later visits never replay). */
+let shownThisSession = false;
 
 export interface Vista {
   el: HTMLElement;
@@ -127,33 +139,102 @@ function loadKeys(keys: string[], onProgress: (f: number) => void): Promise<stri
   }))).then(() => failed);
 }
 
+interface BootHook { set?: (p: number) => void; done?: () => void }
+const bootHook = (): BootHook | undefined => (window as unknown as { __ivBoot?: BootHook }).__ivBoot;
+/** Fade the boot splash out (it removes itself); without the hook (tests, older shells) it is simply removed. */
+function dismissBoot(): void {
+  const b = bootHook();
+  if (b?.done) b.done(); else document.getElementById('boot')?.remove();
+}
+
+/** Footsteps toward camera: a decelerating approach with a bob and a small sway per step. */
+function walkFrames(): Keyframe[] {
+  const N = 40, steps = 5, out: Keyframe[] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, p = 1 - Math.pow(1 - t, 1.55);
+    const wave = Math.sin(t * steps * Math.PI);
+    const bob = Math.abs(wave) * 5 * (1 - t * 0.75);
+    out.push({
+      transform: `translate(${(-15 * (1 - p)).toFixed(2)}%, calc(${(-3.2 * (1 - p)).toFixed(2)}% - ${bob.toFixed(2)}px)) rotate(${(wave * 1.3 * (1 - t * 0.6)).toFixed(2)}deg) scale(${(0.74 + 0.26 * p).toFixed(3)})`,
+      offset: t, easing: 'linear',
+    });
+  }
+  return out;
+}
+
 register('title', () => {
   const el = h('div', { class: 'title-screen' });
-  const v = vista({ motes: true });
-  const logo = h('div', { class: 'logo-wrap' }, h('img', { class: 'logo', src: img('logo'), alt: 'Ironvale' }));
+  const v = vista();
+  const reduced = store.reduced;
+
+  // ---- world: the shot itself (shakes, pushes in on Play) ----
+  const spot = h('div', { class: 'ti-spot', 'aria-hidden': 'true' }, h('div', { class: 'ti-spot-pulse' }));
+  const mist = h('div', { class: 'ti-mist', 'aria-hidden': 'true' });
+  v.heroSlot.appendChild(spot);
+  const raysA = h('div', { class: 'ti-ray a' }), raysB = h('div', { class: 'ti-ray b' });
+  const rays = h('div', { class: 'ti-rays', 'aria-hidden': 'true' }, raysA, raysB);
+  const canvas = h('canvas', { class: 'ti-fx', 'aria-hidden': 'true' });
+  const sun = h('div', { class: 'ti-sun' });
+  const vig = h('div', { class: 'ti-vig' });
+  const flash = h('div', { class: 'ti-flash' });
+  const dim = h('div', { class: 'ti-dim' });
+  const world = h('div', { class: 'ti-world' }, v.el, sun, rays, ...(reduced ? [] : [canvas]), vig, flash, dim);
+  const barTop = h('div', { class: 'ti-bar top', 'aria-hidden': 'true' });
+  const barBot = h('div', { class: 'ti-bar bot', 'aria-hidden': 'true' });
+
+  // ---- logo block ----
+  const logoImg = h('img', { class: 'logo', src: img('logo'), alt: 'Ironvale' });
+  const shineBar = h('i');
+  const shine = h('div', { class: 'ti-shine', 'aria-hidden': 'true' }, shineBar);
+  const logoSrc = img('logo');
+  if (logoSrc) { shine.style.setProperty('-webkit-mask-image', `url("${logoSrc}")`); shine.style.setProperty('mask-image', `url("${logoSrc}")`); }
+  const ring = h('div', { class: 'ti-ring', 'aria-hidden': 'true' });
+  const star = h('div', { class: 'ti-star', 'aria-hidden': 'true' });
+  const glow = h('div', { class: 'ti-logo-glow', 'aria-hidden': 'true' });
+  const logoBox = h('div', { class: 'ti-logo' }, glow, logoImg, shine, star, ring);
+  const tag = h('p', { class: 'ti-tag' }, TAGLINE);
+  const logo = h('div', { class: 'logo-wrap' }, logoBox, tag);
+
+  // ---- loader (also the screen-reader progressbar; the visible bar is the boot splash) ----
   const bar = h('i');
   const pct = h('span', { class: 'num' }, '0%');
   const loading = h('div', { class: 'loading', role: 'progressbar', 'aria-label': 'Loading', 'aria-valuemin': '0', 'aria-valuemax': '100' },
     h('div', { class: 'ld-row' }, h('span', null, 'Loading'), pct), h('div', { class: 'ld-bar' }, bar));
+
   // First launch (nothing cleared, nothing in progress) says Play; Continue only once there is a save to continue.
   const hasProgress = () => !!store.save.activeEncounter || Object.values(store.save.progress ?? {}).some((p) => p?.cleared);
-  const cont = button(hasProgress() ? 'Continue' : 'Play', 'big', () => {
-    if (!ready) return;
-    unlockAudio(); playMusic('home'); app.reset('home');
-  });
+  const cont = button(hasProgress() ? 'Continue' : 'Play', 'big', () => { if (ready) launch(); });
   cont.classList.add('continue');
+  const ctaGlow = h('div', { class: 'ti-cta-glow', 'aria-hidden': 'true' });
+  const ctaRing = h('div', { class: 'ti-cta-ring', 'aria-hidden': 'true' });
   const gear = iconBtn('gear', 'Settings', () => openSettings(), 'round settings');
-  const skip = h('button', { class: 'skip chip', type: 'button' }, 'Skip');
-  el.append(v.el, logo, loading, cont, gear, skip);
+  const ver = h('span', { class: 'ti-ver', 'aria-hidden': 'true' }, `v${version}`);
+  const skip = h('button', { class: 'skip', type: 'button', 'aria-label': 'Skip intro' }, 'Tap to skip');
+  el.append(world, barTop, barBot, logo, loading, ctaGlow, ctaRing, cont, gear, ver, skip);
   cont.disabled = true;
+  skip.hidden = true;
 
-  let skipped = false, ready = false, revealed = false, gestured = false, started = false, retried = false;
+  let skippedEarly = false, ready = false, started = false, retried = false;
+  let gestured = false, playing = false, composed = false, slammed = false, stingPlayed = false, leaving = false;
+  let seqAt = 0;
+  // Entry-level phones (<= 4 cores or <= 2 GB) get half the particles and fewer light layers.
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const lite = (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 4) <= 2;
+  if (lite) el.classList.add('ti-lite');
+  const fx: TitleFx | null = reduced ? null : createFx(canvas, world, lite);
   let glintTimer = 0;
   const timers: number[] = [];
   const later = (ms: number, f: () => void) => { timers.push(window.setTimeout(f, ms)); };
+  const laterAt = (t: number, f: () => void) => later(Math.max(0, t - (performance.now() - seqAt)), f);
 
-  // Any tap on the title is a gesture: audio may start from here on.
-  el.addEventListener('pointerdown', () => { if (!gestured) { gestured = true; unlockAudio(); playMusic('title'); } }, { capture: true });
+  const forceIntro = (() => { try { return new URLSearchParams(location.search).has('intro'); } catch { return false; } })();
+
+  // The first touch anywhere is a gesture (audio may start from here on). While the cinematic plays it is also a skip.
+  const onPointer = () => {
+    if (!gestured) { gestured = true; unlockAudio(); playMusic('title'); }
+    if (playing && performance.now() - seqAt > 300) skipIntro();
+  };
+  const onKey = (e: KeyboardEvent) => { if (playing && performance.now() - seqAt > 300 && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); skipIntro(); } };
 
   const showContinue = () => {
     if (!ready) return;
@@ -162,64 +243,162 @@ register('title', () => {
     performance.mark('iv:title-interactive');
   };
 
-  /** Jump to the composed final state (Skip, reduced motion, returning launch, end of the sequence). */
-  const compose = () => {
-    skipped = true;
-    timers.forEach(clearTimeout);
-    el.getAnimations({ subtree: true }).forEach((a) => { const t = a.effect?.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); });
-    el.classList.add('composed');
-    skip.hidden = true;
-    revealed = true;
-    showContinue();
+  const logoCenter = () => {
+    const r = logoImg.getBoundingClientRect(), b = el.getBoundingClientRect();
+    return { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height * 0.46 };
   };
-  skip.addEventListener('click', () => { sfx('tap'); compose(); if (ready) store.setFlag(INTRO_FLAG); });
+
+  /** The moment the logo lands: flash, shockwave, sparks, shake, glow, shine. `quick` is the skip version (logo punches in too). */
+  const slamFx = (quick: boolean) => {
+    if (slammed || reduced) return;
+    slammed = true;
+    if (quick) anim(logo, [{ opacity: 0, transform: 'scale(1.35)' }, { opacity: 1, transform: 'scale(.97)', offset: .6 }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.25,1)' });
+    anim(flash, [{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 0 }], { duration: 560, easing: 'ease-out' });
+    anim(ring, [{ opacity: .95, transform: 'scale(.25)' }, { opacity: 0, transform: 'scale(3.6)' }], { duration: 820, easing: 'cubic-bezier(.1,.7,.3,1)' });
+    anim(world, [
+      { translate: '0 0', scale: 1.0 }, { translate: '-5px 3px', scale: 1.022, offset: .12 }, { translate: '4px -4px', offset: .3 },
+      { translate: '-3px 2px', offset: .5 }, { translate: '2px -1px', scale: 1.006, offset: .75 }, { translate: '0 0', scale: 1.0 },
+    ], { duration: 380, easing: 'linear' });
+    anim(shineBar, [
+      { opacity: 1, transform: 'translateX(-140%) skewX(-18deg)' }, { opacity: 1, transform: 'translateX(340%) skewX(-18deg)' },
+    ], { duration: 900, delay: quick ? 120 : 120, easing: 'cubic-bezier(.4,0,.2,1)' });
+    anim(star, [{ opacity: 0, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.15) rotate(25deg)', offset: .4 }, { opacity: 0, transform: 'scale(.3) rotate(70deg)' }], { duration: 700, delay: 520, easing: 'ease-out' });
+    const c = logoCenter();
+    fx?.burst(c.x, c.y, 28);
+    fx?.setIntensity(1);
+  };
+
+  /** Jump to the composed final state (skip, reduced motion, returning launch, end of the sequence). */
+  const compose = () => {
+    if (composed) return;
+    composed = true;
+    playing = false;
+    timers.forEach(clearTimeout); timers.length = 0;
+    el.getAnimations({ subtree: true }).forEach((a) => { const t = a.effect?.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); });
+    // put the hero back in the slot, drop the silhouette
+    const mover = v.heroSlot.querySelector('.ti-mover');
+    if (mover) { if (v.hero) v.heroSlot.appendChild(v.hero); mover.remove(); }
+    el.classList.add('composed', 'ti-idle');
+    skip.hidden = true;
+    showContinue();
+    if (fx) { fx.setIntensity(1); fx.setIdle(true); fx.start(); }
+  };
+
+  const skipIntro = () => {
+    if (!playing) return;
+    const pre = !slammed;
+    compose();
+    store.setFlag(INTRO_FLAG);
+    performance.mark('iv:intro-skipped');
+    if (pre) slamFx(true);
+    if (!stingPlayed) {
+      stingPlayed = true;
+      unlockAudio();
+      // the noise table is built just after the context exists: let it land first so the hit has its full body
+      window.setTimeout(() => sfx('logoSlam'), 45);
+    }
+  };
+  skip.addEventListener('click', () => { if (playing) skipIntro(); });
 
   const layout = () => {
     v.layout();
     // Moderate knight: ~27% of the frame, never taller than 40% of the visible screen.
     v.placeHero(0.27, el.clientHeight * 0.4);
+    v.heroSlot.appendChild(mist);
+    fx?.resize();
+  };
+
+  /** Short fade-up for returning launches: instantly interactive, no letterbox, no slam. */
+  const quickIn = () => {
+    if (reduced) return;
+    const E = 'cubic-bezier(.2,.8,.25,1)';
+    anim(logo, [{ opacity: 0, transform: 'translateY(-10px) scale(1.03)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 120, easing: E, fill: 'backwards' });
+    anim(cont, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 320, easing: E, fill: 'backwards' });
+    anim(world, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease-out', fill: 'backwards' });
+    anim(canvas, [{ opacity: 0 }, { opacity: 1 }], { duration: 1400, delay: 300, fill: 'backwards' });
   };
 
   const sequence = () => {
     const rig = v.hero;
+    if (!rig || reduced) { compose(); return; }
+    seqAt = performance.now();
+    playing = true;
+    skip.hidden = false;
     const E = 'cubic-bezier(.2,.8,.25,1)';
-    anim(v.sky, [{ transform: 'translateY(-3%) scale(1.08)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 900, easing: E, fill: 'backwards' });
-    anim(v.ruins, [{ transform: 'translateY(5%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 850, easing: E, fill: 'backwards' });
-    anim(v.fore, [{ transform: 'translateY(10%)' }, { transform: 'none' }], { duration: 800, easing: E, fill: 'backwards' });
-    if (rig) {
-      anim(rig, [
-        { transform: 'translate(-70%, 2%)', opacity: 0 },
-        { transform: 'translate(-30%, -1.5%)', opacity: 1, offset: 0.45 },
-        { transform: 'translate(-8%, 0)', offset: 0.75 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: 650, delay: 300, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
-      const wpn = rig.querySelector<HTMLElement>('[data-part=main]');
-      if (wpn) {
-        const base = wpn.style.transform;
-        anim(wpn, [{ transform: base + ' rotate(-9deg)' }, { transform: base + ' rotate(1.5deg)', offset: 0.8 }, { transform: base }], { duration: 200, delay: 950, easing: 'ease-in', fill: 'backwards' });
-        later(1150, () => { glint(v.heroSlot, wpn); sfx('glint'); });
-      }
-    }
-    later(1200, () => { revealed = true; if (gestured) stinger('logo'); });
+    const cam = 'cubic-bezier(.16,.7,.2,1)';
+    window.addEventListener('keydown', onKey);
+
+    // audio: schedule the sting against the audio clock only if a gesture already unlocked it
+    if (audioUnlocked()) { stingPlayed = true; sfx('introSting', { n: IMPACT / 1000 }); }
+
+    // world grade + rays + particles
+    anim(dim, [{ opacity: 1 }, { opacity: 0.5, offset: .25 }, { opacity: 0 }], { duration: 2400, easing: 'ease-out', fill: 'backwards' });
+    anim(rays, [{ opacity: 0 }, { opacity: 1 }], { duration: 1800, delay: 400, fill: 'backwards' });
+    fx?.setIntensity(0.25); fx?.setIdle(false); fx?.start();
+    laterAt(600, () => fx?.setIntensity(0.5));
+    laterAt(1700, () => fx?.setIntensity(0.75));
+
+    // camera push: four depth layers settle with different parallax
+    const push = (node: HTMLElement, from: Keyframe) => anim(node, [from, { translate: '0 0', scale: 1 }], { duration: 3600, easing: cam, fill: 'backwards' });
+    push(v.sky, { scale: 1.07 });
+    push(v.ruins, { translate: '0 3%', scale: 1.12 });
+    push(v.heroSlot, { translate: '0 5.5%', scale: 1.18 });
+    push(v.fore, { translate: '0 9%', scale: 1.28 });
+
+    // hero: silhouette steps out of the haze into the spotlight and colours in
+    const mover = h('div', { class: 'ti-mover' });
+    const sil = rig.cloneNode(true) as HTMLElement;
+    sil.classList.add('ti-sil'); sil.classList.remove('breath'); sil.setAttribute('aria-hidden', 'true');
+    v.heroSlot.appendChild(mover);
+    mover.append(rig, sil);
+    v.heroSlot.appendChild(mist);
+    anim(mist, [{ opacity: 1 }, { opacity: 0.4, offset: .55 }, { opacity: 0.2 }], { duration: 3000, delay: 300, easing: 'ease-out', fill: 'backwards' });
+    anim(mover, walkFrames(), { duration: T.walkLen, delay: T.walk, easing: 'linear', fill: 'backwards' });
+    anim(mover, [
+      { transform: 'scale(1.03, .955)' }, { transform: 'scale(.99, 1.02)', offset: .5 }, { transform: 'none' },
+    ], { duration: 320, delay: T.walk + T.walkLen, easing: 'ease-out' });
+    const colourIn = (a: number, b: number) => [{ opacity: a }, { opacity: a, offset: .6 }, { opacity: b }];
+    anim(rig, colourIn(0, 1), { duration: 1700, delay: T.walk + 400, fill: 'backwards' });
+    anim(sil, colourIn(1, 0), { duration: 1700, delay: T.walk + 400, fill: 'forwards' });
+    anim(spot, [{ opacity: 0 }, { opacity: 1 }], { duration: 1500, delay: 900, easing: 'ease-out', fill: 'backwards' });
+
+    // letterbox
+    anim(barTop, [{ transform: 'none' }, { transform: 'translateY(-101%)' }], { duration: 750, delay: T.bars, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' });
+    anim(barBot, [{ transform: 'none' }, { transform: 'translateY(101%)' }], { duration: 750, delay: T.bars, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' });
+
+    // logo slam
     anim(logo, [
-      { opacity: 0, clipPath: 'inset(0 50% 0 50%)', transform: 'translateY(-10px) scale(1.04)' },
-      { opacity: 1, clipPath: 'inset(0 0 0 0)', transform: 'translateY(3px) scale(1)', offset: 0.7 },
-      { opacity: 1, clipPath: 'inset(0 0 0 0)', transform: 'none' },
-    ], { duration: 550, delay: 1200, easing: E, fill: 'backwards' });
-    later(1750, showContinue);
-    anim(cont, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 350, delay: 1750, easing: E, fill: 'backwards' })
-      .then(() => { if (!skipped) { performance.mark('iv:intro-done'); compose(); store.setFlag(INTRO_FLAG); } });
+      { opacity: 0, transform: 'scale(2.15)', easing: 'cubic-bezier(.7,0,.9,.5)' },
+      { opacity: 1, transform: 'scale(.93)', offset: .55, easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { transform: 'scale(1.035)', offset: .8, easing: 'ease-in-out' },
+      { transform: 'scale(1)' },
+    ], { duration: T.slamLen + 160, delay: T.slam, fill: 'backwards' });
+    anim(glow, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: IMPACT, fill: 'backwards' });
+    laterAt(IMPACT, () => { slamFx(false); });
+    anim(tag, [{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: T.tag, easing: E, fill: 'backwards' });
+
+    // weapon glint
+    const wpn = rig.querySelector<HTMLElement>('[data-part=main]');
+    if (wpn) laterAt(T.glint, () => { if (playing) { glint(v.heroSlot, wpn); sfx('glint'); } });
+
+    // controls
+    laterAt(T.cta, () => { showContinue(); skip.hidden = true; });
+    anim(cont, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: T.cta, easing: E, fill: 'backwards' });
+    anim(ctaGlow, [{ opacity: 0 }, { opacity: .55 }], { duration: 700, delay: T.cta, fill: 'backwards' });
+    anim(gear, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: T.cta + 200, fill: 'backwards' });
+    anim(ver, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: T.cta + 200, fill: 'backwards' });
+    laterAt(T.done, () => { performance.mark('iv:intro-done'); compose(); store.setFlag(INTRO_FLAG); });
   };
 
   const start = async () => {
     if (started) return;
     started = true;
-    loading.hidden = false;
     el.classList.remove('load-failed');
     const keys = coreKeys();
     const failed = await loadKeys(keys, (f) => {
       const p = Math.round(f * 100);
       bar.style.width = `${p}%`; pct.textContent = `${p}%`; loading.setAttribute('aria-valuenow', String(p));
+      bootHook()?.set?.(f);
     });
     if (!el.isConnected) return;
     if (failed.length) { started = false; showFailure(failed); return; }
@@ -228,42 +407,88 @@ register('title', () => {
 
   const finishLoad = () => {
     ready = true;
-    if (retried) { v.refresh(); (logo.firstChild as HTMLImageElement).src = img('logo'); }
-    loading.hidden = true;
+    if (retried) { v.refresh(); logoImg.src = img('logo'); }
+    el.classList.remove('retrying');
     layout();
     preloadAllInBackground(Math.min(10, highestUnlockedChapter(store.save) + 1));
     performance.mark('iv:title-ready');
-    if (store.reduced || skipped || store.save.flags[INTRO_FLAG]) { compose(); return; }
+    const replay = !shownThisSession && (forceIntro || !store.save.flags[INTRO_FLAG]);
+    shownThisSession = true;
+    document.addEventListener('visibilitychange', onVis);
+    if (reduced || skippedEarly || !replay) {
+      compose();
+      if (!replay && !reduced) quickIn();
+      dismissBoot();
+      return;
+    }
     el.classList.add('playing');
     sequence();
+    dismissBoot();
   };
 
   const showFailure = (failed: string[]) => {
     el.classList.add('load-failed');
-    const retry = button('Retry', 'sm', () => { fail.remove(); retried = true; start(); });
+    dismissBoot();
+    const retry = button('Retry', 'sm', () => { fail.remove(); retried = true; el.classList.add('retrying'); start(); });
     const anyway = h('button', { class: 'link', type: 'button', onclick: () => { fail.remove(); finishLoad(); } }, 'Play anyway');
     const fail = h('div', { class: 'ld-fail panel', role: 'alert' },
       h('p', null, `Some art didn't load (${failed.length} of ${coreKeys().length}). Check your connection.`), h('div', { class: 'ld-actions' }, retry, anyway));
     loading.after(fail);
   };
 
+  /** Gate-open: camera pushes through the arches into a flood of light, which clears over Home. */
+  const launch = () => {
+    if (leaving) return;
+    leaving = true;
+    unlockAudio(); playMusic('home');
+    if (reduced || composed === false) { app.reset('home'); return; }
+    el.classList.add('leaving');
+    sfx('whoosh');
+    const host = app.root;
+    const flood = h('div', { class: 'ti-flood' });
+    const iris = h('div', { class: 'ti-iris' });
+    host.append(iris, flood);
+    const E = 'cubic-bezier(.5,0,.9,.4)';
+    anim(world, [{ transform: 'none' }, { transform: 'scale(1.55)' }], { duration: 640, easing: E, fill: 'forwards' });
+    anim(logo, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px) scale(1.4)' }], { duration: 420, easing: E, fill: 'forwards' });
+    [cont, ctaGlow, ctaRing, gear, ver].forEach((n) => anim(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }));
+    anim(iris, [{ opacity: 0 }, { opacity: 1 }], { duration: 560, easing: 'ease-in', fill: 'forwards' });
+    anim(flood, [{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 640, delay: 80, easing: 'ease-in', fill: 'forwards' }).then(() => {
+      app.reset('home');
+      anim(flood, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.18)' }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+      anim(iris, [{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' }).then(() => { iris.remove(); });
+      window.setTimeout(() => flood.remove(), 700);
+    });
+  };
+
   const idleGlint = () => {
     const wpn = v.hero?.querySelector<HTMLElement>('[data-part=main]');
-    if (wpn && !store.reduced && el.isConnected && !document.hidden) glint(v.heroSlot, wpn);
+    if (wpn && !store.reduced && el.isConnected && !document.hidden && composed) glint(v.heroSlot, wpn);
   };
-  const onResize = () => { if (ready) layout(); };
+  const onVis = () => { el.classList.toggle('ti-paused', document.hidden); };
+  const onResize = () => { if (!ready) return; if (playing) compose(); layout(); };
   return {
     el,
     onShow: () => {
-      document.getElementById('boot')?.remove();
       const label = cont.querySelector('span');
       if (label) label.textContent = hasProgress() ? 'Continue' : 'Play';
       playMusic('title');
-      requestAnimationFrame(() => { v.layout(); start(); });
+      // A tap on the boot splash (before this screen existed) already counts as a gesture on browsers with sticky activation.
+      if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive && !gestured) { gestured = true; unlockAudio(); }
+      window.addEventListener('pointerdown', onPointer, { capture: true });
+      requestAnimationFrame(() => { v.layout(); void start(); });
       window.addEventListener('resize', onResize);
       glintTimer = window.setInterval(idleGlint, 7000);
     },
-    onHide: () => { window.removeEventListener('resize', onResize); clearInterval(glintTimer); timers.forEach(clearTimeout); },
+    onHide: () => {
+      window.removeEventListener('pointerdown', onPointer, { capture: true });
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVis);
+      clearInterval(glintTimer); timers.forEach(clearTimeout);
+      fx?.stop();
+    },
+    onDestroy: () => { fx?.destroy(); },
   };
 });
 

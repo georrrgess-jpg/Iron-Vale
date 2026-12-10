@@ -202,3 +202,6 @@
   .heroes-screen .hs-card .cap { font-size: 0.5625rem; letter-spacing: 0; padding-inline: 2px; }
   .heroes-screen .hs-name span { white-space: normal; overflow: visible; text-overflow: clip; font-size: 0.8125rem; line-height: 1.15; }
 }
+
+/* ---- compare chip on Armory cards ---- */
+.col-grid .card .cmp-chip { position: absolute; top: 6px; right: 6px; z-index: 2; padding: 2px 7px; border-radius: 6px; font: 800 .6875rem/1.2 var(--font-ui); letter-spacing: .02em; color: #0f3a26; background: linear-gradient(#9af0b4, #4fd16a); border: 1.5px solid #e8ffe9; box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }

@@ -134,12 +134,12 @@ function confirmAbandon(activeId: string, nextId: string): void {
     h('h2', null, `Abandon ${label} in progress?`),
     h('p', null, 'That fight ends as a loss. Contract progress you already earned in it still counts.'),
     h('div', { class: 'confirm-actions' },
-      button('Abandon and start', 'gold wide', () => {
+      button('Abandon and start', 'danger wide', () => {
         closeModal();
         store.set(abandonEncounter(store.save));
         app.replace('combat', { missionId: nextId });
       }),
-      button(`Resume ${a.chapter}-${a.index}`, 'plum wide', () => { closeModal(); app.replace('combat', { resume: true }); }),
+      button(`Resume ${a.chapter}-${a.index}`, 'gold wide', () => { closeModal(); app.replace('combat', { resume: true }); }),
       h('button', { class: 'link-btn', type: 'button', onclick: () => closeModal() }, 'Cancel')));
   openModal(box);
 }

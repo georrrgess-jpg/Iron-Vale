@@ -11,19 +11,20 @@ import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { sfx, buzz, playMusic, unlockAudio } from '../../game/audio';
 import { ICONS } from '../icons';
-import { button, iconBtn, itemArt, rarityTag, familyLabel, ribbon, stage, starRow, enemyArtKey } from '../components';
+import { button, iconBtn, itemArt, rarityTag, familyLabel, ribbon, stage, starRow, enemyArtKey, rewardBurst, confetti, gainTokens, countUp, squash, checkBadge, banner, fillBar } from '../components';
 import { buildRig } from '../rig';
 import { battleBgKey, mercyFor } from './preview';
 import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
 import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
 import { computeOdds, openChest, acknowledgeReveal, makeChest, revealStrip, MASTERY_THRESHOLDS, type ChestOdds } from '../../core/chest';
-import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, type CompletionSummary } from '../../core/progression';
+import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, homeMission, type CompletionSummary } from '../../core/progression';
 import { contractsForChapter, claimContract, rewardLabel } from '../../core/contracts';
 import { pursuitTiers } from '../core_adapters';
 import { orderLoot, contractRows } from '../battle_fx';
 import { highestUnlockedChapter } from '../../core/content/campaign';
 import { FAMILY_SHORT } from '../components';
 import { attackCauseLine, guardTip } from '../defeat_copy';
+import { fightRecords } from '../retention';
 import type { ChestOutcome, Rarity } from '../../core/types';
 
 const RARITY_LABEL: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
@@ -161,6 +162,7 @@ register('victory', (params) => {
   if (chest) scene.append(chestWrap);
 
   const actions = h('div', { class: 'vc-actions' });
+  let row2: HTMLElement | null = null;
   const openChest = () => { if (chest) app.replace('reveal', { chestId: chest.id, from: chestOnly ? 'home' : 'campaign' }); };
   const odds = chest ? computeOdds(store.save, chest) : null;
   const oddsHint = () => {
@@ -194,8 +196,13 @@ register('victory', (params) => {
       // disclosed odds stay one tap away, on the chest itself
       chestWrap.append(iconBtn('info', 'Chest odds', () => oddsModal(odds!), 'sm vs-odds-btn'));
     } else {
-      actions.append(button('Continue', 'gold big wide', () => toCampaign()));
-      if (equipBtn) actions.append(equipBtn);
+      // One more run: the big primary goes straight to the next mission's briefing (Back lands on the map).
+      const nextId = homeMission(store.save);
+      const nm = getMission(nextId);
+      actions.append(button(nm ? 'Next mission' : 'Continue', 'gold big wide glow', () => { toCampaign(); if (nm) app.push('preview', { missionId: nextId }); }, 'swords'));
+      if (nm) actions.append(h('div', { class: 'vs-next-name' }, `${nm.chapter}-${nm.index} · ${nm.name}`));
+      row2 = h('div', { class: 'vs-sub-actions' }, ...(equipBtn ? [equipBtn] : []), h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, 'Map'));
+      actions.append(row2);
     }
     el.append(top, scene, card, actions);
   }
@@ -240,7 +247,7 @@ register('victory', (params) => {
       if (!n) return;
       const at = 760 + i * 190;
       if (cell.classList.contains('on')) {
-        timers.push(window.setTimeout(() => { sfx('glint'); buzz(12); }, at));
+        timers.push(window.setTimeout(() => { sfx('starPop', { n: i + 1 }); buzz(12); rewardBurst(cell, { rarity: 'gold', count: 9 + i * 3, radius: 70 }); }, at));
         anim(n, [{ transform: 'scale(2.6) rotate(-50deg)', opacity: 0 }, { transform: 'scale(.82) rotate(6deg)', opacity: 1, offset: 0.62 }, { transform: 'scale(1) rotate(0)', opacity: 1 }], { duration: 420, delay: at, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
         anim(cell, [{ boxShadow: '0 0 0 rgba(255,214,120,0)' }, { boxShadow: '0 0 26px rgba(255,214,120,.75)', offset: 0.4 }, { boxShadow: '0 0 12px rgba(255,214,120,.3)' }], { duration: 700, delay: at, fill: 'backwards' });
       } else {
@@ -248,6 +255,19 @@ register('victory', (params) => {
       }
     });
     anim(actions, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 700, fill: 'backwards' });
+    // Rewards that tick up: bounty tokens count up with coins flying to a balance chip, mastery bar fills with a glint.
+    card.querySelectorAll<HTMLElement>('.vs-line.tokens b[data-n]').forEach((b) => {
+      const n = Number(b.dataset.n) || 0;
+      b.textContent = '+0 tokens';
+      timers.push(window.setTimeout(() => {
+        countUp(b, 0, n, 800, { format: (v) => `+${Math.round(v)} tokens` });
+        gainTokens(b, Math.max(0, store.save.tokens - n), store.save.tokens);
+      }, 1300));
+    });
+    card.querySelectorAll<HTMLElement>('.ps-bar i.gain').forEach((g) => { const w = parseFloat(g.style.width) || 0; fillBar(g, 0, w, 700, 1100); });
+    card.querySelectorAll<HTMLElement>('.vs-row.contract .ps-bar i:not(.gain)').forEach((g, i) => { const w = parseFloat(g.style.width) || 0; fillBar(g, 0, w, 650, 1000 + i * 120); });
+    const lvl = card.querySelector<HTMLElement>('.vs-mastery[data-levelup]');
+    if (lvl) timers.push(window.setTimeout(() => banner('Mastery up!', lvl.dataset.levelup, { tone: 'epic' }), 1500));
     if (chest) anim(chestImg, [{ transform: 'translateY(-30px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 420, delay: 380, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
     timers.push(window.setTimeout(() => skipBtn.remove(), 1300));
   };
@@ -333,6 +353,8 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   const card = h('div', { class: 'vs-card', role: 'group', 'aria-label': 'Victory summary' });
   card.append(h('div', { class: 'vs-head' }, h('b', null, `${m.chapter}-${m.index} ${m.name}`), h('span', null, summary?.firstClear ? 'First clear' : 'Cleared')));
   if (!summary) return card;
+  const records = fightRecords(params, true);
+  if (records.length) card.append(h('div', { class: 'vs-sec vs-records' }, ...records.map((t, i) => h('span', { class: 'vs-record', style: `animation-delay:${600 + i * 160}ms` }, svg(ICONS.star, 'ico'), t))));
 
   // Loot, ordered by significance: new items first, then heroes and trophies, duplicates, currency last.
   const fixed = summary.fixedRewards.filter((r) => r.kind !== 'hero');
@@ -348,7 +370,7 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
       const c = CHAPTERS[Number(e.id.replace('trophy_c', '')) - 1];
       loot.push(h('div', { class: 'vs-line trophy' }, h('img', { src: img(img(e.id) ? e.id : 'trophy_bell'), alt: '' }), h('span', null, h('small', null, 'Trophy'), h('b', null, c ? c.boss : 'Boss trophy'))));
     } else if (e.kind === 'dup') loot.push(h('div', { class: 'vs-line dup' }, itemArt(e.id, 30), h('span', null, h('small', null, itemName(e.id)), h('b', { class: 'num' }, `+${e.mastery} mastery`))));
-    else loot.push(h('div', { class: 'vs-line tokens' }, h('i', { class: 'coin' }), h('span', null, h('small', null, 'Chapter bounty'), h('b', { class: 'num' }, `+${e.amount} tokens`))));
+    else loot.push(h('div', { class: 'vs-line tokens' }, h('i', { class: 'coin' }), h('span', null, h('small', null, 'Chapter bounty'), h('b', { class: 'num fx-num', 'data-n': String(e.amount) }, `+${e.amount} tokens`))));
   }
   if (showcase) card.append(h('div', { class: 'vs-sec vs-show' }, revealBlock('skin', showcase.id, 120)));
   if (loot.length) card.append(h('div', { class: 'vs-sec vs-loot scroll-x' }, ...loot));
@@ -372,7 +394,8 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
     const sg = summary.masteryWeapon === wid || summary.masteryWeapon === null ? summary.masteryGain : 0;
     const gain = (sg > 0 ? sg : 0) + dupGain;
     const before = Math.max(0, mi.points - gain);
-    card.append(h('div', { class: 'vs-sec vs-row vs-mastery' }, h('small', null, 'Mastery'), h('b', null, w.name),
+    const lvlUp = summary.masteryLevelUp && summary.masteryWeapon === wid;
+    card.append(h('div', { class: 'vs-sec vs-row vs-mastery', 'data-levelup': lvlUp ? `${w.name} · Level ${mi.level}` : null }, h('small', null, 'Mastery'), h('b', null, w.name),
       h('span', { class: 'ps-bar' }, h('i', { style: { width: `${Math.min(100, (before / max) * 100)}%` } }),
         gain ? h('i', { class: 'gain', style: { left: `${Math.min(100, (before / max) * 100)}%`, width: `${Math.min(100, (gain / max) * 100)}%` } }) : null),
       h('span', { class: 'num' }, mi.mastered ? 'Mastered' : `Lv ${mi.level}${gain ? ` +${gain}` : ''}${summary.masteryLevelUp && summary.masteryWeapon === wid ? ' Level up!' : ''}`)));
@@ -389,11 +412,17 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
       // Finished contracts are claimed right here (same claim as the Journal).
       const claim: HTMLButtonElement = h('button', { class: 'vs-claim', type: 'button' }, `Claim ${rewardLabel(s, v.def.reward)}`);
       claim.addEventListener('click', () => {
+        const tokensBefore = store.save.tokens;
         const r = claimContract(store.save, v.def.id);
         if (!r.ok) return;
-        store.set(r.save); sfx('glint'); buzz(20);
-        claim.replaceWith(h('span', { class: 'num vs-claimed' }, 'Claimed'));
-        row.classList.remove('ready');
+        store.set(r.save); sfx('claim'); buzz([14, 22, 26]);
+        squash(claim);
+        confetti(claim, { count: 22 }); rewardBurst(claim, { rarity: 'gold', count: 12 });
+        gainTokens(claim, tokensBefore, store.save.tokens);
+        window.setTimeout(() => {
+          claim.replaceWith(h('span', { class: 'num vs-claimed' }, checkBadge('vs-check'), 'Claimed'));
+          row.classList.remove('ready');
+        }, store.reduced ? 0 : 260);
       });
       row.append(claim);
     } else row.append(h('span', { class: 'num' }, `${have}/${v.target}${added > 0 ? ` (+${added})` : ''}`));
@@ -404,7 +433,9 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   // (when the short goal is a contract already listed above, the chapter goal is the useful next step)
   const tiers = pursuitTiers(s);
   const g = shown.some((v) => v.def.title === tiers.short.title) ? tiers.chapter : tiers.short;
-  const next = h('button', { class: 'vs-sec vs-next', type: 'button', 'aria-label': `Next goal: ${g.title}` }, h('small', null, 'Next goal'), h('b', null, g.title),
+  const ratio = g.progress[1] > 0 ? g.progress[0] / g.progress[1] : 0;
+  const almost = ratio >= 0.6 && ratio < 1;
+  const next = h('button', { class: 'vs-sec vs-next' + (almost ? ' almost' : ''), type: 'button', 'aria-label': `${almost ? 'Almost there' : 'Next goal'}: ${g.title}` }, h('small', null, almost ? 'Almost there!' : 'Next goal'), h('b', null, g.title),
     h('span', { class: 'num' }, `${g.progress[0]}/${g.progress[1]}`));
   next.addEventListener('click', () => { sfx('tap'); const act = g.action; if (act) app.push(act.route, act.params ?? {}); else app.push('journal', { tab: 'pursuit' }); });
   card.append(next);
@@ -413,7 +444,7 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
 
 // ---------------------------------------------------------------- Reveal
 /** Beat held on the landed card (rarity burst) before the result screen takes over. */
-const HOLD_MS: Record<Rarity, number> = { common: 420, rare: 560, epic: 720, legendary: 900 };
+const HOLD_MS: Record<Rarity, number> = { common: 420, rare: 560, epic: 820, legendary: 1500 };
 /** Idle time before an untouched chest opens by itself (so nothing blocks a passive player). */
 const AUTO_OPEN_MS = 4500;
 
@@ -494,6 +525,9 @@ register('reveal', (params) => {
     sfx('reveal');
     buzz(out.rarity === 'legendary' ? 60 : out.rarity === 'epic' ? 45 : 30);
     if (!store.reduced) {
+      // Rarity-scaled burst (confetti from Epic, flash + rays on Legendary) and a slow push-in during the hold.
+      rewardBurst(chestBtn, { rarity: out.rarity, sound: false });
+      if (out.rarity === 'legendary') arena.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }], { duration: HOLD_MS.legendary, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' });
       ring.animate([{ transform: 'translate(-50%, -50%) scale(.2)', opacity: 0.95 }, { transform: 'translate(-50%, -50%) scale(2.4)', opacity: 0 }], { duration: 700, easing: 'cubic-bezier(.15,.7,.3,1)' });
       flash.animate([{ opacity: 0 }, { opacity: out.rarity === 'common' ? 0.35 : 0.6, offset: 0.18 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
       if (out.rarity === 'epic' || out.rarity === 'legendary') {
@@ -853,6 +887,8 @@ register('defeat', (params) => {
   const foe = foeDef ? h('img', { class: 'df-foe', src: img(enemyArtKey(foeDef.id)), alt: foeDef.name }) : null;
   // Retry mercy (boss / elite): shown only when core provides it.
   const mercy = mercyFor(missionId);
+  const records = fightRecords(params, false);
+  const cheer = records[0] ?? (canRetry ? 'So close. One more run.' : 'Every run teaches you something.');
 
   const retryBtn = canRetry ? button('Retry', 'gold big wide glow', () => app.replace('combat', { retry: true })) : null;
   const loadoutBtn = button('Change loadout', retryBtn ? 'plum wide' : 'gold wide glow', () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); });
@@ -864,7 +900,8 @@ register('defeat', (params) => {
       h('h2', null, title),
       h('p', null, why),
       mercy > 0 ? h('p', { class: 'df-mercy' }, h('b', null, 'Mercy:'), ` enemy -${Math.round(mercy)}% HP next try`) : null,
-      h('p', { class: 'df-tip' }, tip)),
+      h('p', { class: 'df-tip' }, tip),
+      h('p', { class: 'df-cheer' + (records.length ? ' record' : '') }, cheer)),
     h('div', { class: 'df-actions' },
       retryBtn, loadoutBtn,
       h('div', { class: 'df-links' },

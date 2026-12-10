@@ -29,7 +29,10 @@ type Sfx =
   // timing accents (a light ping when the tap is graded; the weapon impact lands at contact)
   | 'accentGood' | 'accentPerfect'
   // combat feel pass: line-clear tiers, placement streak, boss phase sting, victory stars, chest rarity landing
-  | 'clearTier' | 'comboTick' | 'phaseChange' | 'starPop' | 'rarityBurst';
+  | 'clearTier' | 'comboTick' | 'phaseChange' | 'starPop' | 'rarityBurst'
+  // polish pass: cinematic intro, combat accents, reward/claim moments and menu chrome
+  | 'introSting' | 'logoSlam' | 'perfectStamp' | 'koHit' | 'turnStart' | 'nextChip' | 'coinTick' | 'claim' | 'levelUp'
+  | 'streakFlame' | 'dailyClaim' | 'chestShake' | 'pageFlip' | 'confetti' | 'menuOpen' | 'menuClose' | 'toggleOn' | 'toggleOff';
 export type Weapon = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
 export type MusicCue = 'title' | 'home' | 'battle' | 'battle_action' | 'boss' | 'boss_p2';
 export type Stinger = 'victory' | 'defeat' | 'discovery' | 'logo';
@@ -148,6 +151,8 @@ export function setVolumes(music: number, sfxV: number): void {
   uiBus?.gain.setTargetAtTime(sfxV * 0.85, t, 0.03);
 }
 
+/** True once a gesture has created the context and it is running (so a cinematic can schedule a sting against its clock). */
+export function audioUnlocked(): boolean { return !!ctx && ctx.state === 'running'; }
 export function suspendAudio(): void { ctx?.suspend().catch(() => undefined); }
 export function resumeAudio(): void { ctx?.resume().catch(() => undefined); }
 
@@ -635,6 +640,161 @@ function rarityBurst(rarity: string): void {
   if (tier === 3) { thump(0.01, 70, 0.7, 0.5, 0.6); pv(semis(roots, 24), 1.1, 'sine', 0.05, 0.3, undefined, 0.45); ring(0.02, 261.6, 0.1, 1.4, [1, 2, 3, 4.2]); }
 }
 
+// ---------------- polish pass voices ----------------
+/** Noise that builds instead of decaying: a filtered riser (peak at `dur`, then a short release). */
+function riser(at: number, dur: number, vol: number, f0: number, f1: number, q = 1.2, type: BiquadFilterType = 'bandpass'): void {
+  if (!ctx || !noiseBuf) return;
+  const t = ctx.currentTime + at;
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + dur);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
+  s.connect(f); f.connect(g); toBus(g, 0.1);
+  s.start(t); s.stop(t + dur + 0.1);
+}
+/** Detuned saw pair that climbs (lowpassed so the top opens as it rises): the body of a cinematic build. */
+function riseTone(at: number, dur: number, vol: number, f0: number, f1: number): void {
+  if (!ctx) return;
+  const t = ctx.currentTime + at;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8;
+  lp.frequency.setValueAtTime(500, t); lp.frequency.exponentialRampToValueAtTime(5200, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + dur);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+  lp.connect(g); toBus(g, 0.15);
+  for (const det of [-7, 7]) {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = det;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.connect(lp); o.start(t); o.stop(t + dur + 0.1);
+  }
+}
+/** The logo landing: weighty hit (carried by upper harmonics on phones), bell, and a rising sparkle shimmer. */
+function logoHit(at: number): void {
+  thump(at, 118, 0.7, 0.8, 0.35);
+  thump(at + 0.01, 58, 0.8, 0.25, 0.6);
+  burst(at, 0.22, 0.5, 'bandpass', 900, 250, 0.9, true, 0.25);
+  burst(at, 0.06, 0.4, 'highpass', 2600, 2600, 1, true, 0.15);
+  burst(at + 0.01, 0.5, 0.26, 'lowpass', 520, 90, 0.7, false, 0.35);
+  ring(at + 0.005, 523.25, 0.16, 1.5, [1, 2.0, 2.76, 4.1, 5.4]);
+  ring(at + 0.02, 1046.5, 0.1, 1.9, [1, 1.5, 2, 3]);
+  // shimmer: an upward major-pentatonic scatter over a bright air sweep
+  burst(at + 0.06, 1.1, 0.12, 'highpass', 4200, 9500, 1.1, false, 0.45);
+  for (let i = 0; i < 7; i++) pv(semis(1568, MAJ[i]), 0.7 - i * 0.04, 'sine', 0.05, at + 0.12 + i * 0.065, undefined, 0.45, 0.004);
+}
+function introSting(lead: number): void {
+  const L = Math.max(0.05, Math.min(3, lead));
+  if (L > 0.3) {
+    riseTone(0, L, 0.1, 196, 392);
+    riseTone(0, L, 0.05, 293.66, 587.33);
+    riser(0, L, 0.18, 350, 6200, 1.1);
+    // heartbeat pulses accelerating into the hit
+    for (let i = 0; i < 4; i++) { const d = L * (0.35 + i * 0.17); thump(d, 128, 0.2, 0.2 + i * 0.06, 0.5); }
+    pv(semis(783.99, 0), L, 'triangle', 0.04, 0, semis(783.99, 12), 0.3, L * 0.9);
+  }
+  logoHit(L);
+  duck(L + 1.2, -6);
+}
+/** Grade stamp: a punchy slap, bright ting and short sparkle. */
+function perfectStamp(): void {
+  thump(0, 160, 0.2, 0.7, 0.45);
+  burst(0, 0.1, 0.4, 'bandpass', 1500, 400, 1, true, 0.2);
+  burst(0.0, 0.04, 0.4, 'highpass', 3000, 3000, 1, true, 0.1);
+  ring(0.015, 1568, 0.16, 0.7, [1, 2.76, 4.1]);
+  pv(2349, 0.5, 'sine', 0.07, 0.06, undefined, 0.4); pv(3136, 0.4, 'sine', 0.045, 0.1, undefined, 0.4);
+  burst(0.05, 0.3, 0.07, 'highpass', 5000, 9500, 1.1, false, 0.35);
+  duck(0.3, -5);
+}
+/** Final blow on an enemy: crack, big body, shatter, falling tail. */
+function koHit(): void {
+  thump(0, 100, 0.55, 0.85, 0.3);
+  thump(0.01, 54, 0.6, 0.28, 0.6);
+  burst(0, 0.26, 0.55, 'bandpass', 800, 220, 0.9, true, 0.3);
+  burst(0, 0.06, 0.5, 'highpass', 2400, 2400, 1, true, 0.15);
+  burst(0.04, 0.5, 0.2, 'highpass', 3500, 9000, 1, true, 0.3);
+  ring(0.01, 330, 0.16, 0.9, [1, 1.414, 2.2, 3.7]);
+  pv(1175, 0.5, 'triangle', 0.07, 0.03, 330, 0.3);
+  [0.12, 0.2, 0.3].forEach((d) => burst(d, 0.03, 0.12, 'highpass', 3600, 3600, 1, false, 0.1));   // falling shards
+  duck(0.5, -7);
+}
+/** Start of a turn: a soft two-note horn-like call. */
+function turnStart(): void {
+  pv(392, 0.3, 'triangle', 0.1, 0, undefined, 0.25, 0.02);
+  pv(587.33, 0.45, 'triangle', 0.1, 0.1, undefined, 0.25, 0.02);
+  pv(1174.66, 0.35, 'sine', 0.035, 0.1, undefined, 0.3, 0.01);
+  burst(0, 0.14, 0.05, 'bandpass', 800, 2400, 1, false, 0.1);
+}
+/** Next-piece chip sliding in: a tiny tick. */
+function nextChip(): void {
+  pv(920, 0.07, 'sine', 0.42, 0, 1380, 0.08, 0.004);
+  burst(0, 0.025, 0.14, 'highpass', 4000, 4000, 1, false, 0);
+}
+/** Counting a number up: a rising plink per tick (n = tick index). */
+function coinTick(n: number): void {
+  const f = semis(1318.5, Math.min(14, Math.max(0, n)) * 1.2 % 19);
+  pv(f, 0.09, 'square', 0.2, 0, undefined, 0.1, 0.003);
+  pv(f * 2, 0.16, 'sine', 0.34, 0.005, undefined, 0.2, 0.003);
+}
+/** Reward claim: bright major arpeggio with a sparkle top. */
+function claimSfx(): void {
+  [0, 4, 7, 12].forEach((s, i) => { pv(semis(783.99, s), 0.45, i % 2 ? 'sine' : 'triangle', 0.11 - i * 0.008, i * 0.055, undefined, 0.3, 0.004); });
+  ring(0, 1568, 0.08, 0.6, [1, 2.76, 5.4]);
+  burst(0.05, 0.35, 0.07, 'highpass', 5000, 9500, 1.2, false, 0.4);
+  for (let i = 0; i < 4; i++) pv(semis(2093, MAJ[(i * 3) % 8]), 0.2, 'sine', 0.035, 0.18 + i * 0.05, undefined, 0.4);
+}
+/** Level up: a rising fanfare with a bell and a wide shimmer. */
+function levelUp(): void {
+  [0, 4, 7, 12, 16].forEach((s, i) => pv(semis(523.25, s), 0.45 + i * 0.05, 'triangle', 0.11, i * 0.085, undefined, 0.3, 0.006));
+  pv(semis(523.25, 19), 1.2, 'sine', 0.09, 0.45, undefined, 0.4, 0.01);
+  pv(semis(523.25, 24), 1.4, 'sine', 0.06, 0.47, undefined, 0.45, 0.01);
+  ring(0.4, 1046.5, 0.12, 1.4, [1, 2, 3, 4.2]);
+  thump(0.4, 130, 0.35, 0.4, 0.45);
+  burst(0.42, 0.9, 0.09, 'highpass', 4200, 9500, 1.1, false, 0.45);
+  for (let i = 0; i < 6; i++) pv(semis(2093, MAJ[i]), 0.35, 'sine', 0.04, 0.55 + i * 0.06, undefined, 0.45);
+  duck(1.4, -7);
+}
+/** Daily streak flame: a woosh of fire with a crackle; pitch climbs with the streak (n). */
+function streakFlame(n: number): void {
+  const k = Math.min(10, Math.max(1, n));
+  riser(0, 0.22, 0.22, 500, 2600 + k * 160, 0.9);
+  burst(0.2, 0.4, 0.14, 'bandpass', 1800, 700, 0.7, true, 0.2);
+  pv(semis(392, k * 1.5), 0.4, 'triangle', 0.09, 0.1, semis(392, k * 1.5 + 5), 0.25, 0.04);
+  for (let i = 0; i < 4; i++) burst(0.25 + i * 0.07, 0.025, 0.12, 'highpass', 3000 + Math.random() * 2000, 3000, 1, false, 0.05);
+  pv(semis(1046.5, k % 8), 0.4, 'sine', 0.05, 0.28, undefined, 0.4);
+}
+/** Daily claim: bell chord plus a coin shower. */
+function dailyClaim(): void {
+  [0, 7, 12].forEach((s, i) => ring(i * 0.06, semis(659.25, s), 0.1, 1.3, [1, 2, 3, 4.2]));
+  [0, 4, 7, 12, 16].forEach((s, i) => pv(semis(783.99, s), 0.5, 'triangle', 0.09, 0.02 + i * 0.06, undefined, 0.3));
+  for (let i = 0; i < 7; i++) { pv(semis(1568, MAJ[i % 8]), 0.12, 'square', 0.03, 0.25 + i * 0.045, undefined, 0.2); pv(semis(2093, MAJ[(i + 2) % 8]), 0.2, 'sine', 0.04, 0.26 + i * 0.045, undefined, 0.3); }
+  burst(0.1, 0.6, 0.08, 'highpass', 4500, 9500, 1.2, false, 0.4);
+  duck(0.9, -6);
+}
+/** A chest rattling before it opens: three knocks with clinks. */
+function chestShake(): void {
+  [0, 0.11, 0.2].forEach((d, i) => {
+    thump(d, 150 - i * 8, 0.12, 0.35, 0.5);
+    burst(d, 0.08, 0.22, 'bandpass', 700 + i * 120, 400, 1.3, true, 0.1);
+    ring(d + 0.01, 1900 + i * 140, 0.05, 0.14, [1, 2.76]);
+  });
+}
+/** Page flip: dry paper swish, then a flick. */
+function pageFlip(): void {
+  burst(0, 0.16, 0.2, 'bandpass', 1500, 5200, 0.8, false, 0.05);
+  burst(0.12, 0.05, 0.1, 'highpass', 3500, 3500, 1, false, 0.05);
+}
+/** Confetti cannon: pop, air burst and tinkling falling bits. */
+function confetti(): void {
+  thump(0, 190, 0.14, 0.5, 0.4);
+  burst(0, 0.05, 0.4, 'highpass', 2500, 2500, 1, true, 0.15);
+  burst(0.02, 0.45, 0.14, 'bandpass', 3000, 7500, 0.8, false, 0.3);
+  for (let i = 0; i < 9; i++) pv(semis(1568, MAJ[(i * 3) % 8]) * (1 + Math.random() * 0.02), 0.18, 'sine', 0.03, 0.08 + i * 0.05 + Math.random() * 0.02, undefined, 0.4);
+  [0.15, 0.25, 0.33].forEach((d) => burst(d, 0.03, 0.08, 'highpass', 4500, 4500, 1, false, 0.1));
+}
+
 let clearStep = 0;
 export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string; rarity?: string } = {}): void {
   if (!ctx) return;
@@ -705,6 +865,25 @@ export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string; rari
     case 'phaseChange': phaseSting(); break;
     case 'starPop': starPop(opt.n ?? 1); break;
     case 'rarityBurst': rarityBurst(opt.rarity ?? 'common'); break;
+    case 'introSting': introSting(opt.n ?? 1.5); break;
+    case 'logoSlam': logoHit(0); duck(1.2, -6); break;
+    case 'perfectStamp': perfectStamp(); break;
+    case 'koHit': koHit(); break;
+    case 'turnStart': turnStart(); break;
+    case 'nextChip': nextChip(); break;
+    case 'coinTick': coinTick(opt.n ?? 0); break;
+    case 'claim': claimSfx(); break;
+    case 'levelUp': levelUp(); break;
+    case 'streakFlame': streakFlame(opt.n ?? 1); break;
+    case 'dailyClaim': dailyClaim(); break;
+    case 'chestShake': chestShake(); break;
+    case 'pageFlip': pageFlip(); break;
+    case 'confetti': confetti(); break;
+    // menu chrome (UI bus, soft)
+    case 'menuOpen': tone(440, 0.16, 'sine', 0.1, 0, 760, 0.01, uiBus); tone(1320, 0.1, 'sine', 0.035, 0.05, undefined, 0.01, uiBus); break;
+    case 'menuClose': tone(700, 0.14, 'sine', 0.09, 0, 400, 0.005, uiBus); break;
+    case 'toggleOn': tone(680, 0.08, 'triangle', 0.1, 0, 1020, 0.004, uiBus); tone(1360, 0.1, 'sine', 0.04, 0.04, undefined, 0.004, uiBus); break;
+    case 'toggleOff': tone(720, 0.09, 'triangle', 0.09, 0, 440, 0.004, uiBus); break;
     case 'mastery': [392, 587.33, 783.99, 1174.66].forEach((f, i) => tone(f, 0.28, 'triangle', 0.12, i * 0.08)); setTimeout(() => stinger('discovery'), 340); break;
   }
 }

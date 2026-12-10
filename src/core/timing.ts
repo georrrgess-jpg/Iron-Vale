@@ -6,11 +6,22 @@
  * which the cursor stays frozen at the accepted position. The target sits in the middle, so the cursor
  * crosses it twice: the first tap on either pass commits the prompt. Multi-hit defense runs these prompts one after another (never overlapping).
  *
- * Intervals are half-open [start, end) in sweep milliseconds (0 = sweep start). At the default
- * settings Good = [335, 565) and Perfect = [395, 505). Grading checks Perfect first, then Good,
- * then Outside. Timing Assist (×1.3) and Kite's Focus (×(1 + widen)) multiply; the widths are then
- * capped (Good ≤ 450 ms, Perfect ≤ 200 ms, Perfect ≤ Good) and centred on 450 ms. Latency calibration is subtracted from tap times for scoring, and the frozen
- * cursor shows that same calibrated position.
+ * ONE FUNCTION, ONE TIMESTAMP. The cursor's position is a pure function of the sweep clock:
+ *   sweepClock = activeTime - pulse.start - cueMs - latencyMs        (ms since the cursor left the left edge)
+ *   position   = foldSweep(sweepClock)                               (ms along the track, 0..sweepMs)
+ * The score reads that function at the tap's event time; the renderer reads it at the frame time (plus a
+ * presentation lead, see timingView). The latency calibration is part of the sweep clock, so it moves the
+ * cursor you SEE and the position that is SCORED identically (there is no separate score-only offset).
+ * The prompt's cue stage is therefore cueMs + latencyMs long; nothing else changes.
+ *
+ * Intervals are CLOSED [start, end] in sweep milliseconds (0 = left edge). At the default settings Good =
+ * [335, 565] and Perfect = [395, 505]. A tap exactly on a boundary gets the better grade, on either pass.
+ * Grading checks Perfect first, then Good, then Outside. Both are centred on sweepMs / 2, and the return
+ * pass is the exact mirror of the outward pass, so a position grades the same on both passes. Timing
+ * Assist (×1.3) and Kite's Focus (×(1 + widen)) multiply; the widths are then capped (Good ≤ 450 ms,
+ * Perfect ≤ 200 ms, Perfect ≤ Good). The drawn bands use these same numbers.
+ * Taps before the cursor leaves the edge (cue) or after the last pass are ignored (a prompt nobody
+ * tapped times out as a miss at the end of the last pass); a tap on a resolved prompt is ignored.
  *
  * The session is a serialisable reducer. Callers pass a monotonic `now` (performance.now() or an
  * event timeStamp on the same timeline):
@@ -60,7 +71,7 @@ export interface WindowOpts {
   config?: TimingConfig;
 }
 
-/** Half-open interval [start, end) in sweep ms. */
+/** Closed interval [start, end] in sweep ms. */
 export type Interval = readonly [number, number];
 
 export interface Windows {
@@ -88,7 +99,7 @@ export function timingWindows(opts: WindowOpts = {}): Windows {
   };
 }
 
-const inside = (t: number, iv: Interval) => t >= iv[0] && t < iv[1];
+const inside = (t: number, iv: Interval) => t >= iv[0] && t <= iv[1];
 
 /** Grade a sweep time (ms). Perfect first, then Good, then Outside ('miss'). */
 export function gradeAt(t: number, w: Pick<Windows, 'good' | 'perfect'>): TimingGrade {
@@ -113,8 +124,22 @@ export function hintAt(t: number | null, w: Pick<Windows, 'good'>, leg = 0): Tim
   if (t === null) return 'none';
   const back = leg % 2 === 1;
   if (t < w.good[0]) return back ? 'late' : 'early';
-  if (t >= w.good[1]) return back ? 'early' : 'late';
+  if (t > w.good[1]) return back ? 'early' : 'late';
   return null;
+}
+
+/**
+ * Event time on the performance.now() timeline. Chrome stamps input events with a DOMHighResTimeStamp on
+ * that timeline; some WebViews stamp epoch milliseconds, and a few stamp 0 or stale values. Returns the
+ * event's own time (the moment the finger landed, not the moment the handler ran) when it is plausible,
+ * else `nowPerf`. Plausible = finite, not in the future (±5 ms), at most `maxAgeMs` old.
+ */
+export function eventTime(evStamp: number, nowPerf: number, timeOrigin = 0, maxAgeMs = 750): number {
+  let t = evStamp;
+  if (!Number.isFinite(t) || t <= 0) return nowPerf;
+  if (t > 1e11) t -= timeOrigin; // epoch ms -> performance timeline
+  if (!(t > 1) || t > nowPerf + 5 || t < nowPerf - maxAgeMs) return nowPerf;
+  return Math.min(t, nowPerf);
 }
 
 // ---------------------------------------------------------------- session
@@ -196,7 +221,7 @@ function makeSession(kind: TimingSession['kind'], now: number, pulses: number, b
     beatMs,
     good: w.good,
     perfect: w.perfect,
-    latencyMs: opts.latencyMs ?? 0,
+    latencyMs: Number.isFinite(opts.latencyMs) ? Math.max(-250, Math.min(250, opts.latencyMs as number)) : 0,
     pausedAt: null,
     pausedTotal: 0,
     holdUntil: null,
@@ -246,13 +271,18 @@ function log(s: TimingSession, kind: TimingLogEntry['kind'], at: number, note?: 
   if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX);
 }
 
+/** Active-clock ms at which pulse p's cursor leaves the left edge (cue + calibration). */
+function sweepOrigin(s: TimingSession, p: PulseState): number {
+  return (p.start ?? 0) + s.cueMs + s.latencyMs;
+}
+
 /** Commit timeouts and start following pulses up to active time A. */
 function advance(s: TimingSession, A: number): void {
   while (!s.done) {
     const p = s.pulses[s.cur];
     if (p.start === null) return;
     if (p.resolvedAt === null) {
-      const end = p.start + s.cueMs + s.sweepMs * s.legs;
+      const end = sweepOrigin(s, p) + s.sweepMs * s.legs;
       if (A < end) return;
       p.grade = 'miss';
       p.resolvedAt = end;
@@ -324,11 +354,11 @@ export function tap(sess: TimingSession, now: number): TimingSession {
   if (out.done) return out;
   const p = out.pulses[out.cur];
   if (p.start === null || p.resolvedAt !== null) { log(out, 'ignored', A, 'beat'); return out; }
-  const raw = A - p.start - out.cueMs;
+  const raw = A - sweepOrigin(out, p); // the sweep clock: same definition the renderer uses
   if (raw < 0) { log(out, 'ignored', A, 'cue'); return out; }
   if (raw >= out.sweepMs * out.legs) { log(out, 'ignored', A, 'late'); return out; }
   // µs rounding removes float noise from clock arithmetic (timestamps are never finer than this)
-  const f = foldSweep(raw - out.latencyMs, out.sweepMs, out.legs);
+  const f = foldSweep(raw, out.sweepMs, out.legs);
   const t = r3(f.pos);
   p.grade = gradeAt(t, out);
   p.tapT = t;
@@ -395,8 +425,18 @@ export interface TimingView {
   leg: number;
 }
 
-/** Everything the UI needs to draw for a given `now` (same clock and intervals as scoring). */
-export function timingView(sess: TimingSession, now: number): TimingView {
+/**
+ * Everything the UI needs to draw for a given `now` (same clock and intervals as scoring).
+ *
+ * `leadMs` is the presentation lead: pixels computed in a frame callback reach the glass about one display
+ * frame later, so the cursor is drawn where the sweep clock WILL be then. The glass therefore shows the
+ * position of the real clock at every instant (to within the sub-frame quantisation of a 60 Hz display),
+ * and a tap scored at its own event time is scored at the position the player was looking at. The lead is
+ * applied to the clock that is already frozen by pauses and recoveries, so a frozen frame is the same
+ * pixels as the last running frame (no jump). Once a tap lands the cursor is drawn at exactly the scored
+ * position (`tapT`), with no lead. Pass 0 for the raw clock (tests, scoring previews).
+ */
+export function timingView(sess: TimingSession, now: number, leadMs = 0): TimingView {
   const A = phaseTime(sess, now);
   const s = sess;
   let i = s.cur;
@@ -405,6 +445,12 @@ export function timingView(sess: TimingSession, now: number): TimingView {
   let cursorMs: number;
   let cue = 1;
   const start = p.start ?? 0;
+  const total = s.sweepMs * s.legs;
+  /** cursor on the shown clock (with presentation lead), never past the end of the last pass */
+  const live = (pp: PulseState) => {
+    const r = A + leadMs - sweepOrigin(s, pp);
+    return r <= 0 ? 0 : foldSweep(Math.min(r, total), s.sweepMs, s.legs).pos;
+  };
   if (p.resolvedAt !== null) {
     const beatEnd = p.resolvedAt + s.beatMs;
     stage = A >= beatEnd && i === s.pulses.length - 1 ? 'done' : 'result';
@@ -415,13 +461,14 @@ export function timingView(sess: TimingSession, now: number): TimingView {
       cue = Math.min(1, Math.max(0, (A - beatEnd) / s.cueMs));
       cursorMs = 0;
     } else {
-      cursorMs = p.tapT ?? foldSweep(s.sweepMs * s.legs, s.sweepMs, s.legs).pos;
+      cursorMs = p.tapT ?? foldSweep(total, s.sweepMs, s.legs).pos;
     }
   } else {
-    const raw = A - start - s.cueMs;
-    if (raw < 0) { stage = 'cue'; cue = Math.min(1, Math.max(0, (A - start) / s.cueMs)); cursorMs = 0; }
-    else if (raw < s.sweepMs * s.legs) { stage = 'sweep'; cursorMs = foldSweep(raw, s.sweepMs, s.legs).pos; }
-    else { stage = 'result'; cursorMs = foldSweep(raw, s.sweepMs, s.legs).pos; }
+    const raw = A - sweepOrigin(s, p);
+    if (raw < 0) { stage = 'cue'; cue = Math.min(1, Math.max(0, (A - start) / s.cueMs)); }
+    else if (raw < total) stage = 'sweep';
+    else stage = 'result';
+    cursorMs = live(p);
   }
   let hold: TimingView['hold'] = null;
   let holdLeft = 0;
@@ -442,8 +489,23 @@ export function timingView(sess: TimingSession, now: number): TimingView {
     grades: s.pulses.map((x) => x.grade),
     grade,
     hint: grade ? hintAt(shown.tapT, s, shown.tapLeg) : null,
-    leg: stage === 'sweep' ? Math.max(0, Math.min(s.legs - 1, Math.floor((A - start - s.cueMs) / s.sweepMs))) : (shown.tapT !== null ? shown.tapLeg : 0),
+    leg: stage === 'sweep' ? Math.max(0, Math.min(s.legs - 1, Math.floor((A + leadMs - sweepOrigin(s, p)) / s.sweepMs))) : (shown.tapT !== null ? shown.tapLeg : 0),
   };
+}
+
+/**
+ * The scored position (ms along the track, and pass) for a tap at monotonic time `now`, or null when a tap
+ * at that time would not be accepted (cue, held, resolved, past the end). Pure; `tap()` uses the same maths.
+ */
+export function positionAt(sess: TimingSession, now: number): { pos: number; leg: number; grade: TimingGrade } | null {
+  if (sess.done || sess.pausedAt !== null || (sess.holdUntil !== null && now < sess.holdUntil)) return null;
+  const p = sess.pulses[sess.cur];
+  if (p.start === null || p.resolvedAt !== null) return null;
+  const raw = phaseTime(sess, now) - sweepOrigin(sess, p);
+  if (raw < 0 || raw >= sess.sweepMs * sess.legs) return null;
+  const f = foldSweep(raw, sess.sweepMs, sess.legs);
+  const pos = r3(f.pos);
+  return { pos, leg: f.leg, grade: gradeAt(pos, sess) };
 }
 
 /**

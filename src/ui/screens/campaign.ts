@@ -67,11 +67,13 @@ register('campaign', () => {
     const winBot = dockTop - 6;
     const span = NODE_POS[0][1] - NODE_POS[NODE_POS.length - 1][1];
     const need = 76; // boss node radius above the top node, node radius + star row below the lowest
-    const q = Math.max(0.64, Math.min(1, (winBot - winTop - need) / (span * nat)));
+    const q = Math.max(0.78, Math.min(1, (winBot - winTop - need) / (span * nat)));
     const H = Math.round(nat * q);
     fits = span * H + need <= winBot - winTop + 2;
     const topNode = NODE_POS[NODE_POS.length - 1][1] * H;
     map.style.setProperty('--map-h', `${H}px`);
+    // A compressed map gets tighter node decorations (smaller star rows and ticks) so neighbouring nodes never touch.
+    map.classList.toggle('compact', q < 0.9);
     map.style.marginTop = `${Math.round(winTop + 6 - (topNode - 34))}px`;
     // When it cannot all fit, the map scrolls far enough for the lowest node to clear the dock.
     const belowNode = H * (1 - NODE_POS[0][1]);

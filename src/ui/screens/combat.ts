@@ -26,10 +26,10 @@ import { perkFx } from '../battle_fx';
 import { battleBgKey } from './preview';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
-  resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, flatGuard, stanceForTurn, type CombatContext, type PlacementPreview,
+  resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, flatGuard, stanceForTurn, jamRisk, legalPlacements, type CombatContext, type PlacementPreview,
 } from '../../core/combat';
 import {
-  createStrikeSession, createDefenseSession, frame, tap, isFinished, pause as pauseSess, resume as resumeSess, timingView, sessionGrades, restorePulseGrades,
+  createStrikeSession, createDefenseSession, frame, tap, isFinished, eventTime, pause as pauseSess, resume as resumeSess, timingView, sessionGrades, restorePulseGrades,
   type TimingSession, type TimingView, type TimingHint,
 } from '../../core/timing';
 import { recordProgressEvents, type ProgressEvent } from '../../core/contracts';
@@ -54,11 +54,6 @@ const STATUS_LABEL: Record<StatusId, string> = { burn: 'Burn', weaken: 'Weaken',
 const STATUS_TEXT: Record<StatusId, string> = { burn: '2 damage at the end of this turn and the next', weaken: 'Your guard from clears is halved', seal: 'Ability cooldown +2' };
 const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shell: 'shield', focus: 'eye', lantern: 'bolt', ward: 'heart', swap: 'dice' };
 
-/**
- * Anchor hysteresis: keep the current snapped anchor until the piece is this far (cells) past the
- * boundary. Kept small so a piece that visibly sits mostly over the next cell never stays on the old one.
- */
-const HYSTERESIS = 0.1;
 /** Animation budgets (ms), see the overhaul brief's table. */
 const T = { pickup: 75, snap: 90, invalidReturn: 130, cancelReturn: 110, clear: 400, clearReduced: 170, counter: 220, handoff: 180, hitPause: 50 };
 /** Streak glow tiers and the clear callouts (lines cleared by one placement). */
@@ -239,7 +234,7 @@ register('combat', (params) => {
   let committing = false;
   let paused = false;
   let exiting = false;
-  let timing: { sess: TimingSession; raf: number; shownAt: number; kind: 'strike' | 'defense'; seen: Set<number>; onPulse?: (i: number, g: TimingGrade) => void } | null = null;
+  let timing: { sess: TimingSession; raf: number; shownAt: number; kind: 'strike' | 'defense'; seen: Set<number>; onPulse?: (i: number, g: TimingGrade) => void; lastT: number; dts: number[]; lead: number; locked: boolean; started: boolean } | null = null;
   let selectMode: null | { kind: 'lantern' | 'swap' | 'breakout'; picks: number[] } = null;
   let arenaH = 200;
   const glyphs = () => !!store.save.flags.glyphs;
@@ -373,11 +368,18 @@ register('combat', (params) => {
     if ((it.tempo ?? 1) < 0.95) tags.push(h('span', { class: 'tag' }, 'Fast'));
     intentEl.className = 'intent' + (it.damage <= 0 ? ' calm' : '') + (heavy ? ' heavy' : '') + (it.interruptible ? ' interruptible' : '');
     intentEl.setAttribute('aria-label', `Enemy intent: ${it.name}, ${intentText}${it.interruptible ? ', interruptible' : ''}`);
+    // 'Next:' what the foe will do after this attack (core provides it); a short tick when it changes
+    const nx = state.enemy.nextIntent;
+    const nextText = nx ? `Next: ${nx.name}${nx.damage > 0 ? ` ${nx.damage}${nx.hits > 1 ? `×${nx.hits}` : ''}` : ''}` : '';
+    const nextChip = nx ? h('div', { class: 'inext', 'aria-label': `Next intent: ${nx.name}${nx.damage > 0 ? `, ${nx.damage} damage` : ''}` }, nextText) : null;
     intentEl.replaceChildren(
       h('div', { class: 'ihead' }, svg(ICONS.swords, 'ico'), it.damage > 0 ? h('b', { class: 'dmg num' }, String(it.damage)) : h('span', { class: 'muted' }, 'No attack'), rhythm,
         it.interruptible ? h('span', { class: 'int', title: 'Interruptible: breaking armor cancels it' }, svg(ICONS.bolt, 'ico')) : null),
-      h('div', { class: 'iname' }, it.name), ...(tags.length ? [h('div', { class: 'itags' }, ...tags)] : []));
+      h('div', { class: 'iname' }, it.name), ...(tags.length ? [h('div', { class: 'itags' }, ...tags)] : []), ...(nextChip ? [nextChip] : []));
+    if (nextChip && nextText !== shownNext && shownNext !== '' && !reduced()) { sfx('nextChip'); void anim(nextChip, [{ transform: 'translateY(4px) scale(.85)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); }
+    shownNext = nextText;
   };
+  let shownNext = '';
 
   const renderPlates = () => {
     const e = state.enemy;
@@ -421,6 +423,14 @@ register('combat', (params) => {
   /** Placement streak: consecutive placements that each cleared at least one line (resets on a miss and every tray). */
   let streak = 0;
   let shownStreak = 0;
+  /** Combo heat: the board rim warms as consecutive clearing placements stack (static box-shadow tiers, no animation cost). */
+  const setCombo = () => {
+    const lvl = streak >= 5 ? 5 : streak >= 4 ? 4 : streak >= 3 ? 3 : streak >= 2 ? 2 : 0;
+    if (mid.dataset.combo !== String(lvl)) {
+      mid.dataset.combo = String(lvl);
+      if (lvl >= 3 && !reduced()) { floatText(lvl >= 5 ? `Streak ×${streak}! Unstoppable` : `Streak ×${streak}!`, bank, 'perk combo'); }
+    }
+  };
   const syncPill = (p: ReturnType<typeof mkPill>, v: number, add: number) => {
     if (p.v !== v) { p.b.textContent = String(v); p.v = v; }
     if (p.add !== add) { p.em.textContent = add ? `+${add}` : ''; p.node.classList.toggle('adding', add > 0); p.add = add; }
@@ -483,11 +493,12 @@ register('combat', (params) => {
   let pendShown = 0;
   let pendTimer = 0;
   /** Damage the banked Attack would deal with no timing bonus (core preview), shown while a strike is still ahead. */
-  const pendingDamage = () => {
-    if (state.bank.strikeUnits <= 0) return 0;
-    if (state.phase !== 'placement' && state.phase !== 'strikeCue' && state.phase !== 'strike') return 0;
-    try { return previewStrike(state, ctx, 'miss').damage; } catch { return 0; }
+  const damageOf = (st: CombatState) => {
+    if (st.bank.strikeUnits <= 0) return 0;
+    if (st.phase !== 'placement' && st.phase !== 'strikeCue' && st.phase !== 'strike') return 0;
+    try { return previewStrike(st, ctx, 'miss').damage; } catch { return 0; }
   };
+  const pendingDamage = () => damageOf(state);
   const setPendText = (n: number) => { pendNum.textContent = String(n); };
   /** `delay` lets the number land when the arcs from the board arrive. */
   const updatePending = (delay = 0) => {
@@ -529,7 +540,7 @@ register('combat', (params) => {
       }
       return slot;
     }));
-    updateJam(pieces, legal, stuck);
+    updateJam();
   };
 
   /**
@@ -539,15 +550,20 @@ register('combat', (params) => {
   const jamHint = h('div', { class: 'jam-hint', role: 'status' }, 'Board filling');
   mid.appendChild(jamHint);
   let jamLevel = 0;
-  const updateJam = (pieces: number, legal: number, stuck: number) => {
-    const lvl = state.phase !== 'placement' || !pieces ? 0 : legal === 0 || (stuck > 0 && legal <= 2) ? 2 : legal <= 4 || stuck > 0 ? 1 : 0;
-    if (lvl === jamLevel) return;
+  const updateJam = () => {
+    // the core says how close the board is to jamming; the hint counts the legal moves that are left
+    const risk = state.phase === 'placement' ? jamRisk(state) : 'none';
+    const lvl = risk === 'high' ? 2 : risk === 'low' ? 1 : 0;
+    const left = lvl ? legalPlacements(state).reduce((a, b) => a + b, 0) : 0;
+    const text = lvl === 2 ? (left <= 1 ? 'Almost no moves' : `Only ${left} moves left`) : 'Board filling';
+    if (lvl === jamLevel && text === jamHint.textContent) return;
+    if (lvl > jamLevel && !reduced()) buzz(lvl === 2 ? [20, 40, 20] : 10);
     jamLevel = lvl;
     board.el.classList.toggle('jam-low', lvl === 1);
     board.el.classList.toggle('jam-crit', lvl === 2);
     jamHint.classList.toggle('show', lvl > 0);
     jamHint.classList.toggle('crit', lvl === 2);
-    jamHint.textContent = lvl === 2 ? 'Almost no moves' : 'Board filling';
+    jamHint.textContent = text;
   };
 
   const abilityBtn = h('button', { class: 'btn ability', type: 'button' });
@@ -645,16 +661,20 @@ register('combat', (params) => {
     src.style.opacity = '0.25';
     sfx('pick'); buzz(8);
     mid.classList.add('dragging');
-    const anchors = new Set(anchorsForSlot(state, slot));
+    const anchorList = anchorsForSlot(state, slot);
     const previews = new Map<number, PlacementPreview>();
+    const projected = new Map<number, number>();
     let target: number | null = null;
+    /** Magnet: the nearest legal anchor within SNAP_R cells pulls the ghost in; the current target is sticky (STICK) so it never flickers between two near-equal cells. */
+    const SNAP_R = 0.95, STICK = 0.22;
     const srcL = localRect(src);
     const startScale = srcL.width / fw;
     let pos = { x: 0, y: 0 };
     const placeFloat = (x: number, y: number) => { pos = { x, y }; float.style.transform = `translate(${x}px, ${y}px)`; };
     const p0 = toLocal(e.clientX, e.clientY);
     // pick-up: from the tray slot to the lifted position (60–90 ms)
-    anim(float, [{ transform: `translate(${srcL.left}px, ${srcL.top}px) scale(${startScale})` }, { transform: `translate(${p0.x - gx}px, ${p0.y - gy - lift}px) scale(1)` }], { duration: T.pickup, easing: 'ease-out' });
+    // pick-up: grows from the tray size with a small overshoot (the shadow comes from .lifted)
+    anim(float, [{ transform: `translate(${srcL.left}px, ${srcL.top}px) scale(${startScale})` }, { transform: `translate(${p0.x - gx}px, ${p0.y - gy - lift}px) scale(1.07)`, offset: 0.7 }, { transform: `translate(${p0.x - gx}px, ${p0.y - gy - lift}px) scale(1)` }], { duration: T.pickup + 25, easing: 'ease-out' });
 
     const move = (cx: number, cy: number) => {
       const l = toLocal(cx, cy);
@@ -663,25 +683,36 @@ register('combat', (params) => {
       // the piece's top-left cell corner in client coordinates
       const g = board.gridFromPoint(er.left + left * k, er.top + topY * k);
       let row = Math.round(g.fy), col = Math.round(g.fx);
-      if (target !== null) {
-        const tr = Math.floor(target / 8), tc = target % 8;
-        if (Math.abs(g.fx - tc) < 0.5 + HYSTERESIS && Math.abs(g.fy - tr) < 0.5 + HYSTERESIS) { row = tr; col = tc; }
+      const dist = (a: number) => Math.hypot(g.fx - (a % 8), g.fy - Math.floor(a / 8));
+      let pick = -1, bd = Infinity;
+      for (const a of anchorList) { const d = dist(a); if (d < bd) { bd = d; pick = a; } }
+      if (bd > SNAP_R) pick = -1;
+      if (target !== null && target !== pick) {
+        const dt = dist(target);
+        if (dt <= SNAP_R + STICK && (pick === -1 || dt <= bd + STICK)) pick = target;
       }
-      const idx = row * 8 + col;
-      if (row >= 0 && col >= 0 && row < 8 && col < 8 && anchors.has(idx)) {
-        if (target !== idx) {
-          target = idx;
-          let pv = previews.get(idx);
-          if (!pv) { pv = previewPlacement(state, ctx, slot, idx); previews.set(idx, pv); }
-          board.showGhost(pv.cells, true, p.color, pv.rows, pv.cols, pv.clearedCells, { strike: pv.strikeGain, guard: pv.guardGain, lines: pv.rows.length + pv.cols.length });
+      if (pick >= 0) {
+        if (target !== pick) {
+          target = pick;
+          let pv = previews.get(pick);
+          if (!pv) { pv = previewPlacement(state, ctx, slot, pick); previews.set(pick, pv); }
+          // damage this placement would put in the Attack bank (same core maths as the strike readout), cached per cell
+          let dmg = projected.get(pick);
+          if (dmg === undefined) {
+            dmg = 0;
+            if (pv.strikeGain > 0) { try { const rs = place(state, ctx, slot, pick); if (!rs.error) dmg = Math.max(0, damageOf(rs.state) - pendingDamage()); } catch { dmg = 0; } }
+            projected.set(pick, dmg);
+          }
+          board.showGhost(pv.cells, true, p.color, pv.rows, pv.cols, pv.clearedCells, { strike: pv.strikeGain, guard: pv.guardGain, lines: pv.rows.length + pv.cols.length, dmg });
           pending = { strike: pv.strikeGain, guard: pv.guardGain };
           renderBank();
           showPerkHint(pv.perkPreview.map((x) => x.label));
           float.classList.remove('invalid');
-          sfx('tick');
+          float.classList.add('snapped');
+          sfx('tick'); buzz(4); // a tick under the finger each time the ghost snaps to a new cell
         }
       } else {
-        if (target !== null) { pending = null; renderBank(); showPerkHint([]); }
+        if (target !== null) { pending = null; renderBank(); showPerkHint([]); float.classList.remove('snapped'); }
         target = null;
         const near = g.fx > -2 && g.fx < 9 && g.fy > -2 && g.fy < 9;
         float.classList.toggle('invalid', near);
@@ -701,7 +732,7 @@ register('combat', (params) => {
       mid.classList.remove('dragging');
       showPerkHint([]);
     };
-    const returnHome = (ms: number) => {
+    const returnHome = (ms: number, bounce = false) => {
       const back = localRect(src);
       const done = () => {
         float.remove(); src.style.opacity = ''; renderBank(); if (drag === handle) drag = null;
@@ -710,17 +741,25 @@ register('combat', (params) => {
         if (slotEl && !reduced()) { slotEl.classList.remove('recover'); void (slotEl as HTMLElement).offsetWidth; slotEl.classList.add('recover'); }
       };
       if (reduced()) { done(); return; }
-      anim(float, [{ transform: `translate(${pos.x}px, ${pos.y}px)` }, { transform: `translate(${back.left}px, ${back.top}px) scale(${startScale})` }], { duration: ms, easing: 'cubic-bezier(.3,.6,.4,1)' }).then(done);
+      // an invalid drop shakes once in place (a tiny "no"), then springs home
+      const tr = (dx: number) => `translate(${pos.x + dx}px, ${pos.y}px)`;
+      const shakeNo = bounce ? anim(float, [{ transform: tr(0) }, { transform: tr(-7) }, { transform: tr(6) }, { transform: tr(-3.5) }, { transform: tr(0) }], { duration: 150, easing: 'ease-out' }) : Promise.resolve();
+      void shakeNo.then(() => anim(float, [{ transform: `translate(${pos.x}px, ${pos.y}px)` }, { transform: `translate(${back.left}px, ${back.top}px) scale(${startScale})` }], { duration: ms, easing: bounce ? 'cubic-bezier(.3,1.25,.5,1)' : 'cubic-bezier(.3,.6,.4,1)' })).then(done);
     };
     const finish = (cancelled: boolean) => {
       cleanup();
       if (!cancelled && target !== null) {
-        float.remove();
+        // drop: the lifted piece settles into the snapped cells while the commit (synchronous) lands underneath
+        const cellPx = { x: 0, y: 0 };
+        if (!reduced()) { const bd = localRect(board.el); cellPx.x = bd.left + board.borderLeft + board.pad + (target % 8) * board.pitch; cellPx.y = bd.top + board.borderTop + board.pad + Math.floor(target / 8) * board.pitch; }
+        const from = pos;
+        if (reduced()) float.remove();
+        else { float.classList.remove('lifted', 'snapped'); void anim(float, [{ transform: `translate(${from.x}px, ${from.y}px) scale(1)` }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1.04)`, offset: 0.7 }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1)`, opacity: 0.2 }], { duration: 90, easing: 'ease-out' }).then(() => float.remove()); }
         drag = null;
         commitPlace(slot, target);
       } else {
-        if (!cancelled) { sfx('invalid'); buzz(15); }
-        returnHome(cancelled ? T.cancelReturn : T.invalidReturn);
+        if (!cancelled) { sfx('invalid'); buzz([12, 30, 12]); }
+        returnHome(cancelled ? T.cancelReturn : T.invalidReturn + 40, !cancelled);
       }
     };
     const onUp = (ev: PointerEvent) => { if (ev.pointerId === pid) { if (ev.clientX || ev.clientY) move(ev.clientX, ev.clientY); finish(false); } };
@@ -769,6 +808,7 @@ register('combat', (params) => {
     if (placed) for (const i of placed.cells) if (state.board[i]) board.cells[i].classList.add('settle');
     sfx('place'); buzz(10);
     streak = clears.length ? streak + 1 : 0;
+    setCombo();
     if (clears.length) playClears(clears, (i) => (placed?.cells.includes(i) ? color : prevBoard[i]), geo);
     for (const e of res.events) {
       if (e.type !== 'perk') continue;
@@ -897,7 +937,6 @@ register('combat', (params) => {
     const result = h('div', { class: 'tresult', 'aria-live': 'assertive' });
     const btn = h('button', { class: `btn big wide tbtn ${kind === 'strike' ? 'gold' : 'guard'}`, type: 'button', 'aria-label': kind === 'strike' ? 'Strike' : 'Guard' },
       svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), h('span', null, kind === 'strike' ? 'Strike' : 'Guard'));
-    btn.addEventListener('pointerdown', (ev) => onTimingTap(ev));
     btn.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) onTimingTap(ev); } });
     // first time: a short two-line lesson in the game's own colours; every time after: one quiet line
     const firstUse = kind === 'strike' ? !store.save.flags['tut:strike'] : !store.save.flags['tut:defense'];
@@ -916,8 +955,17 @@ register('combat', (params) => {
     els.trackW = els.track.clientWidth;
   };
 
-  /** About one display frame plus compositing between drawing the cursor and it being visible. */
-  const DISPLAY_LEAD_MS = 20;
+  /**
+   * Presentation lead. Pixels computed in a frame callback reach the glass about one display frame later, so the
+   * cursor is drawn at the sweep clock's value for that moment (timingView's `leadMs`). The glass then shows the
+   * real clock position at every instant, and a tap scored at its own pointerdown time is scored at what the player
+   * was looking at. Measured once per prompt from the rAF cadence (median frame interval, 8..34 ms) and then LOCKED
+   * for the rest of the prompt, so the cursor's speed never wobbles mid-sweep. The calibration offset lives inside
+   * the sweep clock (core/timing.ts), so it applies to the drawn and the scored position identically.
+   */
+  const LEAD_MIN = 8, LEAD_MAX = 34, LEAD_SAMPLES = 8;
+  let lastLead = 17;
+  const placeCursor = (els: TimingEls, frac: number) => { els.cursor.style.transform = `translate3d(${els.trackX + frac * els.trackW}px,0,0)`; };
   let lastShown = { pulse: -1, stage: '' };
   const resultText = (kind: 'strike' | 'defense', g: TimingGrade, hint: TimingHint): [string, string] => {
     if (g === 'perfect') return ['Perfect', kind === 'strike' ? '+25% damage' : 'blocks 50%'];
@@ -927,17 +975,12 @@ register('combat', (params) => {
   };
   const drawTiming = (now: number) => {
     if (!timing || !timingEls) return;
-    const v: TimingView = timingView(timing.sess, now);
+    // One view, one clock: the lead only applies while the prompt is unresolved; a resolved prompt draws tapT exactly.
+    const v: TimingView = timingView(timing.sess, now, timing.lead);
     const els = timingEls;
     if (!els.trackW) measureTrack(els);
-    // The pixels reach the glass about one display frame after this callback, so draw the cursor where the clock
-    // will be then. What the player sees at the moment they tap is then the position that gets scored.
-    let cur = v.cursor;
-    if (v.stage === 'sweep' && !v.hold) {
-      const ahead = timingView(timing.sess, now + DISPLAY_LEAD_MS);
-      if (ahead.stage === 'sweep') cur = ahead.cursor;
-    }
-    els.cursor.style.transform = `translate3d(${els.trackX + cur * els.trackW}px,0,0)`;
+    placeCursor(els, v.cursor);
+    if (import.meta.env.DEV) (window as unknown as { __cbDraw?: (t: number, frac: number, lead: number, stage: string) => void }).__cbDraw?.(now, v.cursor, timing.lead, v.stage);
     els.cursor.classList.toggle('cue', v.stage === 'cue');
     els.cursor.classList.toggle('frozen', v.stage === 'result' || v.stage === 'done');
     els.btn.classList.toggle('idle-btn', v.stage !== 'sweep' || v.hold !== null);
@@ -972,10 +1015,10 @@ register('combat', (params) => {
     lastShown = { pulse: v.pulse, stage: v.stage };
   };
 
-  const runTiming = (kind: 'strike' | 'defense', onPulse?: (i: number, g: TimingGrade) => void): Promise<TimingGrade[]> => new Promise((resolve) => {
-    const opts = { assist: store.save.settings.timingAssist, widen: state.bank.timingWiden, latencyMs: store.save.settings.latencyMs };
+  const runTiming = (kind: 'strike' | 'defense', onPulse?: (i: number, g: TimingGrade) => void, over: Partial<{ assist: boolean; widen: number; latencyMs: number; tempo: number; hits: number }> = {}): Promise<TimingGrade[]> => new Promise((resolve) => {
+    const opts = { assist: store.save.settings.timingAssist, widen: state.bank.timingWiden, latencyMs: store.save.settings.latencyMs, ...over };
     const now = performance.now();
-    let sess = kind === 'strike' ? createStrikeSession(now, opts) : createDefenseSession(now, state.enemy.intent.hits, { ...opts, tempo: state.enemy.intent.tempo });
+    let sess = kind === 'strike' ? createStrikeSession(now, opts) : createDefenseSession(now, over.hits ?? state.enemy.intent.hits, { tempo: state.enemy.intent.tempo, ...opts });
     // resumed after a reload: grades committed before it stay committed (never replayed)
     const saved = pendingTiming && pendingTiming.kind === kind && pendingTiming.turn === state.turn && pendingTiming.grades.length === sess.pulses.length ? pendingTiming.grades : null;
     if (!saved) pendingTiming = null;
@@ -983,14 +1026,29 @@ register('combat', (params) => {
     if (saved) sess = restorePulseGrades(sess, saved);
     const seen = new Set<number>();
     sess.pulses.forEach((p, i) => { if (p.grade) seen.add(i); });
-    timing = { sess, raf: 0, shownAt: now, kind, seen, onPulse };
+    timing = { sess, raf: 0, shownAt: now, kind, seen, onPulse, lastT: now, dts: [], lead: lastLead, locked: false, started: false };
     lastShown = { pulse: -1, stage: '' };
     timingEls = buildTimingPanel(kind, sess);
     lower.classList.add('dim');
     sfx('cue'); buzz(12);
-    const loop = () => {
+    const loop = (ts: number) => {
       if (!timing) return;
-      const t = performance.now();
+      // Frame time = the rAF timestamp (vsync-aligned, so the cursor advances in perfectly even steps), kept monotonic
+      // and never ahead of the real clock. Position is a pure function of this time: no accumulated dt, no catch-up.
+      const t = Math.min(performance.now(), Math.max(ts, timing.lastT));
+      if (!timing.locked && t > timing.lastT) {
+        const dt = t - timing.lastT;
+        if (dt < 60) timing.dts.push(dt);
+        if (timing.dts.length >= LEAD_SAMPLES) {
+          const sorted = timing.dts.slice().sort((a, b) => a - b);
+          timing.lead = lastLead = Math.max(LEAD_MIN, Math.min(LEAD_MAX, sorted[sorted.length >> 1]));
+          timing.locked = true;
+        }
+      }
+      // The prompt's clock starts at its first PRESENTED frame, so building the panel (fonts, layout, a slow device's
+      // first frame) is never mistaken for a dropped-frame gap: the cue always gets its full, visible length.
+      if (!timing.started) { timing.started = true; if (!timing.sess.log.length && timing.sess.pulses[0].resolvedAt === null) timing.sess = { ...timing.sess, startedAt: t, lastFrameAt: t }; }
+      timing.lastT = t;
       timing.sess = frame(timing.sess, t); // frame-gap recovery is checked here, before the clock advances
       commitPulseGrades();
       drawTiming(t);
@@ -1017,20 +1075,42 @@ register('combat', (params) => {
     persist();
   };
 
+  /**
+   * The press. Runs in the CAPTURE phase of pointerdown (a click or touchend would add 50-300 ms of lag), at the
+   * event's own hardware timestamp. The score and the frozen cursor come from the same timestamp and the same
+   * function (core/timing.ts): the cursor transform is written synchronously here, before anything else runs, and is
+   * exactly the scored position. Nothing is animated or eased afterwards: the rAF loop keeps drawing the same
+   * resolved value, and the lead hack only ever applies to an unresolved prompt.
+   */
+  const downPointers = new Map<number, number>();
   const onTimingTap = (ev: PointerEvent | KeyboardEvent) => {
     if (!timing || paused) return;
     ev.preventDefault();
-    // event time on the same monotonic clock as the cursor; only fresh presses after the panel appeared
-    // (some WebViews stamp events with epoch time or a stale clock: fall back to now when it is not plausible)
     const nowT = performance.now();
-    const t = ev.timeStamp > 1 && ev.timeStamp <= nowT + 5 && ev.timeStamp >= nowT - 400 ? ev.timeStamp : nowT;
+    // only fresh presses after the panel appeared; stamps that are not on this clock fall back to now
+    const t = eventTime(ev.timeStamp, nowT, performance.timeOrigin);
     if (t < timing.shownAt) return;
+    const resolved = (x: TimingSession) => x.pulses.reduce((n, p) => n + (p.resolvedAt !== null ? 1 : 0), 0);
+    const was = resolved(timing.sess);
     timing.sess = tap(timing.sess, t); // checks the frame gap first; a late tap enters recovery unconsumed
+    const els = timingEls;
+    // consumed: freeze the cursor at the scored position right now, in this task (an ignored tap changes nothing)
+    if (els && resolved(timing.sess) > was) placeCursor(els, timingView(timing.sess, t).cursor);
     commitPulseGrades();
-    timingEls?.btn.classList.add('pressed');
+    els?.btn.classList.add('pressed');
     setTimeout(() => timingEls?.btn.classList.remove('pressed'), 90);
-    drawTiming(performance.now());
+    drawTiming(nowT);
   };
+  const onTimingPointer = (ev: PointerEvent) => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    const now = performance.now();
+    for (const [id, at] of downPointers) if (now - at > 1500) downPointers.delete(id); // a lost pointerup never blocks
+    if (downPointers.size && !downPointers.has(ev.pointerId)) return; // second finger: ignored
+    downPointers.set(ev.pointerId, now);
+    onTimingTap(ev);
+  };
+  const onPointerUp = (ev: PointerEvent) => { downPointers.delete(ev.pointerId); };
+  timingPanel.addEventListener('pointerdown', onTimingPointer, { capture: true });
 
   const hideTiming = () => { timingPanel.classList.add('hidden'); lower.classList.remove('dim'); timingEls = null; };
 
@@ -1084,21 +1164,30 @@ register('combat', (params) => {
     contactFx(m, grade);
     if (grade === 'perfect') signatureSlash();
     if (s) {
+      const dmgFrac = s.damage / Math.max(1, before.enemy.maxHp);
+      const killed = state.enemy.hp <= 0;
       sfxHit(weapon.family, grade);
       buzz(grade === 'perfect' ? 40 : m.heavy ? 26 : 18);
       hitFlash(foeImg);
       spendPending();
+      if (grade !== 'miss') { impactRing(grade); weaponAccent(grade); }
       // the timing bonus as a big call-out over the foe at contact ('PERFECT +25%')
       if (grade !== 'miss') {
         let pct = 0;
         try { const base = previewStrike(before, ctx, 'miss').damage, hit = previewStrike(before, ctx, grade).damage; if (base > 0) pct = Math.round((hit / base - 1) * 100); } catch { pct = 0; }
         popGrade(grade === 'perfect' ? 'PERFECT' : 'GOOD', grade, foeBox, pct > 0 ? `+${pct}%` : '');
       }
-      // brief hit pause on Perfect: presentation only (scoring and damage are already committed)
-      if (grade === 'perfect' && !red) { if (store.save.settings.flash) screenFlash('perf'); await wait(T.hitPause); }
-      shake(foeBox, m.heavy ? 1.4 : grade === 'perfect' ? 1.1 : 0.8);
-      floatNumber(`−${s.damage}`, foeBox, grade === 'perfect' ? 'dmg crit' : 'dmg');
-      knockback();
+      // Perfect: stamp + gold burst + camera punch, then a hit-stop that holds the impact frame (presentation only:
+      // scoring and damage are already committed). Good gets a short hold; a plain hit just lands.
+      if (grade === 'perfect') {
+        sfx('perfectStamp'); goldBurst(10); cameraPunch(m.heavy ? 0.05 : 0.04);
+        if (!red && store.save.settings.flash) screenFlash('perf');
+        if (!killed) await hitStop(m.heavy ? 100 : 80);
+      } else if (grade === 'good') { cameraPunch(0.02); if (!killed) await hitStop(38); }
+      else if (dmgFrac > 0.25) cameraPunch(0.02);
+      shake(foeBox, (m.heavy ? 1.4 : grade === 'perfect' ? 1.1 : 0.8) * (1 + Math.min(0.5, dmgFrac * 2)));
+      floatNumber(`−${s.damage}`, foeBox, grade === 'perfect' ? 'dmg crit' : 'dmg', dmgFrac);
+      recoil(dmgFrac);
       updateArmorVisual(true);
       if (s.armorBroken && !before.enemy.armorBroken) {
         sfx('armorBreak'); buzz(40);
@@ -1113,6 +1202,7 @@ register('combat', (params) => {
       if (e.type === 'phaseQueued') toast(e.notice);
     }
     renderPlates();
+    if (s && state.enemy.hp <= 0) await koFlourish();
     // recovery
     if (!red) {
       await wait(m.heavy ? 90 : 60);
@@ -1131,6 +1221,9 @@ register('combat', (params) => {
     // anticipation: a readable wind-up pose during the first cue
     drawHero('guard');
     foeBox.classList.add('telegraph');
+    // the intent chip charges in step with the wind-up (and fires its pulse at each contact)
+    intentEl.classList.add('charging');
+    intentEl.style.setProperty('--wind', `${Math.round(300 * (intent.tempo ?? 1))}ms`);
     if (!reduced()) void anim(foeBox, [{ transform: 'none' }, { transform: 'translateX(14px) rotate(5deg) scaleY(.96)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
     // Fully guarded: guard covers the whole attack and no equipped perk reads the guard grade, so the tap would
     // change nothing. Skip the prompt with a short beat; core resolves it as 'covered' (no grades recorded, so no
@@ -1169,6 +1262,7 @@ register('combat', (params) => {
     const W = arena.clientWidth;
     const lunge = `translateX(${-W * 0.2}px) rotate(-6deg)`;
     if (!reduced()) await anim(foeBox, [{ transform: 'translateX(14px) rotate(5deg)' }, { transform: lunge }], { duration: 110, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+    if (!reduced()) { intentEl.classList.remove('fire'); void intentEl.offsetWidth; intentEl.classList.add('fire'); }
     const hc = heroCenter();
     if (g === 'perfect' || g === 'good') {
       sfx(g === 'perfect' ? 'guardPerfect' : 'guard');
@@ -1228,6 +1322,7 @@ register('combat', (params) => {
     await wait(reduced() ? 40 : 200);
     foeBox.getAnimations().forEach((x) => x.cancel());
     foeBox.style.transform = '';
+    intentEl.classList.remove('charging', 'fire');
     drawHero('battle');
   };
 
@@ -1261,7 +1356,7 @@ register('combat', (params) => {
       if (e.type === 'perk' && perkKind(e) === 'warden_expire') floatText('Banked Attack expired', bank, 'block');
     }
     if (prev.enemy.phase !== state.enemy.phase) drawFoe();
-    streak = 0; spendPending();
+    streak = 0; setCombo(); spendPending();
     renderAll();
     if (state.phase === 'placement' && trial && !goalLostOffered && trialGoalStatus(trial.id, runStats, state.turn)?.impossible) {
       goalLostOffered = true;
@@ -1271,6 +1366,7 @@ register('combat', (params) => {
     }
     if (state.phase === 'placement') {
       sfx('whoosh');
+      yourMove(false);
       if (!reduced()) trayEl.querySelectorAll('.slot').forEach((s, i) => void anim(s, [{ transform: 'translateY(26px) scale(.85)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: i * 40, easing: 'cubic-bezier(.34,1.56,.64,1)' }));
       if (stanceForTurn(encounter, state.turn) && stanceForTurn(encounter, state.turn) !== stanceForTurn(encounter, state.turn - 1)) toast(`Stance: clearing ${state.enemy.stance} adds +1 Attack`);
       if (state.enemy.shielded && !prev.enemy.shielded) toast('Shielded turn: damage halved. Save big clears!');
@@ -1296,7 +1392,7 @@ register('combat', (params) => {
     if (!red) {
       if (store.save.settings.flash) screenFlash('perf');
       arena.classList.add('hitstop');
-      await wait(90);
+      await hitStop(110);
       arena.classList.remove('hitstop');
     }
     el.appendChild(b);
@@ -1307,7 +1403,7 @@ register('combat', (params) => {
     if (!red) {
       // changed pose: the boss rears up, then settles lower and wider
       void anim(foeImg, [{ transform: 'none', filter: 'none' }, { transform: 'translateY(-8%) scale(1.08, 1.04)', filter: store.save.settings.flash ? 'brightness(2)' : 'brightness(1.3)', offset: 0.35 }, { transform: 'none', filter: 'none' }], { duration: 520, easing: 'cubic-bezier(.3,.7,.4,1)' });
-      shake(foeBox, 1.4);
+      shake(foeBox, 1.4); cameraPunch(0.06); impactRing('ko', foeCenter(0.4));
     }
     const dur = red ? 900 : 1400;
     const a = b.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.88)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.04)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.2 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: dur });
@@ -1315,6 +1411,35 @@ register('combat', (params) => {
     await a.finished.catch(() => undefined);
     b.remove();
     if (!skippable) store.setFlag(flag);
+  };
+
+  /** Boss entrance: letterbox bars close in, the foe rises, and its name slams down over a dark arena (tap to skip). */
+  const bossIntro = async () => {
+    busy = true;
+    sfx('phase'); sfx('introSting', { n: 1.2 }); buzz([30, 40, 60]);
+    const red = reduced();
+    const e = encounter.enemy;
+    const card = h('div', { class: 'boss-intro', role: 'status' },
+      h('i', { class: 'bi-bar top' }), h('i', { class: 'bi-bar bot' }),
+      h('div', { class: 'bi-card' }, h('small', null, mission?.kind === 'boss' ? 'Boss' : 'Elite'), h('b', { class: 'display' }, e.name), h('span', null, e.boss?.phases[0].notice ?? ''), h('em', null, 'Tap to continue')));
+    arena.appendChild(card);
+    if (!red) {
+      void anim(foeBox, [{ opacity: 0, transform: 'translateY(26px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      cameraPunch(0.05);
+    }
+    const bars = [...card.querySelectorAll('.bi-bar')] as HTMLElement[];
+    const cardEl = card.querySelector('.bi-card') as HTMLElement;
+    const total = red ? 900 : 1900;
+    const anims: Animation[] = [];
+    if (!red) {
+      anims.push(card.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: total }));
+      bars.forEach((bar, i) => anims.push(bar.animate([{ transform: `translateY(${i ? 100 : -100}%)` }, { transform: 'none', offset: 0.14 }, { transform: 'none', offset: 0.86 }, { transform: `translateY(${i ? 100 : -100}%)` }], { duration: total, easing: 'ease-out' })));
+      anims.push(cardEl.animate([{ transform: 'scale(2.2)', opacity: 0 }, { transform: 'scale(.95)', opacity: 1, offset: 0.16 }, { transform: 'scale(1)', opacity: 1, offset: 0.24 }, { transform: 'scale(1)', opacity: 1, offset: 0.86 }, { transform: 'scale(1.04)', opacity: 0 }], { duration: total, easing: 'ease-out' }));
+    } else anims.push(card.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: total }));
+    card.addEventListener('pointerdown', () => anims.forEach((a) => a.finish()), { once: true });
+    await Promise.all(anims.map((a) => a.finished.catch(() => undefined)));
+    card.remove();
+    busy = false;
   };
 
   // ---------------------------------------------------------------- jam / breakout / abilities
@@ -1461,6 +1586,7 @@ register('combat', (params) => {
     const missionContinues = !sandbox && !!mission && encIndex < mission.encounters.length - 1;
     sfx(missionContinues ? 'encounterClear' : 'victory'); buzz(60);
     await anim(foeBox, [{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'translateY(20px) scale(.9)', filter: 'brightness(3)' }], { duration: 450, easing: 'ease-in', fill: 'forwards' });
+    foeImg.getAnimations().forEach((a) => a.cancel());
     drawHero('victory');
     if (practice) {
       const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', textAlign: 'center' } },
@@ -1724,7 +1850,6 @@ register('combat', (params) => {
     await a.finished.catch(() => undefined);
     e.style.display = 'none';
   };
-  const knockback = () => { if (!reduced()) void anim(foeImg, [{ translate: '0 0' }, { translate: '10px 0' }, { translate: '0 0' }], { duration: 220, easing: 'ease-out' }); };
   /** Arena-local bounds for floaters: below the HUD row, above the arena floor (cached at layout, no reads here). */
   const arenaLane = () => laneBox;
   /** Big grade call-out on a solid plate near the actor it concerns ('PERFECT +25%' over the foe at contact). */
@@ -1739,7 +1864,11 @@ register('combat', (params) => {
     const x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2));
     const y = Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, r.top + r.height * 0.12));
     Object.assign(e.style, { left: `${x}px`, top: `${y}px` });
-    const a = e.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(${g === 'perfect' ? 1.1 : 1.05})`, offset: 0.18 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-70%) scale(1)' }], { duration: g === 'perfect' ? 900 : 700, easing: 'ease-out' });
+    // Perfect lands like a stamp (huge -> slightly small -> settled); Good pops; both hold, then lift away
+    const frames: Keyframe[] = g === 'perfect' && !reduced()
+      ? [{ opacity: 0, transform: 'translate(-50%,-50%) scale(2.3) rotate(-7deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.94) rotate(-3deg)', offset: 0.14 }, { transform: 'translate(-50%,-50%) scale(1.1) rotate(-3deg)', offset: 0.24 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(-3deg)', offset: 0.34 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(-3deg)', offset: 0.74 }, { opacity: 0, transform: 'translate(-50%,-75%) scale(1) rotate(-3deg)' }]
+      : [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(${g === 'perfect' ? 1.1 : 1.05})`, offset: 0.18 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-70%) scale(1)' }];
+    const a = e.animate(frames, { duration: g === 'perfect' ? 1000 : 700, easing: 'ease-out' });
     void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
   };
 
@@ -1793,12 +1922,23 @@ register('combat', (params) => {
     void anim(f, rise, { duration: anchor === bank ? 1300 : 1000, easing: 'ease-out' }).then(() => f.remove());
   };
   /** Damage numbers: big, outlined, coloured per type; strike hits rise from the foe, hurt numbers from the hero. */
-  const floatNumber = (text: string, anchor: HTMLElement, cls: string) => {
+  const floatNumber = (text: string, anchor: HTMLElement, cls: string, frac = 0) => {
     const r = localRect(anchor);
     const crit = cls.includes('crit');
+    // bigger numbers for bigger bites of the foe's health; crits are larger again
+    const k = (crit ? 1.2 : 1) * (1 + Math.min(0.55, frac * 1.6));
     const f = h('div', { class: `fnum display ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * (crit ? 0.62 : 0.55)}px` } }, text);
     fx.appendChild(f);
-    void anim(f, [{ transform: 'translate(-50%, 0) scale(.4)', opacity: 0 }, { transform: `translate(-50%, -16px) scale(${crit ? 1.45 : 1.25})`, opacity: 1, offset: 0.16 }, { transform: 'translate(-50%, -26px) scale(1)', opacity: 1, offset: 0.62 }, { transform: 'translate(-50%, -52px) scale(1)', opacity: 0 }], { duration: crit ? 1150 : 1000, easing: 'ease-out' }).then(() => f.remove());
+    if (reduced()) { window.setTimeout(() => f.remove(), 700); return; }
+    // slam up, drop, bounce twice (diminishing), hold, then drift away
+    void anim(f, [
+      { transform: 'translate(-50%, 6px) scale(.35)', opacity: 0 },
+      { transform: `translate(-50%, -30px) scale(${1.5 * k})`, opacity: 1, offset: 0.14 },
+      { transform: `translate(-50%, -12px) scale(${0.96 * k})`, opacity: 1, offset: 0.3 },
+      { transform: `translate(-50%, -24px) scale(${1.12 * k})`, opacity: 1, offset: 0.43 },
+      { transform: `translate(-50%, -16px) scale(${1 * k})`, opacity: 1, offset: 0.55 },
+      { transform: `translate(-50%, -20px) scale(${1 * k})`, opacity: 1, offset: 0.7 },
+      { transform: `translate(-50%, -54px) scale(${0.95 * k})`, opacity: 0 }], { duration: crit ? 1250 : 1050, easing: 'ease-out' }).then(() => f.remove());
   };
   /** Live decorative flying bits (arcs, shards): capped so effects never pile up. */
   let liveParticles = 0;
@@ -1916,6 +2056,117 @@ register('combat', (params) => {
     void a.finished.catch(() => undefined).then(() => { f.style.display = 'none'; });
   };
 
+  // ---------------------------------------------------------------- battle feel (compositor-only, pooled, reduced-motion aware)
+  /** Freeze every running animation in the arena for `ms` (a hit-stop): the world holds on the impact frame. */
+  const hitStop = async (ms: number) => {
+    if (reduced() || ms <= 0) return;
+    const running = arena.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
+    for (const a of running) a.pause();
+    await wait(ms);
+    for (const a of running) { try { a.play(); } catch { /* finished or cancelled meanwhile */ } }
+  };
+  /** Camera punch: the stage and both actors push in toward the foe and settle (individual `scale`, so it composes with their own transforms). */
+  const cameraPunch = (zoom: number) => {
+    if (reduced() || !store.save.settings.shake) return;
+    const ox = `${Math.round((foeCenter(0.45).x / Math.max(1, arena.clientWidth)) * 100)}% 70%`;
+    for (const t of [st.el, heroBox, foeBox]) {
+      (t as HTMLElement).style.transformOrigin = t === st.el ? ox : '';
+      void anim(t, [{ scale: '1' }, { scale: String(1 + zoom), offset: 0.22 }, { scale: '1' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    }
+  };
+  /** Expanding impact ring at the foe (white for Good, gold for Perfect, bigger for a kill). */
+  const impactRing = (kind: 'good' | 'perfect' | 'ko', at = foeCenter(0.45), flat = 1) => {
+    if (reduced() || liveParticles >= MAX_FLY) return;
+    const e = fxEl(`impact-ring-${kind}`);
+    const size = Math.min(arenaH * (kind === 'good' ? 0.34 : kind === 'perfect' ? 0.5 : 0.8), arena.clientWidth * 0.6);
+    e.className = `fxs impact-ring ${kind}`;
+    e.style.backgroundImage = '';
+    Object.assign(e.style, { display: 'block', width: `${size}px`, height: `${size}px`, left: `${at.x - size / 2}px`, top: `${at.y - size / 2}px` });
+    liveParticles++;
+    const sc = (k: number) => `scale(${k}, ${k * flat})`;
+    const a = e.animate([{ transform: sc(0.2), opacity: 1 }, { transform: sc(1), opacity: 0.85, offset: 0.4 }, { transform: sc(1.5), opacity: 0 }], { duration: kind === 'ko' ? 520 : 340, easing: 'cubic-bezier(.1,.7,.3,1)' });
+    void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; liveParticles--; });
+  };
+  /** Weapon-specific accent on top of the shared impact: the hammer shakes the ground, twin blades land a second hit, the spear drives a thrust line. */
+  const weaponAccent = (grade: TimingGrade) => {
+    if (reduced() || grade === 'miss') return;
+    const kind = grade === 'perfect' ? 'perfect' : 'good';
+    const r = localRect(foeImg), c = foeCenter(0.45);
+    switch (weapon.family) {
+      case 'hammer': impactRing(kind, { x: c.x, y: r.top + r.height * 0.93 }, 0.3); shake(st.el, 0.9); break;
+      case 'twin': window.setTimeout(() => impactRing(kind, { x: c.x + 10, y: c.y + 14 }), 70); break;
+      case 'greatsword': cameraPunch(0.015); break;
+      case 'spear': goldBurst(5, c, 0.22); break;
+      case 'bow': goldBurst(4, c, 0.2); break;
+    }
+  };
+  /** Radial burst of gold sparks from the point of contact. */
+  const goldBurst = (n: number, at = foeCenter(0.45), reach = 0.34) => {
+    if (reduced()) return;
+    for (let i = 0; i < n && liveParticles < MAX_FLY; i++) {
+      liveParticles++;
+      const e = fxEl(`burst-${i}`);
+      e.className = 'fxs burst';
+      e.style.backgroundImage = '';
+      const ang = (i / n) * Math.PI * 2 + (i % 2) * 0.3;
+      const d = arenaH * reach * (0.7 + (i % 3) * 0.2);
+      const sz = 6 + (i % 3) * 3;
+      Object.assign(e.style, { display: 'block', width: `${sz}px`, height: `${sz}px`, left: `${at.x - sz / 2}px`, top: `${at.y - sz / 2}px` });
+      const a = e.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(ang) * d}px, ${Math.sin(ang) * d * 0.8}px) scale(.9)`, opacity: 1, offset: 0.55 }, { transform: `translate(${Math.cos(ang) * d * 1.12}px, ${Math.sin(ang) * d * 0.8 + arenaH * 0.1}px) scale(.2)`, opacity: 0 }], { duration: 420 + (i % 4) * 40, easing: 'cubic-bezier(.15,.7,.3,1)' });
+      void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; liveParticles--; });
+    }
+  };
+  /** Big stamped word over the foe ('K.O.'): slams in huge, settles with a tiny wobble, holds, fades. */
+  const stampWord = (text: string, cls: string, hold = 700) => {
+    const lane = arenaLane();
+    const w = h('div', { class: `stamp display ${cls}`, 'aria-hidden': 'true' }, text);
+    fx.appendChild(w);
+    const hw = w.offsetWidth, hh = w.offsetHeight;
+    // left of centre and low, so it never stacks on the grade call-out and the damage number (both ride the foe)
+    const cx = lane.left + (lane.right - lane.left) * 0.3, cy = lane.top + (lane.bottom - lane.top) * 0.7;
+    Object.assign(w.style, { left: `${Math.min(lane.right - hw / 2, Math.max(lane.left + hw / 2, cx))}px`, top: `${Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, cy))}px` });
+    if (reduced()) { window.setTimeout(() => w.remove(), 500); return; }
+    void anim(w, [{ transform: 'translate(-50%,-50%) scale(2.6) rotate(-9deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.92) rotate(-5deg)', opacity: 1, offset: 0.16 }, { transform: 'translate(-50%,-50%) scale(1.06) rotate(-6deg)', offset: 0.26 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-6deg)', opacity: 1, offset: 0.34 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-6deg)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%,-62%) scale(1.04) rotate(-6deg)', opacity: 0 }], { duration: hold + 300, easing: 'ease-out' }).then(() => w.remove());
+  };
+  /** Foe recoil: knockback and a small twist, scaled by how much of its health the hit took. */
+  const recoil = (frac: number, slow = 1) => {
+    if (reduced()) return;
+    const p = Math.max(0.5, Math.min(2.2, 0.7 + frac * 5));
+    void anim(foeImg, [{ translate: '0 0', rotate: '0deg' }, { translate: `${13 * p}px ${-2 * p}px`, rotate: `${3.5 * p}deg`, offset: 0.3 }, { translate: `${-3 * p}px 0`, rotate: `${-0.8 * p}deg`, offset: 0.62 }, { translate: '0 0', rotate: '0deg' }], { duration: 300 * slow, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  };
+  /**
+   * Killing blow: a long hit-stop, then the world runs in slow motion (the foe flies back and crumples, rings and
+   * a gold burst, a white flash, a big K.O. stamp). Resolves when the beat is over; onEncounterWon fades the foe after.
+   */
+  const koFlourish = async () => {
+    sfx('koHit'); buzz([30, 40, 80]);
+    impactRing('ko'); goldBurst(16, foeCenter(0.45), 0.55); cameraPunch(0.07);
+    if (store.save.settings.flash) screenFlash('perf');
+    stampWord('K.O.', 'ko', 900);
+    if (reduced()) { await wait(260); return; }
+    arena.classList.add('ko-dim');
+    await hitStop(170);
+    const slow = 3;
+    void anim(foeImg, [{ translate: '0 0', rotate: '0deg', filter: 'brightness(2.4)' }, { translate: '30px -6px', rotate: '10deg', filter: 'brightness(1.5)', offset: 0.35 }, { translate: '52px 10px', rotate: '16deg', filter: 'brightness(1)' }], { duration: 160 * slow, easing: 'cubic-bezier(.1,.8,.3,1)', fill: 'forwards' });
+    shake(foeBox, 1.6); shake(st.el, 1.1);
+    await wait(520);
+    arena.classList.remove('ko-dim');
+  };
+
+  /** 'YOUR MOVE': a short stamped banner as each new tray is dealt (the player's cue to act). */
+  let turnBannerEl: HTMLElement | null = null;
+  const yourMove = (first: boolean) => {
+    sfx('turnStart');
+    if (reduced()) return;
+    turnBannerEl?.remove();
+    const ar = localRect(arena);
+    const b = h('div', { class: 'turn-banner display', 'aria-hidden': 'true', style: { top: `${Math.min(ar.top + ar.height - (first ? 38 : 50), ar.top + Math.max(hudH + 44, ar.height * 0.55))}px` } }, first ? 'Your move' : `Turn ${state.turn}`, ...(first ? [] : [h('small', null, 'Your move')]));
+    if (!first) b.classList.add('again');
+    fx.appendChild(b);
+    turnBannerEl = b;
+    void anim(b, [{ transform: 'translate(-130%, 0) skewX(-12deg)', opacity: 0 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.7 }, { transform: 'translate(40%, 0) skewX(-12deg)', opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.2,.8,.3,1)' }).then(() => { b.remove(); if (turnBannerEl === b) turnBannerEl = null; });
+  };
+
   // ---------------------------------------------------------------- lifecycle
   const onBackground = () => { cancelDrag(); if (!paused && !app.modalLayer) openPause(); };
   const onBlur = () => cancelDrag();
@@ -1932,6 +2183,14 @@ register('combat', (params) => {
       get lastTimingLog() { return lastTimingLog; },
       get tally() { return tally; },
       get dragging() { return !!drag; },
+      /** test hook: run a bare timing prompt (real panel, loop and tap path) without touching the fight; resolves with the grades */
+      devSweep: (over: Partial<{ kind: 'strike' | 'defense'; assist: boolean; widen: number; latencyMs: number; tempo: number; hits: number }> = {}) => {
+        const { kind = 'strike', ...rest } = over;
+        pendingTiming = null; // a bare prompt never resumes or saves grades
+        return runTiming(kind, undefined, rest).then((g) => { hideTiming(); pendingTiming = null; return g; });
+      },
+      devSweepEnd: () => { if (timing) { cancelAnimationFrame(timing.raf); timing = null; } pendingTiming = null; hideTiming(); },
+      get presentLead() { return timing?.lead ?? lastLead; },
       /** test hook: play the phase-change banner */
       devPhase: (n = 1, notice = 'The foe shifts its rhythm', armor = true) => phaseBeat(n, notice, armor),
     };
@@ -1941,6 +2200,8 @@ register('combat', (params) => {
     onShow: () => {
       playMusic(musicCue());
       window.addEventListener('iv:background', onBackground);
+      window.addEventListener('pointerup', onPointerUp, true);
+      window.addEventListener('pointercancel', onPointerUp, true);
       window.addEventListener('blur', onBlur);
       window.addEventListener('resize', onResize);
       requestAnimationFrame(() => {
@@ -1953,12 +2214,13 @@ register('combat', (params) => {
           // unresolved pulse; grades committed before the reload are kept (activeEncounter.pendingTiming).
           if (challenge) ruleCard();
           else if (state.phase !== 'placement') void afterAction();
-          else if (mission?.kind === 'boss' && state.turn === 1 && !params?.resume) toast(`${encounter.enemy.name}: ${encounter.enemy.boss?.phases[0].notice ?? ''}`);
+          else if (mission?.kind === 'boss' && state.turn === 1 && !params?.resume) void bossIntro();
           else if (encounter.enemy.mechanics?.length && state.turn === 1) toast(mechanicNotice(encounter));
+          if (state.phase === 'placement' && state.turn === 1 && !params?.resume && !coachMsg()) window.setTimeout(() => { if (!exiting && state.phase === 'placement' && !drag) yourMove(true); }, mission?.kind === 'boss' ? 2100 : 350);
         }
       });
     },
-    onHide: () => { cancelDrag(); window.removeEventListener('iv:background', onBackground); window.removeEventListener('blur', onBlur); window.removeEventListener('resize', onResize); },
+    onHide: () => { cancelDrag(); downPointers.clear(); window.removeEventListener('pointerup', onPointerUp, true); window.removeEventListener('pointercancel', onPointerUp, true); window.removeEventListener('iv:background', onBackground); window.removeEventListener('blur', onBlur); window.removeEventListener('resize', onResize); },
     onDestroy: () => { exiting = true; if (timing) cancelAnimationFrame(timing.raf); timing = null; },
     onBack: () => { if (exiting) return false; if (!paused) openPause(); return true; },
   };

@@ -56,6 +56,11 @@ void fontsReady().then(() => {
   app.mount(root);
   installScrollStop();
   app.reset('title');
+  // The branded boot splash is dismissed by the title once its art is decoded. Safety net so it can never linger: if
+  // something else becomes the top screen (deep link, scripted navigation) or the title stalls, fade it out anyway.
+  const boot = (window as unknown as { __ivBoot?: { done?: () => void } }).__ivBoot;
+  const dismiss = window.setInterval(() => { if (app.topName && app.topName !== 'title') { boot?.done?.(); clearInterval(dismiss); } }, 120);
+  window.setTimeout(() => { boot?.done?.(); clearInterval(dismiss); }, 9000);
   // Debug hooks for automated checks (no gameplay effect); set once the shell is mounted.
   (window as unknown as { __iv: unknown }).__iv = { store, app, audioState };
 });

@@ -162,3 +162,51 @@ export const CHALLENGE_TUNING: Readonly<Record<string, ChallengeTuning>> = {
 export const CHALLENGE_CROSS_UNITS = 2;
 /** One-time token part of each challenge's first-clear reward (the chest or weapon is set in challenges.ts). */
 export const CHALLENGE_FIRST_CLEAR_TOKENS: Readonly<Record<string, number>> = { chal_bell: 15, chal_briar: 20, chal_anchor: 25 };
+
+// ---------------------------------------------------------------- Retention: daily streak, free chest, records
+
+/** One reward slot of the 7-day daily streak, the free chest or a record milestone. */
+export interface DailyRewardDef {
+  kind: 'tokens' | 'chest' | 'mastery' | 'shield';
+  amount: number;
+  label: string;
+}
+
+/**
+ * Daily streak, day 1..7 (day 7 = Victory Chest, then the cycle starts over). Tokens escalate; the
+ * Streak Shield on day 4 protects one missed day. About 50 tokens plus a chest and 5 mastery per full week:
+ * a few percent of the campaign's token income per week (sim_economy: ~430 tokens over 80 first clears),
+ * so the loop pays for coming back without replacing the campaign.
+ */
+export const DAILY_REWARDS: readonly DailyRewardDef[] = [
+  { kind: 'tokens', amount: 5, label: '5 tokens' },
+  { kind: 'tokens', amount: 8, label: '8 tokens' },
+  { kind: 'mastery', amount: 2, label: 'Mastery +2' },
+  { kind: 'shield', amount: 1, label: 'Streak Shield' },
+  { kind: 'tokens', amount: 15, label: '15 tokens' },
+  { kind: 'mastery', amount: 3, label: 'Mastery +3' },
+  { kind: 'chest', amount: 1, label: 'Victory Chest' },
+];
+/** Tokens paid instead of a Streak Shield the player already holds (max one stored). */
+export const SHIELD_SPARE_TOKENS = 10;
+/** Free chest cadence: one every 4 hours of real time, never more than one stored. */
+export const FREE_CHEST_INTERVAL_MS = 4 * 60 * 60 * 1000;
+
+export interface RecordMilestoneDef {
+  id: string;
+  track: 'perfects' | 'wins' | 'streak';
+  target: number;
+  tokens: number;
+  label: string;
+}
+/** Lifetime record milestones (Perfect strikes, fights won, best clear streak). One-time token rewards. */
+export const RECORD_MILESTONES: readonly RecordMilestoneDef[] = [
+  { id: 'wins_10', track: 'wins', target: 10, tokens: 10, label: 'Win 10 fights' },
+  { id: 'perfects_25', track: 'perfects', target: 25, tokens: 10, label: 'Land 25 Perfect strikes' },
+  { id: 'streak_5', track: 'streak', target: 5, tokens: 10, label: 'Clear a line 5 trays in a row' },
+  { id: 'wins_50', track: 'wins', target: 50, tokens: 25, label: 'Win 50 fights' },
+  { id: 'perfects_100', track: 'perfects', target: 100, tokens: 20, label: 'Land 100 Perfect strikes' },
+  { id: 'streak_10', track: 'streak', target: 10, tokens: 20, label: 'Clear a line 10 trays in a row' },
+  { id: 'wins_100', track: 'wins', target: 100, tokens: 50, label: 'Win 100 fights' },
+  { id: 'perfects_250', track: 'perfects', target: 250, tokens: 40, label: 'Land 250 Perfect strikes' },
+];

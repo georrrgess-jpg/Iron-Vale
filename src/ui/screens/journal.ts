@@ -16,7 +16,7 @@ import { register, app } from '../../app/app';
 import { store } from '../../app/store';
 import { sfx, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
-import { button, iconBtn, itemArt, rarityTag, familyLabel, FAMILY_SHORT, compactNum } from '../components';
+import { button, iconBtn, itemArt, rarityTag, familyLabel, FAMILY_SHORT, compactNum, tokenPill, rewardBurst, confetti, squash, checkBadge, gainTokens, stagger, fillBar } from '../components';
 import { buildRig } from '../rig';
 import { CHAPTERS } from '../../core/content/campaign';
 import { getSkin, getWeapon, getHero, itemName, itemRarity } from '../../core/content/items';
@@ -56,6 +56,7 @@ function bar(value: number, max: number, label: string): HTMLElement {
 register('journal', (params) => {
   let tab: Tab = TAB_IDS.includes(params?.tab as Tab) ? params!.tab as Tab : 'pursuit';
   let picking = false;
+  const justClaimed = new Set<string>();
   const el = h('div', { class: 'journal-screen' });
   /** Root (bottom-bar tab) or pushed over another screen (shows Back, no bar). */
   const isPushed = () => app.stack.length > 1 && app.stack[0]?.screen.el !== el;
@@ -72,7 +73,7 @@ register('journal', (params) => {
     head.replaceChildren(
       h('div', { class: 'ph-slot ph-l' }, isPushed() ? iconBtn('back', 'Back', () => app.back(), 'sm') : null),
       h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon' }, 'Journal')),
-      h('div', { class: 'ph-slot ph-r' }, h('div', { class: 'token-pill', 'aria-label': `${store.save.tokens} tokens` }, h('span', { class: 'coin' }), h('b', { class: 'num' }, compactNum(store.save.tokens)))));
+      h('div', { class: 'ph-slot ph-r' }, tokenPill()));
   };
 
   const renderTabs = () => {
@@ -83,7 +84,7 @@ register('journal', (params) => {
       b.addEventListener('click', () => {
         if (t.id === tab) return;
         scrollMemo[tab] = body.scrollTop;
-        tab = t.id; picking = false; sfx('tick'); buzz(5); render();
+        tab = t.id; picking = false; sfx('pageFlip'); buzz(5); render(true);
         body.scrollTop = scrollMemo[tab] ?? 0;
       });
       return b;
@@ -130,7 +131,12 @@ register('journal', (params) => {
     } else if (p.purchasable) {
       actions.append(button(`Buy for ${p.tokenPrice}`, 'gold sm', () => {
         const r = buy(store.save, p.itemId);
-        if (r.ok) { store.set(setPursuit(r.save, null)); sfx('glint'); toast(`${p.name} added to your collection`); render(); }
+        if (r.ok) {
+          const at = card.getBoundingClientRect();
+          store.set(setPursuit(r.save, null)); sfx('claim'); buzz([14, 22, 30]);
+          rewardBurst({ x: at.left + at.width / 2, y: at.top + at.height * 0.3 }, { rarity: p.rarity as Rarity });
+          toast(`${p.name} added to your collection`); render();
+        }
       }));
     }
     if (w && !p.owned) actions.append(button('Try weapon', 'sm', () => app.push('combat', { practice: w.id }), 'swords'));
@@ -240,17 +246,25 @@ register('journal', (params) => {
     const reward = h('span', { class: 'jr-reward' }, svg(ICONS[v.def.reward.kind === 'chest' ? 'chest' : 'star'], 'ico'), rewardLabel(s, v.def.reward));
     const foot = h('div', { class: 'jr-c-foot' }, reward);
     if (v.status === 'complete') {
-      foot.append(button('Claim', 'gold sm', () => {
+      const claimBtn: HTMLButtonElement = button('Claim', 'gold sm', () => {
+        const at = claimBtn.getBoundingClientRect();
+        const origin = { x: at.left + at.width / 2, y: at.top + at.height / 2 };
+        const tokensBefore = store.save.tokens;
         const r = claimContract(store.save, v.def.id);
         if (!r.ok) return;
         store.set(r.save);
-        sfx('glint'); buzz(20);
+        sfx('claim'); buzz([14, 22, 26]);
+        squash(claimBtn);
+        confetti(origin, { count: 26 }); rewardBurst(origin, { rarity: 'gold', count: 14 });
+        gainTokens(origin, tokensBefore, store.save.tokens);
         const g = r.granted!;
         toast(g.kind === 'tokens' ? `+${g.amount} tokens` : g.kind === 'chest' ? 'Victory Chest added' : `${itemName(g.id)} unlocked`);
-        render();
-      }));
+        justClaimed.add(v.def.id);
+        window.setTimeout(() => render(), store.reduced ? 0 : 220);
+      });
+      foot.append(claimBtn);
     } else if (v.status === 'claimed') {
-      const c = svg(ICONS.check, 'ico'); foot.append(h('span', { class: 'jr-claimed' }, c, 'Claimed'));
+      const c = justClaimed.has(v.def.id) ? checkBadge('jr-check') : svg(ICONS.check, 'ico'); foot.append(h('span', { class: 'jr-claimed' }, c, 'Claimed'));
     } else if (v.status === 'locked') {
       foot.append(h('span', { class: 'jr-claimed dim' }, 'Discover this chapter'));
     }
@@ -297,10 +311,16 @@ register('journal', (params) => {
     return out;
   };
 
-  const render = () => {
+  const render = (animate = false) => {
     renderHead();
     renderTabs();
     body.replaceChildren(...(tab === 'pursuit' ? pursuitView() : tab === 'contracts' ? contractsView() : tab === 'crests' ? crestsView() : trialsView()));
+    justClaimed.clear();
+    if (animate && !store.reduced) {
+      // Entering a tab: cards rise in 40 ms apart and progress bars fill with a glint (a checklist that fills itself in).
+      stagger(body, { cap: 6 });
+      body.querySelectorAll<HTMLElement>('.jr-bar > i, .tier-bar > i').forEach((f, i) => { const w = parseFloat(f.style.width) || 0; if (w > 0) fillBar(f, 0, w, 600, 220 + i * 50); });
+    }
   };
 
   return {
@@ -313,7 +333,7 @@ register('journal', (params) => {
     onShow: () => {
       playMusic('home');
       const key = `${app.stack.length > 1}`;
-      if (shownSave !== store.save || shownKey !== key || !body.firstChild) { shownSave = store.save; shownKey = key; render(); }
+      if (shownSave !== store.save || shownKey !== key || !body.firstChild) { shownSave = store.save; shownKey = key; render(true); }
     },
   };
 });

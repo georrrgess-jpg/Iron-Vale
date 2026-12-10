@@ -8,6 +8,8 @@ import { store } from '../app/store';
 import { HAMMER_MAX_CHARGES } from '../core/combat';
 import { openModal, closeModal } from '../app/app';
 
+export { countUp, flyTo, rewardBurst, confetti, checkBadge, squash, glint, fillBar, banner, stagger, bump, markNew, gainTokens } from './juice';
+
 export function ribbon(text: string, small = false): HTMLElement {
   return h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon' + (small ? ' small' : '') }, text));
 }
@@ -171,7 +173,7 @@ export function toggleRow(label: string, icon: SetIcon, on: boolean, set: (v: bo
   row.addEventListener('click', () => {
     const v = row.getAttribute('aria-checked') !== 'true';
     row.setAttribute('aria-checked', String(v)); knob.classList.toggle('on', v);
-    set(v); sfx('tap');
+    set(v); sfx(v ? 'toggleOn' : 'toggleOff'); buzz(v ? [6, 20, 10] : 6);
   });
   return row;
 }
@@ -211,6 +213,11 @@ export function openSettings(onClose?: () => void): void {
     body,
     button('Done', 'wide', () => closeModal()));
   openModal(panel, { onClose });
+}
+
+/** Token counter pill used in page heads; `data-fly` marks it as the landing spot for coin fly-ins. */
+export function tokenPill(tokens = store.save.tokens): HTMLElement {
+  return h('div', { class: 'token-pill', 'data-fly': 'tokens', 'aria-label': `${tokens} tokens` }, h('span', { class: 'coin' }), h('b', { class: 'num' }, compactNum(tokens)));
 }
 
 export function statPill(icon: IconName, text: Child, cls = ''): HTMLElement {

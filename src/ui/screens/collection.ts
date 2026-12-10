@@ -68,7 +68,7 @@ register('armory', (params) => {
   grid.addEventListener('scroll', () => { if (grid.clientHeight) gridY = grid.scrollTop; }, { passive: true });
 
   const renderHead = () => {
-    const tokens = h('button', { class: 'token-pill', type: 'button', 'aria-label': `${store.save.tokens} tokens. Open token catalog`, onclick: () => openCatalog(() => renderAll()) },
+    const tokens = h('button', { class: 'token-pill', 'data-fly': 'tokens', type: 'button', 'aria-label': `${store.save.tokens} tokens. Open token catalog`, onclick: () => openCatalog(() => renderAll()) },
       h('span', { class: 'coin' }), h('b', { class: 'num' }, compactNum(store.save.tokens)));
     head.replaceChildren(
       h('div', { class: 'ph-slot ph-l' }, pushed ? iconBtn('back', 'Back', () => app.back(), 'sm') : null),
@@ -111,6 +111,11 @@ register('armory', (params) => {
       // Equipped is its own tag, distinct from the selection ring and from NEW.
       card.querySelector('.check')?.remove();
       if (w.id === s.loadout.weapon) { card.classList.add('equipped'); card.appendChild(h('span', { class: 'eq' }, 'Equipped')); }
+      // Compare: an owned weapon that out-damages the equipped one says so on its card (lower ATK stays neutral: a sidegrade).
+      else if (have && !hidden) {
+        const gain = weaponAttack(s, w.id) - weaponAttack(s, s.loadout.weapon);
+        if (gain >= 0.1) card.appendChild(h('span', { class: 'cmp-chip up', 'aria-hidden': 'true' }, `▲ +${gain.toFixed(1).replace(/\.0$/, '')} ATK`));
+      }
       card.setAttribute('aria-label', `${hidden ? 'Undiscovered weapon' : w.name}${w.id === s.loadout.weapon ? ', equipped' : ''}${have ? '' : ', not owned'}${s.newItems.includes(w.id) ? ', new' : ''}`);
       return card;
     });

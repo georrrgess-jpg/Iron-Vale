@@ -553,7 +553,7 @@ export function suggestedPursuit(save: SaveState): string {
 }
 
 /** Chapter of the Victory Chest the player is earning now (frontier chapter, capped at discovered). */
-function currentChestChapter(save: SaveState): number {
+export function currentChestChapter(save: SaveState): number {
   return Math.max(1, Math.min(chapterOf(frontierMission(save)) || 1, highestUnlockedChapter(save)));
 }
 

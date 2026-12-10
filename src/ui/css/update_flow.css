@@ -217,3 +217,32 @@
 .reveal-screen .rv-odds { top: auto; right: 14px; bottom: calc(var(--safe-b) + 14px); }
 
 .rsl-actions .btn.big { white-space: nowrap; font-size: clamp(20px, 6.6vw, 30px); padding: 0 16px; }
+
+/* ---- menu polish pass: narrow pursuit strip, victory extras, checklist feel ---- */
+@container homebody (max-width: 23rem) {
+  .home-pursuit .tier .tier-reward { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; text-overflow: clip; line-height: 1.15; font-size: .75rem; }
+  .home-pursuit .tier .tier-reward i { display: none; }
+}
+.vs-check, .jr-check { width: 1.35em; height: 1.35em; margin-right: 4px; }
+.vs-claimed { display: inline-flex; align-items: center; }
+.vs-next-name { text-align: center; font: 700 .8125rem/1.2 var(--font-ui); color: var(--ivory-dim); margin-top: -2px; }
+.victory-screen .vs-next.almost { border-color: var(--gold-hi); box-shadow: 0 0 14px rgba(255, 214, 120, .45); animation: almost-pulse 1.8s ease-in-out infinite; }
+@keyframes almost-pulse { 50% { box-shadow: 0 0 22px rgba(255, 214, 120, .75); } }
+.reduced .victory-screen .vs-next.almost { animation: none; }
+/* contracts that are ready to claim breathe; claimed ones settle */
+.jr-contract.st-complete { border-color: var(--gold-hi); animation: jr-ready 2s ease-in-out infinite; }
+@keyframes jr-ready { 50% { box-shadow: var(--shadow-3), 0 0 18px rgba(255, 214, 120, .5); } }
+.jr-contract.st-claimed { opacity: .82; }
+.reduced .jr-contract.st-complete { animation: none; }
+.jr-claimed { display: inline-flex; align-items: center; gap: 4px; }
+/* one danger style for destructive confirms */
+.btn.danger:active { filter: brightness(1.1); }
+
+/* Personal bests (victory) and loss encouragement (defeat) */
+.vs-records { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.vs-record { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font: 800 13px/1.2 var(--font-body, inherit); color: #2a1a05; background: linear-gradient(#ffe9a0, #f0b53c); box-shadow: 0 0 14px rgba(255, 205, 90, .55); animation: rec-pop .5s var(--ease-back, cubic-bezier(.3, 1.6, .5, 1)) backwards; }
+.vs-record .ico { width: 14px; height: 14px; }
+@keyframes rec-pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.df-cheer { margin: 6px 0 0; font-weight: 800; color: var(--gold, #f3c969); text-align: center; }
+.df-cheer.record { text-shadow: 0 0 10px rgba(255, 205, 90, .5); }
+.reduced .vs-record { animation: none; }

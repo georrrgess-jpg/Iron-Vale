@@ -19,6 +19,8 @@ export interface GhostGain {
   strike: number;
   guard: number;
   lines: number;
+  /** damage this placement adds to the Attack bank (core preview), when known */
+  dmg?: number;
 }
 
 export interface ClearFxOpts { cols?: number[]; lines?: number; tint?: string; reduced?: boolean; maxShards?: number }
@@ -172,7 +174,7 @@ export class BoardView {
 
   /** Snapped ghost: covered cells, the exact lines that clear, and the gain badge next to it. */
   showGhost(cells: number[], valid: boolean, color: number, rows: number[], cols: number[], clearCells: number[], gain?: GhostGain): void {
-    const key = `${valid}|${color}|${cells.join(',')}|${rows.join(',')}|${cols.join(',')}|${gain ? `${gain.strike},${gain.guard}` : ''}`;
+    const key = `${valid}|${color}|${cells.join(',')}|${rows.join(',')}|${cols.join(',')}|${gain ? `${gain.strike},${gain.guard},${gain.dmg ?? 0}` : ''}`;
     if (key === this.ghostKey) return;
     this.clearGhost();
     this.ghostKey = key;
@@ -210,7 +212,7 @@ export class BoardView {
     if (gain && (gain.strike > 0 || gain.guard > 0)) {
       const parts: Node[] = [];
       if (gain.lines > 0) parts.push(h('span', { class: 'lines' }, `${gain.lines} line${gain.lines > 1 ? 's' : ''}`));
-      if (gain.strike > 0) parts.push(h('span', null, h('b', null, `+${gain.strike}`), ' Attack'));
+      if (gain.strike > 0) parts.push(h('span', null, h('b', null, `+${gain.strike}`), ' Attack', gain.dmg && gain.dmg > 0 ? h('i', { class: 'dmg' }, `≈ ${gain.dmg} dmg`) : null));
       if (gain.guard > 0) parts.push(h('span', { class: 'g' }, h('b', null, `+${gain.guard}`), ' Guard'));
       this.badge.replaceChildren(...parts);
       // beside the ghost, never on the lines it previews: try above, below, left and right of the footprint

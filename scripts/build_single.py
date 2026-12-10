@@ -97,6 +97,8 @@ def main() -> None:
     html = html.replace('<script>\n  // If the game code fails', app + '<script>\n  // If the game code fails', 1)
     if app not in html:
         sys.exit('could not place the app script')
+    if 'id="boot"' not in html or '__ivBoot' not in html:
+        sys.exit('boot splash (index.html #boot + __ivBoot loader) missing from the build')
 
     os.makedirs(OUT_DIR, exist_ok=True)
     out = os.path.join(OUT_DIR, 'index.html')

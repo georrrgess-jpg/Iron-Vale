@@ -18,6 +18,7 @@ import { sfx } from '../game/audio';
 import { preload } from '../game/assets';
 import { createNavBar, type NavBar, type Tab } from '../ui/navbar';
 import { store } from './store';
+import { watchClaimDots } from '../ui/retention';
 
 export interface Screen {
   el: HTMLElement;
@@ -61,6 +62,7 @@ class App {
   mount(root: HTMLElement): void {
     this.root = root;
     this.nav = createNavBar((tab) => this.reset(tab));
+    watchClaimDots(this.nav.el);
     this.watchToasts(root);
     this.trackScroll(root);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); });
@@ -111,7 +113,7 @@ class App {
     const prev = this.top;
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });
-    if (prev) this.hide(prev);
+    if (prev) this.hide(prev, true);
     this.attach(s, 'push');
   }
 
@@ -127,7 +129,7 @@ class App {
   pop(): void {
     if (this.stack.length <= 1) return;
     const old = this.stack.pop()!;
-    this.exit(old.screen);
+    this.exit(old.screen, true);
     this.attach(this.top!, 'pop');
   }
 
@@ -264,6 +266,11 @@ class App {
 
   private attach(s: Screen, how: Enter): void {
     this.clearToasts();
+    // The boot splash belongs to the title screen's art decode; any other first screen (deep link, tests) lifts it at once.
+    if (this.topName !== 'title') {
+      const boot = document.getElementById('boot');
+      if (boot) { boot.classList.add('out'); window.setTimeout(() => boot.remove(), 600); }
+    }
     const focusWasInside = !!document.activeElement && document.activeElement !== document.body && !this.nav.el.contains(document.activeElement)
       && [...this.root.querySelectorAll(':scope > .screen')].some((e) => e !== s.el && e.contains(document.activeElement));
     s.el.style.display = '';
@@ -271,7 +278,7 @@ class App {
     if (!s.el.isConnected) this.root.insertBefore(s.el, this.nav.el.isConnected ? this.nav.el : null);
     // No forced reflow: a parked screen comes back from display:none and a fading one swaps animation-name
     // (scr-out -> enter), so the enter animation always restarts on its own.
-    s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'screen-exit');
+    s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'screen-exit', 'exit-pop', 'exit-push');
     s.el.classList.add('screen-enter');
     if (how !== 'plain') s.el.classList.add(how + '-enter');
     // Tab roots show the shared bar with their tab selected; everything else (pushed screens, combat,
@@ -310,11 +317,18 @@ class App {
     if (ric) ric(run, { timeout: 1500 }); else window.setTimeout(run, 400);
   }
 
-  private hide(s: Screen): void {
+  /** Park a screen under a pushed one. With `slide` it drifts left and fades for 170 ms (shared-axis) before it is hidden. */
+  private hide(s: Screen, slide = false): void {
     s.onHide?.();
     this.saveScroll(s);
     s.el.inert = true;
-    s.el.style.display = 'none';
+    if (!slide || store.reduced) { s.el.style.display = 'none'; return; }
+    s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter');
+    s.el.classList.add('screen-exit', 'exit-push');
+    window.setTimeout(() => {
+      if (this.top === s) return; // came back before the exit finished
+      s.el.style.display = 'none'; s.el.classList.remove('screen-exit', 'exit-push');
+    }, 170);
   }
 
   private show(s: Screen, olds: Screen[], how: Enter): void {
@@ -322,7 +336,7 @@ class App {
     this.attach(s, how);
   }
 
-  private exit(s: Screen): void {
+  private exit(s: Screen, popped = false): void {
     const cached = [...this.tabCache.values()].includes(s);
     if (s.el.style.display === 'none') {
       if (!cached) { s.onDestroy?.(); s.el.remove(); }
@@ -335,13 +349,15 @@ class App {
       // Cross-fade out quickly, then park the screen hidden.
       s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter');
       s.el.classList.add('screen-exit');
-      window.setTimeout(() => { if (!this.stack.some((x) => x.screen === s)) { s.el.style.display = 'none'; s.el.classList.remove('screen-exit'); } }, 120);
+      if (popped) s.el.classList.add('exit-pop');
+      window.setTimeout(() => { if (!this.stack.some((x) => x.screen === s)) { s.el.style.display = 'none'; s.el.classList.remove('screen-exit', 'exit-pop'); } }, 150);
       return;
     }
     s.onDestroy?.();
     s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter');
     s.el.classList.add('screen-exit');
-    window.setTimeout(() => s.el.remove(), 130);
+    if (popped) s.el.classList.add('exit-pop');
+    window.setTimeout(() => s.el.remove(), 150);
   }
 }
 
@@ -355,6 +371,14 @@ export function openModal(content: HTMLElement, opts: { dismissable?: boolean; o
   const back = h('div', { class: 'modal-back', role: 'dialog', 'aria-modal': 'true' });
   back.appendChild(content);
   content.classList.add('modal');
+  // One close pattern for every dismissable modal: a corner X (48 px target). Panels that must be answered
+  // (dismissable: false) and panels that already carry a Close control keep theirs.
+  if (opts.dismissable !== false && !content.querySelector('.modal-x, [aria-label="Close"]')) {
+    const x = h('button', { class: 'modal-x', type: 'button', 'aria-label': 'Close' }, h('i', { 'aria-hidden': 'true' }));
+    x.addEventListener('click', () => closeModal());
+    content.prepend(x);
+  }
+  sfx('menuOpen');
   if (opts.dismissable !== false) back.addEventListener('click', (e) => { if (e.target === back) closeModal(); });
   (back as HTMLElement & { _onClose?: () => void })._onClose = opts.onClose;
   app.root.appendChild(back);
@@ -366,6 +390,7 @@ export function closeModal(): void {
   if (!m) return;
   app.modalLayer = null;
   m.remove();
+  sfx('menuClose');
   m._onClose?.();
   // onClose may have navigated (that already synced); otherwise drop or keep the guard for the new state.
   app.syncHistory();

@@ -77,3 +77,28 @@ which also stand in for any sample that hasn't decoded yet.
 - `unlockAudio()` only creates the context and buses (about 10 ms at 4x after the context exists). The noise table, room tail and the SFX sample decodes run after the tap returns; samples decode one per idle slice, hit/place/clear/combo/UI first.
 - Single-file music bytes are read lazily from the inline data block (`Uint8Array.fromBase64` where available, else `atob`) after a macrotask yield. Decoded loop buffers other than the playing and wanted cue are evicted once the crossfade ends.
 - New SFX names: `clearTier {n 1..4}`, `comboTick {n}` (pentatonic steps, capped at 8), `phaseChange` (sting only; `phase` still swaps to the boss_p2 loop), `starPop {n 1..3}`, `rarityBurst {rarity: common|rare|epic|legendary}`. Offline renders (`__renderSfx`): peaks 0.15-0.63, low-band (<250 Hz) share 0.03-0.46 (phaseChange highest), all under the limits.
+
+## Polish pass: intro sting and UI/reward SFX (title implementer)
+
+All synthesized (no new audio files), routed through the impact bus (limiter + short room tail) except the menu/toggle chirps, which use the UI bus. Measured with the DEV `window.__renderSfx(name, opt, seconds)` offline renderer: every peak is below 0.85 (largest: `introSting` 0.80, `levelUp` 0.69, `logoSlam` 0.68, `chestShake` 0.65) and the share of energy under 250 Hz is 0.00-0.42 (`koHit` and `chestShake` highest), so nothing leans on sub-bass a phone speaker cannot play. UI-sized sounds (`nextChip`, `coinTick`, menu and toggle chirps) peak near 0.1 like `tap`.
+
+| Name | Option | Character |
+| --- | --- | --- |
+| `introSting` | `n` = seconds until the hit (default 1.5, max 3) | Rising detuned-saw build + filtered noise riser + accelerating heartbeat, then the `logoSlam` hit exactly at `n`. Ducks the music bus for `n + 1.2` s. The title schedules it against the audio clock only when the context is already running. |
+| `logoSlam` | - | Hit + bell + rising pentatonic shimmer (what the sting lands on). Played on the first tap when audio was still locked, i.e. the tap that skips the intro. |
+| `perfectStamp` | - | Grade stamp slap, bright ting, short sparkle. |
+| `koHit` | - | Final blow: cracking body, shatter, falling shards, ducks the music. |
+| `turnStart` | - | Soft two-note call (a fifth apart). |
+| `nextChip` | - | Tiny rising tick for the next-piece chip. |
+| `coinTick` | `n` = tick index | Rising plink, pitch climbs about 1.2 semitones per tick (caps at tick 14). |
+| `claim` | - | Bright major arpeggio with a sparkle top. |
+| `levelUp` | - | Five-note rising fanfare, bell, wide shimmer, ducks the music. |
+| `streakFlame` | `n` = streak day (1-10) | Fire woosh and crackle, pitch rises with the streak. |
+| `dailyClaim` | - | Bell chord + coin shower, ducks the music. |
+| `chestShake` | - | Three knocks with clinks. |
+| `pageFlip` | - | Dry paper swish + flick. |
+| `confetti` | - | Pop, air burst, falling tinkles. |
+| `menuOpen` / `menuClose` | - | Soft rising / falling chirp (UI bus). |
+| `toggleOn` / `toggleOff` | - | Up / down two-tone click (UI bus). |
+
+`audioUnlocked()` (new export) reports whether the context exists and is running, so cinematics can decide between scheduling a sting and waiting for the first gesture. Mute and volume settings apply as before: the buses start at their stored volume and nothing plays before a gesture.

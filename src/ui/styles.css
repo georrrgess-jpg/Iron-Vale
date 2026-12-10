@@ -147,16 +147,20 @@ img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
 /* Menu transitions: short and directional. Pushed screens slide in from the right, popped ones from the left,
    tab switches cross-fade. Exits are quicker than entries so input is never blocked for long. */
 .screen-enter { animation: scr-in var(--dur-slow) var(--ease-out) both; }
-.screen-enter.tab-enter { animation: scr-fade var(--dur-med) var(--ease-out) both; }
+.screen-enter.tab-enter { animation: scr-fade var(--dur-slow) ease-out both; }
 .screen-enter.push-enter { animation: scr-push var(--dur-slow) var(--ease-out) both; }
-.screen-enter.pop-enter { animation: scr-pop var(--dur-med) var(--ease-out) both; }
-.screen-exit { animation: scr-out var(--dur-fast) var(--ease-in) both; pointer-events: none; z-index: 0; }
+.screen-enter.pop-enter { animation: scr-pop var(--dur-slow) var(--ease-out) both; }
+.screen-exit { animation: scr-out 140ms var(--ease-in) both; pointer-events: none; z-index: 0; }
+.screen-exit.exit-push { animation: scr-out-left 170ms var(--ease-in) both; }
+.screen-exit.exit-pop { animation: scr-out-right 150ms var(--ease-in) both; }
 .screen-enter { z-index: 1; }
 @keyframes scr-in { from { opacity: 0; transform: translateY(10px); } }
-@keyframes scr-fade { from { opacity: 0; transform: translateY(6px); } }
-@keyframes scr-push { from { opacity: 0; transform: translateX(28px); } }
-@keyframes scr-pop { from { opacity: .4; transform: translateX(-18px); } }
+@keyframes scr-fade { from { opacity: 0; } }
+@keyframes scr-push { from { opacity: 0; transform: translateX(34px); } }
+@keyframes scr-pop { from { opacity: .5; transform: translateX(-26px); } }
 @keyframes scr-out { to { opacity: 0; } }
+@keyframes scr-out-left { to { opacity: 0; transform: translateX(-22px); } }
+@keyframes scr-out-right { to { opacity: 0; transform: translateX(38px); } }
 .reduced .screen-enter, .reduced .screen-exit { animation: none; }
 
 .bg { position: absolute; inset: 0; background-size: cover; background-position: center; z-index: -2; }
@@ -314,9 +318,14 @@ img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
 
 /* -------- modal -------- */
 .modal-back { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: calc(12px + var(--safe-t)) 12px calc(12px + var(--safe-b)); background: rgba(15,10,25,.62); backdrop-filter: blur(3px); animation: fade .2s both; }
-.modal { width: min(100%, 360px); max-height: 100%; overflow: auto; overscroll-behavior: none; animation: pop var(--dur-slow) var(--ease-out) both; }
+.modal { width: min(100%, 360px); max-height: 100%; overflow: auto; overscroll-behavior: none; animation: pop 300ms var(--ease-back) both; }
 @keyframes fade { from { opacity: 0; } }
-@keyframes pop { from { opacity: 0; transform: scale(.94) translateY(6px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.88) translateY(16px); } 40% { opacity: 1; } }
+.modal-x { position: absolute; z-index: 4; top: 0; right: 0; width: 48px; height: 48px; display: grid; place-items: center; }
+.modal-x i { position: relative; width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(#5d4a70, #3a2b48); border: 2px solid var(--rim-warm); box-shadow: 0 2px 0 #1d1526, inset 0 1px 0 rgba(255,255,255,.2); transition: transform var(--dur-fast) var(--ease-back); }
+.modal-x i::before, .modal-x i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 2.5px; margin: -1.25px 0 0 -7px; border-radius: 2px; background: var(--gold-hi); transform: rotate(45deg); }
+.modal-x i::after { transform: rotate(-45deg); }
+.modal-x:active i { transform: scale(.88); }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 12px; border-radius: 12px; background: rgba(30,20,40,.45); border: 1.5px solid #7d6290; }
 .toggle { position: relative; width: 56px; height: 32px; border-radius: 999px; background: #2b2136; border: 2px solid #7d6290; flex: none; transition: background .2s; }
 .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #cdbfdc; transition: transform .2s var(--ease-out); }

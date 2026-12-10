@@ -220,3 +220,61 @@
 .combat-screen.narrow .cb-plates { inset: 4px 5px auto; gap: 2px 6px; }
 .combat-screen.narrow .bar.hp .nm { padding-left: 5px; letter-spacing: .01em; }
 .combat-screen.narrow .bar.hp .num { padding: 0 5px 0 2px; font-size: 0.75rem; }
+
+/* ================= battle feel: impact, stamps, KO, turn cue, boss intro, combo heat (transform / opacity only) ================= */
+.combat-screen .fxs.impact-ring { border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 14px rgba(255,255,255,.85), inset 0 0 12px rgba(255,255,255,.55); z-index: 2; }
+.combat-screen .fxs.impact-ring.good { border-color: #b9f7df; box-shadow: 0 0 12px rgba(120,240,190,.8), inset 0 0 10px rgba(120,240,190,.5); }
+.combat-screen .fxs.impact-ring.perfect { border: 5px solid #ffe08a; box-shadow: 0 0 18px rgba(255,200,80,.95), inset 0 0 14px rgba(255,230,150,.7); }
+.combat-screen .fxs.impact-ring.ko { border: 7px solid #fff3c4; box-shadow: 0 0 28px rgba(255,190,60,1), inset 0 0 20px rgba(255,240,190,.8); }
+.combat-screen .fxs.burst { border-radius: 50%; background: radial-gradient(circle, #fff 0 30%, #ffd86b 55%, rgba(255,170,40,0) 75%); box-shadow: 0 0 8px rgba(255,200,80,.95); z-index: 3; }
+.combat-screen .stamp { position: absolute; z-index: 12; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; line-height: 1; }
+.combat-screen .stamp.ko { font-size: 3.75rem; letter-spacing: .06em; color: #fff3c4; -webkit-text-stroke: 5px #3a1408; paint-order: stroke fill; text-shadow: 0 6px 0 #3a1408, 0 0 34px rgba(255,170,50,1), 0 0 60px rgba(255,100,30,.8); }
+.combat-screen.short .stamp.ko, .combat-screen.narrow .stamp.ko { font-size: 3rem; }
+.combat-screen .cb-arena.ko-dim .cb-hero, .combat-screen .cb-arena.ko-dim .stage { filter: brightness(.82); }
+.combat-screen .turn-banner { position: absolute; left: 50%; z-index: 11; white-space: nowrap; transform: translate(-50%, 0) skewX(-12deg); pointer-events: none; display: grid; justify-items: center; gap: 1px; padding: 4px 26px 6px; border-radius: 6px; font-size: 1.75rem; line-height: 1.05; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-hi);
+  -webkit-text-stroke: 2px #1b1426; paint-order: stroke fill; background: linear-gradient(90deg, rgba(27,20,38,0), rgba(27,20,38,.88) 18%, rgba(27,20,38,.88) 82%, rgba(27,20,38,0)); text-shadow: 0 2px 0 #1b1426, 0 0 16px rgba(255,200,90,.7); }
+.combat-screen .turn-banner small { font: 800 0.75rem/1 var(--font-ui); letter-spacing: .3em; color: #a9f7c9; -webkit-text-stroke: 0; text-shadow: none; }
+.combat-screen .turn-banner.again { font-size: 1.375rem; }
+.combat-screen.short .turn-banner { font-size: 1.375rem; padding: 2px 20px 4px; }
+/* enemy wind-up: the intent chip charges with the foe's rise, trembles, and fires at each contact */
+.combat-screen .intent.charging::before { animation: intentcharge var(--wind, 300ms) ease-in forwards; }
+.combat-screen .intent.charging { animation: chiptremble 70ms linear infinite alternate; }
+.combat-screen .intent.charging.fire { animation: chipfire 260ms ease-out; }
+.combat-screen .intent.charging.fire::before { animation: chipflash 260ms ease-out; }
+@keyframes intentcharge { from { opacity: 0; } to { opacity: .95; } }
+@keyframes chiptremble { from { translate: -1px 0; } to { translate: 1px 0; } }
+@keyframes chipfire { 0% { scale: 1; } 35% { scale: 1.16; } 100% { scale: 1; } }
+@keyframes chipflash { 0% { opacity: 1; } 100% { opacity: .5; } }
+.reduced .combat-screen .intent.charging, .reduced .combat-screen .intent.charging::before { animation: none; }
+.reduced .combat-screen .intent.charging::before { opacity: .8; }
+.combat-screen .cb-foe.telegraph .foe-img { animation: foewind 520ms ease-in-out infinite alternate; }
+@keyframes foewind { from { scale: 1; } to { scale: 1.035; } }
+.reduced .combat-screen .cb-foe.telegraph .foe-img { animation: none; }
+/* next intent */
+.combat-screen .intent .inext { margin-top: 2px; padding: 0 8px; border-radius: 999px; font: 800 0.6875rem/1.25 var(--font-ui); letter-spacing: .03em; color: #e9d3ff; background: rgba(20,12,30,.7); border: 1px solid rgba(190,150,255,.55); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.combat-screen.short .intent .inext { margin-top: 1px; font-size: 0.625rem; padding: 0 6px; }
+.combat-screen.short .cb-arena:has(.coach.show) .inext { display: none; }
+/* combo heat on the board rim */
+.combat-screen .cb-mid[data-combo="2"] .board { box-shadow: 0 0 0 2px #1b1426, 0 0 10px rgba(255,170,70,.4), inset 0 2px 8px rgba(0,0,0,.5); }
+.combat-screen .cb-mid[data-combo="3"] .board { box-shadow: 0 0 0 2px #1b1426, 0 0 16px rgba(255,190,70,.65), inset 0 2px 8px rgba(0,0,0,.5); }
+.combat-screen .cb-mid[data-combo="4"] .board { box-shadow: 0 0 0 2px #1b1426, 0 0 22px rgba(255,205,90,.85), inset 0 2px 8px rgba(0,0,0,.5); }
+.combat-screen .cb-mid[data-combo="5"] .board { box-shadow: 0 0 0 2px #1b1426, 0 0 0 3px rgba(255,236,160,.8), 0 0 28px rgba(255,190,60,1), inset 0 2px 8px rgba(0,0,0,.5); }
+.combat-screen .ftext.combo { color: #ffe8a0; text-shadow: 0 2px 0 #3a1408, 0 0 14px rgba(255,170,50,.9); }
+/* boss entrance */
+.combat-screen .boss-intro { position: absolute; inset: 0; z-index: 38; display: grid; place-items: center; background: rgba(12,6,20,.55); pointer-events: auto; overflow: hidden; }
+.combat-screen .boss-intro .bi-bar { position: absolute; left: 0; right: 0; height: 15%; background: #0d0814; }
+.combat-screen .boss-intro .bi-bar.top { top: 0; } .combat-screen .boss-intro .bi-bar.bot { bottom: 0; }
+.combat-screen .bi-card { display: grid; gap: 3px; justify-items: center; text-align: center; padding: 6px 14px; max-width: 92%; }
+.combat-screen .bi-card small { font: 800 0.75rem/1 var(--font-ui); letter-spacing: .34em; text-transform: uppercase; color: #ff9f6e; }
+.combat-screen .bi-card b { font-size: 2.25rem; line-height: 1.05; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-hi); -webkit-text-stroke: 2px #2a1408; paint-order: stroke fill; text-shadow: 0 3px 0 #2a1408, 0 0 26px rgba(255,150,70,.9); }
+.combat-screen .bi-card span { font: 700 0.875rem/1.25 var(--font-ui); color: var(--ivory); }
+.combat-screen .bi-card em { font: 700 0.6875rem/1 var(--font-ui); color: var(--ivory-dim); font-style: normal; margin-top: 2px; }
+.combat-screen.short .bi-card b { font-size: 1.75rem; } .combat-screen.short .bi-card span { font-size: 0.8125rem; }
+/* placement feel: tray pieces breathe, the lifted piece reads as held, the ghost projects its damage */
+.combat-screen .slot:not(.empty):not(.nofit) .piece { animation: traybreathe 3.4s ease-in-out infinite; }
+.combat-screen .slot:nth-child(2) .piece { animation-delay: -1.1s; } .combat-screen .slot:nth-child(3) .piece { animation-delay: -2.2s; }
+@keyframes traybreathe { 0%, 100% { scale: 1; } 50% { scale: 1.045; } }
+.reduced .combat-screen .slot .piece, .combat-screen .cb-tray.dragging .piece { animation: none; }
+.combat-screen .piece.floating.lifted { filter: drop-shadow(0 14px 10px rgba(0,0,0,.5)); }
+.combat-screen .piece.floating.lifted.snapped { filter: drop-shadow(0 6px 5px rgba(0,0,0,.45)); }
+.combat-screen .gain-badge .dmg { font-style: normal; font-weight: 800; color: #ffe9a8; margin-left: 4px; }

@@ -10,6 +10,9 @@ import {
   RESULT_BEAT_MS,
   STRIKE_MULT,
   contactTimes,
+  eventTime,
+  foldSweep,
+  positionAt,
   createDefenseSession,
   createStrikeSession,
   frame,
@@ -57,7 +60,7 @@ describe('timing constants', () => {
   });
 });
 
-describe('intervals (half-open, Perfect checked first)', () => {
+describe('intervals (closed, Perfect checked first, boundary = better grade)', () => {
   const cases: Array<[string, WindowOpts, [number, number], [number, number]]> = [
     ['default', {}, [335, 565], [395, 505]],
     ['assist ×1.3', { assist: true }, [300.5, 599.5], [378.5, 521.5]],
@@ -67,7 +70,7 @@ describe('intervals (half-open, Perfect checked first)', () => {
     ['caps with huge widen', { widen: 50 }, [225, 675], [350, 550]],
   ];
   for (const [name, opts, good, perfect] of cases) {
-    it(`${name}: Good [${good}) Perfect [${perfect})`, () => {
+    it(`${name}: Good [${good}] Perfect [${perfect}]`, () => {
       const w = timingWindows(opts);
       expect(w.good[0]).toBeCloseTo(good[0], 6);
       expect(w.good[1]).toBeCloseTo(good[1], 6);
@@ -91,10 +94,9 @@ describe('intervals (half-open, Perfect checked first)', () => {
       expect(gradeAt(p0 + E, w)).toBe('perfect');
       expect(gradeAt(450, w)).toBe('perfect');
       expect(gradeAt(p1 - E, w)).toBe('perfect');
-      expect(gradeAt(p1, w)).toBe('good');
+      expect(gradeAt(p1, w)).toBe('perfect');
       expect(gradeAt(p1 + E, w)).toBe('good');
-      expect(gradeAt(g1 - E, w)).toBe('good');
-      expect(gradeAt(g1, w)).toBe('miss');
+      expect(gradeAt(g1, w)).toBe('good');
       expect(gradeAt(g1 + E, w)).toBe('miss');
 
       // the same boundaries through the full session (tap on the same clock the cursor uses)
@@ -102,9 +104,10 @@ describe('intervals (half-open, Perfect checked first)', () => {
       expect(sessionGrades(strikeAt(g0, opts))).toEqual(['good']);
       expect(sessionGrades(strikeAt(p0, opts))).toEqual(['perfect']);
       expect(sessionGrades(strikeAt(p1 - E, opts))).toEqual(['perfect']);
-      expect(sessionGrades(strikeAt(p1, opts))).toEqual(['good']);
-      expect(sessionGrades(strikeAt(g1 - E, opts))).toEqual(['good']);
-      expect(sessionGrades(strikeAt(g1, opts))).toEqual(['miss']);
+      expect(sessionGrades(strikeAt(p1, opts))).toEqual(['perfect']);
+      expect(sessionGrades(strikeAt(p1 + E, opts))).toEqual(['good']);
+      expect(sessionGrades(strikeAt(g1, opts))).toEqual(['good']);
+      expect(sessionGrades(strikeAt(g1 + E, opts))).toEqual(['miss']);
     });
   }
 
@@ -117,9 +120,10 @@ describe('intervals (half-open, Perfect checked first)', () => {
     expect(gradeAt(394.999, w)).toBe('good');
     expect(gradeAt(395, w)).toBe('perfect');
     expect(gradeAt(504.999, w)).toBe('perfect');
-    expect(gradeAt(505, w)).toBe('good');
-    expect(gradeAt(564.999, w)).toBe('good');
-    expect(gradeAt(565, w)).toBe('miss');
+    expect(gradeAt(505, w)).toBe('perfect');
+    expect(gradeAt(505.001, w)).toBe('good');
+    expect(gradeAt(565, w)).toBe('good');
+    expect(gradeAt(565.001, w)).toBe('miss');
   });
 
   it('tempo scales the sweep (Slow x1.15, Fast x0.8) but keeps Perfect/Good widths in ms, centred, Perfect >= 90 ms', () => {
@@ -163,7 +167,8 @@ describe('intervals (half-open, Perfect checked first)', () => {
     expect(hintAt(100, w)).toBe('early');
     expect(hintAt(334.9, w)).toBe('early');
     expect(hintAt(335, w)).toBe(null);
-    expect(hintAt(565, w)).toBe('late');
+    expect(hintAt(565, w)).toBe(null);
+    expect(hintAt(565.001, w)).toBe('late');
     expect(hintAt(null, w)).toBe('none');
     const s = strikeAt(200);
     expect(timingView(s, CUE + 200).hint).toBe('early');
@@ -507,5 +512,186 @@ describe('resume after a reload (F-03): committed pulse grades are never replaye
     let s = restorePulseGrades(createDefenseSession(0, 3), ['perfect', null, null]);
     s = run(s, 0, 10000);
     expect(sessionGrades(s)).toEqual(['perfect', 'miss', 'miss']);
+  });
+});
+
+// ------------------------------------------------------------------ sweep accuracy (shown == scored)
+
+/** Present frames (every 50 ms, under the frame-gap limit) up to just before `t`, like a running render loop. */
+const live = (s: TimingSession, t: number): TimingSession => {
+  let k = s;
+  for (let x = s.startedAt + 50; x < t - 0.5; x += 50) k = frame(k, x);
+  return frame(k, t - 0.25);
+};
+
+/** Small deterministic PRNG so failures reproduce. */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+describe('sweep accuracy: the rendered cursor and the score read one function', () => {
+  const tempos = [0.7, 0.85, 1, 1.2, 1.4];
+  const latencies = [-120, -40, 0, 25, 80, 200];
+  const optsList: WindowOpts[] = [{}, { assist: true }, { widen: 0.4 }, { assist: true, widen: 0.4 }];
+
+  it('frozen cursor == scored position, for random taps, both passes, every tempo and calibration', () => {
+    const rand = rng(12345);
+    let n = 0, back = 0;
+    for (const tempo of tempos) for (const lat of latencies) for (const wo of optsList) {
+      for (let k = 0; k < 8; k++) {
+        const s0 = createDefenseSession(1000, 1, { ...wo, tempo, latencyMs: lat });
+        const origin = 1000 + s0.cueMs + lat;
+        const T = origin + rand() * s0.sweepMs * s0.legs * 0.9999; // any instant of the sweep
+        const t = T + 0; // event time
+        // the position the renderer would draw for this exact clock instant (no lead)
+        const drawn = timingView(live(s0, t), t).cursor;
+        const pred = positionAt(s0, t);
+        expect(pred).not.toBeNull();
+        const done = tap(live(s0, t), t);
+        const p = done.pulses[0];
+        // independent oracle: fold the raw clock by hand
+        const raw = t - origin;
+        const leg = Math.floor(raw / s0.sweepMs);
+        const within = raw - leg * s0.sweepMs;
+        const pos = leg % 2 === 0 ? within : s0.sweepMs - within;
+        expect(p.tapT as number).toBeCloseTo(pos, 2);
+        expect(p.tapLeg).toBe(leg);
+        expect(pred!.pos).toBe(p.tapT);
+        expect(pred!.grade).toBe(p.grade);
+        // frozen view == scored position (sub-0.001 ms; sweep fractions)
+        expect(Math.abs(timingView(done, t + 5).cursor - (p.tapT as number) / s0.sweepMs)).toBeLessThan(1e-9);
+        expect(Math.abs(timingView(done, t + 300).cursor - timingView(done, t + 5).cursor)).toBe(0);
+        // the live cursor at that instant differs from the frozen one by float noise only
+        expect(Math.abs(drawn * s0.sweepMs - (p.tapT as number))).toBeLessThan(0.002);
+        n++; if (leg === 1) back++;
+      }
+    }
+    expect(n).toBeGreaterThan(900);
+    expect(back).toBeGreaterThan(300); // both passes exercised
+  });
+
+  it('grade == grade of the tap-time position, and windows are symmetric between passes', () => {
+    const rand = rng(777);
+    for (const wo of optsList) {
+      const w = timingWindows(wo);
+      for (let k = 0; k < 400; k++) {
+        const pos = rand() * 900;
+        const s0 = createStrikeSession(0, wo);
+        // the same track position reached outward (t = pos) and on the way back (t = 1800 - pos)
+        const out = tap(live(s0, CUE + pos), CUE + pos);
+        const ret = tap(live(s0, CUE + 1800 - pos), CUE + 1800 - pos);
+        if (pos > 0 && pos < 900 && 1800 - pos < 1800) {
+          expect(out.pulses[0].grade).toBe(gradeAt(pos, w));
+          expect(ret.pulses[0].grade).toBe(gradeAt(pos, w));
+          expect(out.pulses[0].tapLeg).toBe(0);
+          expect(ret.pulses[0].tapLeg).toBe(1);
+          // early/late mean the same thing on both passes: before the target in time = early
+          expect(hintAt(out.pulses[0].tapT, w, 0)).toBe(hintAt(ret.pulses[0].tapT, w, 1) === 'early' ? 'late' : hintAt(ret.pulses[0].tapT, w, 1) === 'late' ? 'early' : null);
+        }
+      }
+    }
+  });
+
+  it('a boundary tap gets the better grade on both passes', () => {
+    for (const wo of optsList) {
+      const w = timingWindows(wo);
+      for (const [edge, want] of [[w.good[0], 'good'], [w.good[1], 'good'], [w.perfect[0], 'perfect'], [w.perfect[1], 'perfect']] as const) {
+        const s0 = createStrikeSession(0, wo);
+        expect(tap(live(s0, CUE + edge), CUE + edge).pulses[0].grade).toBe(want);
+        expect(tap(live(s0, CUE + 1800 - edge), CUE + 1800 - edge).pulses[0].grade).toBe(want);
+      }
+    }
+  });
+
+  it('the display lead moves the drawn cursor ahead on the same clock, and never past the pass', () => {
+    const s = run(createStrikeSession(0), 0, CUE + 300, 8);
+    const raw = timingView(s, CUE + 300).cursor * 900;
+    const led = timingView(s, CUE + 300, 20).cursor * 900;
+    expect(raw).toBeCloseTo(300, 6);
+    expect(led).toBeCloseTo(320, 6);
+    // at the turn the lead folds back smoothly (continuous), and near the end it clamps at the last position
+    const turn = run(createStrikeSession(0), 0, CUE + 890, 8);
+    expect(timingView(turn, CUE + 890, 20).cursor * 900).toBeCloseTo(890, 6); // 910 folds back to 900 - 10
+    const end = run(createStrikeSession(0), 0, CUE + 1795, 8);
+    expect(timingView(end, CUE + 1795, 20).cursor * 900).toBeCloseTo(0, 6);
+    // lead during the cue starts the cursor early but never negative
+    expect(timingView(createStrikeSession(0), CUE - 10, 20).cursor).toBeCloseTo(10 / 900, 9);
+    expect(timingView(createStrikeSession(0), 10, 20).cursor).toBe(0);
+  });
+
+  it('once a tap lands the lead no longer applies: the drawn position IS the scored position', () => {
+    const s = tap(run(createStrikeSession(0), 0, CUE + 417, 8), CUE + 417);
+    for (const lead of [0, 8, 20, 36]) expect(timingView(s, CUE + 500, lead).cursor * 900).toBeCloseTo(s.pulses[0].tapT as number, 6);
+  });
+
+  it('a frame-gap pause freezes the drawn cursor where the last frame left it, then continues from there', () => {
+    let s = run(createStrikeSession(0), 0, CUE + 300, 8);
+    const before = timingView(s, CUE + 300, 20).cursor;
+    s = frame(s, CUE + 300 + 400); // main thread stalled 400 ms
+    const during = timingView(s, CUE + 700 + 100, 20);
+    expect(during.hold).toBe('recovery');
+    expect(Math.abs(during.cursor - before)).toBeLessThan(1e-9);
+    // a tap during the countdown is ignored, and the window has not shifted when the clock resumes
+    const t = tap(s, CUE + 700 + 100);
+    expect(t.pulses[0].grade).toBeNull();
+    const resumeAt = s.holdUntil as number;
+    const after = timingView(run(s, resumeAt, resumeAt + 100, 8), resumeAt + 100, 20).cursor * 900;
+    expect(after).toBeCloseTo(300 + 20 + 100, 3);
+  });
+
+  it('latency applies identically to the shown and the scored position (cue is cueMs + latency)', () => {
+    for (const lat of [-100, 0, 60, 150]) {
+      const s0 = createStrikeSession(0, { latencyMs: lat });
+      const tScore = CUE + lat + 450;
+      expect(timingView(run(s0, 0, tScore, 8), tScore).cursor).toBeCloseTo(0.5, 9);
+      expect(sessionGrades(tap(live(s0, tScore), tScore))).toEqual(['perfect']);
+      // before the cursor leaves the edge a tap is ignored
+      expect(tap(live(s0, CUE + lat), CUE + lat - 0.5).pulses[0].grade).toBeNull();
+      // and the prompt times out exactly when the last pass ends on that same clock
+      const end = CUE + lat + 1800;
+      expect(sessionGrades(run(s0, 0, end - 1, 8))).toEqual(['miss']); // not finished yet but unresolved counts as miss
+      expect(run(s0, 0, end - 1, 8).pulses[0].resolvedAt).toBeNull();
+      expect(run(s0, 0, end + 1, 8).pulses[0].resolvedAt).toBeCloseTo(end, 6);
+    }
+  });
+
+  it('taps: after the last pass is ignored (clean timeout miss), a second tap never re-scores', () => {
+    let s = run(createStrikeSession(0), 0, CUE + 1799, 8);
+    s = tap(s, CUE + 1799.5);
+    expect(s.pulses[0].grade).not.toBeNull(); // 1799.5 is still inside the last pass: pos 0.5 = miss
+    expect(s.pulses[0].grade).toBe('miss');
+    const late = tap(run(createStrikeSession(0), 0, CUE + 1900, 8), CUE + 1900);
+    expect(late.pulses[0].grade).toBe('miss');
+    expect(late.pulses[0].tapT).toBeNull(); // timeout, not a tap
+    const once = tap(run(createStrikeSession(0), 0, CUE + 450, 8), CUE + 450);
+    const twice = tap(once, CUE + 452);
+    expect(twice.pulses[0].tapT).toBe(once.pulses[0].tapT);
+    expect(twice.pulses[0].grade).toBe('perfect');
+  });
+});
+
+describe('eventTime (pointerdown timestamp on the sweep clock)', () => {
+  it('uses the event stamp when plausible, else now', () => {
+    expect(eventTime(1000, 1008)).toBe(1000);
+    expect(eventTime(1008.004, 1008)).toBe(1008); // within 5 ms in the future: clamped to now
+    expect(eventTime(1020, 1008)).toBe(1008); // implausible future
+    expect(eventTime(0, 1008)).toBe(1008);
+    expect(eventTime(NaN, 1008)).toBe(1008);
+    expect(eventTime(-5, 1008)).toBe(1008);
+    expect(eventTime(100, 1008)).toBe(1008); // stale (>750 ms old)
+    expect(eventTime(500, 1008)).toBe(500); // a queued tap from a main-thread stall keeps its own time
+  });
+  it('converts epoch-millisecond stamps (some WebViews) with timeOrigin', () => {
+    const origin = 1.7e12;
+    expect(eventTime(origin + 1000, 1008, origin)).toBeCloseTo(1000, 6);
+    expect(eventTime(origin + 5000, 1008, origin)).toBe(1008);
+  });
+  it('foldSweep is continuous at every turn', () => {
+    for (const sweep of [720, 900, 1035]) {
+      expect(foldSweep(sweep - 1e-9, sweep).pos).toBeCloseTo(sweep, 6);
+      expect(foldSweep(sweep, sweep).pos).toBeCloseTo(sweep, 6);
+      expect(foldSweep(sweep + 1e-9, sweep).pos).toBeCloseTo(sweep, 6);
+    }
   });
 });

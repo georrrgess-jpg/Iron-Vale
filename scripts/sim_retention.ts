@@ -1,0 +1,76 @@
+/**
+ * IRONVALE — retention economy check (synthetic visit patterns, NOT a player study).
+ *
+ * Run: npx tsx scripts/sim_retention.ts
+ *
+ * Plays 28 days of the daily streak + free chest with fixed visit patterns through the real core code
+ * (claimDaily, claimFreeChest, openChest) and reports tokens, chests and mastery per week so the
+ * daily/free-chest values can be compared with the campaign economy (docs/economy_simulation.md: about
+ * 430 tokens over 80 first clears, i.e. roughly 5 tokens per cleared mission).
+ */
+import { createNewSave } from '../src/core/save';
+import { claimDaily, claimFreeChest, FREE_CHEST_INTERVAL_MS } from '../src/core/daily';
+import { acknowledgeReveal, openChest, chestSeed } from '../src/core/chest';
+import { mixSeed } from '../src/core/prng';
+import type { SaveState } from '../src/core/types';
+
+const HOUR = 3_600_000;
+const START = new Date(2026, 5, 1, 0, 0).getTime();
+
+interface Pattern { name: string; visits: (day: number) => number[] }
+const patterns: Pattern[] = [
+  { name: 'once a day (evening)', visits: () => [20] },
+  { name: 'three times a day (8, 13, 20)', visits: () => [8, 13, 20] },
+  { name: 'every other day', visits: (d) => (d % 2 === 0 ? [20] : []) },
+  { name: 'weekends only', visits: (d) => (d % 7 >= 5 ? [10, 18] : []) },
+  { name: 'every 4 hours awake (8..24)', visits: () => [8, 12, 16, 20, 24 - 0.01] },
+];
+
+function run(p: Pattern, days: number, seed: number) {
+  let s: SaveState = createNewSave(START, seed);
+  let dailyTokens = 0;
+  let dailyChests = 0;
+  let freeChests = 0;
+  let masteryPts = 0;
+  let chestTokens = 0;
+  let chestMastery = 0;
+  const openAll = () => {
+    while (s.chests.length) {
+      const before = { t: s.tokens, m: Object.values(s.mastery).reduce((a, b) => a + b, 0) };
+      const r = openChest(s, s.chests[0].id, chestSeed(s));
+      s = acknowledgeReveal(r.save);
+      chestTokens += s.tokens - before.t;
+      chestMastery += Object.values(s.mastery).reduce((a, b) => a + b, 0) - before.m;
+    }
+  };
+  for (let d = 0; d < days; d++) {
+    for (const h of p.visits(d)) {
+      const now = START + d * 24 * HOUR + h * HOUR;
+      const dr = claimDaily(s, now);
+      if (dr.claimed) {
+        s = dr.save;
+        if (dr.reward.kind === 'tokens') dailyTokens += dr.reward.amount;
+        if (dr.reward.kind === 'mastery') masteryPts += dr.reward.amount;
+        if (dr.reward.kind === 'chest') dailyChests++;
+      }
+      const fc = claimFreeChest(s, now);
+      if (fc.chestId) { s = fc.save; freeChests++; }
+    }
+    openAll();
+  }
+  return { dailyTokens, dailyChests, freeChests, masteryPts, chestTokens, chestMastery, tokens: s.tokens };
+}
+
+const W = 4;
+console.log(`28-day visit patterns (free chest every ${FREE_CHEST_INTERVAL_MS / HOUR} h), averages per week over 10 seeds:\n`);
+console.log('| Visit pattern | Daily tokens | Daily Mastery | Daily chests | Free chests | Tokens from opened chests | Mastery from opened chests |');
+console.log('| --- | --- | --- | --- | --- | --- | --- |');
+for (const p of patterns) {
+  const acc = { dailyTokens: 0, masteryPts: 0, dailyChests: 0, freeChests: 0, chestTokens: 0, chestMastery: 0 };
+  for (let i = 0; i < 10; i++) {
+    const r = run(p, 28, mixSeed(77, i));
+    for (const k of Object.keys(acc) as Array<keyof typeof acc>) acc[k] += r[k];
+  }
+  const f = (n: number) => (n / 10 / W).toFixed(1);
+  console.log(`| ${p.name} | ${f(acc.dailyTokens)} | ${f(acc.masteryPts)} | ${f(acc.dailyChests)} | ${f(acc.freeChests)} | ${f(acc.chestTokens)} | ${f(acc.chestMastery)} |`);
+}

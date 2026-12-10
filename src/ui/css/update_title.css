@@ -1,1 +1,148 @@
-/* update_title: intro/title animation styles (owned by TITLE implementer). */
+/* update_title: cinematic intro + idle title (owned by the TITLE implementer; loaded after ui.css).
+   Everything animated here is transform / opacity (compositor only). Loops start only once the intro is composed (.ti-idle)
+   and pause when the tab is hidden (.ti-paused). Reduced motion keeps the composed frame with no loops. */
+
+/* ---------- structure ---------- */
+.title-screen { background: #170f26; }
+.title-screen::after { display: none; }
+.ti-world { position: absolute; inset: 0; isolation: isolate; overflow: hidden; }
+.ti-world .vista { position: absolute; inset: 0; }
+.title-screen .vl { transform-origin: 50% 100%; }
+.ti-mover { position: absolute; inset: 0; transform-origin: 50% 71.8%; }
+.ti-sil { filter: brightness(.12) saturate(.5) drop-shadow(0 0 4px rgba(255, 226, 170, .85)) drop-shadow(0 0 14px rgba(255, 190, 120, .35)); }
+.ti-sil, .ti-mover > .rig { pointer-events: none; }
+.ti-sil.breath { animation: none; }
+
+/* hero spotlight (lives in the hero slot so it follows the frame) */
+.ti-spot { position: absolute; left: 50%; top: 71.8%; width: 78%; height: 34%; translate: -50% -78%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 56%, rgba(255, 240, 196, .6) 0%, rgba(255, 206, 128, .26) 38%, rgba(255, 190, 120, 0) 70%); }
+.ti-spot-pulse { position: absolute; inset: 0; border-radius: inherit; background: inherit; }
+
+/* low mist over the plateau (drifts forever; thick at the start so the hero steps out of it) */
+.ti-mist { position: absolute; left: -12%; width: 124%; top: 56%; height: 24%; pointer-events: none; opacity: 0.2;
+  background: radial-gradient(ellipse 30% 50% at 18% 60%, rgba(255, 226, 244, .75), transparent 70%),
+              radial-gradient(ellipse 34% 46% at 58% 46%, rgba(255, 214, 236, .65), transparent 70%),
+              radial-gradient(ellipse 26% 54% at 90% 62%, rgba(250, 226, 255, .7), transparent 70%); }
+.ti-idle .ti-mist { animation: ti-mist 28s ease-in-out infinite alternate; }
+@keyframes ti-mist { from { translate: -4% 0; opacity: .14; } to { translate: 4% 0; opacity: .26; } }
+
+/* god rays from the upper right, two layers breathing against each other */
+.ti-rays { position: absolute; left: -35%; top: -14%; width: 170%; height: 96%; pointer-events: none; opacity: 0.0;
+ }
+.title-screen.playing .ti-rays, .title-screen.composed .ti-rays { opacity: 1; }
+.ti-ray { position: absolute; inset: 0; transform-origin: 66% 0%;
+  /* the fade-out mask sits on each (static, own-layer) ray so the rotating layers never need a masked parent surface */
+  -webkit-mask-image: radial-gradient(ellipse 78% 92% at 66% 0%, #000 0%, rgba(0,0,0,.55) 45%, transparent 80%);
+          mask-image: radial-gradient(ellipse 78% 92% at 66% 0%, #000 0%, rgba(0,0,0,.55) 45%, transparent 80%); }
+.ti-lite .ti-ray.b, .ti-lite .ti-mist, .ti-lite .ti-spot-pulse { display: none; }
+.ti-lite .ti-ray.a { animation-duration: 26s; }
+.ti-ray.a { background: conic-gradient(from 150deg at 66% 0%,
+  transparent 0deg, rgba(255, 224, 168, 0.40) 6deg, transparent 13deg, transparent 20deg, rgba(255, 210, 150, 0.27) 25deg, transparent 31deg,
+  transparent 40deg, rgba(255, 232, 182, 0.36) 47deg, transparent 55deg, transparent 63deg, rgba(255, 205, 150, 0.23) 70deg, transparent 76deg, transparent 360deg); }
+.ti-ray.b { background: conic-gradient(from 158deg at 66% 0%,
+  transparent 0deg, rgba(255, 238, 200, 0.29) 3deg, transparent 8deg, transparent 17deg, rgba(255, 216, 160, 0.31) 22deg, transparent 30deg,
+  transparent 38deg, rgba(255, 226, 176, 0.22) 42deg, transparent 49deg, transparent 58deg, rgba(255, 238, 200, 0.27) 63deg, transparent 69deg, transparent 360deg); }
+.ti-sun { position: absolute; left: 0; right: 0; top: 0; height: 62%; pointer-events: none;
+  background: radial-gradient(ellipse 62% 70% at 77% -4%, rgba(255, 236, 190, .72) 0%, rgba(255, 214, 160, .34) 34%, rgba(255, 190, 150, 0) 72%); }
+.ti-idle .ti-sun { animation: ti-sun 7s ease-in-out infinite alternate; }
+@keyframes ti-sun { from { opacity: .72; } to { opacity: 1; } }
+.ti-fx { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ti-vig { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 82% at 50% 46%, rgba(20, 8, 38, 0) 52%, rgba(20, 8, 38, .5) 100%),
+              linear-gradient(to top, rgba(26, 14, 44, .62), rgba(26, 14, 44, 0) 34%); }
+.ti-dim { position: absolute; inset: 0; background: #170f26; pointer-events: none; opacity: 0; }
+.title-screen:not(.playing):not(.composed) .ti-dim { opacity: 1; }
+.ti-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(60% 34% at 50% 13%, rgba(255, 246, 214, .95), rgba(255, 214, 140, .45) 45%, rgba(255, 190, 110, 0) 75%); }
+
+/* letterbox */
+.ti-bar { position: absolute; left: 0; right: 0; height: calc(13% + var(--safe-t)); z-index: 1; pointer-events: none;
+  background: linear-gradient(#08050e, #0d0816); display: none; }
+.ti-bar.bot { bottom: 0; height: calc(13% + var(--safe-b)); background: linear-gradient(#0d0816, #08050e); }
+.ti-bar.top { top: 0; }
+.title-screen.playing .ti-bar { display: block; }
+
+/* ---------- logo ---------- */
+.title-screen .logo-wrap { z-index: 2; }
+.ti-logo { position: relative; }
+.ti-logo-glow { position: absolute; left: -22%; right: -22%; top: -42%; bottom: -34%; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255, 214, 120, .5), rgba(255, 150, 190, .22) 52%, rgba(255, 150, 190, 0) 100%); }
+.title-screen.composed .ti-logo-glow, .title-screen.playing .ti-logo-glow { opacity: .85; }
+.ti-shine { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.ti-shine i { position: absolute; top: -12%; bottom: -12%; left: 0; width: 46%; opacity: 0;
+  background: linear-gradient(100deg, rgba(255,240,190,0) 0%, rgba(255, 238, 180, .0) 24%, rgba(255, 244, 205, .55) 44%, rgba(255, 255, 255, .98) 49.5%, rgba(255, 255, 255, .98) 50.5%, rgba(255, 244, 205, .55) 56%, rgba(255, 238, 180, 0) 76%, rgba(255,240,190,0) 100%);
+  transform: translateX(-140%) skewX(-18deg); }
+.ti-star { position: absolute; left: 50%; top: 73%; width: 54px; height: 54px; margin: -27px 0 0 -27px; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #fff 0 10%, rgba(255, 238, 190, .8) 22%, rgba(255, 210, 120, 0) 55%); }
+.ti-star::before, .ti-star::after { content: ''; position: absolute; left: 50%; top: 50%; background: linear-gradient(90deg, rgba(255,255,255,0), #fff 50%, rgba(255,255,255,0)); width: 190%; height: 2px; margin: -1px 0 0 -95%; border-radius: 2px; }
+.ti-star::after { transform: rotate(90deg); }
+.ti-ring { position: absolute; left: 50%; top: 46%; width: 62%; aspect-ratio: 1; margin: -31% 0 0 -31%; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255, 240, 200, 0) 56%, rgba(255, 236, 178, .95) 64%, rgba(255, 190, 110, .5) 70%, rgba(255, 190, 110, 0) 78%); }
+.ti-tag { position: relative; left: 50%; translate: -50% 0; width: max-content; max-width: 100vw; margin: 6px 0 0; text-align: center; font: 700 clamp(.625rem, 3.1vw, .75rem)/1 var(--font-display); letter-spacing: .26em; text-transform: uppercase; color: #ffe9b8;
+  text-shadow: 0 1px 0 #2a1235, 0 0 10px rgba(255, 190, 110, .55), 0 2px 8px rgba(20, 6, 30, .8); white-space: nowrap; }
+.ti-tag::before, .ti-tag::after { content: ''; display: inline-block; width: 18px; height: 1px; vertical-align: middle; margin: 0 10px 2px;
+  background: linear-gradient(90deg, rgba(255, 220, 150, 0), rgba(255, 220, 150, .85)); }
+.ti-tag::after { background: linear-gradient(90deg, rgba(255, 220, 150, .85), rgba(255, 220, 150, 0)); }
+
+@media (max-width: 359px) { .ti-tag::before, .ti-tag::after { display: none; } .ti-tag { letter-spacing: .2em; } }
+
+/* ---------- controls ---------- */
+.title-screen:not(.playing):not(.composed) .logo-wrap,
+.title-screen:not(.playing):not(.composed) .continue,
+.title-screen:not(.playing):not(.composed) .settings,
+.title-screen:not(.playing):not(.composed) .ti-ver,
+.title-screen:not(.playing):not(.composed) .ti-cta-glow { opacity: 0; }
+.title-screen .loading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+.title-screen .loading[hidden] { display: none; }
+.title-screen.retrying .loading { position: absolute; left: 50%; bottom: calc(10% + var(--safe-b)); translate: -50% 0; width: min(72%, 280px); height: auto; overflow: visible; clip-path: none; opacity: 1; z-index: 5; }
+.title-screen .continue { z-index: 3; }
+.ti-cta-glow { position: absolute; left: 50%; bottom: calc(9% + var(--safe-b)); translate: -50% 0; width: min(76%, 320px); height: 60px; border-radius: 999px; z-index: 2; pointer-events: none;
+  box-shadow: 0 0 34px 8px rgba(95, 240, 224, .5), 0 0 80px 18px rgba(150, 90, 230, .28); opacity: 0; }
+.title-screen.can-continue .ti-cta-glow { opacity: .55; }
+.ti-cta-ring { position: absolute; left: 50%; bottom: calc(9% + var(--safe-b)); translate: -50% 0; width: min(76%, 320px); height: 60px; border-radius: 999px; z-index: 2; pointer-events: none; opacity: 0;
+  border: 2px solid rgba(150, 255, 240, .8); }
+.title-screen:not(.playing):not(.composed) .ti-cta-ring { opacity: 0; }
+.ti-ver { position: absolute; left: 14px; bottom: calc(20px + var(--safe-b)); z-index: 3; font: 700 .6875rem/1 var(--font-ui); letter-spacing: .08em; color: rgba(255, 240, 214, .5); text-shadow: 0 1px 2px rgba(20, 6, 30, .8); pointer-events: none; }
+.title-screen .skip { left: 50%; right: auto; top: auto; bottom: calc(5% + var(--safe-b)); translate: -50% 0; min-width: 0; min-height: 44px; padding: 0 18px; z-index: 4;
+  background: none; border: 0; box-shadow: none; color: rgba(255, 240, 214, .78); font: 700 .75rem/1 var(--font-ui); letter-spacing: .24em; text-shadow: 0 1px 3px rgba(10, 4, 20, .9); }
+.title-screen .skip::after { content: ''; margin: 0; }
+.title-screen .settings { z-index: 3; }
+
+/* ---------- idle loops (start once composed) ---------- */
+.ti-idle .vl-ruins { animation: ti-drift-r 21s ease-in-out infinite alternate; }
+.ti-idle .vl-hero, .ti-idle .vl-fore { animation: ti-drift-f 17s ease-in-out infinite alternate; }
+@keyframes ti-drift-r { from { translate: 0 0; scale: 1; } to { translate: .9% 0; scale: 1.012; } }
+@keyframes ti-drift-f { from { translate: 0 0; scale: 1; } to { translate: -.9% 0; scale: 1.016; } }
+.ti-ray.a { animation: ti-ray-a 13s ease-in-out infinite alternate; }
+.ti-ray.b { animation: ti-ray-b 19s ease-in-out infinite alternate; }
+@keyframes ti-ray-a { from { rotate: -2.2deg; opacity: .55; } to { rotate: 2.2deg; opacity: 1; } }
+@keyframes ti-ray-b { from { rotate: 2.6deg; opacity: 1; } to { rotate: -2.6deg; opacity: .5; } }
+.ti-idle .ti-spot-pulse { animation: ti-breathe-light 4.6s ease-in-out infinite; }
+@keyframes ti-breathe-light { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }
+.ti-idle .ti-logo-glow { animation: ti-glow 4.4s ease-in-out infinite; }
+@keyframes ti-glow { 0%, 100% { opacity: .55; transform: scale(.98); } 50% { opacity: 1; transform: scale(1.03); } }
+.ti-idle .ti-star { animation: ti-star 7.5s ease-out 1.9s infinite; }
+@keyframes ti-star { 0% { opacity: 0; transform: scale(.2) rotate(0); } 6% { opacity: 1; transform: scale(1) rotate(20deg); } 16%, 100% { opacity: 0; transform: scale(.3) rotate(60deg); } }
+.ti-idle .ti-shine i { animation: ti-shine 7.5s cubic-bezier(.4, 0, .2, 1) 1.6s infinite; }
+@keyframes ti-shine { 0% { opacity: 1; transform: translateX(-140%) skewX(-18deg); } 16%, 100% { opacity: 1; transform: translateX(340%) skewX(-18deg); } }
+/* the button itself stays still (automation and screen readers treat a moving target as unstable); its aura breathes */
+.ti-idle.can-continue .ti-cta-ring { animation: ti-cta-ring 2.6s ease-out infinite; }
+@keyframes ti-cta-ring { 0% { opacity: .75; scale: 1; } 70%, 100% { opacity: 0; scale: 1.1 1.38; } }
+.ti-idle.can-continue .ti-cta-glow { animation: ti-cta-glow 2.6s ease-in-out infinite; }
+@keyframes ti-cta-glow { 0%, 100% { opacity: .35; scale: .98; } 50% { opacity: .95; scale: 1.05; } }
+.ti-paused *, .ti-paused *::before, .ti-paused *::after { animation-play-state: paused !important; }
+
+/* ---------- leaving: gate-open transition into Home ---------- */
+.title-screen.leaving { pointer-events: none; }
+.ti-flood { position: absolute; inset: 0; z-index: 70; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle farthest-corner at 50% 60%, #fffdf0 0%, #ffeab4 14%, #f9c4e2 42%, #a574d6 78%, #5b3a8c 100%); }
+.ti-iris { position: absolute; inset: 0; z-index: 69; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side at 50% 60%, rgba(23, 15, 38, 0) 22%, rgba(23, 15, 38, .92) 100%); }
+
+/* ---------- reduced motion: composed frame, no loops, no letterbox ---------- */
+.reduced .ti-mist, .reduced .ti-fx, .reduced .ti-bar, .reduced .ti-flash, .reduced .ti-ring, .reduced .ti-shine, .reduced .ti-spot-pulse { display: none; }
+.reduced .ti-cta-ring, .reduced .ti-star { display: none; }
+.reduced .ti-sun { animation: none !important; }
+.reduced .ti-ray, .reduced .ti-logo-glow, .reduced .continue, .reduced .ti-cta-glow, .reduced .vl-ruins, .reduced .vl-hero, .reduced .vl-fore { animation: none !important; }
+.reduced .ti-rays { opacity: .6; }

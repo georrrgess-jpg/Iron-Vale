@@ -16,6 +16,28 @@ export interface PoolEntry extends PieceShape {
   height: number;
   /** row bitmasks (bit c = column c of the bounding box), length = height. */
   rowMasks: readonly number[];
+  /** column bitmasks (bit r = row r of the bounding box), length = width. */
+  colMasks: readonly number[];
+  /** number of cells. */
+  size: number;
+  /** look-alike family used by the dealer's variety rules (all bars are 'bar', S and Z are 'zig', ...). */
+  group: ShapeGroup;
+}
+
+export type ShapeGroup = 'dot' | 'bar' | 'corner' | 'block' | 'hook' | 'tee' | 'zig' | 'big';
+
+function groupOf(id: string): ShapeGroup {
+  switch (id[0]) {
+    case 'M': return 'dot';
+    case 'I': return 'bar';
+    case 'O':
+    case 'R': return 'block';
+    case 'T': return 'tee';
+    case 'S':
+    case 'Z': return 'zig';
+    case 'L': return id[1] === '3' ? 'corner' : id[1] === '5' ? 'big' : 'hook';
+    default: return 'hook'; // J4*
+  }
 }
 
 /** Shape art: '#' = cell. Rows separated by '/'. */
@@ -83,6 +105,8 @@ function build(id: string, art: string, weight: number): PoolEntry {
     rowMasks.push(m);
   });
   const width = Math.max(...rows.map((l) => l.length));
+  const colMasks: number[] = new Array<number>(width).fill(0);
+  for (const [r, c] of cells) colMasks[c] |= 1 << r;
   return Object.freeze({
     shapeId: id,
     cells: Object.freeze(cells),
@@ -90,6 +114,9 @@ function build(id: string, art: string, weight: number): PoolEntry {
     width,
     height: rows.length,
     rowMasks: Object.freeze(rowMasks),
+    colMasks: Object.freeze(colMasks),
+    size: cells.length,
+    group: groupOf(id),
   });
 }
 
