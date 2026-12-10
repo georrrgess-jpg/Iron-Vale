@@ -82,7 +82,7 @@ describe('Bastion Lance: +2 armor break on an outer-line clear, once per tray', 
     expect(ok(resolveStrike(a, bare.ctx, 'good')).state.enemy.hp).toBe(ok(resolveStrike(b, plain.ctx, 'good')).state.enemy.hp);
   });
 
-  it('stacks with the spear row-and-column perk (one armor calculation)', () => {
+  it('replaces the spear row-and-column perk: edge break is its only trait', () => {
     const { state, ctx } = setup({
       enemy: armored, weapon: LANCE, tray: ['I2v', 'M1', 'M1'],
       board: ['.......#', '.......#', '.......#', '.......#', '.......#', '', '', '#######.'],
@@ -90,12 +90,12 @@ describe('Bastion Lance: +2 armor break on an outer-line clear, once per tray', 
     let r = ok(place(state, ctx, 0, idx(5, 7))); // no clear yet
     expect(r.state.bank.clears).toEqual([]);
     r = ok(place(r.state, ctx, 1, idx(7, 7))); // row 7 and column 7 together
-    expect(labels(r.events)).toEqual(['Row and column: +1 Attack', 'Edge clear: +2 armor break']);
-    expect(r.state.bank.strikeUnits).toBe(3 + 1);
-    expect(r.state.bank.armorBreak).toBe(3 + 1 + LANCE_EDGE_BREAK);
+    expect(labels(r.events)).toEqual(['Edge clear: +2 armor break']);
+    expect(r.state.bank.strikeUnits).toBe(3);
+    expect(r.state.bank.armorBreak).toBe(3 + LANCE_EDGE_BREAK);
     r = ok(place(r.state, ctx, 2, idx(3, 3)));
     r = ok(resolveStrike(r.state, ctx, 'miss'));
-    expect(r.state.enemy.armor).toBe(10 - 6);
+    expect(r.state.enemy.armor).toBe(10 - 5);
     expect(r.events.filter((e) => e.type === 'strike')).toHaveLength(1);
   });
 });
@@ -124,13 +124,14 @@ describe('Keystone Maul: +3 bonus guard for exactly two lines, once per tray', (
     expect(ok(place(one.state, one.ctx, 0, idx(7, 0))).state.bank.bonusGuard).toBe(0);
   });
 
-  it('reduces the attack and expires after the enemy response; stacks with Brace and hammer charge', () => {
+  it('reduces the attack and expires after the enemy response; stacks with Brace; stores no hammer charge', () => {
     const { state, ctx } = setup({ weapon: MAUL, board: ['', '', '', '', '', '', '.#######', '.#######'], tray: ['M1', 'I2v', 'M1'] });
     let r = ok(useAbility(state, ctx));
-    r = ok(place(r.state, ctx, 0, idx(0, 3))); // no clear: banks 1 charge
-    expect(r.state.hammerCharges).toBe(1);
+    r = ok(place(r.state, ctx, 0, idx(0, 3))); // no clear: a normal hammer would store 1 charge
+    expect(r.state.hammerCharges).toBe(0);
+    expect(r.events.some((e) => e.type === 'hammerCharge')).toBe(false);
     r = ok(place(r.state, ctx, 1, idx(6, 0)));
-    expect(labels(r.events)).toEqual(expect.arrayContaining(['Release 1 charge: +1 Attack', 'Two lines: +3 bonus guard']));
+    expect(labels(r.events)).toEqual(['Two lines: +3 bonus guard']);
     expect(flatGuard(r.state)).toBe(6 + 6 + 3);
     r = ok(place(r.state, ctx, 2, idx(0, 6)));
     r = ok(resolveStrike(r.state, ctx, 'miss'));

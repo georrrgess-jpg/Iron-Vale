@@ -262,7 +262,8 @@ function pageAudit(allow) {
   for (const t of tv) {
     for (const c of cv) {
       if (c.contains(t.owner) || t.owner.contains(c)) continue;
-      const o = ov(t.vr, c.getBoundingClientRect());
+      const cr = clipToAncestors(c, c.getBoundingClientRect()); if (!cr) continue;
+      const o = ov(t.vr, cr);
       if (o.w > 4 && o.h > 4 && !layered(t.owner, c, o)) add('text-over-control', t.owner, c, `"${t.text}" ${Math.round(o.w)}x${Math.round(o.h)}`);
     }
   }
@@ -270,7 +271,9 @@ function pageAudit(allow) {
     for (let j = i + 1; j < cv.length; j++) {
       const a = cv[i], b = cv[j];
       if (a.contains(b) || b.contains(a)) continue;
-      const o = ov(a.getBoundingClientRect(), b.getBoundingClientRect());
+      const ar = clipToAncestors(a, a.getBoundingClientRect()), br = clipToAncestors(b, b.getBoundingClientRect());
+      if (!ar || !br) continue;
+      const o = ov(ar, br);
       if (o.w > 4 && o.h > 4 && !layered(a, b, o)) add('control-overlap', a, b, `${Math.round(o.w)}x${Math.round(o.h)}`);
     }
   }

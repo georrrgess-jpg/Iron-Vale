@@ -416,6 +416,8 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
   removeThornsAt(s, res.clearedCells);
 
   const fam = family(ctx);
+  // sidegrade traits that replace their family perk (Keystone Maul: no hammer charge; Bastion Lance: no row+column)
+  const ownPerk = ctx.weapon.trait !== 'maul_two_line_guard' && ctx.weapon.trait !== 'lance_edge_break';
   if (res.lines > 0) {
     const clear: ClearEvent = { placementIndex, rows: res.rows, cols: res.cols, units: res.units };
     const guardBefore = s.bank.guard;
@@ -443,14 +445,14 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
       s.bank.chain++;
       if (s.bank.chain >= 2) addPerk(s, events, 'twin', 1, `Chain ×${s.bank.chain}: +1 Attack`);
     }
-    if (fam === 'hammer' && s.hammerCharges > 0 && !s.bank.hammerReleased) {
+    if (fam === 'hammer' && ownPerk && s.hammerCharges > 0 && !s.bank.hammerReleased) {
       s.bank.hammerReleased = true;
       const n = s.hammerCharges;
       s.hammerCharges = 0;
       addPerk(s, events, 'hammer', n, `Release ${n} charge${n > 1 ? 's' : ''}: +${n} Attack`);
       events.push({ type: 'hammerCharge', charges: 0 });
     }
-    if (fam === 'spear') {
+    if (fam === 'spear' && ownPerk) {
       if (res.rows.length > 0) s.bank.spearRow = true;
       if (res.cols.length > 0) s.bank.spearCol = true;
       if (s.bank.spearRow && s.bank.spearCol && !s.bank.spearAwarded) {
@@ -484,7 +486,7 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
     if (s.enemy.stance === 'cols' && res.cols.length > 0) addPerk(s, events, 'trait', res.cols.length, `Column stance: +${res.cols.length} Attack`);
   } else {
     if (fam === 'twin') s.bank.chain = 0;
-    if (fam === 'hammer') {
+    if (fam === 'hammer' && ownPerk) {
       s.hammerCharges = Math.min(HAMMER_MAX_CHARGES, s.hammerCharges + 1);
       events.push({ type: 'hammerCharge', charges: s.hammerCharges });
     }

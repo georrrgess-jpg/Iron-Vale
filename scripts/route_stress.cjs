@@ -14,6 +14,8 @@
  *   modal        a tap on the bar while a modal is open does not navigate (the backdrop takes it and closes
  *                the modal); Escape closes the Boss Challenge panel and stays on Campaign
  *   back         Back on a tab root returns Home; Back on a pushed screen pops it and restores the bar
+ *   history      browser/OS Back (history.back) pops a modal, a pushed screen and a non-Home tab; Home holds no guard
+ *                entry (Back leaves the game there); Escape never also steps the browser back
  *   alias        the old `collection` route opens the Armory tab with its filter kept
  *   battle       the bar is hidden in combat and cannot be tapped; returning from battle restores one screen + bar
  *   slow         with CDP network throttling (400 ms RTT, 400 kbit/s, cache disabled) a cold boot and cold tab
@@ -251,6 +253,38 @@ async function run() {
   const b2 = await singleActive(page);
   check('back', b1.top === 'home' && pushed.navHidden && b2.top === 'home' && !b2.navHidden && b2.visible === 1,
     `armory+Back -> ${b1.top}; preview bar hidden ${pushed.navHidden}; preview+Back -> ${b2.top}, bar shown ${!b2.navHidden}`);
+
+  // ---------------- browser / OS back (history guard)
+  const hs = () => page.evaluate(() => ({ top: window.__iv.app.topName, guard: !!(history.state && history.state.ivGuard), modal: !!document.querySelector('.modal-back'),
+    navHidden: document.querySelector('.navbar')?.classList.contains('hidden'), mark: window.__histMark, len: history.length }));
+  const osBack = async () => { await page.evaluate(() => history.back()); await page.waitForTimeout(450); };
+  await page.evaluate(() => { window.__histMark = 'h'; });
+  const h0 = await hs();
+  await tapTab(page, 'armory'); await page.waitForTimeout(400);
+  const h1 = await hs();
+  await osBack();
+  const h2 = await hs();
+  await tapTab(page, 'armory'); await page.waitForTimeout(400);
+  await page.evaluate(() => window.__iv.app.push('preview', { missionId: 'c2m2' })); await page.waitForTimeout(400);
+  await osBack();
+  const h3 = await hs();
+  await osBack();
+  const h4 = await hs();
+  await page.evaluate(() => [...document.querySelectorAll('.home-top [aria-label="Settings"]')].find((b) => b.offsetParent)?.click());
+  await page.waitForSelector('.modal-back', { timeout: 3000 }).catch(() => null); await page.waitForTimeout(150);
+  const h5m = await hs();
+  await osBack();
+  const h5 = await hs();
+  await tapTab(page, 'campaign'); await page.waitForTimeout(400);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(600);
+  const h6 = await hs();
+  const histOk = !h0.guard && h1.guard && h2.top === 'home' && !h2.guard && !h2.navHidden
+    && h3.top === 'armory' && h3.guard && h4.top === 'home' && !h4.guard
+    && h5m.modal && !h5.modal && h5.top === 'home' && !h5.guard
+    && h6.top === 'home' && !h6.guard && h6.mark === 'h';
+  check('history', histOk,
+    `Home guard ${h0.guard}; Armory guard ${h1.guard}; OS back -> ${h2.top}; Armory+preview, back -> ${h3.top}, back -> ${h4.top}; ` +
+    `modal ${h5m.modal}, back -> modal ${h5.modal} on ${h5.top}; Campaign+Escape -> ${h6.top}, guard ${h6.guard}, page kept ${h6.mark === 'h'}`);
 
   // ---------------- alias keeps filters
   await tapTab(page, 'armory'); await page.waitForTimeout(400);

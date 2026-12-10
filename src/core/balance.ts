@@ -132,7 +132,7 @@ export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 7: 0.82, 8
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,
   // master update sidegrades (see docs/balance_report.md, "Master update")
-  bastion_lance: 10, keystone_maul: 6, wardens_edge: 9,
+  bastion_lance: 11, keystone_maul: 10, wardens_edge: 9,
 };
 
 // ---------------------------------------------------------------- Master update: sidegrade weapons
@@ -161,4 +161,4 @@ export const CHALLENGE_TUNING: Readonly<Record<string, ChallengeTuning>> = {
 /** Cross-clear bonus (Attack) in the Duchess challenge. */
 export const CHALLENGE_CROSS_UNITS = 2;
 /** One-time token part of each challenge's first-clear reward (the chest or weapon is set in challenges.ts). */
-export const CHALLENGE_FIRST_CLEAR_TOKENS: Readonly<Record<string, number>> = { chal_bell: 0, chal_briar: 20, chal_anchor: 25 };
+export const CHALLENGE_FIRST_CLEAR_TOKENS: Readonly<Record<string, number>> = { chal_bell: 15, chal_briar: 20, chal_anchor: 25 };

@@ -56,13 +56,16 @@ register('campaign', () => {
     // A drawer taller than ~half the screen (short phones, large text) folds its art row so the map keeps a window.
     drawer.classList.remove('compact');
     if (drawer.offsetHeight > el.clientHeight * 0.45) drawer.classList.add('compact');
+    // At minimum scroll the highest nodes clear the opaque header plate and the goal chip, so every node has an uncovered position.
+    const topEdge = Math.max(header.offsetHeight, goal.offsetHeight ? goal.offsetTop + goal.offsetHeight : 0);
+    scroller.style.paddingTop = `${Math.max(40, topEdge - 24)}px`;
     if (!drawer.offsetTop) return;
     // At maximum scroll the lowest node (index 1) sits just above the drawer, never under the header.
     const imgH = (map.querySelector('.map-bg') as HTMLElement | null)?.clientHeight ?? 0;
     const belowNode = imgH * (1 - NODE_POS[0][1]);
     map.style.paddingBottom = `${Math.max(0, Math.round(el.clientHeight - drawer.offsetTop + 46 - belowNode))}px`;
   };
-  if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(fitMapEnd)).observe(drawer);
+  if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => requestAnimationFrame(fitMapEnd)); ro.observe(drawer); ro.observe(header); }
   /** Which challenge card is expanded in the panel (kept while the screen lives). */
   let chalOpen: string | null = null;
 

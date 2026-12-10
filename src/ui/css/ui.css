@@ -422,3 +422,34 @@ button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
 .home-body::-webkit-scrollbar { display: none; }
 /* Campaign: when the drawer would take most of the screen, its art row folds away (reward line stays). */
 .cmp-drawer.compact .dr-row { display: none; }
+
+/* Hero and skin card names (M-06): at least 12 px, up to two lines, set in the condensed UI face so single-word
+   names ("Lanternguard") fit whole; the card widens with the text size instead of clipping. */
+.heroes-screen .hs-card { width: max(100px, 6.5rem); }
+.heroes-screen .hs-card .hs-art { width: 100%; }
+.heroes-screen .hs-card .name { font: 800 max(12px, .75rem)/1.15 var(--font-ui); text-transform: none; letter-spacing: .01em; padding: 3px 4px 4px; }
+
+/* Pursuit tiers (M-07, M-20, M-25): whole words only, a reward line and units, and narrow layouts that stack. */
+.tier b, .jt-txt b, .jt-txt span { overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.tier-reward, .jt-reward { font: var(--t-label); font-weight: 700; color: var(--gold-hi); overflow-wrap: normal; hyphens: auto; }
+.tier-reward i, .jt-reward i { font-style: normal; }
+.home-body { container-type: inline-size; container-name: homebody; }
+/* Large text on a narrow phone: one tile per row (label + title on the left, count on the right, bar under). */
+@container homebody (max-width: 16.5rem) {
+  .tiers-strip { display: flex; flex-direction: column; gap: 8px; padding: 8px 6px; }
+  .tier { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "lab num" "ttl ttl" "rew rew" "bar bar"; gap: 2px 8px; padding: 0 6px; }
+  .tier + .tier { border-left: 0; border-top: 1px solid rgba(255,255,255,.12); padding-top: 8px; }
+  .tier small { grid-area: lab; } .tier b { grid-area: ttl; } .tier-reward { grid-area: rew; }
+  .tier-bar { grid-area: bar; } .tier-num { grid-area: num; }
+}
+.jr-tiers { container-type: inline-size; }
+/* Narrow or large-text Journal: the action sits under the text instead of squeezing it. */
+@container (max-width: 20rem) {
+  .jt-row { grid-template-columns: 1fr; grid-template-areas: "txt" "prog" "act"; }
+  .jt-row > .btn { justify-self: start; }
+}
+
+/* Nav (M-22, M-23): 13-14 px labels at every width and text size; a visible pressed plaque on :active. */
+.navbar .nav-label { font-size: clamp(13px, .8125rem, 14px); letter-spacing: 0; }
+.navbar .nav-tab:not(.on):active .nav-plaque { opacity: .45; transform: scale(.94); transition: opacity 40ms, transform 60ms; }
+.navbar .nav-tab:not(.on):active .nav-label { color: var(--gold-hi); }

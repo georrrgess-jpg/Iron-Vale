@@ -25,22 +25,22 @@ while large WebP layers decode during startup and the first home paint. A low-en
 
 ## Navigation
 
-Measured by `node scripts/route_stress.cjs` on 2026-12-09. **Headless desktop emulation**, not a phone:
+Measured by `node scripts/route_stress.cjs` on 2026-12-10. **Headless desktop emulation**, not a phone:
 Playwright 1.63.0 Chromium on a Linux container, 390x844 mobile emulation (isMobile, hasTouch, DPR 2), real CDP touch taps on the bottom bar.
 Latency = pointerdown event timestamp to the first animation frame in which the destination screen is interactive
 (visible, not inert, its tab selected, and a hit test on its first control lands on it). Frame times are rAF deltas during the switch runs.
 
 | Case | Switches | p50 (ms) | p95 (ms) | max (ms) | Long tasks | Frame p50 / p95 / max (ms) | Frames > 33 ms |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Warm switch, 1x CPU | 36 | 27.9 | 32.8 | 49.8 | 0 (max 0 ms) | 16.7 / 16.7 / 16.8 | 0 |
-| Warm switch, 4x CPU | 36 | 23.6 | 29.1 | 32.6 | 0 (max 0 ms) | 16.7 / 16.8 / 33.4 | 0 |
-| Cold (first visit of each tab), 1x CPU | 5 | 23.5 | 38.2 | 38.2 | — | — | — |
-| Cold, slow network (400 ms RTT, 400 kbit/s, no cache) | 5 | 34.4 | 41.5 | 41.5 | — | — | — |
+| Warm switch, 1x CPU | 36 | 25.4 | 46.8 | 49.9 | 0 (max 0 ms) | 16.7 / 16.8 / 66.7 | 5 |
+| Warm switch, 4x CPU | 36 | 33.2 | 59.5 | 87.7 | 36 (max 215 ms) | 16.7 / 50.1 / 383.3 | 70 |
+| Cold (first visit of each tab), 1x CPU | 5 | 30.9 | 229.4 | 229.4 | — | — | — |
+| Cold, slow network (400 ms RTT, 400 kbit/s, no cache) | 5 | 44.3 | 61.1 | 61.1 | — | — | — |
 
 Targets (§7): visible feedback within 50 ms, warm destination interactive within 150 ms, ~60 fps, no main-thread task above 50 ms during warm transitions.
-Slow-network boot to a routable app: 10819 ms (fonts wait at most 1.5 s, then metric-matched fallbacks).
+Slow-network boot to a routable app: 11120 ms (fonts wait at most 1.5 s, then metric-matched fallbacks).
 
-Stress checks: rapid pass; repeat-tap pass; modal (tap bar under modal) pass; modal (Escape closes challenge panel) pass; back pass; alias pass; battle pass; listeners pass; audio pass; slow pass; page errors pass.
+Stress checks: rapid pass; repeat-tap pass; modal (tap bar under modal) pass; modal (Escape closes challenge panel) pass; back pass; history pass; alias pass; battle pass; listeners pass; audio pass; slow pass; page errors pass.
 
 Limitations: no physical device was measured; headless Chromium has no GPU compositor, so frame times reflect main-thread work only.
 The 4x CPU throttle approximates a low-end phone for script cost, not for raster or decode cost.

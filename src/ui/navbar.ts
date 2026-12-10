@@ -16,6 +16,31 @@ import { store } from '../app/store';
 import { sfx, buzz, unlockAudio } from '../game/audio';
 import { claimableContracts } from '../core/contracts';
 import type { SaveState } from '../core/types';
+import { CHALLENGE_LIST, challengeUnlocked, challengeRecord } from './core_adapters';
+
+/**
+ * Tab-level "seen" marks (UI-only, kept in localStorage). Visiting Armory clears its dot for the weapons new at
+ * that moment while their per-card NEW badges stay; visiting Campaign clears the dot for challenges open then.
+ */
+const SEEN_KEY = 'ironvale.navSeen';
+type Seen = { armory: string[]; campaign: string[] };
+let seenCache: Seen | null = null;
+function loadSeen(): Seen {
+  if (seenCache) return seenCache;
+  try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? 'null'); seenCache = { armory: v?.armory ?? [], campaign: v?.campaign ?? [] }; }
+  catch { seenCache = { armory: [], campaign: [] }; }
+  return seenCache;
+}
+function markSeen(tab: keyof Seen, ids: string[]): boolean {
+  const s = loadSeen();
+  const add = ids.filter((i) => !s[tab].includes(i));
+  if (!add.length) return false;
+  s[tab] = [...s[tab], ...add].slice(-200);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch { /* private mode: dots just clear for the session */ }
+  return true;
+}
+const newWeaponIds = (s: SaveState) => s.newItems.filter((i) => s.ownedWeapons.includes(i));
+const openChallengeIds = (s: SaveState) => CHALLENGE_LIST.filter((c) => challengeUnlocked(s, c.id) && !challengeRecord(s, c.id).cleared).map((c) => c.id);
 
 export type Tab = 'home' | 'campaign' | 'armory' | 'heroes' | 'journal';
 export const TABS: Array<{ id: Tab; label: string; icon: NavIcon }> = [
@@ -27,14 +52,16 @@ export const TABS: Array<{ id: Tab; label: string; icon: NavIcon }> = [
 ];
 
 /** Actionable, unclaimed items per tab. A dot never marks something the player cannot act on. */
-export function navDots(s: SaveState): Record<Tab, string | null> {
-  const newWeapons = s.newItems.filter((i) => s.ownedWeapons.includes(i)).length;
+export function navDots(s: SaveState, seen: Seen = loadSeen()): Record<Tab, string | null> {
+  const newWeapons = newWeaponIds(s).filter((i) => !seen.armory.includes(i)).length;
+  let newChal = 0;
+  try { newChal = openChallengeIds(s).filter((i) => !seen.campaign.includes(i)).length; } catch { newChal = 0; }
   const newHeroStuff = s.newItems.filter((i) => s.unlockedHeroes.includes(i as never) || s.ownedSkins.includes(i)).length;
   let claim = 0;
   try { claim = claimableContracts(s).length; } catch { claim = 0; }
   return {
     home: s.chests.length ? `${s.chests.length} chest${s.chests.length > 1 ? 's' : ''} to open` : null,
-    campaign: null,
+    campaign: newChal ? `${newChal} new Boss Challenge${newChal > 1 ? 's' : ''}` : null,
     armory: newWeapons ? `${newWeapons} new weapon${newWeapons > 1 ? 's' : ''}` : null,
     heroes: newHeroStuff ? `${newHeroStuff} new` : null,
     journal: claim ? `${claim} reward${claim > 1 ? 's' : ''} to claim` : null,
@@ -105,6 +132,9 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
         if (on && was && was !== tab) { b.classList.remove('accent'); requestAnimationFrame(() => b.classList.add('accent')); }
         else if (!on) b.classList.remove('accent');
       }
+      // Viewing a tab clears its own dot for what is new right now (per-item NEW badges stay).
+      if (tab === 'armory' && markSeen('armory', newWeaponIds(store.save))) dots = null;
+      if (tab === 'campaign' && markSeen('campaign', openChallengeIds(store.save))) dots = null;
       refreshDots();
     },
   };

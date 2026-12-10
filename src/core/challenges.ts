@@ -20,7 +20,7 @@
 import type { ChallengeSave, EncounterDef, EnemyDef, HeroId, Intent, Loadout, RunStats, SaveState, TileColor, WeaponId } from './types';
 import { CHALLENGE_CROSS_UNITS, CHALLENGE_FIRST_CLEAR_TOKENS, CHALLENGE_TUNING } from './balance';
 import { CHAPTERS, bossMissionId, getMission, isMissionCleared } from './content/campaign';
-import { DEFAULT_SKIN, getCrest, getHero, getSkin } from './content/items';
+import { DEFAULT_SKIN, getCrest, getHero, getSkin, getWeapon } from './content/items';
 import { awardItem, makeChest } from './chest';
 import { boardFromCells } from './board';
 import { EMPTY_RUN_STATS } from './trials';
@@ -159,7 +159,7 @@ const CONTENT: readonly ChallengeContent[] = [
     ],
     loadout: { hero: 'garrick', weapon: 'gatekeeper', maxHp: 120 },
     masteryGoal: { text: 'Cancel 2 Great Tolls in one winning run.', stat: 'interrupts', need: 2 },
-    firstClearReward: [{ kind: 'weapon', id: 'wardens_edge' }],
+    firstClearReward: [{ kind: 'chest', chapter: 1 }],
     masteryReward: { kind: 'crest', id: 'crest_bell' },
     enemy: BELL_ENEMY, startCells: BELL_START, authoredTrays: BELL_TRAYS,
   },
@@ -187,7 +187,7 @@ const CONTENT: readonly ChallengeContent[] = [
     ],
     loadout: { hero: 'garrick', weapon: 'anchorfall', maxHp: 120 },
     masteryGoal: { text: 'Make 15 Good or Perfect guards in one winning run.', stat: 'goodGuards', need: 15 },
-    firstClearReward: [{ kind: 'chest', chapter: 3 }],
+    firstClearReward: [{ kind: 'weapon', id: 'wardens_edge' }],
     masteryReward: { kind: 'crest', id: 'crest_anchor' },
     enemy: ANCHOR_ENEMY, startCells: ANCHOR_START, authoredTrays: ANCHOR_TRAYS,
   },
@@ -360,6 +360,13 @@ export function completeChallenge(save: SaveState, id: string, result: Challenge
     }
   }
 
+  // reward order (M-27): first-clear rewards, then the Ironbound skin, then the mastery crest
+  if (!ent.has(IRONBOUND_ENTITLEMENT) && CHALLENGES.every((x) => ent.has(challengeFirstEntitlement(x.id)))) {
+    ent.add(IRONBOUND_ENTITLEMENT);
+    const g = grantReward(s, { kind: 'skin', id: IRONBOUND_SKIN }, 'challenge_all');
+    s = g.save;
+    if (g.given) rewards.push({ kind: 'skin', id: IRONBOUND_SKIN });
+  }
   let mastery = false;
   if (!ent.has(challengeMasteryEntitlement(id)) && challengeMasteryMet(id, { ...result.stats, won: true })) {
     mastery = true;
@@ -371,14 +378,21 @@ export function completeChallenge(save: SaveState, id: string, result: Challenge
   }
 
   s = { ...s, challenges: { ...s.challenges, [id]: rec } };
-  if (!ent.has(IRONBOUND_ENTITLEMENT) && CHALLENGES.every((x) => ent.has(challengeFirstEntitlement(x.id)))) {
-    ent.add(IRONBOUND_ENTITLEMENT);
-    const g = grantReward(s, { kind: 'skin', id: IRONBOUND_SKIN }, 'challenge_all');
-    s = g.save;
-    if (g.given) rewards.push({ kind: 'skin', id: IRONBOUND_SKIN });
-  }
   s = { ...s, entitlements: [...ent] };
   return { save: s, firstClear, mastery, rewards, personalBest };
+}
+
+/** Player-facing reward list, e.g. "Warden's Edge + 25 tokens" or 'Victory Chest + 15 tokens'. */
+export function challengeRewardText(rewards: readonly Reward[]): string {
+  return rewards.map((r) => {
+    switch (r.kind) {
+      case 'weapon': return getWeapon(r.id)?.name ?? r.id;
+      case 'skin': return `${getSkin(r.id)?.name ?? r.id} armor`;
+      case 'crest': return getCrest(r.id)?.name ?? r.id;
+      case 'chest': return 'Victory Chest';
+      case 'tokens': return `${r.amount} tokens`;
+    }
+  }).join(' + ');
 }
 
 // ---------------------------------------------------------------- crests

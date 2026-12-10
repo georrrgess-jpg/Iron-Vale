@@ -116,12 +116,14 @@ describe('completeChallenge', () => {
     expect(challengeRecord(lost.save, 'chal_bell')).toEqual({ cleared: false, mastered: false });
   });
 
-  it('first clear pays once (Warden\'s Edge); replays only update personal bests and pay nothing', () => {
+  it('first clear pays once (Iron Peal: chest + 15 tokens); replays only update personal bests and pay nothing', () => {
     const s0 = base();
     const a = completeChallenge(s0, 'chal_bell', WIN());
     expect(a.firstClear).toBe(true);
-    expect(a.rewards).toEqual([{ kind: 'weapon', id: 'wardens_edge' }]);
-    expect(a.save.ownedWeapons).toContain('wardens_edge');
+    expect(a.rewards).toEqual([{ kind: 'chest', chapter: 1 }, { kind: 'tokens', amount: 15 }]);
+    expect(a.save.tokens).toBe(s0.tokens + 15);
+    expect(a.save.chests.filter((c) => c.source === 'chal_bell_first')).toHaveLength(1);
+    expect(a.save.ownedWeapons).toEqual(s0.ownedWeapons);
     expect(a.personalBest).toBe(true);
     expect(challengeRecord(a.save, 'chal_bell')).toEqual({ cleared: true, mastered: false, bestTurns: 14, bestHp: 50 });
     // exact same result again: nothing changes but the attempt count
@@ -139,13 +141,17 @@ describe('completeChallenge', () => {
     expect(c.save.mastery).toEqual(s0.mastery);
   });
 
-  it('already owning the reward weapon fulfils it with no duplicate compensation', () => {
+  it('Double Tide first clear grants Warden\'s Edge; already owning it fulfils it with no duplicate compensation', () => {
+    const fresh = completeChallenge(base(), 'chal_anchor', WIN());
+    expect(fresh.rewards).toEqual([{ kind: 'weapon', id: 'wardens_edge' }, { kind: 'tokens', amount: 25 }]);
+    expect(fresh.save.ownedWeapons).toContain('wardens_edge');
     const s = { ...base(), ownedWeapons: ['gatekeeper', 'wardens_edge'] };
-    const r = completeChallenge(s, 'chal_bell', WIN());
+    const r = completeChallenge(s, 'chal_anchor', WIN());
     expect(r.firstClear).toBe(true);
-    expect(r.rewards).toEqual([]);
+    expect(r.rewards).toEqual([{ kind: 'tokens', amount: 25 }]);
+    expect(r.save.ownedWeapons.filter((w) => w === 'wardens_edge')).toHaveLength(1);
     expect(r.save.mastery.wardens_edge).toBeUndefined();
-    expect(r.save.tokens).toBe(s.tokens);
+    expect(r.save.tokens).toBe(s.tokens + 25);
   });
 
   it('chest and token first-clear rewards stay inside the chapter budget', () => {
@@ -175,8 +181,10 @@ describe('completeChallenge', () => {
     s = completeChallenge(s, 'chal_bell', WIN()).save;
     s = completeChallenge(s, 'chal_briar', WIN()).save;
     expect(s.ownedSkins).not.toContain(IRONBOUND_SKIN);
-    const last = completeChallenge(s, 'chal_anchor', WIN());
-    expect(last.rewards).toContainEqual({ kind: 'skin', id: IRONBOUND_SKIN });
+    const last = completeChallenge(s, 'chal_anchor', WIN({ stats: { goodGuards: 15 } }));
+    // reward order: first-clear rewards, then the Ironbound skin, then the mastery crest
+    expect(last.rewards).toEqual([{ kind: 'weapon', id: 'wardens_edge' }, { kind: 'tokens', amount: 25 },
+      { kind: 'skin', id: IRONBOUND_SKIN }, { kind: 'crest', id: 'crest_anchor' }]);
     expect(last.save.ownedSkins.filter((k) => k === IRONBOUND_SKIN)).toHaveLength(1);
     const again = completeChallenge(last.save, 'chal_bell', WIN({ turns: 5 }));
     expect(again.rewards).toEqual([]);

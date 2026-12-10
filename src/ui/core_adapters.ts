@@ -26,7 +26,13 @@ export interface ChallengeDef {
   masteryReward: { kind: 'crest' | 'skin'; id: string };
 }
 export interface ChallengeRecord { cleared: boolean; mastered: boolean; bestTurns?: number; bestHp?: number }
-export interface Goal { title: string; detail: string; progress: [number, number]; action?: { label: string; route: string; params?: Record<string, unknown> } }
+export interface Goal {
+  /** 'Next' | 'This chapter' | 'Collection' (optional until every core build supplies it) */
+  tier?: string; title: string; detail: string; progress: [number, number];
+  /** what progress counts ('stars', 'challenges', ...) and what finishing pays, when core supplies them */
+  unit?: string; reward?: string;
+  action?: { label: string; route: string; params?: Record<string, unknown> };
+}
 export interface PursuitTiers { short: Goal; chapter: Goal; long: Goal }
 
 type ChallengesModule = {

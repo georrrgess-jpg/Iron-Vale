@@ -17,8 +17,8 @@ import {
 } from './content/campaign';
 import { awardItem, catalog, computeOdds, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_THRESHOLDS } from './chest';
 import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS } from './balance';
-import { abandonProgressEvents, contractsForChapter, currentContractChapter, nextContract, recordProgressEvents } from './contracts';
-import { CHALLENGES, IRONBOUND_SKIN, challengeLockText, challengeRecord, challengeUnlocked, setProfileCrest } from './challenges';
+import { abandonProgressEvents, contractsForChapter, currentContractChapter, nextContract, recordProgressEvents, rewardLabel } from './contracts';
+import { CHALLENGES, IRONBOUND_SKIN, challengeLockText, challengeRecord, challengeRewardText, challengeUnlocked, setProfileCrest } from './challenges';
 
 export { setProfileCrest };
 
@@ -633,86 +633,119 @@ export function endPractice(save: SaveState, session: PracticeSession): SaveStat
 
 // ---------------- Pursuit tiers (master update: one shared pursuit panel) ----------------
 
+/** Tier labels shown above each goal (same names on Home and in the journal). */
+export type GoalTier = 'Next' | 'This chapter' | 'Collection';
+export const GOAL_TIER_NAMES: Readonly<Record<keyof PursuitTiers, GoalTier>> = { short: 'Next', chapter: 'This chapter', long: 'Collection' };
+
 export interface Goal {
+  /** 'Next' | 'This chapter' | 'Collection' */
+  tier: GoalTier;
   title: string;
+  /** one line that states the task with its unit, e.g. 'Clear all three Boss Challenges (0/3 challenges).' */
   detail: string;
   /** [n, of] */
   progress: [number, number];
+  /** what progress counts, e.g. 'challenges', 'stars', 'tokens', 'contracts', 'crests', 'items' */
+  unit?: string;
+  /** what finishing pays, e.g. 'Ironbound armor'; absent when the goal pays nothing itself */
+  reward?: string;
   /** routes: 'journal' {tab: 'contracts'|'pursuit'|'crests'}, 'campaign' {chapter} or {challenge}, 'armory' {} */
   action?: { label: string; route: string; params: Record<string, unknown> };
 }
 
 export interface PursuitTiers {
-  /** next contract or the selected pursuit */
+  /** 'Next': claimable or next contract, else the selected pursuit */
   short: Goal;
-  /** this chapter's Boss Challenge, stars or contracts */
+  /** 'This chapter': the frontier Boss Challenge, else stars, else contracts */
   chapter: Goal;
-  /** collection: crests, earnable skins, then the whole collection */
+  /** 'Collection': Ironbound, crests, then the whole collection */
   long: Goal;
 }
+
+const of = (n: number, total: number, unit: string) => `${n}/${total} ${unit}`;
+const armorName = (skinId: string) => `${getSkin(skinId)?.name ?? skinId} armor`;
 
 function pursuitGoal(save: SaveState): Goal {
   const p = pursuitInfo(save);
   const price = p.tokenPrice;
-  const progress: [number, number] = p.owned ? [1, 1] : price !== null && !p.blocked ? [Math.min(save.tokens, price), price] : [0, 1];
+  const sold = price !== null && !p.blocked;
+  const progress: [number, number] = p.owned ? [1, 1] : sold ? [Math.min(save.tokens, price!), price!] : [0, 1];
+  const detail = p.owned ? `${p.name} is in your armory.`
+    : sold ? `Save tokens for ${p.name} (${of(progress[0], price!, 'tokens')}).`
+      : `${p.unlockText ?? p.source}.`.replace(/\.\.$/, '.');
   return {
+    tier: 'Next',
     title: p.name,
-    detail: p.unlockText ?? p.source,
+    detail,
     progress,
+    unit: sold && !p.owned ? 'tokens' : undefined,
+    reward: p.owned ? undefined : p.name,
     action: { label: p.chosen ? 'View goal' : 'Choose a goal', route: 'journal', params: { tab: 'pursuit' } },
   };
 }
 
+/** Chapter of the latest boss the player has defeated (0 before the 1-8 boss). */
+function latestBossChapter(save: SaveState): number {
+  let ch = 0;
+  for (let c = 1; c <= CHAPTERS.length; c++) if (isMissionCleared(save, bossMissionId(c))) ch = c;
+  return ch;
+}
+
 /**
- * Three goals for the Home pursuit strip and journal: short (claimable or next contract, else the chosen
- * pursuit), chapter (an open Boss Challenge, else chapter stars, else chapter contracts) and long (crests and
- * Ironbound, else the whole collection). Pure; adds no currency and changes no odds.
+ * Three goals for the Home pursuit strip and journal, tiered 'Next' (claimable or next contract, else the
+ * chosen pursuit), 'This chapter' (the Boss Challenge of the current contract or frontier chapter, else
+ * chapter stars, else chapter contracts) and 'Collection' (Ironbound, crests, then the whole collection).
+ * Pure; adds no currency and changes no odds.
  */
 export function pursuitTiers(save: SaveState): PursuitTiers {
-  // ---- short
+  // ---- short ('Next')
   let short: Goal;
   const nc = nextContract(save);
   if (nc && nc.status === 'complete') {
-    short = { title: `Claim: ${nc.def.title}`, detail: nc.def.text, progress: [nc.target, nc.target], action: { label: 'Claim', route: 'journal', params: { tab: 'contracts' } } };
+    short = { tier: 'Next', title: `Claim: ${nc.def.title}`, detail: `${nc.def.text} (${nc.target}/${nc.target} done)`, progress: [nc.target, nc.target], unit: 'done', reward: rewardLabel(save, nc.def.reward), action: { label: 'Claim', route: 'journal', params: { tab: 'contracts' } } };
   } else if (save.pursuit !== null && itemKind(save.pursuit) !== null) {
     short = pursuitGoal(save);
   } else if (nc) {
-    short = { title: nc.def.title, detail: nc.def.text, progress: [Math.min(nc.target, Math.max(nc.progress, nc.def.mode === 'single' ? nc.runBest : 0)), nc.target], action: { label: 'View contracts', route: 'journal', params: { tab: 'contracts' } } };
+    const n = Math.min(nc.target, Math.max(nc.progress, nc.def.mode === 'single' ? nc.runBest : 0));
+    short = { tier: 'Next', title: nc.def.title, detail: `${nc.def.text} (${n}/${nc.target} done)`, progress: [n, nc.target], unit: 'done', reward: rewardLabel(save, nc.def.reward), action: { label: 'View contracts', route: 'journal', params: { tab: 'contracts' } } };
   } else {
     short = pursuitGoal(save);
   }
 
-  // ---- chapter
+  // ---- chapter ('This chapter')
   const ch = currentContractChapter(save);
   let chapter: Goal;
-  const openChal = CHALLENGES.find((c) => challengeUnlocked(save, c.id) && !challengeRecord(save, c.id).cleared);
+  // only the challenge of the current contract chapter or of the latest defeated boss, never an older one (M-03)
+  const frontier = new Set([ch, latestBossChapter(save)]);
+  const openChal = CHALLENGES.find((c) => frontier.has(c.chapter) && challengeUnlocked(save, c.id) && !challengeRecord(save, c.id).cleared);
   const stars = chapterStars(save, ch);
   if (openChal) {
-    chapter = { title: `Boss Challenge: ${openChal.title}`, detail: openChal.lesson, progress: [0, 1], action: { label: 'View challenge', route: 'campaign', params: { challenge: openChal.id } } };
+    chapter = { tier: 'This chapter', title: `Boss Challenge: ${openChal.title}`, detail: `Win the ${openChal.boss} challenge (0/1 wins). ${openChal.lesson}`, progress: [0, 1], unit: 'wins', reward: challengeRewardText(openChal.firstClearReward), action: { label: 'View challenge', route: 'campaign', params: { challenge: openChal.id } } };
   } else if (stars < 24) {
-    const prize = ch === 1 ? ' All 24 earn Lanternguard armor.' : ch === 2 ? ' All 24 earn Kingsguard armor.' : '';
-    chapter = { title: 'Earn stars', detail: `Earn every star in ${CHAPTERS[ch - 1].region}.${prize}`, progress: [stars, 24], action: { label: 'Campaign', route: 'campaign', params: { chapter: ch } } };
+    const reward = ch === 1 ? armorName(LANTERNGUARD_SKIN) : ch === 2 ? armorName(KINGSGUARD_SKIN) : undefined;
+    chapter = { tier: 'This chapter', title: 'Earn stars', detail: `Earn every star in ${CHAPTERS[ch - 1].region} (${of(stars, 24, 'stars')}).`, progress: [stars, 24], unit: 'stars', reward, action: { label: 'Campaign', route: 'campaign', params: { chapter: ch } } };
   } else {
     const cs = contractsForChapter(save, ch);
     const done = cs.filter((c) => c.status === 'claimed').length;
-    chapter = { title: `Chapter ${ch} contracts`, detail: 'Finish and claim all three chapter contracts.', progress: [done, cs.length], action: { label: 'View contracts', route: 'journal', params: { tab: 'contracts' } } };
+    chapter = { tier: 'This chapter', title: 'Claim contracts', detail: `Finish and claim the chapter ${ch} contracts (${of(done, cs.length, 'contracts')}).`, progress: [done, cs.length], unit: 'contracts', action: { label: 'View contracts', route: 'journal', params: { tab: 'contracts' } } };
   }
 
-  // ---- long
+  // ---- long ('Collection')
   let long: Goal;
   const crests = (save.crests ?? []).filter((c) => !!getCrest(c)).length;
   const cleared = CHALLENGES.filter((c) => challengeRecord(save, c.id).cleared).length;
   if (!save.ownedSkins.includes(IRONBOUND_SKIN)) {
+    const n = CHALLENGES.length;
     const detail = challengeUnlocked(save, CHALLENGES[0].id)
-      ? `Clear all three Boss Challenges for Ironbound armor (${cleared}/3 cleared).`
-      : challengeLockText(CHALLENGES[0].id).replace(' to unlock.', ' to open Boss Challenges.');
-    long = { title: 'Ironbound armor', detail, progress: [cleared, CHALLENGES.length], action: { label: 'Challenges', route: 'campaign', params: { challenge: CHALLENGES.find((c) => !challengeRecord(save, c.id).cleared)?.id ?? CHALLENGES[0].id } } };
+      ? `Clear all three Boss Challenges (${of(cleared, n, 'challenges')}).`
+      : `${challengeLockText(CHALLENGES[0].id).replace(' to unlock.', ' to open Boss Challenges')} (${of(cleared, n, 'challenges')}).`;
+    long = { tier: 'Collection', title: 'Clear Boss Challenges', detail, progress: [cleared, n], unit: 'challenges', reward: armorName(IRONBOUND_SKIN), action: { label: 'Challenges', route: 'campaign', params: { challenge: CHALLENGES.find((c) => !challengeRecord(save, c.id).cleared)?.id ?? CHALLENGES[0].id } } };
   } else if (crests < CRESTS.length) {
-    long = { title: 'Boss crests', detail: 'Meet each Boss Challenge mastery goal for its crest.', progress: [crests, CRESTS.length], action: { label: 'View crests', route: 'journal', params: { tab: 'crests' } } };
+    long = { tier: 'Collection', title: 'Earn Boss crests', detail: `Meet each Boss Challenge mastery goal (${of(crests, CRESTS.length, 'crests')}).`, progress: [crests, CRESTS.length], unit: 'crests', reward: 'Boss crests', action: { label: 'View crests', route: 'journal', params: { tab: 'crests' } } };
   } else {
     const total = WEAPONS.length + SKINS.length;
-    const have = save.ownedWeapons.filter((w) => !!getWeapon(w)).length + save.ownedSkins.filter((k) => !!getSkin(k)).length;
-    long = { title: 'Collection', detail: 'Every weapon and armor set in Ironvale.', progress: [Math.min(have, total), total], action: { label: 'Armory', route: 'armory', params: {} } };
+    const have = Math.min(total, save.ownedWeapons.filter((w) => !!getWeapon(w)).length + save.ownedSkins.filter((k) => !!getSkin(k)).length);
+    long = { tier: 'Collection', title: 'Complete the armory', detail: `Own every weapon and armor set (${of(have, total, 'items')}).`, progress: [have, total], unit: 'items', action: { label: 'Armory', route: 'armory', params: {} } };
   }
   return { short, chapter, long };
 }

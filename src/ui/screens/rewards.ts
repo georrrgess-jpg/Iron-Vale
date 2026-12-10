@@ -184,7 +184,8 @@ register('victory', (params) => {
   }
 
   const skipBtn = h('button', { class: 'link-btn vs-skip', type: 'button', 'aria-label': 'Skip to the summary' }, 'Skip');
-  if (!chestOnly && card) el.append(skipBtn);
+  // a clear corner of the scene (not the ribbon laurels), 48 px target on a solid plate
+  if (!chestOnly && card) scene.append(skipBtn);
 
   // Keep the hero inside the scene (below the ribbon) on short screens.
   const fitHero = () => {
@@ -245,20 +246,40 @@ register('victory', (params) => {
 
 /** Equip the first new weapon or skin from a first clear (stays on the summary, then reads "Equipped"). */
 function equipButton(summary: CompletionSummary | undefined): HTMLButtonElement | null {
-  const r = summary?.fixedRewards.find((x) => (x.kind === 'weapon' || x.kind === 'skin') && !x.duplicate);
-  if (!r) return null;
+  const items = (summary?.fixedRewards ?? []).filter((x) => (x.kind === 'weapon' || x.kind === 'skin') && !x.duplicate && x.id)
+    .map((x) => ({ kind: x.kind as 'weapon' | 'skin', id: x.id as string }));
+  return equipChoice(items);
+}
+
+/**
+ * Equip for newly earned weapons or skins (victory summary, challenge result). One item: "Equip <name>".
+ * Two or more: "Equip new…" opens a small chooser with one row per item.
+ */
+export function equipChoice(all: readonly { kind: 'weapon' | 'skin'; id: string }[]): HTMLButtonElement | null {
   const lo = store.save.loadout;
-  if ((r.kind === 'weapon' && lo.weapon === r.id) || (r.kind === 'skin' && lo.skin === r.id)) return null;
-  const sk = r.kind === 'skin' ? getSkin(r.id) : undefined;
-  const b = button(`Equip ${itemName(r.id)}`, 'plum sm vs-equip', () => {
+  const items = all.filter((r) => !((r.kind === 'weapon' && lo.weapon === r.id) || (r.kind === 'skin' && lo.skin === r.id)));
+  if (!items.length) return null;
+  const doEquip = (r: { kind: 'weapon' | 'skin'; id: string }): boolean => {
+    const sk = r.kind === 'skin' ? getSkin(r.id) : undefined;
     const out = r.kind === 'weapon' ? equip(store.save, { weapon: r.id }) : equip(store.save, { hero: sk?.hero, skin: r.id });
-    if (!out.ok) return;
+    if (!out.ok) return false;
     store.set(out.save);
     sfx('equip'); buzz(15);
-    b.replaceChildren(h('span', null, `${itemName(r.id)} equipped`));
+    return true;
+  };
+  const markDone = (id: string) => {
+    b.replaceChildren(h('span', null, `${itemName(id)} equipped`));
     b.classList.add('done');
     b.setAttribute('aria-disabled', 'true');
-  }, r.kind === 'weapon' ? 'swords' : 'heroes');
+  };
+  const one = items.length === 1;
+  const b: HTMLButtonElement = button(one ? `Equip ${itemName(items[0].id)}` : 'Equip new…', 'plum sm vs-equip', () => {
+    if (one) { if (doEquip(items[0])) markDone(items[0].id); return; }
+    const rows = items.map((r) => h('button', { class: 'vs-pick', type: 'button', onclick: () => { if (doEquip(r)) { closeModal(); markDone(r.id); } } },
+      itemArt(r.id, 40), h('span', null, h('small', null, r.kind === 'weapon' ? 'New weapon' : 'New skin'), h('b', null, itemName(r.id))), h('em', null, 'Equip')));
+    openModal(h('div', { class: 'panel vs-chooser', role: 'dialog', 'aria-label': 'Choose what to equip' },
+      ribbon('Equip which?', true), ...rows, button('Not now', 'plum wide', () => closeModal())));
+  }, items.every((r) => r.kind === 'skin') ? 'heroes' : 'swords');
   return b;
 }
 
@@ -292,6 +313,9 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   const labels = ['Complete', `Above ${Math.round(m.hpStarThreshold * 100)}% HP`, m.skill.text];
   card.append(h('div', { class: 'vs-sec vc-stars vs-stars' }, ...summary.stars.map((on, i) =>
     h('div', { class: 'vc-star' + (on ? ' on' : ''), title: labels[i] }, svg(ICONS.star, 'star' + (on ? ' on' : '')), h('small', null, labels[i])))));
+  // short screens hide the per-star labels; the missed condition still reads as one line
+  const missed = labels.filter((_, i) => !summary.stars[i]);
+  if (missed.length) card.append(h('div', { class: 'vs-sec vs-missed' }, h('small', null, 'Missed'), h('span', null, missed.join(' • '))));
 
   // Weapon mastery of the weapon that won (+ any duplicate mastery from this clear)
   const wid = String(params.weapon ?? s.loadout.weapon);

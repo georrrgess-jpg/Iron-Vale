@@ -58,6 +58,7 @@ function stepPlacement(board: TileColor[], reserved: readonly number[], cells: R
   if (!canPlace(board, reserved, cells, anchor)) return null;
   const r = applyPlacement(board, reserved, cells, anchor, 1);
   const b = { ...bank };
+  const own = w.trait !== 'maul_two_line_guard' && w.trait !== 'lance_edge_break';
   if (r.lines > 0) {
     b.units += r.units;
     b.guardLines += r.lines;
@@ -65,8 +66,8 @@ function stepPlacement(board: TileColor[], reserved: readonly number[], cells: R
     b.maxLines = Math.max(b.maxLines, r.lines);
     if (w.family === 'greatsword' && r.lines >= 2 && armored) b.breakExtra += r.units * (w.trait === 'rift_triple_break' ? 2 : 1);
     if (w.family === 'twin') { b.chain++; if (b.chain >= 2) b.units++; }
-    if (w.family === 'hammer' && b.charges > 0) { b.units += b.charges; b.charges = 0; }
-    if (w.family === 'spear') {
+    if (w.family === 'hammer' && own && b.charges > 0) { b.units += b.charges; b.charges = 0; }
+    if (w.family === 'spear' && own) {
       if (r.rows.length) b.spearRow = true;
       if (r.cols.length) b.spearCol = true;
       if (b.spearRow && b.spearCol && !b.spearDone) { b.spearDone = true; b.units++; }
@@ -78,7 +79,7 @@ function stepPlacement(board: TileColor[], reserved: readonly number[], cells: R
     if (r.rows.length && r.cols.length && simCross > 0) { b.units += simCross; b.cross = (b.cross ?? 0) + 1; }
   } else {
     if (w.family === 'twin') b.chain = 0;
-    if (w.family === 'hammer') b.charges = Math.min(2, b.charges + 1);
+    if (w.family === 'hammer' && own) b.charges = Math.min(2, b.charges + 1);
   }
   return { board: r.board, bank: b, lines: r.lines };
 }
@@ -345,6 +346,14 @@ if (isMain) {
   const challengeIds = args.includes('--challenges') ? args[args.indexOf('--challenges') + 1].split(',') : null;
   const weaponList = args.includes('--weapons') ? args[args.indexOf('--weapons') + 1].split(',') : null;
   const seedBase = args.includes('--seed') ? Number(args[args.indexOf('--seed') + 1]) : 20261209;
+  // tuning probe: --attack id:n[,id:n] overrides base Attack for this run only (content objects are mutated in memory)
+  if (args.includes('--attack')) {
+    for (const kv of args[args.indexOf('--attack') + 1].split(',')) {
+      const [id, v] = kv.split(':');
+      const w = getWeapon(id as WeaponDef['id']);
+      if (w) (w as { baseAttack: number }).baseAttack = Number(v);
+    }
+  }
   if (challengeIds) {
     const out: ChallengeCell[] = [];
     for (const id of challengeIds) for (const policy of policies) for (const timing of timings) for (const wo of weaponList ?? [undefined]) {

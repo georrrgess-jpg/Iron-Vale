@@ -117,13 +117,15 @@ Numbers live in `src/core/balance.ts`; rules in `src/core/combat.ts`. None of th
 
 | Weapon | Family | Trait | Unlock |
 | --- | --- | --- | --- |
-| Bastion Lance | Spear | A natural clear that includes row 0 or 7 or column 0 or 7 adds `LANCE_EDGE_BREAK` = +2 armor-break points to the tray's break amount. Once per tray. No extra strike, no separate break event. Against an unarmored or already-broken enemy it does not trigger at all. | First clear of 2-4 Bramble Alley |
-| Keystone Maul | Hammer | One placement that clears exactly two natural lines grants `MAUL_BONUS_GUARD` = +3 bonus guard, above the natural cap of 9. Once per tray, capped at 3. Stored as `bank.bonusGuard`, separate from natural guard and Brace, and reset with the turn after the enemy response. | First clear of 3-4 Brine Cellars |
-| Warden's Edge | Greatsword | After a nonlethal, non-interrupted enemy response that had a guard prompt, a guard graded Perfect (on either pulse of a two-pulse attack) banks `WARDEN_PERFECT_UNITS` = 1 Attack, or `WARDEN_BANK_MAX` = 2 when that turn's natural guard (from clears; no Brace, no bonus guard) was at least `WARDEN_STRONG_GUARD` = 6. Good, Miss or a 0-damage intent (no prompt) bank nothing. The bank is added on the next turn's first natural clear, with ordinary timing applied once. It expires at the end of that turn and is cleared at encounter end. A new bank is created only when none is pending (at most one per turn). Nothing is recursive. This rule replaced the original unused-guard formula by lead decision on Dec 9, because that formula never fired in chapter 2 content. | First clear of the Bell Tyrant Boss Challenge (`chal_bell`) |
+| Bastion Lance | Spear | Base attack 11. Edge break is its only trait: it does not get the spear row-and-column +1 Attack (M-02). A natural clear that includes row 0 or 7 or column 0 or 7 adds `LANCE_EDGE_BREAK` = +2 armor-break points to the tray's break amount. Once per tray. No extra strike, no separate break event. Against an unarmored or already-broken enemy it does not trigger at all. | First clear of 2-4 Bramble Alley |
+| Keystone Maul | Hammer | Base attack 10. Two-line guard is its only trait: it stores no hammer charge and never releases one (M-01), so it is not a Cindermaul variant. One placement that clears exactly two natural lines grants `MAUL_BONUS_GUARD` = +3 bonus guard, above the natural cap of 9. Once per tray, capped at 3. Stored as `bank.bonusGuard`, separate from natural guard and Brace, and reset with the turn after the enemy response. | First clear of 3-4 Brine Cellars |
+| Warden's Edge | Greatsword | After a nonlethal, non-interrupted enemy response that had a guard prompt, a guard graded Perfect (on either pulse of a two-pulse attack) banks `WARDEN_PERFECT_UNITS` = 1 Attack, or `WARDEN_BANK_MAX` = 2 when that turn's natural guard (from clears; no Brace, no bonus guard) was at least `WARDEN_STRONG_GUARD` = 6. Good, Miss or a 0-damage intent (no prompt) bank nothing. The bank is added on the next turn's first natural clear, with ordinary timing applied once. It expires at the end of that turn and is cleared at encounter end. A new bank is created only when none is pending (at most one per turn). Nothing is recursive. This rule replaced the original unused-guard formula by lead decision on Dec 9, because that formula never fired in chapter 2 content. Player copy: "Perfect guard: +1 Attack on your next clear (+2 if your clears gave 6+ guard)." Its region is 3 (unlocked after the 3-8 boss). | First clear of the Double Tide Boss Challenge (`chal_anchor`) |
 
-**Duplicate check.** No existing perk overlaps substantially. The greatsword perk multiplies break on multi-line placements, but the lance adds a flat bonus for edge position. Natural guard, Brace and Shell all reduce the current attack, while the maul's bonus is a once-per-tray reward for an exact two-line setup. No existing weapon turns a Perfect guard into attack (Dawnspike rewards a Perfect strike with healing). Each design therefore follows the shared contract unchanged.
+**Duplicate check.** No existing perk overlaps substantially. Each sidegrade replaces its family perk rather than adding to it (Lance: no row-and-column bonus; Maul: no charge; Warden keeps the greatsword break multiplier but its card names only the bank). The greatsword perk multiplies break on multi-line placements, but the lance adds a flat bonus for edge position. Natural guard, Brace and Shell all reduce the current attack, while the maul's bonus is a once-per-tray reward for an exact two-line setup. No existing weapon turns a Perfect guard into attack (Dawnspike rewards a Perfect strike with healing). Each design therefore follows the shared contract unchanged.
 
-**Unlock placement.** The 2-4 and 3-4 first-clear slots were free (only 1-3, 1-4 and the bosses carry fixed rewards), so the contract milestones are used as written.
+**Unlock placement.** The 2-4 and 3-4 first-clear slots were free (only 1-3, 1-4 and the bosses carry fixed rewards), so the contract milestones are used as written. Warden's Edge moved from Iron Peal to Double Tide (M-18), so the first Boss Challenge pays a chest and tokens and the weapon sits with the hardest challenge.
+
+**Terms.** "Bank" is reserved for Warden's Edge. Hammers "store 1 charge" and "release" it.
 
 ### Perk stack order
 
@@ -132,8 +134,8 @@ Within one natural clear, `placeCore` applies the effects in this order. Each st
 1. Base clear: strike units = lines (+1 for two or more lines). Each unit adds one break point. Natural guard = 3 per line in the tray, capped at 9 (halved while weakened).
 2. Greatsword: on a multi-line placement, break += clear units × (factor − 1), where the factor is ×2 (×3 for Riftbreaker). Only the clear's own units are multiplied.
 3. Twin chain (+1 Attack from the 2nd consecutive clear).
-4. Hammer release (+1 Attack, at most once per tray).
-5. Spear row and column (+1 Attack, once per tray).
+4. Hammer release (+1 Attack, at most once per tray; not Keystone Maul).
+5. Spear row and column (+1 Attack, once per tray; not Bastion Lance).
 6. Bastion Lance edge break (+2 break, once per tray, armored enemies only).
 7. Keystone Maul bonus guard (+3, once per tray).
 8. Warden's bank (+0 to +2 Attack on the first clear of the turn after banking; also adds break like any unit, never multiplied by step 2).
@@ -152,7 +154,7 @@ There are three optional encounters. Each one unlocks after its campaign boss. T
 | `chal_briar` | Duchess of Briars | One piece clearing a row and a column | Rosethorn Pike | One placement clearing a row and a column at the same time adds +2 Attack (`EncounterDef.crossBonus`). Thorns every 3 turns. | 3 cross clears in one win (Briar Crest) |
 | `chal_anchor` | Anchorjaw | Sequential two-pulse guard timing | Anchorfall | Mostly two-pulse attacks, slow and fast tides | 15 Good or Perfect guards in one win (Anchor Crest) |
 
-First-clear rewards are paid once: Warden's Edge (bell), a Chapter 2 chest + 20 tokens (briar) and a Chapter 3 chest + 25 tokens (anchor). Crests are paid once. Replays record personal bests (fewest turns, most HP) and pay nothing. No mastery goal is a Perfect streak. Clearing all three grants Garrick's Ironbound armor once. Challenge runs emit no contract events and grant no weapon mastery.
+First-clear rewards are paid once: a Chapter 1 chest + 15 tokens (bell), a Chapter 2 chest + 20 tokens (briar) and Warden's Edge + 25 tokens (anchor). Crests are paid once. Reward order in `completeChallenge().rewards` is first-clear rewards, then the Ironbound skin, then the mastery crest. Replays record personal bests (fewest turns, most HP) and pay nothing. No mastery goal is a Perfect streak. Clearing all three grants Garrick's Ironbound armor once. Challenge runs emit no contract events and grant no weapon mastery.
 
 ## 6. Heroes and skins
 

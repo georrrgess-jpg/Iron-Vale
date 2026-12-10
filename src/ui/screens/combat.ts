@@ -36,7 +36,7 @@ import { recordProgressEvents, type ProgressEvent } from '../../core/contracts';
 import { getTrial, trialEncounter, tallyRunStats, trialGoalMet, trialGoalStatus, completeTrial, EMPTY_RUN_STATS, type RunStats } from '../../core/trials';
 import { getChallenge, challengeEncounter, challengeUnlocked, completeChallenge, challengeRecord, challengeGoalStatus, turnsText, CHALLENGE_REPLAY_TEXT, type ChallengeSession } from '../../core/challenges';
 import { contractsForChapter } from '../../core/contracts';
-import { revealBlock, rewardLine } from './rewards';
+import { revealBlock, rewardLine, equipChoice } from './rewards';
 import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
 import { getWeapon, getHero } from '../../core/content/items';
 import { allocateTx, completeMission, startPractice, masteryInfo } from '../../core/progression';
@@ -330,7 +330,7 @@ register('combat', (params) => {
     const e = state.enemy;
     const it = e.intent;
     // order: damage and pulse count first (always readable), then the attack name (wraps), then modifiers
-    const hitsTag = it.hits > 1 ? h('span', { class: 'tag', 'aria-label': `${it.hits} hits` }, h('span', { class: 'rhythm' }, ...Array.from({ length: it.hits }, () => h('i'))), `×${it.hits}`) : null;
+    const hitsTag = it.hits > 1 ? h('span', { class: 'tag hits', 'aria-label': `${it.hits} hits` }, h('span', { class: 'rhythm' }, ...Array.from({ length: it.hits }, () => h('i'))), `×${it.hits}`) : null;
     const tags: Node[] = [];
     if (it.interruptible) tags.push(h('span', { class: 'tag int' }, svg(ICONS.bolt, 'ico'), 'Interruptible'));
     if (it.status) tags.push(h('span', { class: `tag st-${it.status}` }, STATUS_LABEL[it.status]));
@@ -375,21 +375,26 @@ register('combat', (params) => {
     const atk = pill('swords', 'Attack', b.strikeUnits, pending?.strike ?? 0, 'atk');
     const grd = pill('shield', 'Guard', guard, pending?.guard ?? 0, 'grd');
     const kids: Node[] = [atk, grd];
+    // Perk chips: tap (or click) for a one-line explainer; a short visible word where space allows (hidden when narrow)
+    const chip = (cls: string, explain: string, ...body: (Node | null)[]) => h('button', { class: `pill mini ${cls}`, type: 'button', 'aria-label': explain,
+      onclick: (ev: Event) => { ev.stopPropagation(); sfx('tap'); toast(explain); } }, ...body);
+    const lbl = (t: string) => h('span', { class: 'lbl' }, t);
     // Keystone Maul: a separate bonus-guard chip (steel and gold, dashed), never merged into the Guard counter
-    const bonusChip = bonus > 0 ? h('div', { class: 'pill mini bonus-guard', title: 'Bonus guard: above the cap, expires after this enemy response', 'aria-label': `Bonus guard ${bonus}, expires after the enemy response` },
-      svg(ICONS.shield, 'ico'), h('b', { class: 'num' }, `+${bonus}`)) : null;
+    const bonusChip = bonus > 0 ? chip('bonus-guard', `Bonus guard +${bonus}: above the guard cap, expires after this enemy response.`,
+      svg(ICONS.shield, 'ico'), h('b', { class: 'num' }, `+${bonus}`), lbl('bonus')) : null;
     if (bonusChip) kids.push(bonusChip);
     // Warden's Edge: banked Attack carried to the next turn
-    const wardChip = ward ? h('div', { class: 'pill mini warden-bank' + (ward.turn === state.turn ? ' live' : ''), title: ward.turn === state.turn ? 'Banked Attack: added to your first clear this turn' : 'Banked Attack: carried to the next turn if you clear',
-      'aria-label': `Banked ${ward.units} Attack, ${ward.turn === state.turn ? 'added to your first clear this turn' : 'for next turn'}` }, svg(ICONS.swords, 'ico'), h('b', { class: 'num' }, `+${ward.units}`), h('span', { class: 'when' }, ward.turn === state.turn ? 'now' : 'next')) : null;
+    const wardChip = ward ? chip('warden-bank' + (ward.turn === state.turn ? ' live' : ''),
+      ward.turn === state.turn ? `Banked Attack +${ward.units}: added to your first clear this turn.` : `Banked Attack +${ward.units}: added to your first clear next turn, lost if unused.`,
+      svg(ICONS.swords, 'ico'), h('b', { class: 'num' }, `+${ward.units}`), h('span', { class: 'when' }, ward.turn === state.turn ? 'now' : 'next')) : null;
     if (wardChip) kids.push(wardChip);
-    if (weapon.family === 'hammer') {
+    if (weapon.family === 'hammer' && weapon.trait !== 'maul_two_line_guard') { // Keystone Maul stores no charge (core skips it)
       const spent = b.hammerReleased && state.hammerCharges === 0;
-      kids.push(h('div', { class: 'pill mini' + (spent ? ' done' : ''), title: `Hammer charge: up to ${HAMMER_MAX_CHARGES}, released once per tray`, 'aria-label': `Hammer charge ${state.hammerCharges} of ${HAMMER_MAX_CHARGES}` },
-        svg(ICONS.bolt, 'ico'), h('b', { class: 'num' }, `${state.hammerCharges}/${HAMMER_MAX_CHARGES}`)));
+      kids.push(chip(spent ? 'done' : '', `Hammer charge ${state.hammerCharges} of ${HAMMER_MAX_CHARGES}: a placement that clears nothing charges it; your next clear releases it for +1 Attack, once per tray.`,
+        svg(ICONS.bolt, 'ico'), h('b', { class: 'num' }, `${state.hammerCharges}/${HAMMER_MAX_CHARGES}`), lbl('charge')));
     }
-    if (weapon.family === 'twin' && b.chain > 0) kids.push(h('div', { class: 'pill mini' }, h('span', null, 'Chain'), h('b', { class: 'num' }, String(b.chain))));
-    if (weapon.family === 'spear') kids.push(h('div', { class: 'pill mini' + (b.spearAwarded ? ' done' : '') }, h('span', null, `${b.spearRow ? '✓' : '–'}Row ${b.spearCol ? '✓' : '–'}Col`)));
+    if (weapon.family === 'twin' && b.chain > 0) kids.push(chip('', `Chain ${b.chain}: clear on back-to-back placements; the 2nd and 3rd clears add +1 Attack each.`, h('span', null, 'Chain'), h('b', { class: 'num' }, String(b.chain))));
+    if (weapon.family === 'spear') kids.push(chip(b.spearAwarded ? 'done' : '', `Clear a row and a column in one tray for +1 Attack.${b.spearAwarded ? ' Earned this tray.' : ''}`, h('span', null, `${b.spearRow ? '✓' : '–'}Row ${b.spearCol ? '✓' : '–'}Col`)));
     bank.replaceChildren(...kids);
     // counter feedback: each committed increase bumps its counter exactly once
     const bump = (n: HTMLElement) => anim(n, [{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: T.counter, easing: 'ease-out' });
@@ -664,7 +669,7 @@ register('combat', (params) => {
     }
     for (const e of res.events) {
       // the release itself is announced by its perk label ("Release 1 charge: +1 Attack")
-      if (e.type === 'hammerCharge' && e.charges > 0) floatText(e.charges > prevCharges ? `Hammer charged ${e.charges}/${HAMMER_MAX_CHARGES}` : `Hammer charge full ${e.charges}/${HAMMER_MAX_CHARGES}`, bank, 'perk');
+      if (e.type === 'hammerCharge' && e.charges > 0 && weapon.trait !== 'maul_two_line_guard') floatText(e.charges > prevCharges ? `Hammer charged ${e.charges}/${HAMMER_MAX_CHARGES}` : `Hammer charge full ${e.charges}/${HAMMER_MAX_CHARGES}`, bank, 'perk');
     }
     const wardenUsed = res.events.some((e) => e.type === 'perk' && perkKind(e) === 'warden_use');
     if (wardenUsed) wardenFly();
@@ -729,8 +734,9 @@ register('combat', (params) => {
     const scale = h('div', { class: 'tscale', role: 'img', 'aria-label': 'Timing scale: tap when the cursor is in the green' }, track, tickRow, labels, cursor, hold);
     const intent = state.enemy.intent;
     const label = h('div', { class: 'tlabel display' }, svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), kind === 'strike' ? 'Strike!' : intent.hits > 1 ? 'Guard each hit!' : 'Guard!');
-    const sub = kind === 'strike' ? h('div', { class: 'tsub' }, `${state.bank.strikeUnits} Attack banked`)
-      : h('div', { class: 'tsub' }, `${intent.name}: ${intent.damage} damage, Guard ${baseGuard(state)}${bonusGuardOf(state) ? ` + ${bonusGuardOf(state)} bonus` : ''}`);
+    const sub = kind === 'strike' ? h('div', { class: 'tsub' }, `${state.bank.strikeUnits} Attack ready`)
+      : h('div', { class: 'tsub' }, wardenGuardOnly() ? `${intent.name}: fully guarded. Perfect guard banks Attack`
+        : `${intent.name}: ${intent.damage} damage, Guard ${baseGuard(state)}${bonusGuardOf(state) ? ` + ${bonusGuardOf(state)} bonus` : ''}`);
     const pulses = h('div', { class: 'tpulses', 'aria-live': 'polite' });
     const result = h('div', { class: 'tresult', 'aria-live': 'assertive' });
     const btn = h('button', { class: `btn big wide tbtn ${kind === 'strike' ? 'gold' : 'guard'}`, type: 'button', 'aria-label': kind === 'strike' ? 'Strike' : 'Guard' },
@@ -950,20 +956,31 @@ register('combat', (params) => {
     drawHero('guard');
     foeBox.classList.add('telegraph');
     if (!reduced()) void anim(foeBox, [{ transform: 'none' }, { transform: 'translateX(14px) rotate(5deg) scaleY(.96)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
-    const grades = await runTiming('defense', (i, g) => { void defenseContact(i, g, intent.hits); });
-    foeBox.classList.remove('telegraph');
-    if (exiting) return;
-    hideTiming();
+    // Fully guarded: guard covers the whole attack and no equipped perk reads the guard grade, so the tap would
+    // change nothing. Skip the prompt with a short beat; it resolves (and counts for guard goals) as Good guards.
+    const full = fullyGuarded();
+    let grades: TimingGrade[];
+    if (full) {
+      grades = Array.from({ length: intent.hits }, () => 'good' as TimingGrade);
+      await fullyGuardedBeat();
+      foeBox.classList.remove('telegraph');
+      if (exiting) return;
+    } else {
+      grades = await runTiming('defense', (i, g) => { void defenseContact(i, g, intent.hits); });
+      foeBox.classList.remove('telegraph');
+      if (exiting) return;
+      hideTiming();
+    }
     const res = resolveDefense(state, ctx, grades);
     if (res.error) { busy = false; return; }
     state = res.state;
     pendingTiming = null;
     track(res.events);
     tally.guards.push(...(state.guardGrades.length ? state.guardGrades : grades));
-    if (!store.save.flags['tut:defense'] && !sandbox) store.setFlag('tut:defense');
+    if (!full && !store.save.flags['tut:defense'] && !sandbox) store.setFlag('tut:defense');
     persist();
     lastHit = { kind: 'attack', name: intent.name };
-    await settleEnemyAttack(res.events);
+    await settleEnemyAttack(res.events, full);
     // Warden's Edge: surplus natural guard banked for next turn (marker drawn from state.wardenBank)
     for (const e of res.events) if (e.type === 'perk' && perkKind(e) === 'warden_bank') { floatText(e.label.replace(/ if you clear$/, ''), bank, 'perk warden'); sfx('perk'); }
     renderBank();
@@ -995,14 +1012,38 @@ register('combat', (params) => {
     if (!reduced()) await anim(foeBox, [{ transform: lunge }, { transform: last ? 'none' : 'translateX(14px) rotate(5deg)' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
   };
 
-  const settleEnemyAttack = async (events: CombatEvent[]) => {
+  /** Guard covers the whole announced attack and no equipped perk uses the guard grade (Warden's Edge does, until it has a bank). */
+  const fullyGuarded = () => {
+    const it = state.enemy.intent;
+    const gradeMatters = weapon.trait === 'warden_bank' && !(state as { wardenBank?: unknown }).wardenBank;
+    return it.damage > 0 && flatGuard(state) >= it.damage && !gradeMatters;
+  };
+  /** Warden's Edge with a full guard: the prompt stays, and says why. */
+  const wardenGuardOnly = () => {
+    const it = state.enemy.intent;
+    return weapon.trait === 'warden_bank' && !(state as { wardenBank?: unknown }).wardenBank && it.damage > 0 && flatGuard(state) >= it.damage;
+  };
+  const fullyGuardedBeat = async () => {
+    const W = arena.clientWidth;
+    const lunge = `translateX(${-W * 0.2}px) rotate(-6deg)`;
+    if (!reduced()) await anim(foeBox, [{ transform: 'translateX(14px) rotate(5deg)' }, { transform: lunge }], { duration: 140, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+    sfx('guard'); buzz(12);
+    const hc = heroCenter();
+    playFx('fx_guard_shield', { x: hc.x + 14, y: hc.y }, arenaH * 0.4, 0, 300, 'shield');
+    guardMark('good');
+    floatText('Fully guarded', heroBox, 'gain');
+    if (!reduced()) await anim(foeBox, [{ transform: lunge }, { transform: 'none' }], { duration: 240, easing: 'ease-out', fill: 'forwards' });
+    await wait(reduced() ? 120 : 380);
+  };
+
+  const settleEnemyAttack = async (events: CombatEvent[], fullBeat = false) => {
     const a = events.find((e) => e.type === 'enemyAttack') as Extract<CombatEvent, { type: 'enemyAttack' }> | undefined;
     if (a) {
       if (a.damage > 0) {
         shake(st.el, 0.8); shake(heroBox, 0.6);
         if (store.save.settings.flash) screenFlash('hurt');
         floatNumber(`−${a.damage}`, heroBox, 'dmg hurt');
-      } else floatText('Blocked!', heroBox, 'gain');
+      } else if (!fullBeat) floatText('Blocked!', heroBox, 'gain');
       if (a.blocked > 0 && a.damage > 0) floatText(`${a.blocked} blocked`, heroBox, 'block');
       if (a.status) floatText(`${STATUS_LABEL[a.status]}!`, heroBox, 'int');
     }
@@ -1318,12 +1359,13 @@ register('combat', (params) => {
     const best = rec.cleared ? `Best: ${rec.bestTurns !== undefined ? turnsText(rec.bestTurns) : '– turns'}, ${rec.bestHp ?? '–'} HP left` : 'Not cleared yet';
     const box = h('div', { class: 'panel chal-card', role: 'dialog', 'aria-label': `${d.title} rules` },
       ribbon(d.title, true),
+      h('div', { class: 'chal-body' },
       h('p', { class: 'chal-lesson' }, d.lesson),
       h('ul', { class: 'chal-rules' }, ...d.ruleCard.map((r) => h('li', null, r))),
       h('div', { class: 'chal-loan' }, h('small', null, 'Loaner loadout'),
         h('b', null, `${hero?.name ?? 'Hero'} • ${weapon.name}`), h('span', { class: 'num' }, `${challenge.sess.maxHp} HP, full on every entry`)),
       h('div', { class: 'chal-goal' }, h('small', null, 'Mastery goal (optional)'), h('span', null, d.masteryGoal.text), rec.mastered ? h('em', null, 'Earned') : null),
-      h('p', { class: 'chal-note' }, `${best}. ${CHALLENGE_REPLAY_TEXT}`),
+      h('p', { class: 'chal-note' }, `${best}. ${CHALLENGE_REPLAY_TEXT}`)),
       h('div', { class: 'chal-actions' },
         button('Start', 'gold big wide', () => { closeModal(); sfx('tap'); }),
         h('button', { class: 'link-btn', type: 'button', onclick: () => { closeModal(); exitCombat(); } }, 'Back')));
@@ -1341,7 +1383,8 @@ register('combat', (params) => {
     const goalMet = won && !!g?.done;
     const kids: Node[] = [];
     // first discoveries lead: a skin or crest gets the large silhouette reveal
-    const showcase = out.rewards.find((r) => r.kind === 'skin' || r.kind === 'crest') as { kind: 'skin' | 'crest'; id: string } | undefined;
+    // a skin outranks a crest (Ironbound is the long-term goal); the other stays a reward row
+    const showcase = (out.rewards.find((r) => r.kind === 'skin') ?? out.rewards.find((r) => r.kind === 'crest')) as { kind: 'skin' | 'crest'; id: string } | undefined;
     if (showcase) kids.push(revealBlock(showcase.kind, showcase.id));
     if (out.firstClear) kids.push(h('div', { class: 'chal-row first' }, h('small', null, 'First clear'), h('div', { class: 'chal-rewards' }, ...out.rewards.filter((r) => r !== showcase).map((r) => rewardLine(r)))));
     else if (won) kids.push(h('div', { class: 'chal-row' }, h('small', null, 'Replay'), h('span', null, 'Rewards were paid on the first clear.')));
@@ -1353,9 +1396,12 @@ register('combat', (params) => {
         h('span', { class: 'num' }, `${plural(rec.bestTurns ?? state.turn, 'turn')} • ${rec.bestHp ?? state.hp} HP left`),
         pb && before.cleared ? h('em', { class: 'num' }, `was ${before.bestTurns !== undefined ? turnsText(before.bestTurns) : '– turns'} • ${before.bestHp ?? '–'} HP`) : null));
     } else kids.push(h('p', { class: 'chal-note' }, `Defeated on turn ${state.turn}. ${challenge.def.lesson.replace(/\.$/, '')}. Retry starts fresh at full HP.`));
-    const box = h('div', { class: 'panel chal-card result', role: 'dialog' },
-      ribbon(won ? 'Challenge cleared' : 'Challenge failed', true), ...kids,
-      h('div', { class: 'chal-actions two' },
+    // newly granted weapon or skin: equip it from here (same chooser as the victory summary)
+    const equipBtn = equipChoice(out.rewards.filter((r) => r.kind === 'weapon' || r.kind === 'skin') as { kind: 'weapon' | 'skin'; id: string }[]);
+    const box = h('div', { class: 'panel chal-card result', role: 'dialog', 'aria-label': won ? 'Challenge cleared' : 'Challenge failed' },
+      ribbon(won ? 'Challenge cleared' : 'Challenge failed', true), h('div', { class: 'chal-body' }, ...kids),
+      h('div', { class: 'chal-actions' + (equipBtn ? ' three' : ' two') },
+        equipBtn,
         button('Retry', won ? 'plum wide' : 'gold wide', () => { closeModal(); exiting = true; app.replace('combat', { challenge: challenge.id }); }),
         button('Exit', won ? 'gold wide' : 'plum wide', () => { closeModal(); exitCombat(); })));
     openModal(box, { dismissable: false });
@@ -1485,24 +1531,53 @@ register('combat', (params) => {
     e.style.display = 'none';
   };
   const knockback = () => { if (!reduced()) void anim(foeImg, [{ translate: '0 0' }, { translate: '10px 0' }, { translate: '0 0' }], { duration: 220, easing: 'ease-out' }); };
+  /** Arena-local bounds for floaters: below the name/HP plates, above the arena floor. */
+  const arenaLane = () => {
+    const a = localRect(arena), p = localRect(plates);
+    return { left: a.left + 6, right: a.left + a.width - 6, top: Math.min(a.top + a.height - 30, p.top + p.height + 4), bottom: a.top + a.height - 6 };
+  };
   const popGrade = (text: string, g: TimingGrade, anchor: HTMLElement) => {
     const e = fxEl('grade-pop');
     e.className = `fxs grade-pop g-${g}`;
     e.style.backgroundImage = '';
     e.textContent = text;
-    const r = localRect(anchor);
-    Object.assign(e.style, { display: 'block', width: '', height: '', left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * 0.2}px` });
-    const a = e.animate([{ opacity: 0, transform: 'translate(-50%,-30%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-60%) scale(1)', offset: 0.25 }, { opacity: 0, transform: 'translate(-50%,-110%) scale(1)' }], { duration: 560, easing: 'ease-out' });
+    // centred over the hero on a solid plate, clamped inside the arena below the HP plates
+    Object.assign(e.style, { display: 'block', width: '', height: '', left: '0px', top: '0px' });
+    const r = localRect(anchor), lane = arenaLane();
+    const w = e.offsetWidth, hh = e.offsetHeight;
+    const x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2));
+    const y = Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, r.top + r.height * 0.45));
+    Object.assign(e.style, { left: `${x}px`, top: `${y}px` });
+    const a = e.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.06)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.75 }, { opacity: 0, transform: 'translate(-50%,-60%) scale(1)' }], { duration: 640, easing: 'ease-out' });
     void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
   };
 
+  /** Perk labels stack in the arena lane so two at once never overlap. */
+  let perkStack = { n: 0, at: 0 };
   const floatText = (text: string, anchor: HTMLElement, cls: string) => {
-    const r = localRect(anchor);
-    // labels from the counters start just above them so they never sit on the values
-    const y = anchor === bank ? r.top - 30 : r.top + r.height * 0.25;
-    const f = h('div', { class: `ftext ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${y}px` } }, text);
+    const f = h('div', { class: `ftext ${cls}` }, text);
     fx.appendChild(f);
-    void anim(f, [{ transform: 'translate(-50%, 0) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, -14px) scale(1)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -38px)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).then(() => f.remove());
+    let x: number, y: number;
+    if (anchor === bank) {
+      // perk and counter labels: inside the arena, just above its floor, never over the counters or HP bars
+      const lane = arenaLane(), now = performance.now();
+      perkStack = now - perkStack.at < 700 ? { n: perkStack.n + 1, at: now } : { n: 0, at: now };
+      const w = f.offsetWidth, hh = f.offsetHeight;
+      const b = localRect(bank);
+      x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, b.left + b.width / 2));
+      y = Math.max(lane.top, lane.bottom - hh - perkStack.n * (hh + 4));
+      f.classList.add('lane');
+    } else {
+      // hero/enemy labels: over their sprite, clamped inside the arena and below the HP plates
+      const r = localRect(anchor), lane = arenaLane();
+      const w = f.offsetWidth, hh = f.offsetHeight;
+      x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2));
+      y = Math.min(lane.bottom - hh, Math.max(lane.top + 20, r.top + r.height * 0.25));
+    }
+    Object.assign(f.style, { left: `${x}px`, top: `${y}px` });
+    const rise = anchor === bank ? [{ transform: 'translate(-50%, 6px) scale(.85)', opacity: 0 }, { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: 0.15 }, { transform: 'translate(-50%, 0)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%, -8px)', opacity: 0 }]
+      : [{ transform: 'translate(-50%, 0) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, -8px) scale(1)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -20px)', opacity: 0 }];
+    void anim(f, rise, { duration: anchor === bank ? 1300 : 1000, easing: 'ease-out' }).then(() => f.remove());
   };
   const floatNumber = (text: string, anchor: HTMLElement, cls: string) => {
     const r = localRect(anchor);

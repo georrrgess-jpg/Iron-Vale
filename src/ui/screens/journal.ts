@@ -181,8 +181,9 @@ register('journal', (params) => {
       const [n, of] = g.progress;
       const act = g.action;
       return h('div', { class: 'jt-row' },
-        h('div', { class: 'jt-txt' }, h('small', null, label), h('b', null, g.title), h('span', null, g.detail)),
-        h('div', { class: 'jt-prog' }, bar(n, of, `${g.title} progress`), h('span', { class: 'num' }, `${n} / ${of}`)),
+        h('div', { class: 'jt-txt' }, h('small', null, g.tier ?? label), h('b', null, g.title), h('span', null, g.detail),
+          g.reward ? h('span', { class: 'jt-reward' }, h('i', { 'aria-hidden': 'true' }, '\u2192 '), g.reward) : null),
+        h('div', { class: 'jt-prog' }, bar(n, of, `${g.title} progress`), h('span', { class: 'num' }, `${n} / ${of}${g.unit ? ` ${g.unit}` : ''}`)),
         act ? button(act.label, 'sm' + (act.label === 'Claim' ? ' gold' : ' plum'), () => {
           if (act.route === 'journal') { const nt = act.params?.tab as Tab | undefined; if (nt && TAB_IDS.includes(nt) && nt !== tab) { tab = nt; picking = false; render(); body.scrollTop = 0; } }
           else app.reset(act.route, act.params);

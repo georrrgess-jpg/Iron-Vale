@@ -116,7 +116,7 @@ const DEFS: Array<Omit<TrialDef, 'reward'>> = [
   {
     id: 'hammer_release', weaponId: 'cindermaul', title: 'Banked Fire', badge: 'Forgehand',
     goal: 'Win in 6 turns or fewer.',
-    tip: 'A placement that does not clear banks 1 charge; your next clear releases it for +1 Attack, once per tray.',
+    tip: 'A placement that does not clear stores 1 charge; your next clear releases it for +1 Attack, once per tray.',
     check: (s) => s.won && s.turns <= 6,
     measure: { kind: 'turns', max: 6 },
     startCells: rows([7], [0, 1, 2]),

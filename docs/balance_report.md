@@ -308,3 +308,43 @@ At attack 10 it was 18–22 points above Gatekeeper with mixed timing, outside t
 At 9 it sits within ±15 of Gatekeeper everywhere and below Bastion Lance on c2m8. It is slightly behind with mixed timing (−10 and −8) and level or slightly ahead with mostlyGood timing (0 and +3). That makes it a timing-skill sidegrade, not a straight upgrade.
 
 The bank fires about once per regular encounter and about twice in the boss fight (roughly 0.07–0.13 per turn). Almost every bank is used; fewer than 0.05 expire per encounter.
+
+### Addendum 3: sidegrade identity pass (lead decisions M-01, M-02, M-18; Dec 10)
+
+Rules changed before this re-run:
+
+- **Keystone Maul (M-01)** no longer has the hammer charge-and-release rule. Its only trait is +3 bonus guard on an exactly-two-line clear, once per tray. It stays in the hammer family for loadout and art purposes only.
+- **Bastion Lance (M-02)** no longer gets the spear row-and-column +1 Attack. Its only trait is +2 armor break on an outer-line clear, once per tray, against armored enemies.
+- **Warden's Edge (M-18)** now unlocks on the first clear of Double Tide (`chal_anchor`). Iron Peal (`chal_bell`) pays a Chapter 1 chest + 15 tokens instead. Warden's rule and attack (9) are unchanged, so there was no re-run for it.
+
+Method: same harness and seed as before (`--seed 20261209`, 40 runs per cell, planned policy, 15 s per turn). Candidate attacks were probed with the sim-only flag `--attack id:n`, which sets base attack in memory for that run. Baselines were re-run for region 3 and reproduced the earlier figures exactly. Region 2 baselines are taken from the Master update table (same seed, rules unchanged).
+
+Bastion Lance, region 2 (target: c2m8 mostlyGood within ±15 of Bellbreaker):
+
+| Mission | Timing | Lance 10 (old, with row+col) | Lance 9 | Lance 10 | **Lance 11 (final)** | Lance 12 | Bellbreaker | Gatekeeper |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| c2m5 | mostlyGood | 100 | 100 | 100 | **100** | 100 | – | 100 |
+| c2m5 | mixed | 98 | 90 | 95 | **100** | 100 | – | 100 |
+| c2m6 | mostlyGood | 83 | 35 | 65 | **83** | 93 | 85 | 75 |
+| c2m6 | mixed | 55 | 10 | 30 | **60** | 78 | 53 | 40 |
+| c2m8 | mostlyGood | 83 | 15 | 43 | **63** | 85 | 60 | 45 |
+| c2m8 | mixed | 35 | 3 | 5 | **30** | 63 | 33 | 13 |
+
+At 11 it is within ±7 of Bellbreaker in every region 2 cell, so it is now a sidegrade and no longer a straight upgrade.
+
+Keystone Maul, region 3 (target: c3m6/c3m8 mixed within about ±15 of Cindermaul and below Rosethorn Pike):
+
+| Mission | Timing | Maul 6 (old, with charge) | Maul 7 | Maul 8 | Maul 9 | **Maul 10 (final)** | Maul 11 | Cindermaul | Rosethorn Pike |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| c3m5 | mostlyGood | – | 98 | 100 | 100 | **100** | 100 | – | – |
+| c3m5 | mixed | – | 83 | 98 | 100 | **100** | 100 | – | – |
+| c3m6 | mostlyGood | 80 | 8 | 30 | 68 | **88** | 100 | 70 | 100 |
+| c3m6 | mixed | 33 | 0 | 10 | 33 | **55** | 70 | 23 | 83 |
+| c3m8 | mostlyGood | 93 | 3 | 30 | 75 | **88** | 93 | 90 | 98 |
+| c3m8 | mixed | 73 | 0 | 10 | 20 | **53** | 83 | 58 | 85 |
+
+Without the charge, 7–8 attack is far too weak (0–30% in the region 3 fights). No single value meets both mixed targets. Cindermaul is weak on c3m6 (23) and strong on c3m8 (58), while the Maul's results move together on both. At 9 the Maul is +10 on c3m6 but −38 on c3m8. At 10 it is −5 on c3m8 but +32 on c3m6. **The final value is 10**: it is the closer fit overall (mean of the two mixed cells 54 vs Cindermaul 40.5) and stays below Rosethorn Pike in all four cells. **Flag for the lead:** c3m6 mixed is outside the ±15 band at 10, and 9 is the alternative if c3m6 matters more than c3m8.
+
+**Flag:** Warden's Edge was tuned against region 2 gear (Gatekeeper) and now arrives after 3-8. It was not re-measured in chapter 4 content.
+
+Checks: `npx tsc --noEmit -p .` clean; `npx vitest run` 262/262.

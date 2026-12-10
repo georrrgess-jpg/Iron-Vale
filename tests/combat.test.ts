@@ -316,7 +316,7 @@ describe('weapon family perks (natural clears only)', () => {
     expect(r.events.some((e) => e.type === 'perk')).toBe(false);
   });
 
-  it('hammer: non-clears bank a charge (max 1), released once per tray by the next natural clear', () => {
+  it('hammer: non-clears store a charge (max 1), released once per tray by the next natural clear', () => {
     const { state, ctx } = setup({ weapon: weapon('hammer'), enemy: enemy({ pattern: [POKE] }), board: ['#######.', '#######.'], tray: ['M1', 'M1', 'M1'] });
     let r = placeAll(state, ctx, [[0, idx(4, 4)], [1, idx(5, 5)], [2, idx(6, 6)]]);
     expect(r.events.filter((e) => e.type === 'hammerCharge').map((e) => (e as { charges: number }).charges)).toEqual([1, 1, 1]);

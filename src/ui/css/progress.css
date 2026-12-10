@@ -108,11 +108,11 @@
 /* ---------------- Reward result: equipped comparison + pursuit path ---------------- */
 .rs-compare { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--r-m); background: rgba(20,14,30,.55); font-size: var(--fs-s); }
 .rs-compare > div { display: grid; gap: 1px; min-width: 0; }
-.rs-compare small { font-size: 13px; color: var(--ivory-dim); text-transform: uppercase; }
+.rs-compare small { font-size: 0.8125rem; color: var(--ivory-dim); text-transform: uppercase; }
 .rs-compare b { overflow-wrap: anywhere; }
-.rs-compare em { font-style: normal; font-size: 13px; color: var(--teal-hi); }
+.rs-compare em { font-style: normal; font-size: 0.8125rem; color: var(--teal-hi); }
 .rs-compare .up { color: var(--hp); } .rs-compare .down { color: #f08a7a; }
-.rs-cmp-arrow { font-size: 24px; color: var(--gold); }
+.rs-cmp-arrow { font-size: 1.5rem; color: var(--gold); }
 .rs-pursuit { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--hit); padding: 6px 10px; border-radius: var(--r-m); text-align: left; color: var(--ivory);
   background: rgba(40,30,55,.8); border: 2px solid var(--line); font-size: var(--fs-s); }
 .rs-pursuit:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
@@ -139,7 +139,7 @@
   .rs-view:has(.rs-compare) .rs-swish { display: none; }
   .rs-view:has(.rs-compare) .rs-progress { display: none; }
   .rs-view:has(.rs-compare) .rs-compare em { display: none; }
-  .rs-view:has(.rs-compare) .rs-perk { padding: 6px 10px; font-size: 14px; line-height: 1.2; }
+  .rs-view:has(.rs-compare) .rs-perk { padding: 6px 10px; font-size: 0.875rem; line-height: 1.2; }
 }
 
 /* victory / reveal secondary links: full touch target */
@@ -149,12 +149,12 @@
 .victory-screen.vs-grouped { gap: 0; }
 .vs-grouped .vc-scene { min-height: 120px; flex: 1 1 auto; }
 .vs-grouped .vc-chest { width: 40%; max-width: 190px; }
-.vs-crest { position: absolute; left: 70%; top: 24%; width: 62px; height: 72px; transform: translate(-50%, -50%); z-index: 2; overflow: hidden; pointer-events: none;
+.vs-crest { position: absolute; left: 50%; top: 30%; width: 62px; height: 72px; transform: translate(-50%, -50%); z-index: 2; overflow: hidden; pointer-events: none;
   filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 10px rgba(245,213,140,.5)); }
 .vs-crest svg { width: 100%; height: 100%; display: block; }
 .vs-crest-glint, .rv-glint { position: absolute; top: -10%; bottom: -10%; left: 0; width: 40%; pointer-events: none; opacity: 0;
   background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,250,225,.85), rgba(255,255,255,0)); mix-blend-mode: screen; }
-.vs-skip { position: absolute; top: calc(var(--safe-t) + 12px); right: 10px; z-index: 5; min-width: 64px; }
+.vs-skip { position: absolute; top: 4px; right: 4px; z-index: 5; min-width: 64px; min-height: var(--hit); padding: 0 14px; border-radius: 999px; background: rgba(27,20,38,.9); border: 1.5px solid var(--lavender); text-decoration: none; }
 .vs-card { position: relative; z-index: 1; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--r-l);
   background: linear-gradient(rgba(74,59,89,.95), rgba(48,37,62,.96)); border: 2px solid var(--gold); box-shadow: 0 8px 22px rgba(0,0,0,.45); min-height: 0; overflow-y: auto; flex: 0 1 auto; }
 .vs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -170,14 +170,14 @@
 .vs-line > img { width: 34px; height: 34px; object-fit: contain; object-position: 50% 0; }
 .vs-line .coin { width: 26px; height: 26px; margin: 4px; }
 .vs-line span { display: flex; flex-direction: column; line-height: 1.1; }
-.vs-line small { font-size: 12px; color: var(--gold-hi); }
-.vs-line b { font-size: 14px; white-space: nowrap; }
+.vs-line small { font-size: 0.8125rem; color: var(--gold-hi); }
+.vs-line b { font-size: 0.875rem; white-space: nowrap; }
 .vs-stars { gap: 6px; }
 .vs-stars .vc-star { padding: 4px 4px 5px; gap: 2px; }
 .vs-stars .vc-star .star { width: 22px; height: 22px; }
-.vs-stars .vc-star small { font-size: 11px; }
+.vs-stars .vc-star small { font-size: 0.75rem; }
 .vs-row { display: grid; grid-template-columns: auto minmax(0, auto) 1fr auto; align-items: center; gap: 8px; font-size: var(--fs-s, 14px); }
-.vs-row small, .vs-next small { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ivory-dim); }
+.vs-row small, .vs-next small { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--ivory-dim); }
 .vs-row b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vs-row .num { color: var(--ivory-dim); white-space: nowrap; }
 .vs-row.contract.ready .num { color: var(--gold-hi); }
@@ -205,12 +205,12 @@
 .rv-crest.fallback { display: block; background: center/contain no-repeat url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 70"><path d="M30 3 L55 12 V32 C55 48 44 59 30 66 C16 59 5 48 5 32 V12 Z" fill="%234b3560" stroke="%23f5d58c" stroke-width="3.5"/></svg>'); }
 .rv-crest.fallback.sm { width: 30px; height: 34px; }
 .rv-label { display: grid; justify-items: center; line-height: 1.1; }
-.rv-label small { font-size: 12px; color: var(--gold-hi); text-transform: uppercase; letter-spacing: .05em; }
-.rv-label b { font: 700 18px/1.15 var(--font-display); }
+.rv-label small { font-size: 0.75rem; color: var(--gold-hi); text-transform: uppercase; letter-spacing: .05em; }
+.rv-label b { font: 700 1.125rem/1.15 var(--font-display); }
 .rs-hero .rv-glint { z-index: 3; }
 
 @media (max-height: 640px) {
-  .vs-grouped .rw-top .ribbon { font-size: 22px; }
+  .vs-grouped .rw-top .ribbon { font-size: 1.375rem; }
   .vs-card { padding: 8px 10px; gap: 5px; }
   .vs-stars .vc-star small { display: none; }
   .vs-crest { width: 48px; height: 56px; }
@@ -219,7 +219,7 @@
 .vs-card > * { flex: none; }
 .vs-odds-btn { position: absolute; right: 2%; bottom: 2%; z-index: 3; }
 @media (max-height: 640px) {
-  .vs-grouped .vc-actions .btn.big { min-height: 54px; font-size: 24px; }
+  .vs-grouped .vc-actions .btn.big { min-height: 54px; font-size: 1.5rem; }
   .vs-grouped .vc-actions { margin-top: 6px; }
 }
 
@@ -236,3 +236,24 @@
 /* grouped victory: the summary card scrolls and yields height before the actions do */
 .vs-grouped .vc-actions { flex: none; }
 .vs-grouped .vs-card { min-height: 96px; }
+
+/* equip chooser (two or more new items): one row per item */
+.vs-chooser { display: grid; gap: 8px; width: min(92vw, 360px); }
+.vs-chooser .ribbon { justify-self: center; }
+.vs-pick { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; min-height: var(--hit); padding: 6px 12px 6px 6px; border-radius: var(--r-m);
+  background: linear-gradient(#4f3d63, #382c48); border: 2px solid var(--gold); color: var(--ivory); text-align: left; font: inherit; cursor: pointer; }
+.vs-pick > img { width: 40px; height: 40px; object-fit: contain; object-position: 50% 0; }
+.vs-pick span { display: grid; line-height: 1.15; }
+.vs-pick small { font-size: var(--fs-xs); color: var(--gold-hi); }
+.vs-pick b { font-size: var(--fs-m); }
+.vs-pick em { font-style: normal; font-weight: 800; color: var(--teal-hi); }
+.vs-pick:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+/* missed star condition: one line on short screens, where the per-star labels are hidden */
+.vs-missed { display: none; align-items: baseline; gap: 8px; font-size: var(--fs-s); color: var(--ivory); }
+.vs-missed small { flex: none; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--ivory-dim); }
+.vs-missed span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-height: 640px) { .vs-missed { display: flex; } }
+/* the primary victory action stays on one line at large text sizes */
+.vs-grouped .vc-actions .btn.big { white-space: nowrap; font-size: min(var(--fs-2xl), 7.5vw); }
+.vs-crest { left: 46%; }
+@media (max-height: 640px) { .vs-crest { left: 43%; top: 34%; } }

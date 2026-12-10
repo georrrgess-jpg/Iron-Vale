@@ -9,7 +9,8 @@
  *  - Only the incoming screen accepts input: outgoing screens are `inert` at once and fade for 120 ms.
  *  - Rapid A -> B -> C ends on C: every switch is synchronous, so there is never a pending transition to
  *    cancel; exit timers check the stack before parking a screen.
- *  - Back: pops a pushed screen; on a tab root other than Home it returns Home; on Home it does nothing.
+ *  - Back (Escape, on-screen Back, browser/OS Back via one guard history entry): pops a pushed screen; on a tab
+ *    root other than Home it returns Home; on Home the browser's own Back leaves the game.
  *  - After a tab root becomes interactive, the likely next destinations' art is preloaded in idle time.
  */
 import { h, clear } from '../ui/dom';
@@ -63,6 +64,7 @@ class App {
     this.watchToasts(root);
     this.trackScroll(root);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); });
+    this.watchHistory();
     // iOS only applies :active (press compression) when a touch listener exists.
     document.addEventListener('touchstart', () => undefined, { passive: true });
   }
@@ -136,6 +138,47 @@ class App {
     // A tab root other than Home steps back to Home; Home itself stays.
     const t = this.top;
     if (t?.tab && t.tab !== 'home' && !t.el.classList.contains('pushed')) { sfx('back'); this.reset('home'); }
+  }
+
+  // ---------------- browser / OS back (M-11) ----------------
+  /**
+   * One guard history entry sits above the page's own entry whenever an in-app Back would do something
+   * (a modal, a pushed screen, a tab root other than Home, or a root screen with its own Back such as combat).
+   * The browser or Android Back gesture pops the guard; popstate runs `back()` and the guard is put back if there is
+   * still somewhere to go. On Home with nothing open there is no guard, so Back leaves the game as usual.
+   * Escape and the on-screen Back call `back()` directly; the guard is then removed with one ignored
+   * `history.back()`, so a single key press never steps back twice. If history is unavailable (a sandboxed
+   * frame that refuses pushState), all of this switches off and in-app Back still works.
+   */
+  private historyOn = true;
+  private historyPending = 0;
+  private atGuard(): boolean { try { return !!(history.state as { ivGuard?: boolean } | null)?.ivGuard; } catch { return false; } }
+  private backable(): boolean {
+    if (this.modalLayer || this.stack.length > 1) return true;
+    const t = this.top;
+    if (!t) return false;
+    if (t.tab) return t.tab !== 'home';
+    return !!t.onBack;
+  }
+  /** Bring the guard entry in line with the current state (called after every route change and modal change). */
+  syncHistory(): void {
+    if (!this.historyOn || this.historyPending) return;
+    try {
+      const want = this.backable(), have = this.atGuard();
+      if (want && !have) history.pushState({ ivGuard: true }, '');
+      else if (!want && have) { this.historyPending++; history.back(); }
+    } catch { this.historyOn = false; }
+  }
+  private watchHistory(): void {
+    window.addEventListener('popstate', () => {
+      if (!this.historyOn) return;
+      if (this.historyPending) { this.historyPending--; queueMicrotask(() => this.syncHistory()); return; }
+      // The guard was popped by the browser: step back once inside the game, then restore the guard if needed.
+      this.back();
+      this.syncHistory();
+    });
+    // A reload while the guard was current: the app starts fresh, so drop it once the first screen is up.
+    queueMicrotask(() => this.syncHistory());
   }
 
   /** Drop cached tab screens (e.g. after a save wipe). */
@@ -243,6 +286,7 @@ class App {
     if (focusWasInside) { if (!s.el.hasAttribute('tabindex')) s.el.setAttribute('tabindex', '-1'); s.el.focus({ preventScroll: true }); }
     this.switches++;
     if (isRoot) this.preloadNext(s.tab!);
+    this.syncHistory();
   }
 
   /** Warm the art of the destinations a player is likely to open next, once this one is interactive. */
@@ -315,6 +359,7 @@ export function openModal(content: HTMLElement, opts: { dismissable?: boolean; o
   (back as HTMLElement & { _onClose?: () => void })._onClose = opts.onClose;
   app.root.appendChild(back);
   app.modalLayer = back;
+  app.syncHistory();
 }
 export function closeModal(): void {
   const m = app.modalLayer as (HTMLElement & { _onClose?: () => void }) | null;
@@ -322,6 +367,8 @@ export function closeModal(): void {
   app.modalLayer = null;
   m.remove();
   m._onClose?.();
+  // onClose may have navigated (that already synced); otherwise drop or keep the guard for the new state.
+  app.syncHistory();
 }
 
 export function clearEl(el: HTMLElement): void { clear(el); }

@@ -332,8 +332,13 @@
 .reduced .cb-arena.phase-accent { animation: none; }
 
 /* ---------- Boss Challenge: rule card and result card ---------- */
-.chal-card { display: grid; gap: 10px; text-align: left; max-height: calc(100dvh - 40px); overflow-y: auto; }
-.chal-card .ribbon { justify-self: center; }
+.chal-card { display: flex; flex-direction: column; gap: 10px; text-align: left; max-height: calc(100dvh - 40px); overflow: hidden; }
+/* the card body scrolls; the ribbon and the actions stay pinned */
+.chal-body { display: grid; gap: 10px; min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 4px; }
+.chal-card > .ribbon, .chal-card > .chal-actions { flex: none; }
+/* long titles wrap to two lines instead of clipping at 320 */
+.chal-card > .ribbon { max-width: 100%; white-space: normal; text-align: center; line-height: 1.05; padding-left: 22px; padding-right: 22px; font-size: clamp(1.125rem, 6.2vw, 1.625rem); }
+.chal-card > .ribbon { align-self: center; }
 .chal-lesson { margin: 0; text-align: center; font-weight: 800; color: var(--gold-hi); }
 .chal-rules { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.3; }
 .chal-rules li::marker { color: var(--gold); }
@@ -353,10 +358,12 @@
 .piece.floating.invalid { opacity: .5; }
 .coach-example { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-size: 0.75rem; font-weight: 800; color: #6a4a2a; }
 .combat-screen.narrow .coach-example { justify-content: flex-start; }
-.chal-card .chal-actions { position: sticky; bottom: -2px; padding-top: 4px; background: linear-gradient(rgba(63,48,79,0), #3f304f 30%); }
+.chal-actions.three { grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.chal-actions.three > .vs-equip { grid-column: 1 / -1; width: 100%; }
 @media (max-height: 700px) {
-  .chal-card { gap: 6px; padding: 12px 14px; }
-  .chal-card .ribbon { font-size: 1.25rem; }
+  .chal-card, .chal-body { gap: 6px; }
+  .chal-card { padding: 12px 14px; }
+  .chal-card > .ribbon { font-size: clamp(1.0625rem, 5.6vw, 1.25rem); }
   .chal-lesson { font-size: 0.875rem; }
   .chal-rules { font-size: 0.8438rem; gap: 2px; line-height: 1.25; }
   .chal-loan, .chal-goal, .chal-row { padding: 5px 8px; font-size: 0.8125rem; }
@@ -369,3 +376,29 @@
 .coach.tight { font-size: 0.75rem; line-height: 1.15; padding: 3px 8px; }
 .coach.clip { overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; touch-action: pan-y; scrollbar-width: thin;
   -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,.35)); mask-image: linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,.35)); }
+
+/* perk chips are buttons: tap for a one-line explainer toast */
+button.pill.mini { font-family: var(--font-ui); font-weight: 800; color: var(--ivory); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.pill.mini:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+button.pill.mini:active { transform: scale(.96); }
+.pill.mini .lbl { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--ivory-dim); }
+.combat-screen.narrow .pill.mini .lbl { display: none; }
+
+/* floaters inside the arena (M-15/M-16): perk labels in the arena lane, grade result on a solid plate */
+.ftext.lane { z-index: 8; max-width: calc(100vw - 32px); white-space: normal; text-align: center; line-height: 1.2; background: #22182f; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+.grade-pop { padding: 4px 14px 5px; border-radius: 999px; background: #1d1528; border: 2px solid currentColor; box-shadow: 0 4px 12px rgba(0,0,0,.55); }
+.grade-pop.g-perfect { border-color: #a6ec5e; } .grade-pop.g-good { border-color: #5fe0b0; } .grade-pop.g-miss { border-color: #8c6a9f; }
+
+/* M-13: on narrow screens the intent joins the name/HP row (hero | intent | enemy) so it never covers the enemy;
+   the attack name and modifier words stay in its aria-label and on the guard prompt */
+.combat-screen.narrow .cb-plates { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 4px; }
+.combat-screen.narrow .plate.hero { grid-column: 1; grid-row: 1; }
+.combat-screen.narrow .plate.foe { grid-column: 3; grid-row: 1; }
+.combat-screen.narrow .intent { grid-column: 2; grid-row: 1; align-self: end; justify-self: center; max-width: none; flex-wrap: nowrap; gap: 3px; padding: 2px 6px; }
+.combat-screen.narrow .intent > b, .combat-screen.narrow .intent > .tag:not(.int):not(.hits):not([class*="st-"]) { display: none; }
+.combat-screen.narrow .intent .tag.int { font-size: 0; gap: 0; padding: 1px 4px; } .combat-screen.narrow .intent .tag.int .ico { width: 12px; height: 12px; }
+/* name/HP bars scale with the root text size so the numbers are never clipped at 125% */
+.plate .bar { height: 1.15rem; }
+/* counters never squash: the perk chips drop their word labels when the row is crowded */
+.cb-bank > .pill { flex: none; }
+.cb-bank:has(> :nth-child(4)) .pill.mini .lbl { display: none; }

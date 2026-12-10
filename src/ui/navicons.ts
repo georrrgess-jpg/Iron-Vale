@@ -20,13 +20,14 @@ export const NAV_DEFS = `<svg width="0" height="0" style="position:absolute" ari
 const S = (body: string) => `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${body}</svg>`;
 
 export const NAV_ICONS = {
-  /** Home: a shield crest carrying a small gold keep with a teal gate. */
+  /** Home: a bold keep silhouette (gold walls, three towers, teal arched gate, plum slit windows) that reads at 28 px. */
   home: S(`
-    <path d="M16 2.6 27.4 6.4V15c0 7.2-5 12.4-11.4 14.6C9.6 27.4 4.6 22.2 4.6 15V6.4z" fill="url(#nv-plum)" ${W}/>
-    <path d="M16 5.2 25 8.2V15c0 5.6-3.8 9.9-9 11.9-5.2-2-9-6.3-9-11.9V8.2z" fill="none" stroke="#d9ac5c" stroke-width="1.3"/>
-    <path d="M9.6 22.4V13.2h2.4v1.9h2V13.2h4v1.9h2V13.2h2.4v9.2z" fill="url(#nv-gold)" ${W}/>
-    <path d="M14 22.4v-3.3a2 2 0 0 1 4 0v3.3z" fill="url(#nv-teal)" stroke="${OUT}" stroke-width="1.2"/>
-    <path d="M16 9.6v2.6" stroke="#f5d58c" stroke-width="1.6" stroke-linecap="round"/>`),
+    <path d="M3 28V11h1.8V8.4H7V11h1.4V8.4h2.2V4.6h2.2V7h2.1V4.6h2.2V7h2.1V4.6h2.2v3.8h2.2V11H25V8.4h2.2V11H29v17z" fill="url(#nv-gold)" ${W}/>
+    <path d="M10.6 11v17M21.4 11v17" stroke="#b9801f" stroke-width="1.1" opacity=".8"/>
+    <path d="M12.4 28v-6.2a3.6 3.6 0 0 1 7.2 0V28z" fill="url(#nv-teal)" stroke="${OUT}" stroke-width="1.3"/>
+    <rect x="5.9" y="14.2" width="1.9" height="4.4" rx=".95" fill="#4a3560"/>
+    <rect x="24.2" y="14.2" width="1.9" height="4.4" rx=".95" fill="#4a3560"/>
+    <rect x="15.05" y="11" width="1.9" height="4" rx=".95" fill="#4a3560"/>`),
   /** Campaign: a folded three-panel map with a dashed route and a teal route marker. */
   campaign: S(`
     <path d="M3.5 8.6 11 5.8l10 2.8 7.5-2.8v18.6L21 27.2l-10-2.8-7.5 2.8z" fill="url(#nv-page)" ${W}/>

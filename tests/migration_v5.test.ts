@@ -155,36 +155,54 @@ describe('new milestones during play', () => {
 });
 
 describe('pursuitTiers', () => {
-  it('fresh save: short = next contract, chapter = chapter 1 stars (Lanternguard), long = Ironbound (locked text)', () => {
+  it('fresh save: Next = next contract, This chapter = chapter 1 stars (Lanternguard), Collection = Boss Challenges (locked text)', () => {
     const t = pursuitTiers(createNewSave(0, 1));
+    expect([t.short.tier, t.chapter.tier, t.long.tier]).toEqual(['Next', 'This chapter', 'Collection']);
     expect(t.short.title).toBeTruthy();
     expect(t.short.action?.route).toBe('journal');
-    expect(t.chapter).toMatchObject({ title: 'Earn stars', progress: [0, 24] });
-    expect(t.chapter.detail).toContain('Lanternguard');
-    expect(t.long).toMatchObject({ title: 'Ironbound armor', progress: [0, 3] });
-    expect(t.long.detail).toBe('Defeat the Bell Tyrant (1-8) to open Boss Challenges.');
+    expect(t.short.reward).toBeTruthy();
+    expect(t.chapter).toMatchObject({ title: 'Earn stars', progress: [0, 24], unit: 'stars', reward: 'Lanternguard armor' });
+    expect(t.chapter.detail).toContain('0/24 stars');
+    expect(t.long).toMatchObject({ title: 'Clear Boss Challenges', progress: [0, 3], unit: 'challenges', reward: 'Ironbound armor' });
+    expect(t.long.detail).toBe('Defeat the Bell Tyrant (1-8) to open Boss Challenges (0/3 challenges).');
   });
 
-  it('a chosen pursuit is the short goal; an open challenge is the chapter goal', () => {
+  it('a chosen pursuit is the short goal; the frontier challenge is the chapter goal', () => {
     let s = clearThrough(createNewSave(0, 1), 'c1m8');
     s = { ...s, pursuit: 'garrick_duskguard', tokens: 12, contracts: s.contracts };
     const t = pursuitTiers(s);
-    if (!t.short.title.startsWith('Claim')) expect(t.short).toMatchObject({ title: 'Duskguard', progress: [12, 60] });
-    expect(t.chapter).toMatchObject({ title: 'Boss Challenge: Iron Peal', progress: [0, 1], action: { route: 'campaign', params: { challenge: 'chal_bell' } } });
+    if (!t.short.title.startsWith('Claim')) expect(t.short).toMatchObject({ title: 'Duskguard', progress: [12, 60], unit: 'tokens', reward: 'Duskguard' });
+    expect(t.chapter).toMatchObject({ title: 'Boss Challenge: Iron Peal', progress: [0, 1], unit: 'wins', reward: 'Victory Chest + 15 tokens', action: { route: 'campaign', params: { challenge: 'chal_bell' } } });
     const won = completeChallenge(s, 'chal_bell', { won: true, stats: {}, turns: 12, hpLeft: 30 }).save;
     const t2 = pursuitTiers(won);
-    expect(t2.chapter).toMatchObject({ title: 'Earn stars', action: { params: { chapter: 2 } } });
-    expect(t2.long).toMatchObject({ title: 'Ironbound armor', progress: [1, 3] });
+    expect(t2.chapter).toMatchObject({ title: 'Earn stars', unit: 'stars', action: { params: { chapter: 2 } } });
+    expect(t2.long).toMatchObject({ title: 'Clear Boss Challenges', progress: [1, 3], reward: 'Ironbound armor' });
+    expect(t2.long.detail).toBe('Clear all three Boss Challenges (1/3 challenges).');
+  });
+
+  it('an older uncleared challenge is not the chapter goal once the frontier has moved on (M-03)', () => {
+    const s = clearThrough(createNewSave(0, 1), 'c2m8');
+    expect(pursuitTiers(s).chapter).toMatchObject({ title: 'Boss Challenge: Crossed Thorns', action: { params: { challenge: 'chal_briar' } } });
+    const won = completeChallenge(s, 'chal_briar', { won: true, stats: {}, turns: 12, hpLeft: 30 }).save;
+    // Iron Peal is still open, but it is not this chapter's challenge: fall back to stars
+    expect(pursuitTiers(won).chapter).toMatchObject({ title: 'Earn stars', unit: 'stars' });
+    expect(pursuitTiers(won).long.progress).toEqual([1, 3]);
   });
 
   it('after Ironbound the long goal is crests, then the whole collection', () => {
     let s = clearThrough(createNewSave(0, 1), 'c3m8');
     for (const c of CHALLENGES) s = completeChallenge(s, c.id, { won: true, stats: {}, turns: 12, hpLeft: 30 }).save;
-    expect(pursuitTiers(s).long).toMatchObject({ title: 'Boss crests', progress: [0, 3] });
+    expect(pursuitTiers(s).long).toMatchObject({ title: 'Earn Boss crests', progress: [0, 3], unit: 'crests' });
     s = { ...s, crests: ['crest_bell', 'crest_briar', 'crest_anchor'] };
     const t = pursuitTiers(s);
-    expect(t.long.title).toBe('Collection');
+    expect(t.long).toMatchObject({ tier: 'Collection', title: 'Complete the armory', unit: 'items' });
     expect(t.long.progress[0]).toBeLessThanOrEqual(t.long.progress[1]);
     expect(t.long.action).toEqual({ label: 'Armory', route: 'armory', params: {} });
+  });
+
+  it('every goal states its unit in the detail', () => {
+    for (const s of [createNewSave(0, 1), clearThrough(createNewSave(0, 1), 'c1m8'), clearThrough(createNewSave(0, 1), 'c3m8')]) {
+      for (const g of Object.values(pursuitTiers(s))) if (g.unit) expect(g.detail, g.title).toContain(`${g.progress[0]}/${g.progress[1]} ${g.unit}`);
+    }
   });
 });

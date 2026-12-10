@@ -50,6 +50,10 @@ register('armory', (params) => {
   let moreOpen = false;
   let scrollToSel = true;
   let shownSave: unknown = null;
+  // The grid's own last scroll offset (M-12): a parked (display:none) screen reads scrollTop as 0, so a rebuild
+  // on return restores from this instead of from the live element.
+  let gridY = 0;
+  grid.addEventListener('scroll', () => { if (grid.clientHeight) gridY = grid.scrollTop; }, { passive: true });
 
   const renderHead = () => {
     const tokens = h('button', { class: 'token-pill', type: 'button', 'aria-label': `${store.save.tokens} tokens. Open token catalog`, onclick: () => openCatalog(() => renderAll()) },
@@ -62,7 +66,19 @@ register('armory', (params) => {
 
   const renderFilters = () => {
     filters.replaceChildren(...FAMILIES.map((f) => h('button', { class: 'chip' + (f === fam ? ' on' : ''), type: 'button', 'aria-pressed': String(f === fam),
-      onclick: () => { if (fam === f) return; fam = f; sfx('tick'); buzz(5); renderFilters(); grid.scrollTop = 0; renderGrid(); } }, f === 'all' ? 'All' : familyLabel(f))));
+      onclick: () => {
+        if (fam === f) return;
+        fam = f; sfx('tick'); buzz(5); renderFilters(); gridY = 0; grid.scrollTop = 0;
+        // The detail sheet follows the filter (M-24): keep the selection if it is in the family, else show the
+        // equipped weapon of that family, else its first owned one, else its first card.
+        const inFam = (id: string) => f === 'all' || getWeapon(id)?.family === f;
+        if (!inFam(sel)) {
+          const s = store.save;
+          const list = WEAPONS.filter((w) => inFam(w.id));
+          sel = (inFam(s.loadout.weapon) ? s.loadout.weapon : list.find((w) => s.ownedWeapons.includes(w.id))?.id ?? list[0]?.id) ?? sel;
+          renderGrid(); renderDetail();
+        } else renderGrid();
+      } }, f === 'all' ? 'All' : familyLabel(f))));
   };
 
   const renderGrid = () => {
@@ -70,7 +86,7 @@ register('armory', (params) => {
     const list = WEAPONS.filter((w) => fam === 'all' || w.family === fam)
       .slice().sort((a, b) => (Number(s.ownedWeapons.includes(b.id)) - Number(s.ownedWeapons.includes(a.id))) || a.region - b.region || RARITY_ORDER[a.rarity] - RARITY_ORDER[b.rarity]);
     const owned = WEAPONS.filter((w) => s.ownedWeapons.includes(w.id)).length;
-    const keep = grid.scrollTop;
+    const keep = gridY;
     grid.replaceChildren(
       h('div', { class: 'col-count' }, `${owned} / ${WEAPONS.length} weapons`),
       ...list.map((w) => {
@@ -89,6 +105,8 @@ register('armory', (params) => {
         return card;
       }));
     grid.scrollTop = keep;
+    // If the screen is still parked the assignment above is ignored; apply it again once it is laid out.
+    if (!grid.clientHeight) requestAnimationFrame(() => { if (gridY === keep) grid.scrollTop = keep; });
     if (scrollToSel) {
       scrollToSel = false;
       requestAnimationFrame(() => {

@@ -11,23 +11,29 @@ import { store } from '../app/store';
 import { sfx, buzz } from '../game/audio';
 import { pursuitTiers, type Goal } from './core_adapters';
 
-const LABEL = { short: 'Next', chapter: 'Chapter', long: 'Collection' } as const;
+/** Tier names shared with the Journal's Pursuit tab. */
+export const TIER_LABEL = { short: 'Next', chapter: 'This chapter', long: 'Collection' } as const;
+const LABEL = TIER_LABEL;
+const label = (k: keyof typeof LABEL, g: Goal) => g.tier ?? LABEL[k];
+/** "5 / 24 stars" when core names the unit. */
+export const goalCount = (g: Goal) => `${g.progress[0]} / ${g.progress[1]}${g.unit ? ` ${g.unit}` : ''}`;
 
 function tier(k: keyof typeof LABEL, g: Goal): HTMLElement {
   const [n, of] = g.progress;
   const pct = of > 0 ? Math.round(Math.min(1, n / of) * 100) : 0;
   const ready = g.action?.label === 'Claim';
   return h('span', { class: `tier t-${k}` + (ready ? ' ready' : '') },
-    h('small', null, ready ? 'Ready' : LABEL[k]),
+    h('small', null, ready ? 'Ready' : label(k, g)),
     h('b', null, g.title),
+    g.reward ? h('span', { class: 'tier-reward' }, h('i', { 'aria-hidden': 'true' }, '\u2192 '), g.reward) : null,
     h('span', { class: 'tier-bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${pct}%` } })),
-    h('span', { class: 'tier-num num' }, `${n} / ${of}`));
+    h('span', { class: 'tier-num num' }, goalCount(g)));
 }
 
 function fill(el: HTMLElement): void {
   const t = pursuitTiers(store.save);
   el.replaceChildren(tier('short', t.short), tier('chapter', t.chapter), tier('long', t.long));
-  const say = (k: keyof typeof LABEL, g: Goal) => `${LABEL[k]}: ${g.title}, ${g.progress[0]} of ${g.progress[1]}`;
+  const say = (k: keyof typeof LABEL, g: Goal) => `${label(k, g)}: ${g.title}, ${g.progress[0]} of ${g.progress[1]}${g.unit ? ` ${g.unit}` : ''}${g.reward ? `, earns ${g.reward}` : ''}`;
   el.setAttribute('aria-label', `Open journal. ${say('short', t.short)}. ${say('chapter', t.chapter)}. ${say('long', t.long)}.`);
 }
 

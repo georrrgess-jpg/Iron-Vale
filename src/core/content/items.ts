@@ -40,7 +40,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   {
     id: 'cindermaul', name: 'Cindermaul', family: 'hammer', rarity: 'rare', baseAttack: 11, region: 1,
-    description: 'An ember-headed hammer. A non-clearing placement banks 1 charge (max 1); your next clear releases it for +1 Attack, once per tray.',
+    description: 'An ember-headed hammer. A non-clearing placement stores 1 charge (max 1); your next clear releases it for +1 Attack, once per tray.',
   },
   {
     id: 'riftbreaker', name: 'Riftbreaker', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,
@@ -58,9 +58,9 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'A sunburst spear. Clear a row and a column in one tray for +1 Attack; a Perfect Strike heals 2 HP.',
   },
   {
-    id: 'wardens_edge', name: 'Warden\'s Edge', family: 'greatsword', rarity: 'rare', baseAttack: 9, region: 2,
-    trait: 'warden_bank', fixedUnlock: { challenge: 'chal_bell', text: 'First clear of the Bell Tyrant Boss Challenge.' },
-    description: 'A watch-captain\'s blade. Clear two or more lines with one piece to double its armor break. A Perfect guard banks +1 Attack for your next turn\'s first clear, or +2 if your clears gave 6 or more guard that turn.',
+    id: 'wardens_edge', name: 'Warden\'s Edge', family: 'greatsword', rarity: 'rare', baseAttack: 9, region: 3,
+    trait: 'warden_bank', fixedUnlock: { challenge: 'chal_anchor', text: 'First clear of the Double Tide Boss Challenge.' },
+    description: 'A watch-captain\'s blade. Perfect guard: +1 Attack on your next clear (+2 if your clears gave 6+ guard).',
   },
   // ---- Region 2: Thorn Market ----
   {
@@ -73,9 +73,9 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'The Duchess\'s rose-twined pike. Clear a row and a column in one tray for +1 Attack.',
   },
   {
-    id: 'bastion_lance', name: 'Bastion Lance', family: 'spear', rarity: 'rare', baseAttack: 10, region: 2,
+    id: 'bastion_lance', name: 'Bastion Lance', family: 'spear', rarity: 'rare', baseAttack: 11, region: 2,
     trait: 'lance_edge_break', fixedUnlock: { mission: 'c2m4', text: 'First clear of 2-4 Bramble Alley.' },
-    description: 'A rampart lance. Clear a row and a column in one tray for +1 Attack. A clear on an outer row or column adds +2 armor break, once per tray. No effect once armor is gone.',
+    description: 'A rampart lance. A clear on an outer row or column adds +2 armor break, once per tray. No effect once armor is gone.',
   },
   // ---- Region 3: Saltgrave Docks ----
   {
@@ -85,12 +85,12 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   {
     id: 'anchorfall', name: 'Anchorfall', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 3,
     signatureBoss: 3,
-    description: 'Anchorjaw\'s anchor, rehafted. A non-clearing placement banks 1 charge; your next clear releases it for +1 Attack, once per tray.',
+    description: 'Anchorjaw\'s anchor, rehafted. A non-clearing placement stores 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
   {
-    id: 'keystone_maul', name: 'Keystone Maul', family: 'hammer', rarity: 'rare', baseAttack: 6, region: 3,
+    id: 'keystone_maul', name: 'Keystone Maul', family: 'hammer', rarity: 'rare', baseAttack: 10, region: 3,
     trait: 'maul_two_line_guard', fixedUnlock: { mission: 'c3m4', text: 'First clear of 3-4 Brine Cellars.' },
-    description: 'A keystone on an iron haft. A non-clearing placement banks 1 charge; your next clear releases it for +1 Attack, once per tray. Clear exactly 2 lines with one piece for +3 bonus guard this turn, once per tray.',
+    description: 'A keystone on an iron haft. Clear exactly 2 lines with one piece for +3 bonus guard this turn, once per tray. Stores no charge.',
   },
   // ---- Region 4: Lantern Marsh ----
   {
@@ -110,7 +110,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   {
     id: 'kingsforge', name: 'Kingsforge', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 5,
     signatureBoss: 5,
-    description: 'The Furnace King\'s forging hammer. A non-clearing placement banks 1 charge; your next clear releases it for +1 Attack, once per tray.',
+    description: 'The Furnace King\'s forging hammer. A non-clearing placement stores 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
   // ---- Region 6: Glass Peaks ----
   {
@@ -144,7 +144,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   {
     id: 'thunderpeal', name: 'Thunderpeal', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 8,
     signatureBoss: 8,
-    description: 'The Choir\'s great clapper. A non-clearing placement banks 1 charge; your next clear releases it for +1 Attack, once per tray.',
+    description: 'The Choir\'s great clapper. A non-clearing placement stores 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
   // ---- Region 9: Pale Court ----
   {
