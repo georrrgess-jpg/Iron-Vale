@@ -1,0 +1,108 @@
+<!-- Independent critic report for the master update (Update Two). Captured verbatim from the critic agent;
+     the Status column in "Final statuses" below is maintained by the lead after fixes. Evidence paths under critic/,
+     battle2/, shell2/ and journey_* refer to the session scratchpad captures. -->
+
+# Ironvale master update: independent critic report
+
+**Scope and method.** I read the master prompt (sections 4–10 and 14), the master-update parts of `docs/balance_report.md`, `src/core/challenges.ts`, `src/core/content/items.ts`, `src/core/balance.ts`, `src/core/progression.ts` (pursuit tiers), the navbar, router, rewards, combat UI and the CSS. I looked at the existing captures myself. I also ran new Playwright captures against the live server at deviceScaleFactor 1, isMobile, 320×568 and 390×844. They covered:
+- nav at its real size and its pressed state
+- tab switching with filter and scroll
+- Escape back
+- skin previews and challenge lock states
+- 125% root text on menus
+- a real touch drag (CDP touch events) for the ghost
+- a real Double Tide win to see the challenge reveal
+- dot clearing
+- 30 timed tab switches
+
+My scripts and screenshots are in `/tmp/claude-0/s/019174727432/scratchpad/critic/`. I did not edit any repository files.
+
+Some older captures show copy bugs that the latest commits already fix ("1 turns", the ".." on the defeat card, "OPEN CHEST" in caps). I left those out.
+
+**Severity.** I found no Blockers. Nothing I checked loses saves or blocks progression.
+
+## Findings ledger
+
+| ID | Area | Severity | Finding | Evidence | Suggested fix |
+|---|---|---|---|---|---|
+| M-01 | Content | Major | Keystone Maul is a strict superset of Cindermaul: same attack (6), same rarity (rare), the same charge-and-release rule, plus +3 bonus guard on two-line clears. The prompt bans "a renamed copy". The balance report admits "against Cindermaul alone it is an upgrade". | `src/core/balance.ts:133-135`; `src/core/content/items.ts:42-44, 91-93`; `docs/balance_report.md` "Region 3" reading | Remove the charge rule from Keystone Maul, or give it a real cost (lower attack, or no charge), so it is a different plan, not Cindermaul+. |
+| M-02 | Content | Major | Bastion Lance is the strongest region-2 weapon on the chapter-2 boss: c2m8 mostlyGood 83% vs Gatekeeper 45% and Bellbreaker (epic) 60%. It also reuses Rosethorn Pike's and Dawnspike's "row + column in one tray: +1 Attack" perk. Against an armored boss it is a required upgrade, and part of its identity is a copy. | `docs/balance_report.md` sidegrade table and Addendum 2; `src/core/content/items.ts:76-78` | Drop the copied cross perk, so edge-break is its only identity. Re-run c2m8 until it lands within ±15 of Bellbreaker. |
+| M-03 | Content | Major | The "Chapter" pursuit tier is taken over by any unlocked, uncleared Boss Challenge, whatever the chapter. A player who skips or can't beat Iron Peal (25% win rate, planned policy with mixed timing; 0% greedy) sees "Boss Challenge: Iron Peal 0/1" as their chapter goal for the rest of the game. The Lanternguard and Kingsguard star goals never show in that tier. | `src/core/progression.ts:687-695`; `critic/320_home_125.png` | Limit `openChal` to the current contract chapter's challenge. Otherwise fall back to stars. |
+| M-04 | Block feel / Content | Major | Perk state chips cannot be explained on touch. The Warden "+1 now/next" chip, the hammer "⚡ 1/1" chip and the dashed "+3" bonus-guard chip explain themselves only through the `title` attribute, and touch devices don't show titles. A player can't learn what "+1 NOW" means. | `src/ui/screens/combat.ts:383-389`; `battle2/fx_390_warden_marker.png`, `battle2/fx_390_guard_perfect.png` | Tap a chip to open a one-line explainer, or write a short visible label ("Bank +1 next clear"). |
+| M-05 | Readability | Major | 125% text does nothing in battle. `combat.css` sets 62 font sizes in px and none in rem. The board, intent, counters, coach text and challenge cards look the same at 100% and 125%. | `src/ui/css/combat.css` (px only, many at 10.5–12 px); compare `battle2/t125_320_board.png` with `battle2/after_320_board.png` | Move combat type to rem or the shared `--fs-*` tokens. Re-run the 320 layout at 125%. |
+| M-06 | Readability | Major | Skin card names are clipped for 5 of 7 skins (Blackguard, Kingsguard, Duskguard, Lanternguard, Ironbound) at both widths. They render at 10–11 px, and the full names have no accessible fallback on the card. | Live measurement (`scrollWidth > clientWidth`); `critic/320_skin_Lanternguard.png`, `critic/390_skin_Ironbound.png`; `src/ui/css/ui.css:222-227` | Allow two lines or a smaller tracked display face. Don't drop below 12 px. |
+| M-07 | Readability | Major | The Home pursuit strip breaks words at 320 with 125% text: "Ironboun / d armor", and "Boss Challenge / : Iron Peal" with the colon on its own line. The hero is squeezed down to his helmet. | `critic/320_home_125.png` | Use `overflow-wrap: normal` plus hyphenation, and shorter titles ("Iron Peal challenge"). Stack the tiles in a column below 360 px at large text. |
+| M-08 | Victory | Major | The victory summary uses fixed 11–12 px type for labels, star conditions and mastery/contract rows, below the 14 px secondary target, and it doesn't scale. On screens shorter than 640 px the star conditions are hidden entirely (`display:none`). At 320 the player sees an empty star with no reason, such as the missed "Make 1 Perfect guard". | `src/ui/css/progress.css:173-180, 211-216`; `battle2/after_320_victory.png` | Use token sizes of at least 12–14 px. On short screens, show the missed condition as one line instead of hiding all of them. |
+| M-09 | Victory / reveal | Major | The challenge result card has only Retry and Exit. Winning Warden's Edge or Ironbound gives no Equip, even though the prompt says a new weapon or skin "can be equipped" from the reveal. The player has to go through Heroes → Skins → card → Use. | `src/ui/screens/combat.ts:1355-1360`; `critic/390_anchor_result.png` | Reuse `equipButton()` from rewards.ts on the challenge result whenever a weapon or skin was granted. |
+| M-10 | Victory / reveal | Major | At 320 the "Challenge cleared" ribbon is clipped on both sides and reads "HALLENGE CLEARI". The personal-best row is pushed out of view under the buttons. | `critic/320_anchor_result.png` | Let the ribbon wrap to two lines as it does at 390, or shrink it. Make the card body scroll with the buttons pinned. |
+| M-11 | Navigation | Major | Browser and OS back aren't handled. The router has no `popstate` or `pushState` handler, and back works only through Escape. With an Android back gesture in a standalone PWA, back leaves the game instead of popping a screen or returning Home. | `src/app/app.ts:12, 65, 132-139` (no popstate anywhere in `src/`) | Push a history entry per pushed screen or non-Home tab, and route `popstate` to `app.back()`. |
+| M-12 | Navigation | Major | Armory scroll is lost on return. At 390, with the Hammer filter on, I scrolled to 137 px, opened Journal and came back: the scroll was 0. At 320 it went from 200 to 109. The filter itself was kept. The likely cause: `onShow` rebuilds the grid when the save changed, and `keep = grid.scrollTop` is read while the screen is parked (`display:none`, so it reads 0). | `critic/390_armory_hammer.png` vs `critic/390_armory_return.png`; `src/ui/screens/collection.ts:72-74, 183-189` | Restore scroll from the router's saved offsets after the rebuild, or diff the cards instead of rebuilding. |
+| M-13 | Block feel | Major | At 320 the enemy can't be seen. The arena shrinks to a strip, and the "8 Hex Bolt" intent chip sits over the Ward Cultist, so it has no readable pose before its threat. The hero is cut off at the left edge. | `battle2/after_320_board.png`, `critic/zoom_guard320.png` | Move the intent chip into the name/HP row on narrow screens, and keep both sprites at least 40 px wide. |
+| M-14 | Block feel | Minor | On an invalid touch drag, the lifted piece (grey, with its own ✕) overlaps about 60% of the dashed red ghost. It hides the broken outline and half of the tile that causes the conflict. Two ✕ badges stack about 8 px apart. | `critic/390_touch_valid.png`, `critic/z_touch_invalid.png`; `src/ui/css/combat.css:121-143, 352-353` | Make the floating piece about 50% translucent when invalid, and drop its ✕. Mark the actual conflicting cells instead of one centre cross. |
+| M-15 | Block feel | Minor | Perk toasts ("Edge clear: +2 armor break", "Two lines: +3 bonus guard") sit across the arena edge and over the Attack/Guard counters, at the moment those counters increment. | `battle2/fx_390_lance_jump.png`, `battle2/fx_390_maul_chip.png` | Anchor perk toasts above the arena floor or beside the counters, never on top of them. |
+| M-16 | Block feel | Minor | The "PERFECT" result floater is drawn semi-transparent over busy art. At 320 it is clipped by the screen edge and overlaps the HP bar. | `critic/zoom_guard320.png`; `battle2/fx_390_guard_perfect.png` | Clamp the floater inside the arena, use a solid plate behind it, and centre it over the hero. |
+| M-17 | Block feel | Minor | The Guard prompt still runs when guard covers the whole attack. For example "Hex Bolt: 4 damage, Guard 6 + 3 bonus" still asks for a timing tap that "blocks 50%" of 0. Except for Warden's Edge, the input is meaningless. | `battle2/fx_390_guard_perfect.png`; `src/ui/screens/combat.ts:945-953` (no skip) | Skip the prompt with a "Fully guarded" beat, or keep it only when a perk such as Warden's Edge needs the grade, and say so. |
+| M-18 | Content | Minor | Warden's Edge doesn't fit where it's gated. It is a timing-skill weapon: it banks Attack on a Perfect guard, and at 9 attack it trails Gatekeeper by up to 10 points with mixed timing. It is locked behind Iron Peal, an armor-break planning puzzle that greedy play wins 0% of the time. Its description has three clauses (family perk, Perfect bank, the 6-guard bonus). | `src/core/content/items.ts:61-63`; `src/core/challenges.ts:155-168`; `docs/balance_report.md` Addendum 2 | Gate it behind Double Tide (the guard challenge), or give Iron Peal a planning weapon. Cut the description to one trigger plus one payoff. |
+| M-19 | Content / copy | Minor | "Bank" means three different things. The Strike prompt says "2 Attack banked" for ordinary attack. Hammers "bank 1 charge". Warden's Edge "banks +1 Attack for next turn". | `journey_after/05_timing_scale.png`; `src/core/content/items.ts:43, 62, 93` | Keep "bank" for Warden only. Use "Attack ready" on the strike prompt and "charge" for hammers. |
+| M-20 | Content | Minor | The Home pursuit tiles show bare progress: "Collection: Ironbound armor 0/3" and "Earn stars 5/24" don't say 3 of what, or that 24 stars earn Lanternguard. The reward appears only in the Journal. Home also labels the tiers "Next / Chapter / Collection" while the Journal says "Next / This chapter / Collection". | `shell2/final/390_home.png`, `shell2/final/320_journal.png` | Add a reward line or icon per tile ("→ Lanternguard"), add units ("0/3 challenges"), and use the same tier names. |
+| M-21 | Navigation | Minor | The Armory dot stays after visiting the Armory. It clears only when each new weapon card is opened one by one: after visiting, newItems still held `["twin_fangs","cindermaul"]`. Campaign never gets a dot, even when a new Boss Challenge unlocks, which is the one new actionable thing there. | `critic/dots.cjs` output; `src/ui/navbar.ts:30-42` | Clear "new weapon" dots when the tab is viewed (keep the per-card NEW badge). Add a Campaign dot for a newly unlocked, unplayed challenge. |
+| M-22 | Navigation | Minor | The pressed state is a small icon squash with no plaque, tint or label change. At its real 28 px size it is barely visible. | `critic/z_320_nav_1x_x3.png` vs `critic/z_320_nav_pressed_x3.png` | Add a short pressed plaque or tint on `:active` (an inset pill at about 40% opacity). |
+| M-23 | Navigation / readability | Minor | Nav labels are 12 px at 320 and 13 px at 390, and 12.5 px at 125%, which is clamped below the 14 px secondary target. The Home crest icon at 28 px reads as "shield with a yellow blob": the castle detail is lost. | Live measurement in `critic/live.cjs` output; `critic/320_nav_1x.png` | Use 13–14 px labels. Simplify the Home icon to a bold keep silhouette for 28 px. |
+| M-24 | Readability | Minor | The Armory's docked detail sheet takes about 40% of the viewport. It stays on Gatekeeper even with the Hammer filter on, so a greatsword's details cover a hammer-only grid. | `critic/390_armory_hammer.png`, `shell2/final/320_armory.png` | Collapse the sheet to a one-row bar until a card in the current filter is tapped, or follow the filter. |
+| M-25 | Readability | Minor | At 320 and 125% text, the Journal pursuit rows wrap their text column to about 100 px ("Land 4 / Perfect / strikes."), because big secondary pill buttons sit beside the text. | `critic/320_journal_125.png` | Put the action button under the text on narrow screens, and make it a text link or a smaller button. |
+| M-26 | Victory | Minor | The victory card's next-goal row is cut off at 320 with 125% text. A first clear with two new weapons (Cindermaul and Twin Fangs) offers only "Equip Cindermaul". Four actions compete (Open chest, Equip, Continue, and the next-goal row). | `battle2/t125_320_victory.png`, `battle2/after_390_victory.png`; `src/ui/screens/rewards.ts:246-260` | Scroll the summary body with the buttons pinned. Let Equip open a two-item chooser. |
+| M-27 | Victory / reveal | Minor | If one challenge win grants both a crest and Ironbound (the final challenge, with mastery met), the crest gets the big reveal. Ironbound, the long-term goal, is demoted to a small reward row, because `find()` picks the first skin-or-crest in reward order and the crest comes first. | `src/ui/screens/combat.ts:1343-1346`; reward order in `src/core/challenges.ts:356-374` | Rank skin above crest, or show both reveals in sequence. |
+| M-28 | Victory | Polish | The victory "Skip" link sits on top of the right laurel ornament. The generic star-shield "crest flourish" overlaps the chest lid at 320, and it isn't tied to the mission or boss. | `critic/z_skip.png`; `battle2/after_320_victory.png` | Move Skip into a clear corner with a 48 px hit target. Use the region or boss crest art, and avoid overlapping the chest. |
+| M-29 | Block feel | Polish | The clear-preview badge ("1 line +1 Attack +3 Guard") sits on the column it previews, covering one of the cells about to clear. | `critic/zoom_valid.png` | Offset the badge outside the clearing line, beside the ghost. |
+
+## Area verdicts
+
+**1. Bottom navigation.** This is the most improved area. Five illustrated icons are readable at their real 28–32 px. The selected state doesn't rely on colour: it uses a raised plaque, a gold notch, a gold label and `aria-current`. Nav hides in combat and on full-screen rewards. Repeated taps on the active tab are ignored, and switches are fast (click to next frame: p50 27 ms, p95 79 ms over 30 switches).
+
+It falls short on routing behaviour rather than looks:
+- OS/browser back isn't wired (M-11).
+- Armory scroll is lost when the save changed in between visits (M-12).
+- The pressed state is nearly invisible (M-22).
+- Dots don't map well to actions: Armory needs per-card visits to clear, and Campaign never signals a new challenge (M-21).
+- Labels and the Home icon are a size too small at 320 (M-23).
+
+**2. Readability and typography.** The menu type system (Barlow for body, Cinzel for headings, rem tokens) is a real step up. Sentence case is mostly consistent. But the system stops at the battle screen: combat.css is px-only, so 125% text does nothing there (M-05). The densest information, the victory summary and skin cards, runs at 10–12 px and either truncates or hides content (M-06, M-08). At 320 with 125% text, Home and Journal break words or squeeze columns (M-07, M-25). The prompt's "never silently truncate" rule fails in several of these places.
+
+**3. Block feel.** The tile material is good and matches the brief: enamel face, top highlight, bottom lip, dark recessed sockets, and the same geometry in tray and board. The invalid state passes the letter of the requirement: a dashed outline plus a ✕, not colour alone. But with a real touch drag, the lifted piece covers most of the dashed ghost and the conflicting tile, and shows a second ✕ (M-14). Effects mostly stay off the timing track. The problems are the arena around it:
+- Perk toasts cover the counters (M-15).
+- The Perfect floater clips at 320 (M-16).
+- At 320 the enemy is hidden behind its intent chip (M-13).
+- Perk state chips can't be explained on a phone (M-04).
+
+**4. Content choices.** The Boss Challenges are the strongest part of the package:
+- Each one teaches a distinct lesson on an authored, solvable board.
+- The rule cards are clear.
+- Locked challenges state their exact condition.
+- Replays say up front that they pay nothing again.
+- First-clear and mastery rewards are entitlement-guarded.
+
+The three sidegrades are weak as choices:
+- Keystone Maul strictly dominates Cindermaul (M-01).
+- Bastion Lance copies the Rosethorn/Dawnspike perk and is the best boss pick in its region (M-02).
+- Warden's Edge was redesigned mid-build into a Perfect-guard weapon. It is gated behind a planning challenge that doesn't match it, and its "bank" vocabulary collides with other UI copy (M-18, M-19).
+
+The skins and crests are well gated, with live previews and exact unlock text. The pursuit tiers are the right idea, but the chapter tier can get stuck on an old challenge (M-03), and Home doesn't show what each goal pays (M-20).
+
+**5. Victory choreography and the single grouped summary; skin/crest reveal.** The choreography is restrained and quick: settle, a crest flourish at about 200–620 ms, and the card at 560 ms. Skip works, rewards are committed first, and everything is grouped into one card with "First clear" and the new weapons leading. That meets the brief's structure.
+
+The execution is cramped:
+- Type is tiny and star reasons are hidden on short screens (M-08).
+- Four actions compete, and Equip covers only the first new item (M-26).
+- Skip collides with ornament (M-28).
+
+The skin and crest silhouette reveal looks good: Ironbound resolves from silhouette to a convincing teal-and-copper knight. But the challenge result has no Equip (M-09), its header is clipped at 320 (M-10), and the reveal priority can bury the headline skin (M-27).
+
+## What works
+
+- The block material and board are crisp, consistent and properly recessed. Tray and board shapes match.
+- The timing scale reads well: a centred green target, a nested Perfect band with hatching, labels below the track, and no white strip.
+- The challenge panel is well built: lesson line, rule bullets, loaner loadout with art, first-clear and cosmetic mastery rewards, a no-farming note, and exact lock text for later challenges.
+- Challenges are authored on fixed, solvable boards with stable entitlement IDs, and the mastery goals are never a Perfect streak. The `completeChallenge()` reward path is idempotent and clean.
+- The skin preview in Heroes shows the actual rig, the exact unlock text and a progress bar ("16/24 stars", "0/3 challenges cleared").
+- The nav shell stays mounted, the selected state doesn't rely on colour, nav hides in combat and rewards, and warm switches are fast.
+- The balance report is honest: sample sizes, seeds and caveats are documented, and it flags its own weaknesses (Warden's dormant trait, Keystone being an upgrade over Cindermaul).
