@@ -957,11 +957,12 @@ register('combat', (params) => {
     foeBox.classList.add('telegraph');
     if (!reduced()) void anim(foeBox, [{ transform: 'none' }, { transform: 'translateX(14px) rotate(5deg) scaleY(.96)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
     // Fully guarded: guard covers the whole attack and no equipped perk reads the guard grade, so the tap would
-    // change nothing. Skip the prompt with a short beat; it resolves (and counts for guard goals) as Good guards.
+    // change nothing. Skip the prompt with a short beat; core resolves it as 'covered' (no grades recorded, so no
+    // timed-guard goal, contract or trial counter moves).
     const full = fullyGuarded();
     let grades: TimingGrade[];
     if (full) {
-      grades = Array.from({ length: intent.hits }, () => 'good' as TimingGrade);
+      grades = [];
       await fullyGuardedBeat();
       foeBox.classList.remove('telegraph');
       if (exiting) return;
@@ -971,7 +972,7 @@ register('combat', (params) => {
       if (exiting) return;
       hideTiming();
     }
-    const res = resolveDefense(state, ctx, grades);
+    const res = resolveDefense(state, ctx, grades, full ? { covered: true } : {});
     if (res.error) { busy = false; return; }
     state = res.state;
     pendingTiming = null;

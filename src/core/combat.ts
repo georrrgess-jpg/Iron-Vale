@@ -786,20 +786,23 @@ export function computeIncoming(intent: Intent, guard: number, grades: readonly 
  * Resolve the enemy attack with one grade per pulse (missing grades = miss; pass [] for a
  * zero-damage intent in 'enemyResolve'). Applies the intent's status (unless cancelled by Brann).
  */
-export function resolveDefense(state: CombatState, ctx: CombatContext, grades: readonly TimingGrade[]): ActionResult {
+export function resolveDefense(state: CombatState, ctx: CombatContext, grades: readonly TimingGrade[], opts: { covered?: boolean } = {}): ActionResult {
   if (state.phase !== 'defenseCue' && state.phase !== 'defense' && state.phase !== 'enemyResolve') {
     return reject(state, `cannot resolve defense in phase '${state.phase}'`);
   }
+  // Covered: guard absorbs the whole attack, so the UI skips the timing prompt. No grades are recorded:
+  // damage is 0 and no timed-guard counter (stats, trials, contracts, challenge goals) moves.
+  if (opts.covered && flatGuard(state) < state.enemy.intent.damage) return reject(state, 'guard does not cover the attack');
   const s = clone(state);
   const events: CombatEvent[] = [];
   const intent = s.enemy.intent;
-  const g: TimingGrade[] = intent.damage > 0 ? Array.from({ length: intent.hits }, (_, i) => grades[i] ?? 'miss') : [];
+  const g: TimingGrade[] = intent.damage > 0 && !opts.covered ? Array.from({ length: intent.hits }, (_, i) => grades[i] ?? 'miss') : [];
   const damage = computeIncoming(intent, flatGuard(s), g);
   s.guardGrades = g;
   s.stats.perfectGuards += g.filter((x) => x === 'perfect').length;
   s.hp = Math.max(0, s.hp - damage);
   s.stats.damageTaken += damage;
-  events.push({ type: 'enemyAttack', grades: g, damage, status: intent.status, blocked: Math.max(0, intent.damage - damage) });
+  events.push({ type: 'enemyAttack', grades: g, damage, status: intent.status, blocked: Math.max(0, intent.damage - damage), ...(opts.covered ? { covered: true } : {}) });
 
   if (intent.status) {
     const id = intent.status;

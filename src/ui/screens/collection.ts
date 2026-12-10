@@ -48,6 +48,8 @@ register('armory', (params) => {
   let fam: WeaponFamily | 'all' = 'all';
   let sel = String(params?.focus && getWeapon(String(params.focus)) ? params.focus : store.save.loadout.weapon);
   let moreOpen = false;
+  // The docked sheet starts as a one-row summary on short screens (M-24); tapping a card or its chevron expands it.
+  let sheetOpen = window.innerHeight >= 700;
   let scrollToSel = true;
   let shownSave: unknown = null;
   // The grid's own last scroll offset (M-12): a parked (display:none) screen reads scrollTop as 0, so a rebuild
@@ -96,7 +98,7 @@ register('armory', (params) => {
           selected: w.id === sel, locked: !have, isNew: s.newItems.includes(w.id), size: 84,
           lockText: have ? undefined : (hidden ? 'Undiscovered' : 'Not owned'),
           label: hidden ? '???' : w.name,
-          onClick: () => { sel = w.id; if (store.save.newItems.includes(w.id)) store.set(markSeen(store.save, w.id)); renderGrid(); renderDetail(); },
+          onClick: () => { sel = w.id; sheetOpen = true; if (store.save.newItems.includes(w.id)) store.set(markSeen(store.save, w.id)); renderGrid(); renderDetail(); },
         });
         // Equipped is its own tag, distinct from the selection ring and from NEW.
         card.querySelector('.check')?.remove();
@@ -169,6 +171,25 @@ register('armory', (params) => {
       if (entry && entry.purchasable) actions.append(tryBtn, goalBtn, button(`Buy ${entry.price}`, 'gold sm', () => confirmBuy(w.id, entry.price, () => renderAll())));
       else { actions.classList.add('two'); actions.append(tryBtn, goalBtn); }
     }
+    const toggleSheet = (open: boolean) => { sheetOpen = open; sfx('tick'); renderDetail(); (detail.querySelector(open ? '.col-collapse' : '.col-expand') as HTMLElement | null)?.focus({ preventScroll: true }); };
+    if (!sheetOpen) {
+      // One row: art, name, attack, the main action (Equip / Equipped, or the goal for an unowned weapon), expand.
+      const main = have ? actions.lastElementChild as HTMLElement : (actions.querySelector('.btn:not(:first-child)') as HTMLElement | null);
+      const expand = h('button', { class: 'icon-btn col-expand', type: 'button', 'aria-expanded': 'false', 'aria-label': `Show details for ${hidden ? 'this weapon' : w.name}` });
+      expand.appendChild(svg(ICONS.back, 'ico chev'));
+      expand.addEventListener('click', () => toggleSheet(true));
+      detail.classList.remove('open');
+      detail.classList.add('mini');
+      detail.replaceChildren(h('div', { class: 'col-mini' },
+        h('div', { class: 'cm-art' }, hidden ? h('div', { class: 'qmark display' }, '?') : itemArt(w.id, 44)),
+        h('div', { class: 'cm-txt' }, h('b', null, hidden ? '???' : w.name), h('span', { class: 'num' }, `Attack ${fmt(atk)}`)),
+        main, expand));
+      return;
+    }
+    detail.classList.remove('mini');
+    const collapse = h('button', { class: 'icon-btn col-collapse', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Collapse details' });
+    collapse.appendChild(svg(ICONS.back, 'ico chev'));
+    collapse.addEventListener('click', () => toggleSheet(false));
     const moreBtn = h('button', { class: 'dr-more col-more', type: 'button', 'aria-expanded': String(moreOpen) },
       h('span', null, have ? 'Mastery & ability details' : 'Ability details'), svg(ICONS.back, 'ico chev'));
     moreBtn.addEventListener('click', () => { moreOpen = !moreOpen; sfx('tick'); detail.classList.toggle('open', moreOpen); moreBtn.setAttribute('aria-expanded', String(moreOpen)); });
@@ -182,7 +203,7 @@ register('armory', (params) => {
       h('div', { class: 'col-compare' }, atkCell, famCell),
       moreBtn,
       h('div', { class: 'col-extra' }, have ? mastery : null, perk),
-      actions);
+      actions, collapse);
   };
 
   const renderAll = () => { shownSave = store.save; renderHead(); renderGrid(); renderDetail(); };

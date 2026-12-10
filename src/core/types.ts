@@ -275,7 +275,8 @@ export type CombatEvent =
   | { type: 'enemyDefeated' }
   | { type: 'phaseQueued'; phase: number; notice: string }
   | { type: 'phaseStart'; phase: number; notice: string; armorRestored: boolean }
-  | { type: 'enemyAttack'; grades: TimingGrade[]; damage: number; status?: StatusId; blocked: number }
+  /** covered: guard absorbed the whole attack and no timing prompt ran (no grades recorded) */
+  | { type: 'enemyAttack'; grades: TimingGrade[]; damage: number; status?: StatusId; blocked: number; covered?: boolean }
   | { type: 'statusTick'; id: StatusId; damage?: number }
   | { type: 'thornBurst'; index: number; damage: number }
   | { type: 'newTray'; reserved: number[] }

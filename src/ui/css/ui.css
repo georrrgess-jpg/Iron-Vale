@@ -457,3 +457,18 @@ button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
 .navbar .nav-label { font-size: clamp(13px, .8125rem, 14px); letter-spacing: 0; }
 .navbar .nav-tab:not(.on):active .nav-plaque { opacity: .45; transform: scale(.94); transition: opacity 40ms, transform 60ms; }
 .navbar .nav-tab:not(.on):active .nav-label { color: var(--gold-hi); }
+
+/* Armory sheet (M-24): a one-row summary (art, name, attack, main action, expand) and a collapse chevron when open. */
+.col-detail.mini { display: block; padding: 6px 8px; }
+.col-mini { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cm-art { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
+.cm-art .item-art { width: 44px; height: 44px; }
+.cm-txt { flex: 1 1 auto; min-width: 0; display: grid; }
+.cm-txt b { font: var(--t-body); font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-txt span { font: var(--t-label); color: var(--ivory-dim); font-variant-numeric: tabular-nums; }
+.col-mini .btn { flex: none; width: auto; min-width: 0; padding-inline: 14px; }
+.col-expand, .col-collapse { flex: none; width: var(--hit); height: var(--hit); color: var(--gold-hi); }
+.col-expand .chev svg { transform: rotate(90deg); }
+.col-collapse { position: absolute; top: 4px; right: 4px; }
+.col-collapse .chev svg { transform: rotate(-90deg); }
+.col-detail:not(.mini) .col-info { padding-right: 44px; }
