@@ -124,7 +124,7 @@ export const ENEMY_DAMAGE_PER_CHAPTER = 0.03;
 export const ELITE_HP_FACTOR = 1.2;
 export const ELITE_DAMAGE_FACTOR = 1.2;
 /** Applied to every chapter boss's authored HP and intent damage (tuned with scripts/sim_combat.ts). */
-export const BOSS_HP_FACTOR = 0.9;
+export const BOSS_HP_FACTOR = 1.0;
 export const BOSS_DAMAGE_FACTOR = 0.9;
 /** Extra per-chapter boss HP multiplier for bosses whose mechanics the sims found too punishing. */
 export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 7: 0.82, 8: 0.9, 10: 0.9 };

@@ -39,6 +39,9 @@ export class BoardView {
   private badgeSize = new Map<string, { w: number; h: number }>();
   /** Cached on-screen rect + scale, measured once per drag / layout (pointermove never reads layout). */
   private rc: { left: number; top: number; k: number; cl: number; ct: number } | null = null;
+  /** The board's border widths (local px), cached by measure() so effects never read clientLeft mid-write. */
+  get borderLeft(): number { if (!this.rc) this.measure(); return this.rc!.cl; }
+  get borderTop(): number { if (!this.rc) this.measure(); return this.rc!.ct; }
   private nudgeAnim: Animation | null = null;
   /** small crosses on the cells that block an invalid footprint (shape cue, not colour alone) */
   private crossPool: HTMLDivElement[] = [];
@@ -268,7 +271,8 @@ export class BoardView {
   /**
    * Decorative clear sweep on pooled overlay elements (the board state is already committed): a bright wave
    * travelling along each cleared line, the tiles popping as it reaches them, then shattering into a capped
-   * number of pooled shards. Compositor-only (transform / opacity / filter). ~dur ms end to end.
+   * number of pooled shards. Driven by CSS keyframes + custom properties (no Animation objects, no promises:
+   * launching 60+ bits costs one style write each) and compositor-only (transform / opacity / filter).
    */
   flashClear(cells: number[], colorOf: (i: number) => number, rows: number[], dur = 170, o: ClearFxOpts = {}): void {
     const cols = o.cols ?? [];
@@ -284,16 +288,16 @@ export class BoardView {
     const travel = size + 2 * P;
     /** time the wave centre (which starts one pitch before the line) reaches a position along the line */
     const reach = (pos: number) => ((pos + P) / travel) * waveMs;
-    if (rich) this.sweepWaves(rows, cols, waveMs, travel, lines);
-    const shardBudget = rich ? Math.min(o.maxShards ?? 36, 12 + lines * 8) : 0;
-    const perCell = cells.length ? Math.max(1, Math.min(3, Math.floor(shardBudget / cells.length))) : 0;
+    const used: HTMLDivElement[] = [];
+    if (rich) this.sweepWaves(rows, cols, waveMs, travel, lines, used);
+    const shardBudget = rich ? Math.min(o.maxShards ?? 24, 8 + lines * 4) : 0;
+    const perCell = cells.length ? Math.max(1, Math.min(2, Math.floor(shardBudget / cells.length))) : 0;
     let shardsLeft = shardBudget;
     const tileMs = rich ? Math.max(150, dur - waveMs * 0.9 - 20) : dur - 40;
+    let endAt = 0;
     cells.forEach((i, k) => {
       const d = free[k];
       if (!d) return;
-      d.className = `cfx tile c${colorOf(i) || 1}`;
-      this.placeCell(d, i);
       const r = Math.floor(i / 8), c = i % 8;
       let delay: number;
       if (rich) {
@@ -302,70 +306,65 @@ export class BoardView {
         const byCol = cols.includes(c) ? reach(pad + r * P + this.cell / 2) : Infinity;
         delay = Math.min(byRow, byCol, waveMs);
       } else delay = Math.min(40, (rows.includes(r) ? c * 12 : r * 12) * 0.4);
-      const frames: Keyframe[] = rich
-        ? [{ transform: 'scale(1)', filter: 'brightness(1)', opacity: 1 },
-          { transform: 'scale(1.2)', filter: 'brightness(2.5) saturate(.6)', opacity: 1, offset: 0.28 },
-          { transform: `scale(.15) rotate(${(k % 2 ? 1 : -1) * 18}deg)`, filter: 'brightness(3)', opacity: 0 }]
-        : [{ transform: 'scale(1)', filter: 'brightness(1.6)', opacity: 1 }, { transform: 'scale(.25)', filter: 'brightness(2.6)', opacity: 0 }];
-      const a = d.animate(frames, { duration: tileMs, delay, easing: rich ? 'cubic-bezier(.3,.5,.5,1)' : 'ease-in', fill: 'both' });
-      a.finished.catch(() => undefined).then(() => { d.style.display = 'none'; a.cancel(); });
-      if (perCell && shardsLeft > 0) this.shatter(i, colorOf(i) || 1, delay + tileMs * 0.18, Math.min(perCell, shardsLeft), lines, k, o.tint);
+      d.className = `cfx tile c${colorOf(i) || 1} ${rich ? 'rich' : 'lite'}`;
+      this.placeCell(d, i);
+      d.style.setProperty('--d', `${Math.round(delay)}ms`);
+      d.style.setProperty('--t', `${Math.round(tileMs)}ms`);
+      d.style.setProperty('--r', `${(k % 2 ? 1 : -1) * 18}deg`);
+      used.push(d);
+      endAt = Math.max(endAt, delay + tileMs);
+      if (perCell && shardsLeft > 0) { endAt = Math.max(endAt, delay + tileMs * 0.18 + 360 + (perCell - 1) * 60); this.shatter(i, colorOf(i) || 1, delay + tileMs * 0.18, Math.min(perCell, shardsLeft), lines, k, o.tint, used); }
       shardsLeft -= perCell;
     });
+    // one timer hides the whole batch (pooled elements are display:none until reused)
+    window.setTimeout(() => { for (const d of used) d.style.display = 'none'; }, endAt + 60);
   }
 
   /** One bright band per cleared line (plus a soft line flash), travelling left->right / top->bottom. */
-  private sweepWaves(rows: number[], cols: number[], waveMs: number, travel: number, lines: number): void {
+  private sweepWaves(rows: number[], cols: number[], waveMs: number, travel: number, lines: number, used: HTMLDivElement[]): void {
     const P = this.pitch, pad = this.pad, size = this.size || 300;
     const take = (cls: string): HTMLDivElement => {
       let d = this.wavePool.find((x) => x.style.display === 'none');
-      if (!d) { d = h('div', { class: 'cwave' }); this.fxLayer.appendChild(d); this.wavePool.push(d); }
-      d.className = cls; d.style.display = 'block';
+      if (!d) { d = h('div', { class: 'cwave' }); d.style.display = 'none'; this.fxLayer.appendChild(d); this.wavePool.push(d); }
+      d.className = cls; d.style.display = 'block'; used.push(d);
       return d;
     };
-    const done = (d: HTMLDivElement, a: Animation) => { a.finished.catch(() => undefined).then(() => { d.style.display = 'none'; a.cancel(); }); };
     const glow = lines >= 3 ? 1 : 0.8;
     const run = (isRow: boolean, idx: number) => {
-      const band = take(`cwave band ${isRow ? 'row' : 'col'}${lines >= 3 ? ' hot' : ''}`);
-      const flash = take(`cwave flash ${isRow ? 'row' : 'col'}`);
+      const band = take(`cwave band ${isRow ? 'row' : 'col'}${lines >= 3 ? ' hot' : ''} go`);
+      const flash = take(`cwave flash go`);
+      band.style.setProperty('--w', `${waveMs}ms`); band.style.setProperty('--travel', `${travel}px`);
+      flash.style.setProperty('--w', `${Math.round(waveMs * 0.9)}ms`); flash.style.setProperty('--glow', String(0.55 * glow));
       if (isRow) {
-        Object.assign(band.style, { left: '0', top: `${pad + idx * P - 2}px`, width: `${2 * P}px`, height: `${this.cell + 4}px` });
+        Object.assign(band.style, { left: `${-2 * P}px`, top: `${pad + idx * P - 2}px`, width: `${2 * P}px`, height: `${this.cell + 4}px` });
         Object.assign(flash.style, { left: `${pad - 3}px`, top: `${pad + idx * P - 2}px`, width: `${size - 2 * pad + 6}px`, height: `${this.cell + 4}px` });
-        done(band, band.animate([{ transform: `translateX(${-2 * P}px)`, opacity: 1 }, { transform: `translateX(${travel - 2 * P}px)`, opacity: 1 }], { duration: waveMs, easing: 'cubic-bezier(.35,0,.55,1)', fill: 'both' }));
       } else {
-        Object.assign(band.style, { top: '0', left: `${pad + idx * P - 2}px`, height: `${2 * P}px`, width: `${this.cell + 4}px` });
+        Object.assign(band.style, { top: `${-2 * P}px`, left: `${pad + idx * P - 2}px`, height: `${2 * P}px`, width: `${this.cell + 4}px` });
         Object.assign(flash.style, { top: `${pad - 3}px`, left: `${pad + idx * P - 2}px`, height: `${size - 2 * pad + 6}px`, width: `${this.cell + 4}px` });
-        done(band, band.animate([{ transform: `translateY(${-2 * P}px)`, opacity: 1 }, { transform: `translateY(${travel - 2 * P}px)`, opacity: 1 }], { duration: waveMs, easing: 'cubic-bezier(.35,0,.55,1)', fill: 'both' }));
       }
-      done(flash, flash.animate([{ opacity: 0 }, { opacity: 0.55 * glow, offset: 0.18 }, { opacity: 0 }], { duration: waveMs * 0.9, easing: 'ease-out', fill: 'both' }));
     };
     for (const r of rows) run(true, r);
     for (const c of cols) run(false, c);
   }
 
   /** A few pooled shards from one cleared tile: tinted by its colour, with an accent sparkle now and then. */
-  private shatter(i: number, color: number, delay: number, n: number, lines: number, seed: number, tint?: string): void {
+  private shatter(i: number, color: number, delay: number, n: number, lines: number, seed: number, tint: string | undefined, used: HTMLDivElement[]): void {
     const ctr = this.localCenter(i);
     const reach = this.cell * (0.9 + lines * 0.22);
     for (let j = 0; j < n; j++) {
       let d = this.shardPool.find((x) => x.style.display === 'none');
       if (!d) {
-        if (this.shardPool.length >= 64) return;
-        d = h('div', { class: 'cshard' }); this.fxLayer.appendChild(d); this.shardPool.push(d);
+        if (this.shardPool.length >= 40) return;
+        d = h('div', { class: 'cshard' }); d.style.display = 'none'; this.fxLayer.appendChild(d); this.shardPool.push(d);
       }
       const acc = (seed + j) % 3 === 0;
       d.className = `cshard c${color}${acc ? ' acc' : ''}`;
-      d.style.cssText = `display:block;left:${ctr.x}px;top:${ctr.y}px;width:${this.cell * (acc ? 0.16 : 0.26)}px;height:${this.cell * (acc ? 0.16 : 0.2)}px;${acc && tint ? `background:${tint};box-shadow:0 0 6px ${tint};` : ''}`;
       const ang = ((seed * 47 + j * 131) % 360) * (Math.PI / 180);
       const dist = reach * (0.55 + (((seed + 3) * (j + 5)) % 7) / 9);
       const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist * 0.8;
       const rot = ((seed + j) % 2 ? 1 : -1) * (120 + ((seed * 29) % 160));
-      const a = d.animate([
-        { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1 },
-        { transform: `translate(calc(-50% + ${dx * 0.7}px), calc(-50% + ${dy * 0.7 - this.cell * 0.35}px)) scale(1) rotate(${rot * 0.5}deg)`, opacity: 1, offset: 0.45 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + this.cell * 0.9}px)) scale(.3) rotate(${rot}deg)`, opacity: 0 },
-      ], { duration: 300 + (j % 2) * 60, delay, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' });
-      a.finished.catch(() => undefined).then(() => { d!.style.display = 'none'; a.cancel(); });
+      d.style.cssText = `display:block;left:${ctr.x}px;top:${ctr.y}px;width:${this.cell * (acc ? 0.16 : 0.26)}px;height:${this.cell * (acc ? 0.16 : 0.2)}px;--d:${Math.round(delay)}ms;--sx:${dx.toFixed(1)}px;--sy:${dy.toFixed(1)}px;--sr:${rot}deg;--sf:${(this.cell * 0.9).toFixed(1)}px;${acc && tint ? `background:${tint};box-shadow:0 0 6px ${tint};` : ''}`;
+      used.push(d);
     }
   }
 
@@ -380,13 +379,14 @@ export class BoardView {
     ], { duration: 120 + lines * 30, easing: 'ease-out' });
   }
 
-  /** Multi-line clear accent: a brief rim glow on the board (stronger for 3+ lines). */
+  /** Multi-line clear accent: a brief rim glow on the board (stronger for 3+ lines). WAAPI, so no forced reflow to restart it. */
   multiAccent(lines: number): void {
     if (lines < 2) return;
-    this.el.classList.remove('multi', 'multi3');
-    void this.el.offsetWidth;
-    this.el.classList.add(lines >= 3 ? 'multi3' : 'multi');
-    window.setTimeout(() => this.el.classList.remove('multi', 'multi3'), 320);
+    const col = lines >= 3 ? '255,230,150' : '170,255,210';
+    const ring = lines >= 3 ? 5 : 4;
+    const a = (n: number) => `0 0 0 2px #1b1426, 0 0 0 ${ring}px rgba(${col},${n}), 0 0 ${lines >= 3 ? 30 : 22}px rgba(${col},${n * 0.7}), inset 0 2px 8px rgba(0,0,0,.5)`;
+    this.el.animate([{ boxShadow: '0 0 0 2px #1b1426, 0 0 0 0 rgba(0,0,0,0), 0 0 0 rgba(0,0,0,0), inset 0 2px 8px rgba(0,0,0,.5)' }, { boxShadow: a(0.9), offset: 0.3 },
+      { boxShadow: '0 0 0 2px #1b1426, 0 0 0 0 rgba(0,0,0,0), 0 0 0 rgba(0,0,0,0), inset 0 2px 8px rgba(0,0,0,.5)' }], { duration: 320, easing: 'ease-out' });
   }
 
   cellCenter(i: number): { x: number; y: number } {

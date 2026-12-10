@@ -90,7 +90,7 @@ describe('mastery on every win', () => {
 });
 
 describe('placement streak', () => {
-  it('3rd consecutive tray with a clear adds +1 Attack', () => {
+  it('every 3rd consecutive tray with a clear adds +1 Attack', () => {
     const { state, ctx } = setup({ board: ['#######.'], tray: ['M1', null, null] });
     state.clearStreak = 2;
     const r = place(state, ctx, 0, idx(0, 7));

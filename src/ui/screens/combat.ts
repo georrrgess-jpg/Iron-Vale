@@ -566,13 +566,18 @@ register('combat', (params) => {
 
   const renderAll = () => { board.render(state, glyphs()); renderBank(); if (!drag) renderTray(); renderFoot(); renderPlates(); renderTop(); updateCoach(); updateArmorVisual(false); };
 
+  let topKey = '';
   const renderTop = () => {
-    const pauseBtn = iconBtn('pause', 'Pause', () => openPause(), 'sm');
     const title = practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def.title}` : challenge ? `Challenge • ${challenge.def.title}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
     const sub = !sandbox && mission && mission.encounters.length > 1 ? `Fight ${encIndex + 1}/${mission.encounters.length} • Turn ${state.turn}` : `Turn ${state.turn}`;
     // trials: a persistent goal chip (turn budget or counter) replaces the plain turn count
     const goal = trial ? trialGoalStatus(trial.id, runStats, state.turn) : null;
     const cgoal = challenge ? challengeGoalStatus(challenge.id, runStats) : null;
+    // rebuilt only when something it shows changed (not on every placement)
+    const key = [title, sub, goal?.label, goal?.done, goal?.impossible, cgoal?.label, cgoal?.done].join('|');
+    if (key === topKey) return;
+    topKey = key;
+    const pauseBtn = iconBtn('pause', 'Pause', () => openPause(), 'sm');
     const line = goal
       ? h('small', { class: 'cb-sub' }, trial!.def.title, ' ', h('span', { class: 'trial-goal' + (goal.impossible ? ' lost' : goal.done ? ' met' : ''), role: 'status', 'aria-label': `Trial goal: ${trial!.def.goal} ${goal.label}` }, goal.label))
       : cgoal
@@ -756,11 +761,10 @@ register('combat', (params) => {
     if (res.error) { committing = false; sfx('invalid'); renderTray(); return; }
     state = res.state;
     track(res.events);
-    persist();
     const placed = res.events.find((e) => e.type === 'placed') as Extract<CombatEvent, { type: 'placed' }> | undefined;
     const clears = res.events.filter((e) => e.type === 'cleared') as Array<Extract<CombatEvent, { type: 'cleared' }>>;
     for (const c of clears) if (c.rows.length + c.cols.length >= 2) tally.multiClears.push(c.rows.length + c.cols.length);
-    if (clears.length) persist();
+    persist();
     board.render(state, glyphs());
     if (placed) for (const i of placed.cells) if (state.board[i]) board.cells[i].classList.add('settle');
     sfx('place'); buzz(10);
@@ -825,8 +829,8 @@ register('combat', (params) => {
     if (!txt) return;
     let x = 0, y = 0;
     for (const i of cells) { const c = board.localCenter(i); x += c.x; y += c.y; }
-    x = bd.left + board.el.clientLeft + x / cells.length;
-    y = bd.top + board.el.clientTop + y / cells.length;
+    x = bd.left + board.borderLeft + x / cells.length;
+    y = bd.top + board.borderTop + y / cells.length;
     const final = state.phase !== 'placement';
     if (final) { x = (laneBox.left + laneBox.right) / 2; y = laneBox.top + (laneBox.bottom - laneBox.top) * 0.35; }
     const f = h('div', { class: `callout t${Math.min(4, lines)}`, 'aria-hidden': 'true', style: { left: `${x}px`, top: `${y}px` } }, txt);
@@ -1731,9 +1735,9 @@ register('combat', (params) => {
     const r = localRect(anchor), lane = arenaLane();
     const w = e.offsetWidth, hh = e.offsetHeight;
     const x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2));
-    const y = Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, r.top + r.height * 0.3));
+    const y = Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, r.top + r.height * 0.12));
     Object.assign(e.style, { left: `${x}px`, top: `${y}px` });
-    const a = e.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(${g === 'perfect' ? 1.22 : 1.1})`, offset: 0.18 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-70%) scale(1)' }], { duration: g === 'perfect' ? 900 : 700, easing: 'ease-out' });
+    const a = e.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(${g === 'perfect' ? 1.1 : 1.05})`, offset: 0.18 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-70%) scale(1)' }], { duration: g === 'perfect' ? 900 : 700, easing: 'ease-out' });
     void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
   };
 
@@ -1769,7 +1773,9 @@ register('combat', (params) => {
       }
       const w = f.offsetWidth, hh = f.offsetHeight;
       x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, lane.bankMid));
-      y = Math.max(lane.top, lane.bottom - hh - perkStack.n * (hh + 4));
+      // the pending-damage readout owns the arena floor's centre while it is up: labels stack above it
+      const floorUsed = pendEl.classList.contains('on') ? 32 : 0;
+      y = Math.max(lane.top, lane.bottom - hh - floorUsed - perkStack.n * (hh + 4));
     } else {
       // hero/enemy labels: over their sprite, clamped inside the arena and below the HP plates
       const r = localRect(anchor), lane = arenaLane();
@@ -1788,7 +1794,7 @@ register('combat', (params) => {
   const floatNumber = (text: string, anchor: HTMLElement, cls: string) => {
     const r = localRect(anchor);
     const crit = cls.includes('crit');
-    const f = h('div', { class: `fnum display ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * (crit ? 0.5 : 0.42)}px` } }, text);
+    const f = h('div', { class: `fnum display ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * (crit ? 0.62 : 0.55)}px` } }, text);
     fx.appendChild(f);
     void anim(f, [{ transform: 'translate(-50%, 0) scale(.4)', opacity: 0 }, { transform: `translate(-50%, -16px) scale(${crit ? 1.45 : 1.25})`, opacity: 1, offset: 0.16 }, { transform: 'translate(-50%, -26px) scale(1)', opacity: 1, offset: 0.62 }, { transform: 'translate(-50%, -52px) scale(1)', opacity: 0 }], { duration: crit ? 1150 : 1000, easing: 'ease-out' }).then(() => f.remove());
   };
@@ -1802,26 +1808,24 @@ register('combat', (params) => {
     if (!t || !bd || reduced() || !cells.length) return;
     const step = Math.max(1, Math.floor(cells.length / max));
     const pick = cells.filter((_, i) => i % step === 0).slice(0, max);
-    const ox = bd.left + board.el.clientLeft, oy = bd.top + board.el.clientTop;
+    const ox = bd.left + board.borderLeft, oy = bd.top + board.borderTop;
     const tx = t.left + t.width / 2, ty = t.top + t.height / 2;
+    const launched: HTMLElement[] = [];
+    let endAt = 0;
     pick.forEach((i, n) => {
       if (liveParticles >= MAX_FLY) return;
       liveParticles++;
       const lc = board.localCenter(i);
       const cx = ox + lc.x, cy = oy + lc.y;
       const sp = fxEl('spark');
-      sp.className = `fxs spark ${cls}`;
-      sp.style.backgroundImage = '';
-      Object.assign(sp.style, { display: 'block', width: '', height: '', left: `${cx}px`, top: `${cy}px` });
-      const dx = tx - cx, dy = ty - cy;
-      // an arc: out and up first, then home to the counter
-      const bow = -(24 + (n % 3) * 10);
-      const a = sp.animate([{ transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1 },
-        { transform: `translate(calc(-50% + ${dx * 0.35}px), calc(-50% + ${dy * 0.35 + bow}px)) scale(1.3)`, opacity: 1, offset: 0.4 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.45)`, opacity: 0.25 }],
-      { duration: 340 + (n % 4) * 36, delay: n * 22, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' });
-      void a.finished.catch(() => undefined).then(() => { sp.style.display = 'none'; liveParticles--; a.cancel(); });
+      const dur = 340 + (n % 4) * 36, delay = n * 22;
+      sp.className = `fxs spark fly ${cls}`;
+      sp.style.cssText = `display:block;left:${cx}px;top:${cy}px;--dx:${(tx - cx).toFixed(1)}px;--dy:${(ty - cy).toFixed(1)}px;--bow:${-(24 + (n % 3) * 10)}px;--t:${dur}ms;--d:${delay}ms`;
+      launched.push(sp);
+      endAt = Math.max(endAt, dur + delay);
     });
+    // CSS keyframes: no Animation objects or promises per spark; one timer retires the batch
+    window.setTimeout(() => { for (const sp of launched) sp.style.display = 'none'; liveParticles -= launched.length; }, endAt + 40);
   };
   const perkKind = (e: Extract<CombatEvent, { type: 'perk' }>) => perkFx(e, (weapon as { trait?: string }).trait);
   /** Rampart: break points jump from the edge clear to the armor bar, which flashes its gain. */
@@ -1926,6 +1930,8 @@ register('combat', (params) => {
       get lastTimingLog() { return lastTimingLog; },
       get tally() { return tally; },
       get dragging() { return !!drag; },
+      /** test hook: play the phase-change banner */
+      devPhase: (n = 1, notice = 'The foe shifts its rhythm', armor = true) => phaseBeat(n, notice, armor),
     };
   }
   return {

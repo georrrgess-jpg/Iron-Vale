@@ -71,8 +71,8 @@ export const BOW_MIN_EMPTY = 32;
 export const DAWN_HEAL = 2;
 /** Brann's Ward on an attack with no status: this share of its damage is prevented. */
 export const WARD_BLOCK = 0.25;
-/** Placement streak: finishing a tray with a clear after this many earlier clear-trays in a row adds +1 Attack. */
-export const STREAK_AFTER = 2;
+/** Placement streak: every `every`-th consecutive tray finished with a clear (3rd, 6th, ...) adds +`bonus` Attack. */
+export const STREAK = { every: 4, bonus: 1 };
 
 export interface CombatContext {
   encounter: EncounterDef;
@@ -528,7 +528,7 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
     s.bank.chain = 0;
     if (s.bank.clears.length > 0) {
       const prior = s.clearStreak ?? 0;
-      if (prior >= STREAK_AFTER) addPerk(s, events, 'trait', 1, `Streak ×${prior + 1}: +1 Attack`);
+      if (STREAK.bonus > 0 && (prior + 1) % STREAK.every === 0) addPerk(s, events, 'trait', STREAK.bonus, `Streak ×${prior + 1}: +${STREAK.bonus} Attack`);
       s.clearStreak = prior + 1;
     } else s.clearStreak = 0;
     s.stats.maxLinesOneTray = Math.max(s.stats.maxLinesOneTray, trayLines(s.bank));

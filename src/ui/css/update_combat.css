@@ -50,14 +50,15 @@
 .combat-screen .itags { display: flex; gap: 3px; justify-content: center; }
 
 /* ================= pending damage readout (right, under the foe's bars): ticks up as clears land ================= */
-.combat-screen .pend { position: absolute; right: 8px; top: calc(var(--hud, 50px) + 6px); z-index: 3; display: flex; align-items: center; gap: 4px; padding: 2px 11px 3px 8px; border-radius: 999px; background: linear-gradient(rgba(60,42,22,.94), rgba(38,26,14,.94)); border: 2px solid var(--gold); color: var(--gold-hi);
-  box-shadow: 0 3px 10px rgba(0,0,0,.5), 0 0 12px rgba(245,213,140,.35); opacity: 0; transform: scale(.8); transition: opacity .15s, transform .15s; pointer-events: none; transform-origin: 100% 0; }
-.combat-screen .pend.on { opacity: 1; transform: none; }
+.combat-screen .pend { position: absolute; left: 50%; bottom: 6px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 2px 11px 3px 8px; border-radius: 999px; background: linear-gradient(rgba(60,42,22,.94), rgba(38,26,14,.94)); border: 2px solid var(--gold); color: var(--gold-hi);
+  box-shadow: 0 3px 10px rgba(0,0,0,.5), 0 0 12px rgba(245,213,140,.35); opacity: 0; transform: translateX(-50%) scale(.8); transition: opacity .15s, transform .15s; pointer-events: none; transform-origin: 50% 100%; }
+.combat-screen .pend.on { opacity: 1; transform: translateX(-50%); }
+.combat-screen .cb-arena:has(.coach.show) .pend { opacity: 0; }
 .combat-screen .pend .ico { width: 18px; height: 18px; }
 .combat-screen .pend b { font: 900 1.5rem/1 var(--font-display); color: #ffe9a8; text-shadow: 0 2px 0 #2a1808; min-width: 1.2ch; text-align: right; }
 .combat-screen .pend small { font: 800 0.75rem/1 var(--font-ui); text-transform: uppercase; letter-spacing: .06em; color: #e3c680; }
 .combat-screen .pend.tick { animation: pendtick 240ms var(--ease-back); }
-@keyframes pendtick { 0% { transform: scale(.85); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes pendtick { 0% { transform: translateX(-50%) scale(.85); } 45% { transform: translateX(-50%) scale(1.2); } 100% { transform: translateX(-50%) scale(1); } }
 
 /* ================= tutorial coach: on the arena floor, dark plum and gold ================= */
 .combat-screen .coach { position: absolute; left: 6px; right: 6px; bottom: 5px; width: auto; transform: none; z-index: 6; padding: 4px 10px 5px; border-radius: 12px; text-align: center; font: 700 0.8125rem/1.22 var(--font-ui); color: var(--ivory);
@@ -76,15 +77,36 @@
 .combat-screen .ftext.gain { color: #aef8ee; } .combat-screen .ftext.perk { color: #ffe3a1; } .combat-screen .ftext.int { color: #ffc9bf; }
 .combat-screen .ftext.armor { color: #fff; font-size: 1.5rem; text-shadow: 0 2px 0 #1b1426, 0 0 14px rgba(190,140,255,.9); }
 .combat-screen .ftext.sub { font: 800 1rem/1 var(--font-ui); color: #cfe0f5; letter-spacing: .02em; -webkit-text-stroke-width: 2.5px; }
-.combat-screen .grade-pop { padding: 3px 16px 5px; border-radius: 12px; background: linear-gradient(rgba(34,22,48,.95), rgba(22,14,32,.95)); border: 2px solid currentColor; text-align: center; font-size: 1.875rem; letter-spacing: .06em; }
-.combat-screen .grade-pop small { display: block; margin-top: 2px; font: 900 1rem/1 var(--font-ui); letter-spacing: .04em; color: #fff; text-shadow: 0 1px 0 #000; }
+.combat-screen .grade-pop { padding: 2px 12px 3px; border-radius: 12px; background: linear-gradient(rgba(34,22,48,.95), rgba(22,14,32,.95)); border: 2px solid currentColor; text-align: center; font-size: 1.5rem; letter-spacing: .06em; }
+  .combat-screen .grade-pop small { display: block; margin-top: 1px; font: 900 0.9375rem/1 var(--font-ui); letter-spacing: .04em; color: #fff; text-shadow: 0 1px 0 #000; }
 .combat-screen .grade-pop.g-perfect { color: #d4ff9a; box-shadow: 0 0 18px rgba(166,236,94,.6), 0 4px 12px rgba(0,0,0,.55); }
 .combat-screen .grade-pop.g-good { color: #9ff2cc; }
 
 /* ================= clear juice ================= */
 .combat-screen .board .board-fx { overflow: hidden; border-radius: 12px; }
 .combat-screen .board .board-fx .cfx { display: block; will-change: transform, opacity, filter; }
+.combat-screen .board .cfx.rich { animation: cfxrich var(--t) var(--d) cubic-bezier(.3,.5,.5,1) both; }
+.combat-screen .board .cfx.lite { animation: cfxlite var(--t) var(--d) ease-in both; }
+@keyframes cfxrich { 0% { transform: scale(1); filter: brightness(1); opacity: 1; } 28% { transform: scale(1.2); filter: brightness(2.5) saturate(.6); opacity: 1; } 100% { transform: scale(.15) rotate(var(--r)); filter: brightness(3); opacity: 0; } }
+@keyframes cfxlite { from { transform: scale(1); filter: brightness(1.6); opacity: 1; } to { transform: scale(.25); filter: brightness(2.6); opacity: 0; } }
+.combat-screen .board .cwave.band.row.go { animation: bandx var(--w) cubic-bezier(.35,0,.55,1) both; }
+.combat-screen .board .cwave.band.col.go { animation: bandy var(--w) cubic-bezier(.35,0,.55,1) both; }
+@keyframes bandx { from { transform: translateX(0); } to { transform: translateX(var(--travel)); } }
+@keyframes bandy { from { transform: translateY(0); } to { transform: translateY(var(--travel)); } }
+.combat-screen .board .cwave.flash.go { animation: waveflash var(--w) ease-out both; }
+@keyframes waveflash { 0% { opacity: 0; } 18% { opacity: var(--glow, .5); } 100% { opacity: 0; } }
+.combat-screen .board .cshard { animation: shardfly 330ms var(--d, 0ms) cubic-bezier(.2,.6,.4,1) both; }
+@keyframes shardfly { 0% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 0; } 4% { opacity: 1; }
+  45% { transform: translate(calc(-50% + var(--sx) * .7), calc(-50% + var(--sy) * .7 - var(--sf) * .4)) scale(1) rotate(calc(var(--sr) * .5)); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy) + var(--sf))) scale(.3) rotate(var(--sr)); opacity: 0; } }
+/* arcs of light from a clear to a counter */
+.combat-screen .fxs.spark.fly { animation: sparkfly var(--t, 380ms) var(--d, 0ms) cubic-bezier(.45,0,.55,1) both; }
+@keyframes sparkfly { 0% { transform: translate(-50%, -50%) scale(1.1); opacity: 0; } 5% { opacity: 1; }
+  40% { transform: translate(calc(-50% + var(--dx) * .35), calc(-50% + var(--dy) * .35 + var(--bow))) scale(1.3); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.45); opacity: .25; } }
+.reduced .combat-screen .board .cfx.rich, .reduced .combat-screen .board .cshard { animation-duration: 1ms; }
 .combat-screen .board .cwave { position: absolute; pointer-events: none; will-change: transform, opacity; }
+.combat-screen .board .cwave.flash { opacity: 0; }
 .combat-screen .board .cwave.band.row { background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,244,196,.55) 38%, #fffbe8 50%, rgba(255,244,196,.55) 62%, rgba(255,255,255,0)); }
 .combat-screen .board .cwave.band.col { background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,244,196,.55) 38%, #fffbe8 50%, rgba(255,244,196,.55) 62%, rgba(255,255,255,0)); }
 .combat-screen .board .cwave.band.hot.row { background: linear-gradient(90deg, rgba(255,200,90,0), rgba(255,214,120,.7) 38%, #fff6c8 50%, rgba(255,214,120,.7) 62%, rgba(255,200,90,0)); }
@@ -127,9 +149,10 @@
 .combat-screen .cb-mid.dragging .jam-hint { opacity: 0; animation: none; }
 
 /* ================= timing: a compact card up near the action, the dimmed board stays visible ================= */
-.combat-screen .timing-panel { background: none; padding: 6px 12px calc(8px + var(--safe-b)); pointer-events: none; border-radius: 0; gap: 0; }
+.combat-screen .timing-panel { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; background: none; padding: 6px 12px calc(8px + var(--safe-b)); pointer-events: none; border-radius: 0; gap: 0; }
+.combat-screen .timing-panel.hidden { display: none; }
 .combat-screen .timing-panel .tp-card, .combat-screen .timing-panel .tbtn { pointer-events: auto; }
-.combat-screen .tp-card { display: grid; gap: 3px; padding: 7px 12px 8px; border-radius: 16px; background: linear-gradient(rgba(38,26,54,.95), rgba(24,16,36,.95)); border: 1.5px solid rgba(217,172,92,.75); box-shadow: 0 8px 22px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
+.combat-screen .tp-card { display: grid; gap: 3px; padding: 7px 12px 8px; border-radius: 16px; background: linear-gradient(rgba(38,26,54,.98), rgba(24,16,36,.98)); border: 1.5px solid rgba(217,172,92,.75); box-shadow: 0 8px 22px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
 .combat-screen .timing-panel.enter { animation: none; } .combat-screen .timing-panel.enter .tp-card { animation: tpin 240ms var(--ease-out); }
 .combat-screen .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .combat-screen .tp-head .tlabel { font-size: 1.5rem; flex: none; } .combat-screen .tp-head .tlabel .ico { width: 24px; height: 24px; }
@@ -150,7 +173,7 @@
 .combat-screen .tp-fill { flex: 1; min-height: 4px; }
 
 /* ================= boss phase banner ================= */
-.combat-screen .phase-banner { position: absolute; left: 50%; z-index: 40; width: min(88%, 340px); display: grid; gap: 4px; justify-items: center; text-align: center; padding: 12px 22px 15px; border-radius: 16px; pointer-events: auto;
+.combat-screen .phase-banner { position: absolute; left: 50%; transform: translate(-50%, -50%); z-index: 40; width: min(88%, 340px); display: grid; gap: 4px; justify-items: center; text-align: center; padding: 12px 22px 15px; border-radius: 16px; pointer-events: auto;
   background: radial-gradient(110% 80% at 50% 0%, rgba(255,120,60,.38), transparent 62%), linear-gradient(#412654, #22142f); border: 2px solid var(--gold);
   box-shadow: 0 0 0 3px #150c1f, 0 0 0 5px rgba(217,172,92,.65), 0 14px 40px rgba(0,0,0,.65), 0 0 44px rgba(255,120,60,.4); }
 .combat-screen .phase-banner .pb-kicker { font: 800 0.75rem/1 var(--font-ui); letter-spacing: .22em; text-transform: uppercase; color: #ff9f6e; }
@@ -180,3 +203,17 @@
 .combat-screen.short .tbtn { min-height: 58px; }
 .combat-screen.narrow .intent .dmg { font-size: 1.5rem; } .combat-screen.narrow .intent.heavy .dmg { font-size: 1.75rem; }
 .combat-screen.narrow .bar.hp .nm { letter-spacing: .02em; }
+
+/* small arenas: the intent chip tightens, and gives up its name line while the tutorial coach holds the arena floor */
+.combat-screen.short .intent { top: calc(var(--hud, 46px) + 3px); padding: 2px 10px 3px; }
+.combat-screen.short .intent .dmg { font-size: 1.5rem; } .combat-screen.short .intent.heavy .dmg { font-size: 1.625rem; }
+.combat-screen.short .iname { font-size: 0.8125rem; line-height: 1.1; }
+.combat-screen.short .ihead > .ico { width: 18px; height: 18px; }
+.combat-screen.short .cb-arena:has(.coach.show) .iname, .combat-screen.short .cb-arena:has(.coach.show) .itags { display: none; }
+.combat-screen.short .bar.hp { height: 1.3rem; }
+.combat-screen.short .prow { min-height: 0.75rem; }
+.combat-screen.short .cb-plates { inset: 4px 6px auto; gap: 2px 8px; }
+.combat-screen.short .phase-banner { padding: 7px 14px 9px; gap: 2px; width: min(90%, 320px); }
+.combat-screen.short .phase-banner b { font-size: 1.5rem; }
+.combat-screen.short .phase-banner .pb-notice { font-size: 0.875rem; line-height: 1.2; }
+.combat-screen.short .phase-banner .pb-kicker, .combat-screen.short .phase-banner .pb-rule { display: none; }

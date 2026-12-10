@@ -183,6 +183,7 @@ register('armory', (params) => {
         store.set(r.save); sfx('equip'); buzz(20);
         if (pushed) app.back(); else { toast(`${w.name} equipped`); renderAll(); }
       });
+      if (isEq) main.setAttribute('aria-label', `${w.name} is equipped`);
       actions.append(tryBtn, main);
     } else {
       const entry = catalog(s).find((e) => e.id === w.id);
@@ -199,7 +200,7 @@ register('armory', (params) => {
       const info = h('button', { class: 'col-bar-main col-open', type: 'button', 'aria-expanded': 'false', 'aria-label': `Show details for ${hidden ? 'this weapon' : w.name}` },
         h('span', { class: `cm-art r-${w.rarity}` }, hidden ? h('span', { class: 'qmark display' }, '?') : itemArt(w.id, 44)),
         h('span', { class: 'cm-txt' }, h('b', { class: 'display' }, hidden ? '???' : w.name),
-          h('span', { class: 'cm-meta' }, hidden ? null : rarityTag(w.rarity), h('span', { class: 'num' }, hidden ? 'Undiscovered' : `ATK ${fmt(atk)}`))));
+          h('span', { class: `cm-meta r-${w.rarity}` }, h('span', { class: 'cm-rar' }, hidden ? 'Undiscovered' : w.rarity))));
       info.addEventListener('click', () => setSheet(true));
       const grab = h('span', { class: 'col-grab', 'aria-hidden': 'true' });
       dragSheet(info); dragSheet(grab);

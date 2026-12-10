@@ -7,15 +7,15 @@
 .page-head .ph-l { justify-content: flex-start; }
 .page-head .ph-r { justify-content: flex-end; }
 .page-head .ribbon-wrap { min-width: 0; }
-.page-head .ribbon, .page-head .ribbon.small { font-size: 1.25rem; padding: 7px 20px 8px; max-width: 100%; white-space: nowrap; }
+.page-head .ribbon, .page-head .ribbon.small { font-size: clamp(17px, 1.25rem, 22px); padding: 7px 20px 8px; max-width: 100%; white-space: nowrap; }
 .page-head .ribbon-wrap { gap: 4px; }
 .page-head .ribbon-wrap::before, .page-head .ribbon-wrap::after { width: 20px; height: 26px; }
-.page-head .token-pill { min-height: 48px; min-width: 48px; padding: 3px 10px 3px 6px; gap: 6px; font-size: .9375rem; display: inline-flex; align-items: center; border: 2px solid var(--gold); border-radius: 999px; background: rgba(30, 20, 40, .78); color: var(--ivory); }
+.page-head .token-pill { min-height: 48px; min-width: 48px; padding: 3px 10px 3px 6px; gap: 6px; font-size: clamp(14px, .9375rem, 16px); display: inline-flex; align-items: center; border: 2px solid var(--gold); border-radius: 999px; background: rgba(30, 20, 40, .78); color: var(--ivory); }
 .page-head .icon-btn { width: 44px; height: 44px; }
 @media (max-width: 379px) {
   .page-head .ribbon-wrap::before, .page-head .ribbon-wrap::after { display: none; }
-  .page-head .ribbon, .page-head .ribbon.small { font-size: 1.125rem; padding: 6px 18px 7px; }
-  .page-head .token-pill { padding-right: 8px; font-size: .875rem; }
+  .page-head .ribbon, .page-head .ribbon.small { font-size: clamp(16px, 1.125rem, 20px); padding: 6px 18px 7px; }
+  .page-head .token-pill { padding-right: 8px; font-size: clamp(13px, .875rem, 15px); }
 }
 
 /* better token coin: embossed rim, inner ring and a small star pip */
@@ -114,7 +114,7 @@
 .set-panel .toggle-row input[type=range] { width: min(120px, 34vw); }
 
 /* ================= Heroes ================= */
-.heroes-screen .hs-tabs { position: absolute; z-index: 3; left: 50%; translate: -50% 0; width: min(232px, 62%); top: calc(var(--hs-tabs-top, 66px)); }
+.heroes-screen .hs-tabs { position: absolute; z-index: 3; left: 50%; translate: -50% 0; width: min(232px, calc(100% - 128px)); top: calc(var(--hs-tabs-top, 66px)); }
 .heroes-screen .hs-tabs .seg { padding: 3px; border-radius: 14px; background: rgba(28, 18, 40, .78); backdrop-filter: blur(3px); }
 .heroes-screen .hs-tabs .seg-b { min-height: 48px; font-size: .9375rem; }
 .heroes-screen .hs-plinth { position: absolute; pointer-events: none; z-index: 0; }
@@ -173,5 +173,26 @@
 @media (max-width: 359px) {
   .col-detail .cm-act .btn.state { width: 48px; min-width: 48px; padding: 0; }
   .col-detail .cm-act .btn.state .ico { display: inline-grid; }
-  .col-detail .cm-act .btn.state span:not(.ico) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .col-detail .cm-act .btn.state span:not(.ico) { display: none; }
 }
+
+/* cards: names always fit their plate, even with large text */
+.col-grid .card .name, .heroes-screen .hs-card .name { font-size: clamp(11px, .8125rem, 13.5px); letter-spacing: .01em; padding-inline: 6px; }
+.heroes-screen .hs-card .name { font-size: clamp(12px, .75rem, 13px); }
+/* settings: the tap-offset row wraps instead of overflowing */
+.set-panel .tap-offset { flex-wrap: wrap; row-gap: 2px; }
+.set-panel .tap-offset .set-adj { margin-left: auto; }
+/* collapsed armory bar: rarity as one quiet line that ellipsizes */
+.col-detail .cm-meta { color: var(--rc, var(--ivory-dim)); }
+.col-detail .cm-rar { overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: .14em; font-weight: 800; font-size: .6875rem; }
+.col-detail .cm-rar::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; transform: rotate(45deg); background: linear-gradient(135deg, #fff, var(--rc, #ccc) 55%, var(--rcl, #555)); }
+/* journal goals: the action drops under the text on narrow phones */
+@media (max-width: 380px) {
+  .jt-row { grid-template-columns: 44px 1fr; grid-template-areas: "ico txt" "ico prog" "ico act"; }
+  .jt-row > .btn { justify-self: start; }
+}
+
+@media (max-height: 700px) { .heroes-screen .hs-head .ribbon-wrap { visibility: hidden; } }
+.hs-panel .hs-name { flex-wrap: nowrap; min-width: 0; }
+.hs-panel .hs-name > b, .hs-panel .hs-name > .rarity, .hs-panel .hs-name > .hs-chip { flex: none; }
+.hs-panel .hs-name > span:not(.rarity):not(.hs-chip) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

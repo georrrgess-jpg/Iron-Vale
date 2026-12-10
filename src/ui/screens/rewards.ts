@@ -368,14 +368,14 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
     const mi = masteryInfo(s, wid);
     const max = MASTERY_THRESHOLDS[MASTERY_THRESHOLDS.length - 1];
     const dupGain = fixed.filter((r) => r.id === wid).reduce((n, r) => n + r.masteryGain, 0);
-    // The core summary may carry the mastery this win earned (`masteryGain`); duplicates from a first clear add to it.
-    const sg = Number((summary as unknown as { masteryGain?: number }).masteryGain);
-    const gain = (Number.isFinite(sg) && sg > 0 ? sg : 0) + dupGain;
+    // Mastery this win earned (core `masteryGain`, for the equipped weapon); duplicates from a first clear add to it.
+    const sg = summary.masteryWeapon === wid || summary.masteryWeapon === null ? summary.masteryGain : 0;
+    const gain = (sg > 0 ? sg : 0) + dupGain;
     const before = Math.max(0, mi.points - gain);
     card.append(h('div', { class: 'vs-sec vs-row vs-mastery' }, h('small', null, 'Mastery'), h('b', null, w.name),
       h('span', { class: 'ps-bar' }, h('i', { style: { width: `${Math.min(100, (before / max) * 100)}%` } }),
         gain ? h('i', { class: 'gain', style: { left: `${Math.min(100, (before / max) * 100)}%`, width: `${Math.min(100, (gain / max) * 100)}%` } }) : null),
-      h('span', { class: 'num' }, mi.mastered ? 'Mastered' : `Lv ${mi.level}${gain ? ` +${gain}` : ''}`)));
+      h('span', { class: 'num' }, mi.mastered ? 'Mastered' : `Lv ${mi.level}${gain ? ` +${gain}` : ''}${summary.masteryLevelUp && summary.masteryWeapon === wid ? ' Level up!' : ''}`)));
   }
 
   // Contract progress this mission added (chapter tasks), else the nearest one
@@ -855,7 +855,7 @@ register('defeat', (params) => {
   const mercy = mercyFor(missionId);
 
   const retryBtn = canRetry ? button('Retry', 'gold big wide glow', () => app.replace('combat', { retry: true })) : null;
-  const loadoutBtn = button('Change loadout', retryBtn ? 'plum wide' : 'gold big wide', () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); });
+  const loadoutBtn = button('Change loadout', retryBtn ? 'plum wide' : 'gold wide glow', () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); });
   el.append(st.el, h('div', { class: 'rw-veil dark' }), h('div', { class: 'df-vignette' }),
     h('div', { class: 'rw-top' }, h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon defeat' }, 'Defeat')),
       m ? h('span', { class: 'df-where' }, `${m.chapter}-${m.index} ${m.name}${m.encounters.length > 1 && ae ? ` • Fight ${ae.encounterIndex + 1}/${m.encounters.length}` : ''}`) : null),

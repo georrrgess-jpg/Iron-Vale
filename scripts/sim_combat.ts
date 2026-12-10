@@ -22,10 +22,10 @@
  */
 import { writeFileSync } from 'node:fs';
 import {
-  breakout, breakoutOptions, createCombat, endTurn, place, resolveDefense, resolveStrike, useAbility, abilityReady,
+  breakout, breakoutOptions, createCombat, STREAK, endTurn, place, resolveDefense, resolveStrike, useAbility, abilityReady,
   type CombatContext,
 } from '../src/core/combat';
-import { applyPlacement, canPlace, emptyCount, GUARD_CAP, GUARD_PER_LINE } from '../src/core/board';
+import { applyPlacement, canPlace, emptyCount, GUARD_CAP, GUARD_PER_LINE, LINE_UNITS } from '../src/core/board';
 import { MISSIONS, bossMissionId, getMission } from '../src/core/content/campaign';
 import { getHero, getWeapon } from '../src/core/content/items';
 import { createPrng, mixSeed, type Prng } from '../src/core/prng';
@@ -347,6 +347,9 @@ if (isMain) {
   const weaponList = args.includes('--weapons') ? args[args.indexOf('--weapons') + 1].split(',') : null;
   const seedBase = args.includes('--seed') ? Number(args[args.indexOf('--seed') + 1]) : 20261209;
   // tuning probe: --attack id:n[,id:n] overrides base Attack for this run only (content objects are mutated in memory)
+  // tuning probe: --units 1,3,5,8 overrides strike units for 1-4 lines; --streak every:bonus (bonus 0 = off)
+  if (args.includes('--units')) args[args.indexOf('--units') + 1].split(',').forEach((v, i) => { LINE_UNITS[i + 1] = Number(v); });
+  if (args.includes('--streak')) { const [a, b] = args[args.indexOf('--streak') + 1].split(':').map(Number); STREAK.every = a; STREAK.bonus = b; }
   if (args.includes('--attack')) {
     for (const kv of args[args.indexOf('--attack') + 1].split(',')) {
       const [id, v] = kv.split(':');

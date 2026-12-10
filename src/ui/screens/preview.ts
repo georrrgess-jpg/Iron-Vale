@@ -11,8 +11,7 @@ import { ICONS } from '../icons';
 import { button, iconBtn, itemArt, enemyArtKey, rarityTag, familyLabel, FAMILY_SHORT, stage } from '../components';
 import { buildRig } from '../rig';
 import { CHAPTERS, getMission } from '../../core/content/campaign';
-import * as progression from '../../core/progression';
-import { abandonEncounter, starFlags, weaponAttack, masteryInfo, missionRewardPreview } from '../../core/progression';
+import { mercyPct, abandonEncounter, starFlags, weaponAttack, masteryInfo, missionRewardPreview } from '../../core/progression';
 import { computeOdds, makeChest } from '../../core/chest';
 import { oddsModal, oddsPct } from './rewards';
 import type { Rarity } from '../../core/types';
@@ -22,14 +21,10 @@ export function battleBgKey(chapter: number): string {
   return img(`bg_battle_c${chapter}`) ? `bg_battle_c${chapter}` : 'bg_battle_c1';
 }
 
-/**
- * Retry mercy (boss and elite missions): percent of enemy HP shaved off after losses. Read through the module
- * namespace so the screen keeps working while core has no `mercyPct` yet; 0 means no hint.
- */
+/** Veteran's mercy for the next attempt (boss and challenge missions): percent of enemy HP shaved off; 0 means no hint. */
 export function mercyFor(missionId: string): number {
-  const f = (progression as unknown as { mercyPct?: (save: unknown, id: string) => number }).mercyPct;
-  if (typeof f !== 'function') return 0;
-  try { const v = Number(f(store.save, missionId)); return Number.isFinite(v) && v > 0 ? v : 0; } catch { return 0; }
+  const v = mercyPct(store.save, missionId);
+  return Number.isFinite(v) && v > 0 ? v : 0;
 }
 
 register('preview', (params) => {

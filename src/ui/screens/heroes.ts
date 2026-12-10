@@ -58,9 +58,10 @@ register('heroes', (params) => {
     const panelTop = panel.offsetTop || el.clientHeight * 0.6;
     const ribbonShown = getComputedStyle(head.querySelector('.ribbon-wrap') ?? head).visibility !== 'hidden';
     const headBottom = head.offsetTop + head.offsetHeight;
-    el.style.setProperty('--hs-tabs-top', `${headBottom + 2}px`);
-    const tabsBottom = headBottom + 2 + tabsEl.offsetHeight;
-    const topLimit = ribbonShown ? tabsBottom - 14 : head.offsetTop + 8;
+    // Short phones: the tab switcher takes the ribbon's place in the header row and the hero starts right under it.
+    const tabsTop = ribbonShown ? headBottom + 2 : head.offsetTop + (head.offsetHeight - tabsEl.offsetHeight) / 2;
+    el.style.setProperty('--hs-tabs-top', `${tabsTop}px`);
+    const topLimit = ribbonShown ? tabsTop + tabsEl.offsetHeight - 14 : head.offsetTop + head.offsetHeight - 2;
     const plinthH = Math.max(20, Math.min(34, (panelTop - topLimit) * 0.11));
     const bottomGap = 6 + plinthH * 0.5;
     const height = Math.max(70, Math.min(visH * 0.62, panelTop - topLimit - bottomGap));

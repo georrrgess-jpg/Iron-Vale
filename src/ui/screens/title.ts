@@ -135,7 +135,9 @@ register('title', () => {
   const pct = h('span', { class: 'num' }, '0%');
   const loading = h('div', { class: 'loading', role: 'progressbar', 'aria-label': 'Loading', 'aria-valuemin': '0', 'aria-valuemax': '100' },
     h('div', { class: 'ld-row' }, h('span', null, 'Loading'), pct), h('div', { class: 'ld-bar' }, bar));
-  const cont = button('Continue', 'big', () => {
+  // First launch (nothing cleared, nothing in progress) says Play; Continue only once there is a save to continue.
+  const hasProgress = () => !!store.save.activeEncounter || Object.values(store.save.progress ?? {}).some((p) => p?.cleared);
+  const cont = button(hasProgress() ? 'Continue' : 'Play', 'big', () => {
     if (!ready) return;
     unlockAudio(); playMusic('home'); app.reset('home');
   });
@@ -254,6 +256,8 @@ register('title', () => {
     el,
     onShow: () => {
       document.getElementById('boot')?.remove();
+      const label = cont.querySelector('span');
+      if (label) label.textContent = hasProgress() ? 'Continue' : 'Play';
       playMusic('title');
       requestAnimationFrame(() => { v.layout(); start(); });
       window.addEventListener('resize', onResize);

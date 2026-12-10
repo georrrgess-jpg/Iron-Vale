@@ -35,7 +35,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'pursuit', label: 'Pursuit' }, { id: 'contracts', label: 'Contracts' }, { id: 'trials', label: 'Trials' }, { id: 'crests', label: 'Crests' },
 ];
 const TAB_IDS = TABS.map((t) => t.id);
-const TIER_ICON: Record<string, keyof typeof ICONS> = { Next: 'swords', 'This chapter': 'campaign', Collection: 'collection' };
+const TIER_ICON: Record<string, keyof typeof ICONS> = { Next: 'bolt', 'This chapter': 'star', Collection: 'collection' };
 
 /** Crest art; renders nothing until the art is processed. */
 export function crestArt(id: string, size: number, locked = false): HTMLElement {

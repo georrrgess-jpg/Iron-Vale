@@ -10,6 +10,7 @@ import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { button, iconBtn, itemArt, openSettings, rarityTag, ribbon } from '../components';
 import { vista } from './title';
+import { bodyThumb } from './preview';
 import { pursuitStrip } from '../journal';
 import { getMission, CHAPTERS } from '../../core/content/campaign';
 import { homeMission, missionRewardPreview } from '../../core/progression';
@@ -53,12 +54,13 @@ register('home', () => {
     const s = store.save;
     const lo = s.loadout;
     const w = getWeapon(lo.weapon);
-    const equip = h('button', { class: 'equip-chip', type: 'button', 'aria-label': `Equipped: ${getHero(lo.hero)?.name ?? ''} with ${w?.name ?? ''}. Change hero`, onclick: () => app.reset('heroes') },
-      h('b', null, getHero(lo.hero)?.name ?? ''), h('span', null, w ? w.name : ''));
-    // Optional profile crest (Journal > Crests) sits beside the equipped hero; nothing when none is chosen.
+    // Player plate: hero portrait medallion (with the profile crest as a small badge) + hero and weapon names.
     const crestSrc = s.profileCrest ? img(s.profileCrest) : '';
-    const crest = crestSrc ? h('img', { class: 'profile-crest', src: crestSrc, alt: '' }) : null;
-    top.replaceChildren(h('div', { class: 'home-id' }, crest, equip), iconBtn('gear', 'Settings', () => openSettings(), 'round'));
+    const avatar = h('span', { class: 'hm-avatar', 'aria-hidden': 'true' }, h('img', { src: img(bodyThumb(lo.hero, lo.skin)), alt: '' }),
+      crestSrc ? h('img', { class: 'hm-crest', src: crestSrc, alt: '' }) : null);
+    const equip = h('button', { class: 'equip-chip', type: 'button', 'aria-label': `Equipped: ${getHero(lo.hero)?.name ?? ''} with ${w?.name ?? ''}. Change hero`, onclick: () => app.reset('heroes') },
+      avatar, h('span', { class: 'hm-names' }, h('b', null, getHero(lo.hero)?.name ?? ''), h('span', null, w ? w.name : '')));
+    top.replaceChildren(h('div', { class: 'home-id' }, equip), iconBtn('gear', 'Settings', () => openSettings(), 'round'));
 
     // The card always shows the mission Play/Resume will open: the encounter in progress first (F-09).
     const missionId = homeMission(s);
