@@ -1359,7 +1359,7 @@ register('combat', (params) => {
     const best = rec.cleared ? `Best: ${rec.bestTurns !== undefined ? turnsText(rec.bestTurns) : '– turns'}, ${rec.bestHp ?? '–'} HP left` : 'Not cleared yet';
     const box = h('div', { class: 'panel chal-card', role: 'dialog', 'aria-label': `${d.title} rules` },
       ribbon(d.title, true),
-      h('div', { class: 'chal-body' },
+      h('div', { class: 'chal-body scroll-y' },
       h('p', { class: 'chal-lesson' }, d.lesson),
       h('ul', { class: 'chal-rules' }, ...d.ruleCard.map((r) => h('li', null, r))),
       h('div', { class: 'chal-loan' }, h('small', null, 'Loaner loadout'),
@@ -1399,7 +1399,7 @@ register('combat', (params) => {
     // newly granted weapon or skin: equip it from here (same chooser as the victory summary)
     const equipBtn = equipChoice(out.rewards.filter((r) => r.kind === 'weapon' || r.kind === 'skin') as { kind: 'weapon' | 'skin'; id: string }[]);
     const box = h('div', { class: 'panel chal-card result', role: 'dialog', 'aria-label': won ? 'Challenge cleared' : 'Challenge failed' },
-      ribbon(won ? 'Challenge cleared' : 'Challenge failed', true), h('div', { class: 'chal-body' }, ...kids),
+      ribbon(won ? 'Challenge cleared' : 'Challenge failed', true), h('div', { class: 'chal-body scroll-y' }, ...kids),
       h('div', { class: 'chal-actions' + (equipBtn ? ' three' : ' two') },
         equipBtn,
         button('Retry', won ? 'plum wide' : 'gold wide', () => { closeModal(); exiting = true; app.replace('combat', { challenge: challenge.id }); }),
