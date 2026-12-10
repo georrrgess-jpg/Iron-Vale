@@ -247,19 +247,20 @@
 .odds-row .n { flex: 1; font-size: 0.9375rem; } .odds-row small { color: var(--lavender); }
 
 /* reveal */
-.rv-chest { position: relative; width: min(70vw, 300px); aspect-ratio: 1.15; margin-top: 4vh; display: grid; place-items: center; }
+.rv-chest { position: relative; flex: none; width: max(120px, min(70vw, 300px, calc((100svh - 480px) * 1.15))); aspect-ratio: 1.15; margin-top: 4vh; display: grid; place-items: center; }
 .rv-chest > img { position: relative; width: 100%; filter: drop-shadow(0 12px 18px rgba(0,0,0,.55)); }
 .rv-rays { width: 620px; height: 620px; margin: -310px 0 0 -310px; }
 .rv-rise { position: absolute; left: 50%; top: 40%; transform: translate(-50%, 30%) scale(.3); opacity: 0; filter: drop-shadow(0 0 22px rgba(255,220,140,.8)); }
-.rv-reel { position: relative; width: calc(100% + 36px); margin: 4vh -18px 0; height: 236px; overflow: hidden; opacity: 0;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.rv-reel { flex: none; position: relative; width: calc(100% + 36px); margin: 4vh -18px 0; height: 236px; overflow: hidden; opacity: 0;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
 .rv-reel:has(.rv-card) { opacity: 1; }
 .rv-track { position: absolute; left: 0; top: 30px; display: flex; gap: 10px; will-change: transform; }
 .rv-card { flex: none; width: var(--cw, 130px); height: 188px; border-radius: 16px; border: 3px solid var(--r-common); background: radial-gradient(circle at 50% 35%, #6d5488, #3b2c4b 70%);
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 6px 10px; box-shadow: 0 6px 14px rgba(0,0,0,.4); transform-origin: 50% 50%; }
 .rv-card.r-rare { border-color: var(--r-rare); } .rv-card.r-epic { border-color: var(--r-epic); } .rv-card.r-legendary { border-color: var(--r-legendary); box-shadow: 0 0 18px rgba(245,185,66,.35), 0 6px 14px rgba(0,0,0,.4); }
-.rv-card-art { flex: 1; display: grid; place-items: center; }
-.rv-card b { font: 700 0.9375rem/1.05 var(--font-display); text-align: center; color: var(--ivory); }
+.rv-card-art { flex: 1 1 0; min-height: 0; display: grid; place-items: center; }
+.rv-card-art > * { max-height: 100%; }
+.rv-card b { width: 100%; min-width: 0; flex: none; font: 700 clamp(0.75rem, 3.6vw, 0.9375rem)/1.12 var(--font-display); text-align: center; color: var(--ivory); overflow-wrap: anywhere; text-wrap: balance; padding-bottom: 1px; }
 .rv-card.win { border-color: var(--gold-hi); box-shadow: 0 0 0 3px rgba(255,240,196,.5), 0 0 30px rgba(245,213,140,.8); z-index: 2; position: relative; }
 .rv-pointer { position: absolute; left: 50%; top: 2px; width: 30px; height: 26px; margin-left: -15px; z-index: 3; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5));
   background: linear-gradient(#ffe7a3, #e2a637); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 0; }
@@ -308,7 +309,8 @@
 .df-actions { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; }
 .rv-odds { top: calc(var(--safe-t) + 76px); }
 .rw-top .ribbon { white-space: nowrap; font-size: clamp(22px, 7vw, 30px); }
-.rv-card { height: 200px; }
+.rv-card { height: 208px; padding: 8px 4px 10px; }
+.rv-reel { height: 248px; }
 .rv-card .rarity { font-size: 0.6875rem; padding: 3px 8px; }
 
 /* reveal result: keep every action on screen on short phones */
