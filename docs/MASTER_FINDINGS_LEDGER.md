@@ -155,3 +155,55 @@ Every capture and script is in `/tmp/claude-0/s/019174727432/scratchpad/critic/v
 - **N-3 (Minor).** A fully-guarded skip records Good guards with no tap (`combat.ts:960-964`). Those count toward goals that are meant to teach timing: the Double Tide crest ("15 Good or Perfect guards"), the Good-guard contract (`contracts.ts:282`) and the 3-Good-guard trial (`trials.ts:144`). A player can meet them by over-guarding.
 - **N-4 (Minor).** Moving the intent into the name row squeezes enemy names at 320: "WARD CULTI…" when HP has three digits, "WARD CUL…" at 125%, "ANCHORJ…". Evidence: `verify/320_guard_perfect.png`, `verify/320_125_board.png`, `verify/320_anchor_after_equip.png`.
 - **N-5 (Polish).** The perk-chip explainer toast is translucent and covers the HP plates; at 320 the floating "Hammer charge" text shows through it (`verify/320_chip_tap.png`).
+
+
+## Final statuses (critic's second re-verification, against commit cc749eb)
+
+Summary: 32 of 34 verified Fixed (M-25 was verified Fixed in the first re-verification and showed no regression),
+M-01 Partially fixed (accepted residual), M-28 Won't fix (accepted residual). Two new Minor findings, N-6 and N-7,
+are left Open and listed under limitations in docs/MASTER_HANDOFF.md.
+
+On commit cc749eb, 32 of the 34 items are now fixed and the other 2 are your accepted residuals. M-01 is still partly fixed (Keystone Maul's c3m6 balance) and M-28 is "Won't fix" (the generic flourish art). I found two small new problems. All captures and scripts are in `/tmp/claude-0/s/019174727432/scratchpad/critic/verify2/`, written as `verify2/` below.
+
+My previous report miscounted: it said 12 items were partly fixed, but its table marked only 7 (M-01, M-07, M-15, M-24, M-26, M-28, M-29) and 22 as fixed. This pass re-checked those 7 and N-1…N-5 live at 320 and 390, at 100% and 125% text. I re-ran the navigation, battle, victory and challenge-win scripts as well, and saw no regressions in the items marked Fixed before.
+
+| ID | Final status | Note |
+|---|---|---|
+| M-01 | Partially fixed (accepted residual) | Keystone Maul no longer stores a charge (attack 10), but it is still +32 over Cindermaul on c3m6 with mixed timing (55 vs 23) (`docs/balance_report.md` Addendum 3). |
+| M-02 | Fixed | Unchanged from last pass: Bastion Lance is edge-break only at attack 11, within ±7 of Bellbreaker (`docs/balance_report.md` Addendum 3). |
+| M-03 | Fixed | Unchanged: the chapter tier only shows the frontier challenge (`src/core/progression.ts`, `pursuitTiers`). |
+| M-04 | Fixed | Tapping a chip still shows its explainer, now on a solid panel (`verify2/320_chip_tap.png`); see N-7. |
+| M-05 | Fixed | Combat text still scales: intent 12→15 px at 320 and 13→16.25 px at 390 (`verify2/battle.cjs` output). |
+| M-06 | Fixed | All 7 skin names show unclipped at 12 px at both widths (`verify2/shell.cjs` output). |
+| M-07 | Fixed | At 320 with 125% text, Home shows a compact three-row tier list with the hero visible and no mid-word breaks (`verify2/320_home_125.png`); see N-6. |
+| M-08 | Fixed | Victory text is at least 12 px, scales to 15 px, and the missed-star line shows on short screens (`verify2/320_victory.png`). |
+| M-09 | Fixed | The challenge result lists each new item with its own Equip button (`verify2/320_anchor_after_equip.png`). |
+| M-10 | Fixed | The ribbon wraps without clipping and the action buttons stay pinned (`verify2/320_anchor_after_equip.png`). |
+| M-11 | Fixed | Browser back on Armory returns Home, and back after a pushed screen pops it (`verify2/shell.cjs` output). |
+| M-12 | Fixed | Armory scroll stays at 250 → 250 after the save changes, at both widths (`verify2/shell.cjs` output). |
+| M-13 | Fixed | At 320 the intent chip has 0 px of overlap with the enemy sprite (`verify2/320_board.png`). |
+| M-14 | Fixed | The invalid touch drag still shows a 50% transparent piece, a dashed ghost and a single ✕ (`verify2/battle2.cjs` output). |
+| M-15 | Fixed | At 320 the Edge-clear label is now one line at y 132–154, above the counters at 158 (`verify2/perk.cjs` output, `verify2/320_lance_label.png`). |
+| M-16 | Fixed | The Perfect pop stays inside the arena on a solid plate (320: 13,107–170,148 inside 8,49–312,154) (`verify2/guard.cjs` output). |
+| M-17 | Fixed | A covered attack still plays the "Fully guarded" beat with no prompt, at both widths (`verify2/guard.cjs` output). |
+| M-18 | Fixed | Unchanged: Warden's Edge comes from Double Tide and dropped as a new weapon on a live win (`verify2/320_anchor_after_equip.png`). |
+| M-19 | Fixed | Unchanged: "Attack ready", "stores a charge", and "banked" only for Warden's Edge (`src/ui/screens/combat.ts:737`). |
+| M-20 | Fixed | Units and rewards show on Home at 390 and in the Journal (`verify2/shell.cjs` output); the 320/125% compact list drops them, see N-6. |
+| M-21 | Fixed | The Armory dot clears on visit, Campaign gets a dot for a new challenge, and both stay cleared after a reload (`verify2/shell.cjs` output). |
+| M-22 | Fixed | Unchanged: a pressed tab shows a plaque outline and a gold label (`verify/z_nav_cmp.png`). |
+| M-23 | Fixed | Nav labels are 13 px (14 px at 125%) with the bold castle icon (`verify2/shell.cjs` output). |
+| M-24 | Fixed | The Armory sheet can be collapsed: at 320 it starts collapsed to a 64 px bar, and at 390 it is open with a collapse chevron (`verify2/320_armory_hammer.png`, `verify2/390_armory_hammer.png`). |
+| M-26 | Fixed | At 320 with 125% text, the loot chips wrap instead of clipping, the card scrolls (332/202 px) so the next goal can be reached, and new items are listed inline (`verify2/320_125_victory.png`). |
+| M-27 | Fixed | Unchanged: the skin takes the big reveal over a crest (`src/ui/screens/combat.ts:1387`, `verify2/320_anchor_after_equip.png`). |
+| M-28 | Won't fix (accepted residual) | Skip is a clear corner pill, but the flourish is still the generic star shield over the knight at 390 (`verify2/390_victory_early.png`). |
+| M-29 | Fixed | The preview badge covered 0 clearing cells on the row, column and row-plus-column boards at both widths (`verify2/badge.cjs` output). |
+| N-1 | Fixed | The result card stays open after equipping; I equipped both Warden's Edge and Ironbound, the button reads "All equipped", and Retry and Exit remain (`verify2/320_anchor_after_equip.png`). |
+| N-2 | Fixed | At 320 the intent chip shows "8 Hex Bolt" (`verify2/320_board.png`, `verify2/320_125_board.png`). |
+| N-3 | Fixed | A covered guard records no grades: `resolveDefense(..., { covered: true })` gives `[]` (`src/core/combat.ts:793-801`, `combat.ts:975`), and `tests/covered_guard.test.ts` passes 3/3. |
+| N-4 | Fixed | "WARD CULTIST" wraps to two lines at 320 at both text sizes instead of truncating (`verify2/320_board.png`, `verify2/320_125_board.png`). |
+| N-5 | Fixed | The chip explainer is now a solid, opaque panel (`verify2/320_chip_tap.png`); see N-7. |
+
+**New problems**
+
+- **N-6 (Minor).** At 320 with 125% text, the compact Home list cuts off goal titles ("Boss Challen…", "Clear Bos…") and drops the reward text ("→ Victory Chest", "→ Ironbound armor") that 390 still shows. Evidence: `verify2/320_home_125.png`, `verify2/shell.cjs` output.
+- **N-7 (Minor).** At 320, a chip explainer and the boss-intro toast can show at the same time at the start of a boss fight. The intro toast is drawn on top and hides the explainer's first line, and the explainer reaches down over the Attack/Guard counters. Evidence: `verify2/320_chip_tap.png`, c1m8.
