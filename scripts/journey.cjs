@@ -129,7 +129,17 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
         continue;
       }
       const mv = await findMove(page);
-      if (!mv) { await page.waitForTimeout(200); continue; }
+      if (!mv) {
+        // a jam: no piece fits. Use the breakout (choose an area, then tap the board centre), as a player would
+        if (await clickText(page, /^(Choose area|Breakout|Use breakout)\b/i)) {
+          await page.waitForTimeout(600);
+          const c = await page.evaluate(() => { const b = document.querySelector('.board'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+          if (c) { await page.mouse.click(c.x, c.y); await page.waitForTimeout(400); await page.mouse.click(c.x, c.y); }
+          await page.waitForTimeout(900);
+          continue;
+        }
+        await page.waitForTimeout(200); continue;
+      }
       await page.mouse.move(mv.from[0], mv.from[1]); await page.mouse.down();
       await page.mouse.move((mv.from[0] + mv.to[0]) / 2, (mv.from[1] + mv.to[1]) / 2, { steps: 5 });
       await page.mouse.move(mv.to[0], mv.to[1], { steps: 5 });
