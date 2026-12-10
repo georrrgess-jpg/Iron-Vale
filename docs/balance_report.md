@@ -471,3 +471,52 @@ Daily week = 5 + 8 + 15 tokens, Mastery +2 and +3, a Streak Shield on day 4 and 
 | weekends only | 13.0 | 0.0 | 0.0 | 4.0 | 7.6 | 7.6 |
 
 **Flag for the lead:** the free chest timer is 8 hours (`FREE_CHEST_INTERVAL_MS`), so the real worst case is 3 chests a day, 21 a week: about 88 extra tokens and 29 Mastery a week from chests alone (earlier text assumed 4 h, 28 a week, 130 tokens; that is no longer reachable). The campaign gives 8 chests per chapter, so a heavy visitor can still out-earn it a little. If that is too much, raise `FREE_CHEST_INTERVAL_MS` or cap free chests per day. The free chest is locked until the scripted tutorial chest is opened (`freeChestStatus().locked`), and the device clock cannot be used to refill it: claims store a `clockHigh` high-water mark (see `daily.ts`). The visit table above now starts from a post-tutorial save.
+
+## Part D: Gameplay critic follow-up (Dec 10): early cliff, mercy, setup trays, clock exploit
+
+### D1. Early difficulty: Wolffangs ATK 9 -> 10, Mercy on standard missions
+
+**Finding (critic G-03).** The scripted tutorial chest gives Wolffangs (`twin_fangs`, ATK 9), and the reveal pushes the player to equip it. With the current dealer the 1-2 to 1-5 fights are not the problem (all policies win 97-100%); the cliff starts at the 1-6 and 1-7 elites and the 1-8 boss, where Wolffangs at ATK 9 was behind Gatekeeper (ATK 10) for planned play on the boss.
+
+**Change.** `twin_fangs` `baseAttack` 9 -> 10 (`src/core/content/items.ts`). Its identity (back-to-back clears add +1 Attack on the 2nd and 3rd) is untouched, so the three-sidegrade tests and the sidegrade doc are unaffected.
+
+Win % over 30 seeded missions per cell (`npx tsx scripts/sim_combat.ts 30 --missions c1m2,...,c1m8 --weapons twin_fangs,gatekeeper,cindermaul --policies greedy,planned --timings mostlyGood,mixed`). Columns are greedy good / greedy mixed / planned good / planned mixed. "Before" is `--attack twin_fangs:9`.
+
+| Mission | Wolffangs before (ATK 9) | Wolffangs after (ATK 10) | Gatekeeper | Cindermaul |
+| --- | --- | --- | --- | --- |
+| 1-2 to 1-5 | 97-100 in every cell | 100 in every cell | 100 | 90-100 |
+| 1-6 (elite) | 67 / 27 / 100 / 100 | 87 / 60 / 100 / 100 | 60 / 17 / 100 / 100 | 53 / 10 / 100 / 97 |
+| 1-7 (elite) | 57 / 27 / 100 / 97 | 80 / 47 / 100 / 100 | 60 / 23 / 100 / 100 | 37 / 10 / 100 / 100 |
+| 1-8 (boss) | 7 / 0 / 77 / 23 | 23 / 3 / 100 / 63 | 3 / 0 / 90 / 57 | 0 / 0 / 50 / 17 |
+
+Wolffangs now matches or slightly beats Gatekeeper on 1-6 to 1-8 instead of trailing it, so the first chest no longer steers a new player to the weaker weapon. The 1-8 boss is still hard for greedy play (0-23%) by design; Mercy is the safety net.
+
+**Hammer advantage on 1-8 (critic G-03c).** The earlier table in this report (Cindermaul at 86-100% on 1-8) is out of date: the hammer rule is already capped (1 charge, once per tray) and Cindermaul is now the weakest of the three on 1-8 (planned mixed 17%). No hammer change was made.
+
+**Mercy on standard missions.** `mercyPct` (`src/core/progression.ts`) now also helps standard missions: the first loss gives nothing, the 2nd consecutive loss gives -5% enemy HP, the 3rd or later -10% (`MERCY_STANDARD_AFTER = 2`, same `MERCY_STEP_PCT` 5 and `MERCY_MAX_LOSSES` 3 counter). Boss and challenge missions are unchanged (-5% per loss from the first, max -15%). A win on the mission resets its counter; abandoning does not count. `save.mercy` is the same optional field, so no migration is needed.
+
+### D2. Setup trays (critic top-10 #5)
+
+Setup trays used to appear only when ONE piece could finish 2+ lines right away (4.2% of trays). The dealer now also looks for two near-complete lines (each missing at most 3 cells) whose gaps can be filled exactly by 2-3 pieces, with one piece touching both lines (`findSetupPlan` / `collectSetupPlans` in `src/core/solver.ts`). With probability `SETUP_PLAN_CHANCE` (0.2; board not crowded, no pity pending, not when a one-piece multi already exists) the tray is built from those pieces, so placing the last one completes both lines at once (a Double or Triple). Plans that repeat 2+ shapes of the previous tray are skipped, a third slot keeps a clearing piece when one exists, and the tray still goes through the normal solver check and jam playouts (a plan tray that imperfect play can jam on is dropped). `SETUP_CHANCE` for the one-piece case rose 0.5 -> 0.7. Every roll comes from the seeded stream, so trays stay deterministic per seed.
+
+`npx tsx scripts/sim_deal.ts 200 40`, adaptive dealer, before -> after:
+
+| Metric | Before | After |
+| --- | --- | --- |
+| Setup trays | 4.2% | 10.7% |
+| Casual: jam per tray / avg trays survived | 2.6% / 26.2 | 2.5% / 26.1 |
+| Greedy: jam per tray / avg trays survived | 0.8% / 34.4 | 0.7% / 35.5 |
+| Planned: jam per tray | 0.0% | 0.0% |
+| Trays with a clearing piece | 68.9% | 67.3% |
+| Tray repeats a shape from the last tray | 6.5% | 7.7% |
+| Deal ms (mean / p99) | 0.18 / 0.64 | 0.42 / 1.77 |
+| Trays with a 2+ line placement: casual / greedy / planned | 3.3 / 6.3 / 9.3% | 3.1 / 6.6 / 8.9% |
+
+Honest reading: offered setups are about 2.5 times as frequent and jam risk is unchanged, but the sim bots do not plan toward a Double (casual and greedy cannot, and the planned bot scores immediate lines), so the realised 2+ line rate does not move for them. A human who looks for the gap pair now gets the matching pieces about one tray in ten. Every plan tray is verified in `tests/deal.test.ts` to contain a reachable Double.
+
+### D3. Economy and save safety
+
+- **Clock exploit closed (G-01).** Claims store `clockHigh` (optional save field); free chest and daily maths use max(now, `clockHigh`). In the critic's script, 12 free-chest claims with 0 real time now pay 1, and 20 daily claims pay 1. The rewind branch that paid is gone. Cost: a device clock moved far forward and then claimed keeps that claim locked until real time catches up.
+- **Free chest locked until the tutorial chest is opened (G-13)**: `freeChestStatus().locked`.
+- **Corrupt or newer saves (G-10)**: a save with `version` > `SAVE_VERSION` is never overwritten (the session plays from `ironvale.save.session`); damaged saves keep their raw text under `ironvale.save.corrupt` (the previous one under `.corrupt.prev`); `consumeSaveNotice()` returns a one-time notice.
+- **Free chest cadence documentation (G-12)**: see C3 above (8 h, 21 a week worst case).

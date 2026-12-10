@@ -516,7 +516,7 @@ function dealFallback(input: DealInput, s0: number, budget: number): DealResult 
 // ---------------------------------------------------------------- two-step setup plans
 
 /** Probability that a tray is built around a two-step Double/Triple setup when the board offers one (not crowded). */
-export const SETUP_PLAN_CHANCE = 0.3;
+export const SETUP_PLAN_CHANCE = 0.2;
 
 /** A tray recipe that yields a 2+ line placement with its LAST piece, found from two near-complete lines. */
 export interface SetupPlan {
@@ -556,6 +556,8 @@ export function collectSetupPlans(board: ArrayLike<number>, reserved: readonly n
   const plans: string[][] = [];
   for (let x = 0; x < lines.length && plans.length < 12; x++) {
     for (let y = x + 1; y < lines.length && plans.length < 12; y++) {
+      // the piece that finishes both lines must reach a gap in each: they have to be within one piece's span (4 cells)
+      if (!lines[x].some((cx) => lines[y].some((cy) => Math.abs(((cx / BOARD_SIZE) | 0) - ((cy / BOARD_SIZE) | 0)) <= 4 && Math.abs((cx % BOARD_SIZE) - (cy % BOARD_SIZE)) <= 4))) continue;
       const g = [...new Set([...lines[x], ...lines[y]])];
       if (g.length < 2 || g.length > 6) continue;
       const bit = new Map(g.map((cell, n) => [cell, 1 << n] as const));
