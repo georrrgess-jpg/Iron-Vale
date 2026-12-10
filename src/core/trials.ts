@@ -124,7 +124,7 @@ const DEFS: Array<Omit<TrialDef, 'reward'>> = [
   {
     id: 'bell_toll', weaponId: 'bellbreaker', title: 'Toll Twice', badge: 'Bellringer',
     goal: 'Break armor 2 times, then win.',
-    tip: 'The Warden re-armors at half health. Each armor break adds +1 Attack from Bellbreaker.',
+    tip: 'The Warden re-armors at half health. Each armor break adds +1 Attack from Deathknell.',
     check: (s) => s.won && s.armorBreaks >= 2,
     measure: { kind: 'count', stat: 'armorBreaks', need: 2, noun: 'Armor breaks' },
     startCells: rows([7], [4]),

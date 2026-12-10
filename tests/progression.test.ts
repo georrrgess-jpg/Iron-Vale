@@ -28,7 +28,7 @@ function clearThrough(save: SaveState, lastId: string, stats = BASIC): SaveState
 }
 
 describe('completeMission', () => {
-  it('first clear of 1-1 grants the tutorial chest (Twin Fangs), replay grants a normal chest', () => {
+  it('first clear of 1-1 grants the tutorial chest (Wolffangs), replay grants a normal chest', () => {
     const s0 = createNewSave(1000, 1);
     const { save, summary } = win(s0, 'c1m1');
     expect(summary.firstClear).toBe(true);
@@ -63,7 +63,7 @@ describe('completeMission', () => {
     expect(win(s0, 'zzz').summary.error).toBe('unknown_mission');
   });
 
-  it('chapter-1 ladder: Cindermaul, Blackguard, Bellbreaker + Bast + trophy', () => {
+  it('chapter-1 ladder: Cindermaul, Blackguard, Deathknell + Bast + trophy', () => {
     let s = clearThrough(createNewSave(0, 1), 'c1m2');
     let r = win(s, 'c1m3');
     expect(r.save.ownedWeapons).toContain('cindermaul');
@@ -111,7 +111,7 @@ describe('completeMission', () => {
     expect(win(s, 'c1m7', BASIC, 1, 'twin_fangs').summary.stars[2]).toBe(true);
   });
 
-  it('all 24 chapter-2 stars award Kingsguard', () => {
+  it('all 24 chapter-2 stars award Paladin', () => {
     let s = clearThrough(createNewSave(0, 1), 'c1m8');
     const fams: Record<string, string> = { c2m7: 'cindermaul' };
     for (let i = 1; i <= 8; i++) {

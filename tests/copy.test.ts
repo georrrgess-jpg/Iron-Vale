@@ -29,6 +29,6 @@ describe('rules copy', () => {
   it('bonus units are called "Attack", never "strike", in item text and trial tips', () => {
     const texts = [...WEAPONS.map((w) => [w.id, w.description]), ...TRIALS.map((t) => [t.id, `${t.goal} ${t.tip}`]),
       ...HEROES.map((h) => [h.id, h.ability.description])];
-    for (const [id, text] of texts) expect(text, id).not.toMatch(/\+\d+ strike|bonus strike|adds a strike|Bellbreaker strike/i);
+    for (const [id, text] of texts) expect(text, id).not.toMatch(/\+\d+ strike|bonus strike|adds a strike|Deathknell strike/i);
   });
 });

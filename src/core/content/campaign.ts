@@ -28,21 +28,21 @@ export interface ChapterMeta {
 }
 
 export const CHAPTERS: readonly ChapterMeta[] = [
-  { id: 1, region: 'Crooked Ward', boss: 'Bell Tyrant', bossEnemyId: 'c1_bell_tyrant', demand: 'Learn armor breaks and clearly announced heavy swings', theme: { primary: '#9D85C4', accent: '#D9AC5C', mood: 'sunset lavender ward, leaning bell towers' }, signatureWeapon: 'bellbreaker', heroUnlock: 'bast' },
-  { id: 2, region: 'Thorn Market', boss: 'Duchess of Briars', bossEnemyId: 'c2_duchess_of_briars', demand: 'Choose when to clear marked thorn cells before their deadline', theme: { primary: '#6E9A5B', accent: '#E07A8A', mood: 'overgrown rose bazaar, striped awnings' }, signatureWeapon: 'rosethorn_pike', heroUnlock: 'kite' },
-  { id: 3, region: 'Saltgrave Docks', boss: 'Anchorjaw', bossEnemyId: 'c3_anchorjaw', demand: 'React to slow and fast single guard rhythms', theme: { primary: '#4F7E95', accent: '#E8D6A8', mood: 'foggy teal harbor, lantern-lit piers' }, signatureWeapon: 'anchorfall', heroUnlock: null },
+  { id: 1, region: 'Ashgate', boss: 'Bell Tyrant', bossEnemyId: 'c1_bell_tyrant', demand: 'Learn armor breaks and clearly announced heavy swings', theme: { primary: '#9D85C4', accent: '#D9AC5C', mood: 'sunset lavender ward, leaning bell towers' }, signatureWeapon: 'bellbreaker', heroUnlock: 'bast' },
+  { id: 2, region: 'Thorn Market', boss: 'Thornmother', bossEnemyId: 'c2_duchess_of_briars', demand: 'Choose when to clear marked thorn cells before their deadline', theme: { primary: '#6E9A5B', accent: '#E07A8A', mood: 'overgrown rose bazaar, striped awnings' }, signatureWeapon: 'rosethorn_pike', heroUnlock: 'kite' },
+  { id: 3, region: 'Saltgrave', boss: 'Anchorjaw', bossEnemyId: 'c3_anchorjaw', demand: 'React to slow and fast single guard rhythms', theme: { primary: '#4F7E95', accent: '#E8D6A8', mood: 'foggy teal harbor, lantern-lit piers' }, signatureWeapon: 'anchorfall', heroUnlock: null },
   { id: 4, region: 'Lantern Marsh', boss: 'The Lantern Eater', bossEnemyId: 'c4_lantern_eater', demand: 'Plan around two clearly marked cells reserved for the next tray', theme: { primary: '#3E5E57', accent: '#F1D36B', mood: 'night swamp, floating lantern lights' }, signatureWeapon: 'lantern_lance', heroUnlock: 'vela' },
-  { id: 5, region: 'Cinder Foundry', boss: 'Furnace King', bossEnemyId: 'c5_furnace_king', demand: 'Alternate shielded and exposed turns', theme: { primary: '#6B3B3B', accent: '#F28B3C', mood: 'glowing forges, ember haze' }, signatureWeapon: 'kingsforge', heroUnlock: null },
+  { id: 5, region: 'Foundry', boss: 'Furnace King', bossEnemyId: 'c5_furnace_king', demand: 'Alternate shielded and exposed turns', theme: { primary: '#6B3B3B', accent: '#F28B3C', mood: 'glowing forges, ember haze' }, signatureWeapon: 'kingsforge', heroUnlock: null },
   { id: 6, region: 'Glass Peaks', boss: 'Mirror Knight', bossEnemyId: 'c6_mirror_knight', demand: 'Read two-hit attacks and separate guard inputs', theme: { primary: '#A9C9E3', accent: '#B98CF0', mood: 'crystal mountains, prismatic light' }, signatureWeapon: 'mirrorbrand', heroUnlock: 'brann' },
-  { id: 7, region: 'Hollow Menagerie', boss: 'Crownmaw', bossEnemyId: 'c7_crownmaw', demand: 'Save ability use for a telegraphed status attack', theme: { primary: '#5A4A3A', accent: '#C9A24A', mood: 'abandoned royal zoo, rusted cages' }, signatureWeapon: 'crownmaw_fangs', heroUnlock: null },
-  { id: 8, region: 'Storm Belfry', boss: 'The Thunder Choir', bossEnemyId: 'c8_thunder_choir', demand: 'Handle alternating enemy rhythms across phases', theme: { primary: '#3B4A6B', accent: '#7FD6F0', mood: 'rain-lashed bell tower, lightning' }, signatureWeapon: 'thunderpeal', heroUnlock: 'nyx' },
+  { id: 7, region: 'Menagerie', boss: 'Crownmaw', bossEnemyId: 'c7_crownmaw', demand: 'Save ability use for a telegraphed status attack', theme: { primary: '#5A4A3A', accent: '#C9A24A', mood: 'abandoned royal zoo, rusted cages' }, signatureWeapon: 'crownmaw_fangs', heroUnlock: null },
+  { id: 8, region: 'Stormbell', boss: 'The Thunder Choir', bossEnemyId: 'c8_thunder_choir', demand: 'Handle alternating enemy rhythms across phases', theme: { primary: '#3B4A6B', accent: '#7FD6F0', mood: 'rain-lashed bell tower, lightning' }, signatureWeapon: 'thunderpeal', heroUnlock: 'nyx' },
   { id: 9, region: 'Pale Court', boss: 'Queen of Knives', bossEnemyId: 'c9_queen_of_knives', demand: 'Recognize announced stance switches favoring different setups', theme: { primary: '#D8D2E6', accent: '#8C6BB1', mood: 'ivory palace, masked ballroom' }, signatureWeapon: 'queens_kiss', heroUnlock: null },
-  { id: 10, region: 'The Broken Crown', boss: 'The Dread Regent', bossEnemyId: 'c10_dread_regent', demand: 'Combine previously taught rules in three distinct phases', theme: { primary: '#2E2440', accent: '#D9AC5C', mood: 'shattered throne citadel under a violet storm' }, signatureWeapon: 'crownfall', heroUnlock: null },
+  { id: 10, region: 'The Broken Crown', boss: 'The Hollow King', bossEnemyId: 'c10_dread_regent', demand: 'Combine previously taught rules in three distinct phases', theme: { primary: '#2E2440', accent: '#D9AC5C', mood: 'shattered throne citadel under a violet storm' }, signatureWeapon: 'crownfall', heroUnlock: null },
 ];
 
 const MISSION_NAMES: readonly string[][] = [
   ['Training Yard', 'Gatehouse', 'Ash Steps', 'Banner Walk', 'Broken Bridge', 'Tower Ascent', 'Bell Court', 'Bell Tyrant'],
-  ['Market Gate', 'Rosewater Stalls', 'Spice Row', 'Bramble Alley', 'Hanging Gardens', 'Thornwall Bazaar', 'Duchess\'s Terrace', 'Duchess of Briars'],
+  ['Market Gate', 'Rosewater Stalls', 'Spice Row', 'Bramble Alley', 'Hanging Gardens', 'Thornwall Bazaar', 'Duchess\'s Terrace', 'Thornmother'],
   ['Fog Pier', 'Net Lofts', 'Gull Wharf', 'Brine Cellars', 'Wreck Yard', 'Lighthouse Steps', 'Drowned Customs', 'Anchorjaw'],
   ['Reed Path', 'Wisp Hollow', 'Sunken Shrine', 'Ferryman\'s Rest', 'Mire Bridge', 'Lantern Grove', 'Eater\'s Pool', 'The Lantern Eater'],
   ['Slag Gate', 'Bellows Hall', 'Crucible Walk', 'Ash Conveyor', 'Anvil Yard', 'Molten Stair', 'Throne Furnace', 'Furnace King'],
@@ -50,7 +50,7 @@ const MISSION_NAMES: readonly string[][] = [
   ['Iron Gates', 'Feeding Hall', 'Aviary Ruins', 'Bone Garden', 'Keeper\'s Walk', 'The Great Cage', 'Royal Kennels', 'Crownmaw'],
   ['Rain Steps', 'Rope Gallery', 'Lightning Loft', 'Chime Hall', 'Bellrope Climb', 'Choir Stalls', 'The Spire', 'The Thunder Choir'],
   ['Ivory Gate', 'Masked Ballroom', 'Mirror Gallery', 'Silent Garden', 'Duelists\' Ring', 'Hall of Knives', 'Queen\'s Antechamber', 'Queen of Knives'],
-  ['Shattered Causeway', 'Fallen Keep', 'Throne Approach', 'Hall of Banners', 'Regent\'s Bastion', 'Crown Vault', 'Last Stair', 'The Dread Regent'],
+  ['Shattered Causeway', 'Fallen Keep', 'Throne Approach', 'Hall of Banners', 'Regent\'s Bastion', 'Crown Vault', 'Last Stair', 'The Hollow King'],
 ];
 
 // ---------------- Tutorial (Training Yard, encounter 1) ----------------

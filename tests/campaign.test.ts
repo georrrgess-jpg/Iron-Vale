@@ -111,7 +111,7 @@ describe('chest pools per chapter', () => {
     }
   });
 
-  it('Bellbreaker enters the pool only after the Bell Tyrant', () => {
+  it('Deathknell enters the pool only after the Bell Tyrant', () => {
     expect(chapterPool({ progress: {} }, 1)).not.toContain('bellbreaker');
     expect(chapterPool(progressThrough(1), 1)).toContain('bellbreaker');
     expect(chapterPool({ progress: {} }, 1).sort()).toEqual(

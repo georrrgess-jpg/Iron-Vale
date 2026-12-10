@@ -100,10 +100,10 @@ const BELL_TRAYS = [['I2v', 'I3h', 'M1'], ['L3a', 'I3v', 'O4']];
 /** Intended tray-1 line: [shapeId, row, col]. I2v clears two rows (break doubled), I3h clears row 0. */
 export const BELL_SOLUTION: Array<[string, number, number]> = [['I2v', 6, 3], ['I3h', 0, 5], ['M1', 3, 3]];
 
-// -- Duchess of Briars: cross clears pay +2 Attack; thorns keep the board moving.
+// -- Thornmother: cross clears pay +2 Attack; thorns keep the board moving.
 const briar = it('chal_briar');
 const BRIAR_ENEMY: EnemyDef = {
-  id: 'c2_duchess_of_briars', name: 'Duchess of Briars', maxHp: CHALLENGE_TUNING.chal_briar.hp, armor: CHALLENGE_TUNING.chal_briar.armor,
+  id: 'c2_duchess_of_briars', name: 'Thornmother', maxHp: CHALLENGE_TUNING.chal_briar.hp, armor: CHALLENGE_TUNING.chal_briar.armor,
   pattern: [briar('Rose Whip', 11), briar('Briar Lunge', 15)],
   boss: {
     thresholds: [0.5],
@@ -164,11 +164,11 @@ const CONTENT: readonly ChallengeContent[] = [
     enemy: BELL_ENEMY, startCells: BELL_START, authoredTrays: BELL_TRAYS,
   },
   {
-    id: 'chal_briar', bossMissionId: bossMissionId(2), chapter: 2, boss: 'Duchess of Briars', title: 'Crossed Thorns',
+    id: 'chal_briar', bossMissionId: bossMissionId(2), chapter: 2, boss: 'Thornmother', title: 'Crossed Thorns',
     lesson: 'Build one piece that clears a row and a column together.',
     ruleCard: [
       'One piece that clears a row and a column together: +2 Attack.',
-      'Rosethorn Pike adds +1 Attack for a row and a column in one tray.',
+      'Thorn adds +1 Attack for a row and a column in one tray.',
       'Thorns: clear a marked tile within 2 turns or take 6 damage.',
     ],
     loadout: { hero: 'garrick', weapon: 'rosethorn_pike', maxHp: 120 },
@@ -382,7 +382,7 @@ export function completeChallenge(save: SaveState, id: string, result: Challenge
   return { save: s, firstClear, mastery, rewards, personalBest };
 }
 
-/** Player-facing reward list, e.g. "Warden's Edge + 25 tokens" or 'Victory Chest + 15 tokens'. */
+/** Player-facing reward list, e.g. "Oathblade + 25 tokens" or 'Victory Chest + 15 tokens'. */
 export function challengeRewardText(rewards: readonly Reward[]): string {
   return rewards.map((r) => {
     switch (r.kind) {

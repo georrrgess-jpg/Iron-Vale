@@ -85,7 +85,7 @@ describe('save v4 migration', () => {
     expect(r.save.tokens).toBe(s.tokens + CHAPTER_BOUNTY_TOKENS[0]);
   });
 
-  it('the unopened tutorial chest counts as the Twin Fangs entitlement', () => {
+  it('the unopened tutorial chest counts as the Wolffangs entitlement', () => {
     const played = clearThrough(createNewSave(1, 6), 'c1m1');
     expect(played.chests[0].tutorial).toBe('twin_fangs');
     const s = parseSave(JSON.stringify(asV3(played)))!.save;
@@ -127,8 +127,8 @@ describe('selected pursuit', () => {
     const s = { ...setPursuit(createNewSave(0, 1), 'garrick_duskguard'), tokens: 15 };
     const p = pursuitInfo(s);
     expect(p).toMatchObject({ itemId: 'garrick_duskguard', chosen: true, tokenPrice: 60, tokensNeeded: 45, tokenProgress: 0.25, purchasable: false });
-    expect(p.routes).toEqual(['Victory Chests from Crooked Ward onward', 'Token catalog: 60 tokens']);
-    // epic tier: Riftbreaker + Duskguard; the owned starter is the only Common, so its 55% is redistributed (F-12)
+    expect(p.routes).toEqual(['Victory Chests from Ashgate onward', 'Token catalog: 60 tokens']);
+    // epic tier: Ruin + Moonsworn; the owned starter is the only Common, so its 55% is redistributed (F-12)
     expect(p.chestChance).toBeCloseTo((0.12 / 0.45) / 2, 6);
     const wayfarer = pursuitInfo(setPursuit(s, 'garrick_wayfarer'));
     expect(wayfarer.routes).toContain('Chapter 1 contract reward');

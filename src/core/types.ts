@@ -53,7 +53,7 @@ export type TimingGrade = 'miss' | 'good' | 'perfect';
 export type StatusId = 'burn' | 'weaken' | 'seal';
 
 export interface Intent {
-  /** short label shown to player, e.g. 'Heavy Swing'. */
+  /** short label shown to player, e.g. 'Cleave'. */
   name: string;
   /** total damage budget before guard. 0 allowed (skips defense unless status depends on it). */
   damage: number;
@@ -68,9 +68,9 @@ export interface Intent {
 
 /**
  * Named weapon traits (rules in combat.ts). Master update sidegrades:
- *  lance_edge_break   (Bastion Lance)  natural clear touching row 0/7 or col 0/7: +2 armor break, once per tray.
+ *  lance_edge_break   (Rampart)  natural clear touching row 0/7 or col 0/7: +2 armor break, once per tray.
  *  maul_two_line_guard (Keystone Maul) one placement clearing exactly 2 lines: +3 bonus guard, once per tray.
- *  warden_bank        (Warden's Edge)  unused natural guard banks up to 2 Attack for the next turn's clear.
+ *  warden_bank        (Oathblade)  unused natural guard banks up to 2 Attack for the next turn's clear.
  */
 export type WeaponTrait =
   | 'rift_triple_break'
@@ -195,17 +195,17 @@ export interface TurnBank {
   perkUnits: number;
   /**
    * Keystone Maul bonus guard: above the natural cap, expires with this turn's enemy response.
-   * Kept apart from `guard` (natural) and `abilityGuard` so Warden's Edge never reads it. Optional for old saves.
+   * Kept apart from `guard` (natural) and `abilityGuard` so Oathblade never reads it. Optional for old saves.
    */
   bonusGuard?: number;
-  /** Bastion Lance edge break already used this tray. */
+  /** Rampart edge break already used this tray. */
   lanceUsed?: boolean;
   /** Keystone Maul two-line guard already used this tray. */
   maulUsed?: boolean;
 }
 
 /**
- * Warden's Edge bank: strike units carried from unused natural guard. Usable only during `turn`
+ * Oathblade bank: strike units carried from unused natural guard. Usable only during `turn`
  * (the turn after it was created); added on that tray's first natural clear, otherwise it expires
  * at the end of `turn`. Cleared at encounter end. Never replaced while pending.
  */
@@ -254,7 +254,7 @@ export interface CombatState {
   interruptedThisTurn: boolean;
   bellBonusUsed: boolean;
   dawnHealUsed: boolean;
-  /** Warden's Edge pending bank (optional: absent in states saved before the master update). */
+  /** Oathblade pending bank (optional: absent in states saved before the master update). */
   wardenBank?: WardenBank | null;
   /** stats for star objectives */
   stats: { perfectStrikes: number; perfectGuards: number; maxLinesOneTray: number; maxLinesOnePlacement: number; damageTaken: number; turns: number };

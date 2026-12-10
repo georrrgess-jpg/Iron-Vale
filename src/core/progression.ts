@@ -206,7 +206,7 @@ function unlockHero(save: SaveState, hero: HeroId): SaveState {
 /**
  * Claim a mission victory. Idempotent per txId. Grants (first clear): fixed rewards, hero unlocks,
  * trophy, tutorial chest (c1m1) instead of the normal chest; otherwise one normal Victory Chest with
- * the chapter pool snapshot. Also stars, Kingsguard (all 24 ch2 stars), selection of next mission.
+ * the chapter pool snapshot. Also stars, Paladin (all 24 ch2 stars), selection of next mission.
  */
 export function completeMission(save: SaveState, missionId: string, result: MissionResult): { save: SaveState; summary: CompletionSummary } {
   if (save.claimedTx.includes(result.txId)) return { save, summary: emptySummary({ alreadyClaimed: true }) };
@@ -251,7 +251,7 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
     }
   }
 
-  // Chapter 2 mastery -> Kingsguard.
+  // Chapter 2 mastery -> Paladin.
   if (mission.chapter === 2 && chapterStars(s, 2) >= 24 && !s.ownedSkins.includes(KINGSGUARD_SKIN)) {
     const a = awardItem(s, KINGSGUARD_SKIN);
     s = a.save;
@@ -272,7 +272,7 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
   const ms = reconcileMilestones(s);
   s = ms.save;
   summary.bountyTokens = ms.granted.reduce((n, g) => n + (g.kind === 'tokens' ? g.amount : 0), 0);
-  // Items granted by star milestones (e.g. Lanternguard) are reported like fixed rewards (never duplicated:
+  // Items granted by star milestones (e.g. Sunsworn) are reported like fixed rewards (never duplicated:
   // reconcile skips items already owned or granted above).
   for (const g of ms.granted) {
     if (g.kind !== 'tokens' && !summary.fixedRewards.some((r) => r.id === g.id)) {

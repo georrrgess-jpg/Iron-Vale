@@ -6,9 +6,9 @@
  *  - `region` = first chapter whose Victory Chest pool contains the item. A chapter-n chest pool is
  *    cumulative: every pool item with region <= n.
  *  - `signatureBoss` weapons are granted directly on that boss's first clear and only enter chest
- *    pools afterwards (Bellbreaker after the Bell Tyrant, brief §16).
+ *    pools afterwards (Deathknell after the Bell Tyrant, brief §16).
  *  - Every regional pool contains >= 1 weapon per rarity tier because region 1 alone does
- *    (Gatekeeper / Twin Fangs + Cindermaul / Riftbreaker / Dawnspike) and pools are cumulative.
+ *    (Gatekeeper / Wolffangs + Cindermaul / Ruin / Sunspear) and pools are cumulative.
  */
 import type { HeroDef, HeroId, Rarity, SkinDef, WeaponDef } from '../types';
 import { SKIN_TOKEN_PRICE, WEAPON_ATTACK, WEAPON_TOKEN_PRICE } from '../balance';
@@ -29,13 +29,13 @@ export interface SkinContent extends SkinDef {
 }
 
 const WEAPON_DATA: readonly WeaponContent[] = [
-  // ---- Region 1: Crooked Ward (brief §16 initial pool) ----
+  // ---- Region 1: Ashgate (brief §16 initial pool) ----
   {
     id: 'gatekeeper', name: 'Gatekeeper', family: 'greatsword', rarity: 'common', baseAttack: 10, region: 1,
     description: 'A clean steel greatsword. Clear two or more lines with one piece to double its armor break.',
   },
   {
-    id: 'twin_fangs', name: 'Twin Fangs', family: 'twin', rarity: 'rare', baseAttack: 9, region: 1,
+    id: 'twin_fangs', name: 'Wolffangs', family: 'twin', rarity: 'rare', baseAttack: 9, region: 1,
     description: 'Hooked copper daggers. Clear on back-to-back placements: the 2nd and 3rd clears add +1 Attack each.',
   },
   {
@@ -43,17 +43,17 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'An ember-headed hammer. A non-clearing placement stores 1 charge (max 1); your next clear releases it for +1 Attack, once per tray.',
   },
   {
-    id: 'riftbreaker', name: 'Riftbreaker', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,
+    id: 'riftbreaker', name: 'Ruin', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,
     trait: 'rift_triple_break',
     description: 'A split violet blade. Multi-line placements deal triple armor break instead of double.',
   },
   {
-    id: 'bellbreaker', name: 'Bellbreaker', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,
+    id: 'bellbreaker', name: 'Deathknell', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,
     trait: 'bell_bonus_unit', signatureBoss: 1,
     description: 'Forged from the Tyrant\'s bell. Breaking armor adds +1 Attack once per turn.',
   },
   {
-    id: 'dawnspike', name: 'Dawnspike', family: 'spear', rarity: 'legendary', baseAttack: 10, region: 1,
+    id: 'dawnspike', name: 'Sunspear', family: 'spear', rarity: 'legendary', baseAttack: 10, region: 1,
     trait: 'dawn_perfect_heal',
     description: 'A sunburst spear. Clear a row and a column in one tray for +1 Attack; a Perfect Strike heals 2 HP.',
   },
@@ -68,22 +68,22 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'A thorn-strung bow. Clear a line and leave 32+ cells empty for +1 Attack.',
   },
   {
-    id: 'rosethorn_pike', name: 'Rosethorn Pike', family: 'spear', rarity: 'epic', baseAttack: 11, region: 2,
+    id: 'rosethorn_pike', name: 'Thorn', family: 'spear', rarity: 'epic', baseAttack: 11, region: 2,
     signatureBoss: 2,
     description: 'The Duchess\'s rose-twined pike. Clear a row and a column in one tray for +1 Attack.',
   },
   {
-    id: 'bastion_lance', name: 'Bastion Lance', family: 'spear', rarity: 'rare', baseAttack: 11, region: 2,
+    id: 'bastion_lance', name: 'Rampart', family: 'spear', rarity: 'rare', baseAttack: 11, region: 2,
     trait: 'lance_edge_break', fixedUnlock: { mission: 'c2m4', text: 'First clear of 2-4 Bramble Alley.' },
     description: 'A rampart lance. A clear on an outer row or column adds +2 armor break, once per tray. No effect once armor is gone.',
   },
-  // ---- Region 3: Saltgrave Docks ----
+  // ---- Region 3: Saltgrave ----
   {
-    id: 'harbor_hooks', name: 'Harbor Hooks', family: 'twin', rarity: 'common', baseAttack: 9, region: 3,
+    id: 'harbor_hooks', name: 'Gaffs', family: 'twin', rarity: 'common', baseAttack: 9, region: 3,
     description: 'Salt-worn cargo hooks. Back-to-back clears add +1 Attack each.',
   },
   {
-    id: 'anchorfall', name: 'Anchorfall', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 3,
+    id: 'anchorfall', name: 'Drowner', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 3,
     signatureBoss: 3,
     description: 'Anchorjaw\'s anchor, rehafted. A non-clearing placement stores 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
@@ -94,17 +94,17 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   // ---- Region 4: Lantern Marsh ----
   {
-    id: 'wisplight', name: 'Wisplight', family: 'bow', rarity: 'common', baseAttack: 9, region: 4,
+    id: 'wisplight', name: 'Wisp', family: 'bow', rarity: 'common', baseAttack: 9, region: 4,
     description: 'A marsh-reed bow with a glowing nock. Keep 32+ cells open after a clear for +1 Attack.',
   },
   {
-    id: 'lantern_lance', name: 'Lantern Lance', family: 'spear', rarity: 'epic', baseAttack: 11, region: 4,
+    id: 'lantern_lance', name: 'Beacon', family: 'spear', rarity: 'epic', baseAttack: 11, region: 4,
     signatureBoss: 4,
     description: 'A lance that once fed the Lantern Eater. Row + column clears in one tray add +1 Attack.',
   },
-  // ---- Region 5: Cinder Foundry ----
+  // ---- Region 5: Foundry ----
   {
-    id: 'slagfangs', name: 'Slagfangs', family: 'twin', rarity: 'rare', baseAttack: 10, region: 5,
+    id: 'slagfangs', name: 'Slagbite', family: 'twin', rarity: 'rare', baseAttack: 10, region: 5,
     description: 'Twin blades quenched in slag. Chain clears for +1 Attack each.',
   },
   {
@@ -114,11 +114,11 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   // ---- Region 6: Glass Peaks ----
   {
-    id: 'glasswing', name: 'Glasswing', family: 'bow', rarity: 'rare', baseAttack: 10, region: 6,
+    id: 'glasswing', name: 'Mirage', family: 'bow', rarity: 'rare', baseAttack: 10, region: 6,
     description: 'A crystal bow. Keep the board open after a clear for +1 Attack.',
   },
   {
-    id: 'mirrorbrand', name: 'Mirrorbrand', family: 'greatsword', rarity: 'epic', baseAttack: 11, region: 6,
+    id: 'mirrorbrand', name: 'Shatter', family: 'greatsword', rarity: 'epic', baseAttack: 11, region: 6,
     signatureBoss: 6,
     description: 'The Mirror Knight\'s blade. Multi-line placements double armor break.',
   },
@@ -126,19 +126,19 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     id: 'skylark', name: 'Skylark', family: 'bow', rarity: 'legendary', baseAttack: 11, region: 6,
     description: 'A white-gold longbow trailing light. Keep 32+ cells open after a clear for +1 Attack.',
   },
-  // ---- Region 7: Hollow Menagerie ----
+  // ---- Region 7: Menagerie ----
   {
     id: 'tamers_pike', name: 'Tamer\'s Pike', family: 'spear', rarity: 'rare', baseAttack: 10, region: 7,
     description: 'A beast-tamer\'s hooked pike. Row + column clears in one tray add +1 Attack.',
   },
   {
-    id: 'crownmaw_fangs', name: 'Crownmaw Fangs', family: 'twin', rarity: 'epic', baseAttack: 11, region: 7,
+    id: 'crownmaw_fangs', name: 'Gnashers', family: 'twin', rarity: 'epic', baseAttack: 11, region: 7,
     signatureBoss: 7,
     description: 'Two fangs pried from Crownmaw. Chain clears for +1 Attack each.',
   },
-  // ---- Region 8: Storm Belfry ----
+  // ---- Region 8: Stormbell ----
   {
-    id: 'stormstring', name: 'Stormstring', family: 'bow', rarity: 'rare', baseAttack: 10, region: 8,
+    id: 'stormstring', name: 'Tempest', family: 'bow', rarity: 'rare', baseAttack: 10, region: 8,
     description: 'A bow strung with storm wire. Keep the board open after a clear for +1 Attack.',
   },
   {
@@ -148,7 +148,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   // ---- Region 9: Pale Court ----
   {
-    id: 'courtly_pair', name: 'Courtly Pair', family: 'twin', rarity: 'common', baseAttack: 10, region: 9,
+    id: 'courtly_pair', name: 'Silver Pair', family: 'twin', rarity: 'common', baseAttack: 10, region: 9,
     description: 'Matched dueling knives. Back-to-back clears add +1 Attack each.',
   },
   {
@@ -198,27 +198,27 @@ const SKIN_DATA: readonly SkinContent[] = [
   // Garrick (brief §16)
   { id: 'garrick_vanguard', hero: 'garrick', name: 'Vanguard', rarity: 'common', source: 'default', unlockText: 'Starting armor.' },
   { id: 'garrick_blackguard', hero: 'garrick', name: 'Blackguard', rarity: 'rare', source: 'milestone', unlockText: 'First clear of 1-4 Banner Walk.' },
-  { id: 'garrick_kingsguard', hero: 'garrick', name: 'Kingsguard', rarity: 'epic', source: 'mastery', unlockText: 'Earn all 24 stars in Chapter 2.' },
-  { id: 'garrick_wayfarer', hero: 'garrick', name: 'Wayfarer', rarity: 'rare', source: 'chest', region: 1, unlockText: 'Victory Chests from Crooked Ward onward, or 30 tokens.' },
-  { id: 'garrick_duskguard', hero: 'garrick', name: 'Duskguard', rarity: 'epic', source: 'chest', region: 1, unlockText: 'Victory Chests from Crooked Ward onward, or 60 tokens.' },
+  { id: 'garrick_kingsguard', hero: 'garrick', name: 'Paladin', rarity: 'epic', source: 'mastery', unlockText: 'Earn all 24 stars in Chapter 2.' },
+  { id: 'garrick_wayfarer', hero: 'garrick', name: 'Wayfarer', rarity: 'rare', source: 'chest', region: 1, unlockText: 'Victory Chests from Ashgate onward, or 30 tokens.' },
+  { id: 'garrick_duskguard', hero: 'garrick', name: 'Moonsworn', rarity: 'epic', source: 'chest', region: 1, unlockText: 'Victory Chests from Ashgate onward, or 60 tokens.' },
   // master update: earnable, never sold
-  { id: 'garrick_lanternguard', hero: 'garrick', name: 'Lanternguard', rarity: 'rare', source: 'milestone', unlockText: 'Earn all 24 stars in Chapter 1.' },
+  { id: 'garrick_lanternguard', hero: 'garrick', name: 'Sunsworn', rarity: 'rare', source: 'milestone', unlockText: 'Earn all 24 stars in Chapter 1.' },
   { id: 'garrick_ironbound', hero: 'garrick', name: 'Ironbound', rarity: 'epic', source: 'challenge', unlockText: 'Clear all three Boss Challenges.' },
   // Bast
   { id: 'bast_mossback', hero: 'bast', name: 'Mossback', rarity: 'common', source: 'default', unlockText: 'Unlocked with Bast.' },
   { id: 'bast_bronzeshell', hero: 'bast', name: 'Bronzeshell', rarity: 'rare', source: 'chest', region: 2, unlockText: 'Victory Chests from Thorn Market onward, or 30 tokens.' },
   // Kite
-  { id: 'kite_scarlet', hero: 'kite', name: 'Scarlet Scarf', rarity: 'common', source: 'default', unlockText: 'Unlocked with Kite.' },
-  { id: 'kite_stormfeather', hero: 'kite', name: 'Stormfeather', rarity: 'epic', source: 'chest', region: 3, unlockText: 'Victory Chests from Saltgrave Docks onward, or 60 tokens.' },
+  { id: 'kite_scarlet', hero: 'kite', name: 'Redwing', rarity: 'common', source: 'default', unlockText: 'Unlocked with Kite.' },
+  { id: 'kite_stormfeather', hero: 'kite', name: 'Stormwing', rarity: 'epic', source: 'chest', region: 3, unlockText: 'Victory Chests from Saltgrave onward, or 60 tokens.' },
   // Vela
   { id: 'vela_lamplighter', hero: 'vela', name: 'Lamplighter', rarity: 'common', source: 'default', unlockText: 'Unlocked with Vela.' },
-  { id: 'vela_moonwing', hero: 'vela', name: 'Moonwing', rarity: 'rare', source: 'chest', region: 5, unlockText: 'Victory Chests from Cinder Foundry onward, or 30 tokens.' },
+  { id: 'vela_moonwing', hero: 'vela', name: 'Moonmoth', rarity: 'rare', source: 'chest', region: 5, unlockText: 'Victory Chests from Foundry onward, or 30 tokens.' },
   // Brann
   { id: 'brann_tusker', hero: 'brann', name: 'Tusker', rarity: 'common', source: 'default', unlockText: 'Unlocked with Brann.' },
-  { id: 'brann_ironbristle', hero: 'brann', name: 'Ironbristle', rarity: 'epic', source: 'chest', region: 7, unlockText: 'Victory Chests from Hollow Menagerie onward, or 60 tokens.' },
+  { id: 'brann_ironbristle', hero: 'brann', name: 'Ironhide', rarity: 'epic', source: 'chest', region: 7, unlockText: 'Victory Chests from Menagerie onward, or 60 tokens.' },
   // Nyx
-  { id: 'nyx_frostcoat', hero: 'nyx', name: 'Frostcoat', rarity: 'common', source: 'default', unlockText: 'Unlocked with Nyx.' },
-  { id: 'nyx_ashen_exile', hero: 'nyx', name: 'Ashen Exile', rarity: 'rare', source: 'chest', region: 9, unlockText: 'Victory Chests from Pale Court onward, or 30 tokens.' },
+  { id: 'nyx_frostcoat', hero: 'nyx', name: 'Snowpelt', rarity: 'common', source: 'default', unlockText: 'Unlocked with Nyx.' },
+  { id: 'nyx_ashen_exile', hero: 'nyx', name: 'Exile', rarity: 'rare', source: 'chest', region: 9, unlockText: 'Victory Chests from Pale Court onward, or 30 tokens.' },
 ];
 
 /** Skins with their catalog price (balance.ts) attached to chest skins. */
@@ -236,9 +236,9 @@ export interface CrestDef {
 }
 
 export const CRESTS: readonly CrestDef[] = [
-  { id: 'crest_bell', name: 'Bell Crest', boss: 'Bell Tyrant', challengeId: 'chal_bell', unlockText: 'Bell Tyrant challenge: cancel 2 Great Tolls in one winning run.' },
-  { id: 'crest_briar', name: 'Briar Crest', boss: 'Duchess of Briars', challengeId: 'chal_briar', unlockText: 'Duchess of Briars challenge: make 3 cross clears in one winning run.' },
-  { id: 'crest_anchor', name: 'Anchor Crest', boss: 'Anchorjaw', challengeId: 'chal_anchor', unlockText: 'Anchorjaw challenge: make 15 Good or Perfect guards in one winning run.' },
+  { id: 'crest_bell', name: 'Tollkeeper', boss: 'Bell Tyrant', challengeId: 'chal_bell', unlockText: 'Bell Tyrant challenge: cancel 2 Great Tolls in one winning run.' },
+  { id: 'crest_briar', name: 'Thornwarden', boss: 'Thornmother', challengeId: 'chal_briar', unlockText: 'Thornmother challenge: make 3 cross clears in one winning run.' },
+  { id: 'crest_anchor', name: 'Tidecaller', boss: 'Anchorjaw', challengeId: 'chal_anchor', unlockText: 'Anchorjaw challenge: make 15 Good or Perfect guards in one winning run.' },
 ];
 const crestById = new Map(CRESTS.map((c) => [c.id, c]));
 export function getCrest(id: string): CrestDef | undefined {

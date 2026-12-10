@@ -350,7 +350,7 @@ async function longNames(page) {
   await page.evaluate(async ({ items, camp }) => {
     const I = await import(items); const C = await import(camp);
     const ren = (o, k, v) => { try { o[k] = v; } catch { /* frozen */ } };
-    ren(I.getWeapon('riftbreaker'), 'name', 'Riftbreaker of the Hollow Crown');
+    ren(I.getWeapon('riftbreaker'), 'name', 'Ruin of the Hollow Crown');
     ren(I.getWeapon('gatekeeper'), 'name', 'Gatekeeper Vanguard Greatblade');
     ren(I.getHero('garrick'), 'name', 'Garrick Ironheart the Steadfast');
     ren(I.getSkin('garrick_blackguard'), 'name', 'Blackguard of the Bell Tower');

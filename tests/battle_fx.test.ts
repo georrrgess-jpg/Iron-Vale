@@ -22,7 +22,7 @@ describe('perk feedback classification', () => {
   it('leaves family perks and older traits to the ordinary label', () => {
     expect(perkFx(perk('twin', 'Chain ×2: +1 Attack'), undefined)).toBeNull();
     expect(perkFx(perk('greatsword', 'Armor break ×2 (+2 break)'), 'rift_triple_break')).toBeNull();
-    expect(perkFx(perk('trait', 'Bellbreaker: +1 Attack on armor break'), 'bell_bonus_unit')).toBeNull();
+    expect(perkFx(perk('trait', 'Deathknell: +1 Attack on armor break'), 'bell_bonus_unit')).toBeNull();
     // the edge label alone does not trigger lance feedback for another weapon
     expect(perkFx(perk('trait', 'Edge clear: +2 armor break'), 'bell_bonus_unit')).toBeNull();
   });

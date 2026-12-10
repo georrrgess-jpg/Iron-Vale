@@ -82,16 +82,16 @@ export interface ContractDef {
 
 type Raw = Omit<ContractDef, 'reward' | 'text'> & { task: string };
 const RAW: Raw[] = [
-  { id: 'c1.twin_win', chapter: 1, title: 'Twin Victories', task: 'Win 3 fights with twin blades', mode: 'cumulative', target: 3, match: { kind: 'encounter_won', family: 'twin' } },
-  { id: 'c1.good_guards3', chapter: 1, title: 'Steady Shield', task: 'Make 3 Good or Perfect guards', mode: 'single', target: 3, match: { kind: 'guard', grade: 'good' } },
+  { id: 'c1.twin_win', chapter: 1, title: 'Twin Wins', task: 'Win 3 fights with twin blades', mode: 'cumulative', target: 3, match: { kind: 'encounter_won', family: 'twin' } },
+  { id: 'c1.good_guards3', chapter: 1, title: 'Iron Guard', task: 'Make 3 Good or Perfect guards', mode: 'single', target: 3, match: { kind: 'guard', grade: 'good' } },
   { id: 'c1.armor_break', chapter: 1, title: 'Crack the Plate', task: 'Break enemy armor 4 times', mode: 'cumulative', target: 4, match: { kind: 'armor_break' } },
-  { id: 'c2.perfect_strikes', chapter: 2, title: 'Clean Cuts', task: 'Land 4 Perfect strikes', mode: 'cumulative', target: 4, match: { kind: 'strike', grade: 'perfect' } },
-  { id: 'c2.multi_clear', chapter: 2, title: 'Double Harvest', task: 'Clear 2 or more lines with a single piece', mode: 'single', target: 1, match: { kind: 'multi_clear', minValue: 2 } },
+  { id: 'c2.perfect_strikes', chapter: 2, title: 'True Cuts', task: 'Land 4 Perfect strikes', mode: 'cumulative', target: 4, match: { kind: 'strike', grade: 'perfect' } },
+  { id: 'c2.multi_clear', chapter: 2, title: 'Double Sweep', task: 'Clear 2 or more lines with a single piece', mode: 'single', target: 1, match: { kind: 'multi_clear', minValue: 2 } },
   { id: 'c2.hammer_win', chapter: 2, title: 'Forge Work', task: 'Win 3 fights with a hammer', mode: 'cumulative', target: 3, match: { kind: 'encounter_won', family: 'hammer' } },
   { id: 'c3.perfect_guards', chapter: 3, title: 'Read the Tide', task: 'Make 3 Perfect guards', mode: 'cumulative', target: 3, match: { kind: 'guard', grade: 'perfect' } },
   { id: 'c3.good_guards5', chapter: 3, title: 'Harbor Wall', task: 'Make 5 Good or Perfect guards', mode: 'single', target: 5, match: { kind: 'guard', grade: 'good' } },
   { id: 'c3.spear_win', chapter: 3, title: 'Pike Line', task: 'Win 3 fights with a spear', mode: 'cumulative', target: 3, match: { kind: 'encounter_won', family: 'spear' } },
-  { id: 'c4.ability', chapter: 4, title: 'Trusted Skill', task: 'Use your hero ability 5 times', mode: 'cumulative', target: 5, match: { kind: 'ability_used' } },
+  { id: 'c4.ability', chapter: 4, title: 'Hero\'s Call', task: 'Use your hero ability 5 times', mode: 'cumulative', target: 5, match: { kind: 'ability_used' } },
   { id: 'c4.three_line', chapter: 4, title: 'Lantern Sweep', task: 'Clear 3 or more lines with a single piece', mode: 'single', target: 1, match: { kind: 'multi_clear', minValue: 3 } },
   { id: 'c4.armor_run', chapter: 4, title: 'Shell Breaker', task: 'Break enemy armor 2 times', mode: 'single', target: 2, match: { kind: 'armor_break' } },
   { id: 'c5.multi_clears', chapter: 5, title: 'Bellows Rhythm', task: 'Clear 2 or more lines with one piece 6 times', mode: 'cumulative', target: 6, match: { kind: 'multi_clear', minValue: 2 } },

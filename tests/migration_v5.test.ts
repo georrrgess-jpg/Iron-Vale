@@ -79,7 +79,7 @@ describe('save v5', () => {
     expect(s.newItems).toContain('bastion_lance');
   });
 
-  it('completed chapter: all 24 Chapter 1 stars grant Lanternguard once', () => {
+  it('completed chapter: all 24 Chapter 1 stars grant Sunsworn once', () => {
     const v4 = asV4(allStars(clearThrough(createNewSave(1, 2), 'c1m8'), 1));
     const s = migrate(v4);
     expect(count(s.ownedSkins, 'garrick_lanternguard')).toBe(1);
@@ -143,7 +143,7 @@ describe('new milestones during play', () => {
     expect(replay.save.mastery.bastion_lance).toBeUndefined();
   });
 
-  it('the 24th Chapter 1 star reports Lanternguard as a fixed reward', () => {
+  it('the 24th Chapter 1 star reports Sunsworn as a fixed reward', () => {
     let s = allStars(clearThrough(createNewSave(1, 2), 'c1m8'), 1);
     s = { ...s, progress: { ...s.progress, c1m8: { cleared: true, stars: 2 } } };
     const t = allocateTx(s);
@@ -155,13 +155,13 @@ describe('new milestones during play', () => {
 });
 
 describe('pursuitTiers', () => {
-  it('fresh save: Next = next contract, This chapter = chapter 1 stars (Lanternguard), Collection = Boss Challenges (locked text)', () => {
+  it('fresh save: Next = next contract, This chapter = chapter 1 stars (Sunsworn), Collection = Boss Challenges (locked text)', () => {
     const t = pursuitTiers(createNewSave(0, 1));
     expect([t.short.tier, t.chapter.tier, t.long.tier]).toEqual(['Next', 'This chapter', 'Collection']);
     expect(t.short.title).toBeTruthy();
     expect(t.short.action?.route).toBe('journal');
     expect(t.short.reward).toBeTruthy();
-    expect(t.chapter).toMatchObject({ title: 'Earn stars', progress: [0, 24], unit: 'stars', reward: 'Lanternguard armor' });
+    expect(t.chapter).toMatchObject({ title: 'Earn stars', progress: [0, 24], unit: 'stars', reward: 'Sunsworn armor' });
     expect(t.chapter.detail).toContain('0/24 stars');
     expect(t.long).toMatchObject({ title: 'Clear Boss Challenges', progress: [0, 3], unit: 'challenges', reward: 'Ironbound armor' });
     expect(t.long.detail).toBe('Defeat the Bell Tyrant (1-8) to open Boss Challenges (0/3 challenges).');
@@ -171,7 +171,7 @@ describe('pursuitTiers', () => {
     let s = clearThrough(createNewSave(0, 1), 'c1m8');
     s = { ...s, pursuit: 'garrick_duskguard', tokens: 12, contracts: s.contracts };
     const t = pursuitTiers(s);
-    if (!t.short.title.startsWith('Claim')) expect(t.short).toMatchObject({ title: 'Duskguard', progress: [12, 60], unit: 'tokens', reward: 'Duskguard' });
+    if (!t.short.title.startsWith('Claim')) expect(t.short).toMatchObject({ title: 'Moonsworn', progress: [12, 60], unit: 'tokens', reward: 'Moonsworn' });
     expect(t.chapter).toMatchObject({ title: 'Boss Challenge: Iron Peal', progress: [0, 1], unit: 'wins', reward: 'Victory Chest + 15 tokens', action: { route: 'campaign', params: { challenge: 'chal_bell' } } });
     const won = completeChallenge(s, 'chal_bell', { won: true, stats: {}, turns: 12, hpLeft: 30 }).save;
     const t2 = pursuitTiers(won);

@@ -424,7 +424,7 @@ button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
 .cmp-drawer.compact .dr-row { display: none; }
 
 /* Hero and skin card names (M-06): at least 12 px, up to two lines, set in the condensed UI face so single-word
-   names ("Lanternguard") fit whole; the card widens with the text size instead of clipping. */
+   names ("Sunsworn") fit whole; the card widens with the text size instead of clipping. */
 .heroes-screen .hs-card { width: max(100px, 6.5rem); }
 .heroes-screen .hs-card .hs-art { width: 100%; }
 .heroes-screen .hs-card .name { font: 800 max(12px, .75rem)/1.15 var(--font-ui); text-transform: none; letter-spacing: .01em; padding: 3px 4px 4px; }

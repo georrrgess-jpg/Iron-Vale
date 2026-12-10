@@ -108,7 +108,7 @@ const owns = (s: SaveState, id: string) => s.ownedWeapons.includes(id) || s.owne
 const ownAllCh1: number[] = [];
 const ownAllCh1Dupes: number[] = [];
 const ownAllCh1Tokens: number[] = [];
-// ---------- C. desired Legendary (Dawnspike) via drops or 120-token purchase ----------
+// ---------- C. desired Legendary (Sunspear) via drops or 120-token purchase ----------
 const legendaryAt: number[] = [];
 const legendaryViaTokens: number[] = [];
 const tokensAt: Record<number, number[]> = { 25: [], 50: [], 100: [], 200: [] };
@@ -145,7 +145,7 @@ for (let a = 0; a < ACCOUNTS; a++) {
   legendaryAt.push(gotLeg || CAP);
   if (legTokens) legendaryViaTokens.push(gotLeg);
 }
-// Pure token route: accounts for which Dawnspike never drops (its drops are discarded as if absent).
+// Pure token route: accounts for which Sunspear never drops (its drops are discarded as if absent).
 // Both rules are tracked on the same chest sequence (mastery and ownership do not depend on tokens).
 const tokenOnly: number[] = [];
 const tokenOnlyLegacy: number[] = [];
@@ -184,8 +184,8 @@ L('- Odds: Common 55 / Rare 30 / Epic 12 / Legendary 3; tenth opening after nine
 L('- Chapter pools are cumulative (chapter n contains regions 1..n); boss signature weapons join after their boss.');
 L('- Duplicates (current rule, tuning v2): mastery 1/2/4/8 by rarity AND the same number of tokens; past the 30-point cap they convert at 2 tokens per point (overflow included).');
 L(`  Player-facing text: "${TOKEN_RATE_TEXT}"`);
-L('- Previous rule ("before" column): tokens only past the 30-point cap, at 1 token per point. Prices unchanged: 20/30/60/120; Wayfarer 30, Duskguard 60.');
-L('- One Victory Chest per completed mission; the 1-1 first clear is the tutorial chest (Twin Fangs, excluded from pity stats).');
+L('- Previous rule ("before" column): tokens only past the 30-point cap, at 1 token per point. Prices unchanged: 20/30/60/120; Wayfarer 30, Moonsworn 60.');
+L('- One Victory Chest per completed mission; the 1-1 first clear is the tutorial chest (Wolffangs, excluded from pity stats).');
 L(`- Playtime estimate: ${MIN_PER_STANDARD} minutes per replayed standard mission (brief target 3-5 min).`);
 L('- Experiments B/C: clear chapter 1 once, then replay missions 1-1..1-7 (chapter-1 pool chests).');
 L(`- Runs are capped at ${CAP} openings.`);
@@ -201,7 +201,7 @@ L('| Metric | Before (tokens only after mastery, 1:1) | After (tokens on every d
 L('| --- | --- | --- |');
 L(`| Openings until tokens cover the cheapest unlocked unowned catalog item (first-clear campaign) | ${fmtBuy(firstBuyLegacy)} | ${fmtBuy(firstBuy)} |`);
 L(`| Tokens after 80 first clears, if never spent (mean / median / p90) | ${f1(mean(endTokensLegacy))} / ${pct(endTokensLegacy, 50)} / ${pct(endTokensLegacy, 90)} | ${f1(mean(endTokens))} / ${pct(endTokens, 50)} / ${pct(endTokens, 90)} |`);
-L(`| Unlucky account (Dawnspike never drops): chapter-1 openings to 120 tokens (median / p90) | ${pct(tokenOnlyLegacy, 50)} / ${pct(tokenOnlyLegacy, 90)} (~${Math.round(pct(tokenOnlyLegacy, 50) * MIN_PER_STANDARD / 60)} h) | ${pct(tokenOnly, 50)} / ${pct(tokenOnly, 90)} (~${Math.round(pct(tokenOnly, 50) * MIN_PER_STANDARD / 60)} h) |`);
+L(`| Unlucky account (Sunspear never drops): chapter-1 openings to 120 tokens (median / p90) | ${pct(tokenOnlyLegacy, 50)} / ${pct(tokenOnlyLegacy, 90)} (~${Math.round(pct(tokenOnlyLegacy, 50) * MIN_PER_STANDARD / 60)} h) | ${pct(tokenOnly, 50)} / ${pct(tokenOnly, 90)} (~${Math.round(pct(tokenOnly, 50) * MIN_PER_STANDARD / 60)} h) |`);
 L();
 L('The "before" column replays the same seeded chest sequences and recomputes tokens under the old rule; mastery, odds and');
 L('ownership are identical under both rules, so the comparison is exact for experiments without purchases.');
@@ -227,13 +227,13 @@ L(`Tokens at campaign end (80 first clears): mean ${f2(mean(endTokens))}, p90 ${
 L();
 L('## B. Chests to own every chapter-1 pool item');
 L();
-L(`Target: ${CH1_TARGET.join(', ')} (Cindermaul and Bellbreaker also arrive as fixed rewards).`);
+L(`Target: ${CH1_TARGET.join(', ')} (Cindermaul and Deathknell also arrive as fixed rewards).`);
 L();
 L(`- Normal openings needed: median **${pct(ownAllCh1, 50)}**, p90 ${pct(ownAllCh1, 90)}, p99 ${pct(ownAllCh1, 99)}, max ${Math.max(...ownAllCh1)}.`);
 L(`- ~${Math.round((pct(ownAllCh1, 50) - 7) * MIN_PER_STANDARD / 60)} h of replays at the median, ~${Math.round((pct(ownAllCh1, 90) - 7) * MIN_PER_STANDARD / 60)} h at p90.`);
 L(`- Duplicates absorbed on the way: median ${pct(ownAllCh1Dupes, 50)}, p90 ${pct(ownAllCh1Dupes, 90)}; token balance when complete: median ${pct(ownAllCh1Tokens, 50)}.`);
 L();
-L('## C. Time to a desired Legendary (Dawnspike), drops or 120-token purchase');
+L('## C. Time to a desired Legendary (Sunspear), drops or 120-token purchase');
 L();
 L(`- Openings until owned: median **${pct(legendaryAt, 50)}**, p90 ${pct(legendaryAt, 90)}, p99 ${pct(legendaryAt, 99)}, max ${Math.max(...legendaryAt)}.`);
 L(`- Accounts that bought it with tokens: ${f2((100 * legendaryViaTokens.length) / ACCOUNTS)}% (at opening median ${legendaryViaTokens.length ? pct(legendaryViaTokens, 50) : '-'}).`);

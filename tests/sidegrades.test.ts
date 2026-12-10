@@ -40,7 +40,7 @@ describe('real content', () => {
   });
 });
 
-describe('Bastion Lance: +2 armor break on an outer-line clear, once per tray', () => {
+describe('Rampart: +2 armor break on an outer-line clear, once per tray', () => {
   const armored = enemy({ armor: 10 });
 
   it('adds +2 break to an edge clear in the same armor calculation (no extra strike)', () => {
@@ -143,7 +143,7 @@ describe('Keystone Maul: +3 bonus guard for exactly two lines, once per tray', (
   });
 });
 
-describe("Warden's Edge: a Perfect guard banks Attack for the next turn's first clear", () => {
+describe("Oathblade: a Perfect guard banks Attack for the next turn's first clear", () => {
   const tap: EnemyDef = enemy({ pattern: [{ name: 'Tap', damage: 3, hits: 1 }] });
 
   /** Turn 1: clear 3 rows (9 natural guard), then guard the attack with `grades` (default Perfect -> bank 2). */

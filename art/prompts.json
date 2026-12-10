@@ -90,7 +90,7 @@
   "duration": null
  },
  "1722663c-f78d-4f54-9ffc-21c8978997ac": {
-  "prompt": "Game item sprite: 'Twin Fangs', a pair of two unequal curved hooked daggers with copper-gold hooked crossguards and teal-wrapped grips, one larger and one smaller, standing side by side, both pointing UP, grips at the bottom, slight outward tilt. Whole items visible with margin. Clean cartoon mobile game art style matching the reference, smooth dark outline, soft cel shading. Fully transparent background, no glow, no text.",
+  "prompt": "Game item sprite: 'Wolffangs', a pair of two unequal curved hooked daggers with copper-gold hooked crossguards and teal-wrapped grips, one larger and one smaller, standing side by side, both pointing UP, grips at the bottom, slight outward tilt. Whole items visible with margin. Clean cartoon mobile game art style matching the reference, smooth dark outline, soft cel shading. Fully transparent background, no glow, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -150,7 +150,7 @@
   "duration": null
  },
  "9ba3ee5e-3472-400a-84c7-ff0640628bc0": {
-  "prompt": "Game item sprite: 'Riftbreaker', an epic greatsword with a split glowing violet crystal blade (a thin glowing rift down the middle), compact angular gold crossguard with a magenta gem, dark purple wrapped grip and gold pommel, exactly like the glowing sword in the reference. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
+  "prompt": "Game item sprite: 'Ruin', an epic greatsword with a split glowing violet crystal blade (a thin glowing rift down the middle), compact angular gold crossguard with a magenta gem, dark purple wrapped grip and gold pommel, exactly like the glowing sword in the reference. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -160,7 +160,7 @@
   "duration": null
  },
  "ee805787-814a-49e3-87a7-edf77f9a0d0c": {
-  "prompt": "Game item sprite: 'Bellbreaker', an epic greatsword with a broad polished bronze blade and a crossguard shaped like a small bronze church bell, dark leather grip and bronze pommel, matching the bell sword in the reference. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
+  "prompt": "Game item sprite: 'Deathknell', an epic greatsword with a broad polished bronze blade and a crossguard shaped like a small bronze church bell, dark leather grip and bronze pommel, matching the bell sword in the reference. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -170,7 +170,7 @@
   "duration": null
  },
  "54123526-dc5e-472c-8337-ffbf3885a23e": {
-  "prompt": "Game item sprite: 'Dawnspike', a legendary long spear with a bright polished steel leaf-shaped spearhead, a golden sunburst guard below the head with a small magenta gem, a short cream ribbon tied under it, long slender gold-banded dark shaft. Perfectly vertical, spearhead pointing straight UP, butt at the bottom, centered, whole spear visible with margin. Clean cartoon mobile game art matching the reference, smooth dark outline, soft cel shading. Fully transparent background, no text.",
+  "prompt": "Game item sprite: 'Sunspear', a legendary long spear with a bright polished steel leaf-shaped spearhead, a golden sunburst guard below the head with a small magenta gem, a short cream ribbon tied under it, long slender gold-banded dark shaft. Perfectly vertical, spearhead pointing straight UP, butt at the bottom, centered, whole spear visible with margin. Clean cartoon mobile game art matching the reference, smooth dark outline, soft cel shading. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -200,7 +200,7 @@
   "duration": null
  },
  "2ad0b04a-5fa7-45ab-b5d2-27f0c739ee90": {
-  "prompt": "Vertical mobile game campaign map illustration of the region 'Crooked Ward', matching the reference style, with NO numbers, NO nodes, NO text, NO UI: a winding golden dirt path climbing from the bottom-left foreground up through ruined lavender stone arches, cliffs, a small waterfall, purple flowering trees and ivy, to a ruined bell tower gate with a large golden bell and purple banners at the top. Warm sunset sky at the very top. Clean cartoon mobile game art, soft painterly cel shading, moderately bright lavender/plum/gold palette, slight top-down perspective.",
+  "prompt": "Vertical mobile game campaign map illustration of the region 'Ashgate', matching the reference style, with NO numbers, NO nodes, NO text, NO UI: a winding golden dirt path climbing from the bottom-left foreground up through ruined lavender stone arches, cliffs, a small waterfall, purple flowering trees and ivy, to a ruined bell tower gate with a large golden bell and purple banners at the top. Warm sunset sky at the very top. Clean cartoon mobile game art, soft painterly cel shading, moderately bright lavender/plum/gold palette, slight top-down perspective.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -281,7 +281,7 @@
   "duration": null
  },
  "8f673a72-2589-4947-a5c5-061fd37b0388": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Kingsguard' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Paladin' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "2:3",
   "refs": [
@@ -291,7 +291,7 @@
   "duration": null
  },
  "ea6a7e2d-d2e9-4360-ac56-3ea2d34277f7": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Kingsguard' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Paladin' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -301,7 +301,7 @@
   "duration": null
  },
  "f141b25e-89fc-4c34-aec1-de8f252a1a29": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Kingsguard' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Paladin' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -311,7 +311,7 @@
   "duration": null
  },
  "4ccb605a-d6bb-4704-ad87-997b7e27ae38": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Kingsguard' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Paladin' skin: polished ivory-white enamel armor plates with bright gold trim, a royal blue half-cape, a cream plume, white tabard with a gold laurel crest. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -361,7 +361,7 @@
   "duration": null
  },
  "e2ba83cf-4f21-498d-9a64-f09c33397512": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Duskguard' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Moonsworn' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "2:3",
   "refs": [
@@ -371,7 +371,7 @@
   "duration": null
  },
  "6ff04225-e72e-4f14-88c3-1d5e539b2a68": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Duskguard' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Moonsworn' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -381,7 +381,7 @@
   "duration": null
  },
  "0b721170-75fc-4f08-899c-00c9db2cdf41": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Duskguard' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Moonsworn' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -391,7 +391,7 @@
   "duration": null
  },
  "4778f958-23f9-43e4-97f7-1187a32cc6ed": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Duskguard' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, closed narrow visor, outline style, framing and position on the canvas. Only restyle into the 'Moonsworn' skin: dark silver gunmetal armor with cool blue-violet highlights and pale silver trim, a violet plume, a thin silver crescent-moon crest on top of the helmet, a deep indigo half-cape, a midnight-violet tabard with a small silver crescent emblem. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -479,7 +479,7 @@
   "duration": null
  },
  "813e5d45-efa8-4655-883e-8a52657faab4": {
-  "prompt": "Full-body game enemy sprite: a 'Thornling', a small mischievous walking bramble creature made of twisted green-brown thorny vines with a little rosebud head with two glowing amber eyes and sharp thorn claws, bouncy hunched stance, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
+  "prompt": "Full-body game enemy sprite: a 'Bramble', a small mischievous walking bramble creature made of twisted green-brown thorny vines with a little rosebud head with two glowing amber eyes and sharp thorn claws, bouncy hunched stance, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -499,7 +499,7 @@
   "duration": null
  },
  "60176349-118a-48f6-923a-a78095d483dc": {
-  "prompt": "Full-body game boss sprite: a boss 'Duchess of Briars', a tall elegant noblewoman dryad whose gown is woven from dark green briars and crimson roses, a crown of thorns and roses, pale green skin, wielding a long rose-vine whip, regal menacing pose, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
+  "prompt": "Full-body game boss sprite: a boss 'Thornmother', a tall elegant noblewoman dryad whose gown is woven from dark green briars and crimson roses, a crown of thorns and roses, pale green skin, wielding a long rose-vine whip, regal menacing pose, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -509,7 +509,7 @@
   "duration": null
  },
  "a8e6093e-828d-48fd-b436-a7a45d7e198e": {
-  "prompt": "Full-body game enemy sprite: a 'Drowned Dockhand', a soggy cartoon ghost sailor with pale blue-green skin, barnacles and seaweed on his striped shirt and knit cap, glowing teal eyes, dripping water, holding a rusty boat hook, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
+  "prompt": "Full-body game enemy sprite: a 'Drowned', a soggy cartoon ghost sailor with pale blue-green skin, barnacles and seaweed on his striped shirt and knit cap, glowing teal eyes, dripping water, holding a rusty boat hook, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -519,7 +519,7 @@
   "duration": null
  },
  "e6dd6e56-a0d7-4a57-90cb-f9cd482389c2": {
-  "prompt": "Full-body game enemy sprite: a 'Gull Harrier', an anthropomorphic seagull pirate raider in a tattered teal sailor coat and bandana, wings spread, yellow beak open in a squawk, holding a small curved cutlass, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
+  "prompt": "Full-body game enemy sprite: a 'Gull Raider', an anthropomorphic seagull pirate raider in a tattered teal sailor coat and bandana, wings spread, yellow beak open in a squawk, holding a small curved cutlass, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -599,7 +599,7 @@
   "duration": null
  },
  "157878c8-d321-4c71-8a01-747451770c06": {
-  "prompt": "Full-body game enemy sprite: a 'Shard Wraith', a floating ghostly figure made of jagged pale-cyan glass shards and violet mist, hollow glowing eyes, two long glass-blade arms, ethereal tail instead of legs, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
+  "prompt": "Full-body game enemy sprite: a 'Glasswraith', a floating ghostly figure made of jagged pale-cyan glass shards and violet mist, hollow glowing eyes, two long glass-blade arms, ethereal tail instead of legs, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -659,7 +659,7 @@
   "duration": null
  },
  "9f0d0657-4ec1-42b5-8079-6404821f0ff3": {
-  "prompt": "Full-body game enemy sprite: a 'Storm Acolyte', a hooded choir acolyte in slate-blue and white robes, holding a small handbell crackling with blue lightning, singing with an open mouth, sparks around, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
+  "prompt": "Full-body game enemy sprite: a 'Stormcaller', a hooded choir acolyte in slate-blue and white robes, holding a small handbell crackling with blue lightning, singing with an open mouth, sparks around, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -719,7 +719,7 @@
   "duration": null
  },
  "354d5fb9-a31e-4222-b242-60d800fb5374": {
-  "prompt": "Full-body game enemy sprite: a 'Crown Revenant', a spectral undead knight in ruined royal armor with a cracked golden circlet, glowing violet eyes inside an empty helm, ghostly purple wisps, holding a notched longsword (cartoon, not gory), facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
+  "prompt": "Full-body game enemy sprite: a 'Revenant', a spectral undead knight in ruined royal armor with a cracked golden circlet, glowing violet eyes inside an empty helm, ghostly purple wisps, holding a notched longsword (cartoon, not gory), facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -739,7 +739,7 @@
   "duration": null
  },
  "6e5a98b7-d234-4d98-8dad-1133d0731a4b": {
-  "prompt": "Full-body game boss sprite: a boss 'The Dread Regent', a tall ominous usurper king in dark violet and black royal robes with a jagged black iron crown floating above his head, a long tattered ermine-trimmed cape, glowing magenta eyes, holding a thorned black scepter crackling with dark energy, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
+  "prompt": "Full-body game boss sprite: a boss 'The Hollow King', a tall ominous usurper king in dark violet and black royal robes with a jagged black iron crown floating above his head, a long tattered ermine-trimmed cape, glowing magenta eyes, holding a thorned black scepter crackling with dark energy, facing LEFT (three-quarter view toward the left). Entire figure visible with margin. Clean cartoon mobile game art in the same style as the reference, smooth dark outlines, soft cel shading. Isolated on a fully transparent background, no ground, no shadow, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -950,7 +950,7 @@
   "duration": null
  },
  "75cd2c2b-d91e-4615-87f1-f4cc174a8a22": {
-  "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable wooden pier floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Saltgrave Docks, a foggy teal harbor with lantern-lit piers, moored ships, crates, nets and mooring posts, misty sea behind, teal and pale sand palette. No characters, no creatures, no text, no UI.",
+  "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable wooden pier floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Saltgrave, a foggy teal harbor with lantern-lit piers, moored ships, crates, nets and mooring posts, misty sea behind, teal and pale sand palette. No characters, no creatures, no text, no UI.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "3:2",
   "refs": [
@@ -970,7 +970,7 @@
   "duration": null
  },
  "cd048b7a-243a-42a5-bbd0-5d8775beb335": {
-  "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable iron-plated foundry floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Cinder Foundry, glowing forges, molten metal channels, chains and anvils, drifting ember haze, deep brick red and orange palette. No characters, no creatures, no text, no UI.",
+  "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable iron-plated foundry floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Foundry, glowing forges, molten metal channels, chains and anvils, drifting ember haze, deep brick red and orange palette. No characters, no creatures, no text, no UI.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "3:2",
   "refs": [
@@ -990,7 +990,7 @@
   "duration": null
  },
  "65992f4c-cac7-4de2-b4b9-f6a7676d25d5": {
-  "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable cracked flagstone ground across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Hollow Menagerie, an abandoned royal zoo with rusted ornate iron cages, overgrown topiary, broken gilded gates, dusty amber light, brown and old-gold palette. No characters, no creatures, no text, no UI.",
+  "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable cracked flagstone ground across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Menagerie, an abandoned royal zoo with rusted ornate iron cages, overgrown topiary, broken gilded gates, dusty amber light, brown and old-gold palette. No characters, no creatures, no text, no UI.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "3:2",
   "refs": [
@@ -1000,7 +1000,7 @@
   "duration": null
  },
  "4268c154-746c-4f23-a743-c8becd1555c1": {
-  "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable wet stone belfry floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Storm Belfry, a rain-lashed bell tower interior open to the sky with huge bronze bells, bell ropes, arched windows and bright cyan lightning in dark storm clouds, slate blue and cyan palette. No characters, no creatures, no text, no UI.",
+  "prompt": "Side-view mobile game battle background in exactly the same painted cartoon style, camera angle and layout as the reference: a flat walkable wet stone belfry floor across the lower third, open empty middle space for two fighters, scenery framing the left and right edges. Location: Stormbell, a rain-lashed bell tower interior open to the sky with huge bronze bells, bell ropes, arched windows and bright cyan lightning in dark storm clouds, slate blue and cyan palette. No characters, no creatures, no text, no UI.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "3:2",
   "refs": [
@@ -1040,7 +1040,7 @@
   "duration": null
  },
  "744940b4-9261-4096-aa0d-93e89e7de4aa": {
-  "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Saltgrave Docks: wooden boardwalks and piers over teal water, moored ships, net lofts, crates, a lighthouse at the top, fog patches and lanterns, teal and pale sand palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
+  "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Saltgrave: wooden boardwalks and piers over teal water, moored ships, net lofts, crates, a lighthouse at the top, fog patches and lanterns, teal and pale sand palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1060,7 +1060,7 @@
   "duration": null
  },
  "e7cdb66f-b964-4e5a-a9e9-f44985f7039d": {
-  "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Cinder Foundry: iron walkways over glowing lava channels, chimneys, forges, conveyor bridges, ember haze, a great furnace throne at the top, brick red and orange palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
+  "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Foundry: iron walkways over glowing lava channels, chimneys, forges, conveyor bridges, ember haze, a great furnace throne at the top, brick red and orange palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1080,7 +1080,7 @@
   "duration": null
  },
  "5f73233e-e493-4d77-9d09-eb56a5bde146": {
-  "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Hollow Menagerie: an abandoned royal zoo with rusted ornate cages, overgrown topiary, a ruined aviary dome, broken gilded gates and a great golden cage at the top, brown and old-gold palette with dusty amber light. Keep the clearings empty. No characters, no animals, no text, no labels, no UI, no numbers.",
+  "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Menagerie: an abandoned royal zoo with rusted ornate cages, overgrown topiary, a ruined aviary dome, broken gilded gates and a great golden cage at the top, brown and old-gold palette with dusty amber light. Keep the clearings empty. No characters, no animals, no text, no labels, no UI, no numbers.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1090,7 +1090,7 @@
   "duration": null
  },
  "bc8fd37f-8f1e-46e7-809f-fc7bda7f2672": {
-  "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Storm Belfry: wet stone stairs and rope bridges climbing a stormy cliff toward a tall bell tower spire at the top, bronze bells, rain streaks and cyan lightning in dark clouds, slate blue and cyan palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
+  "prompt": "Vertical mobile game campaign map painting with EXACTLY the same composition as the reference: the same winding path snaking from the bottom up to the top with the same curves and the same eight flat open clearings along it in the same positions, same top-down three-quarter view and same painted cartoon style. Restyle the region as Stormbell: wet stone stairs and rope bridges climbing a stormy cliff toward a tall bell tower spire at the top, bronze bells, rain streaks and cyan lightning in dark clouds, slate blue and cyan palette. Keep the clearings empty. No characters, no text, no labels, no UI, no numbers.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1180,7 +1180,7 @@
   "duration": null
  },
  "0bb8f677-6dcd-4f1a-8096-83e0734061a9": {
-  "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Stormfeather': slate-grey and white storm feathers with electric-blue tips, a dark navy tunic with silver trim, and a scarf crackling with faint blue lightning. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
+  "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Stormwing': slate-grey and white storm feathers with electric-blue tips, a dark navy tunic with silver trim, and a scarf crackling with faint blue lightning. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1190,7 +1190,7 @@
   "duration": null
  },
  "de468791-43e1-4bff-a0ab-4feef599ed12": {
-  "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Moonwing': a midnight-blue outfit with silver crescent-moon embroidery, pale silver accents and a soft moonlight glow on the trim. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
+  "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Moonmoth': a midnight-blue outfit with silver crescent-moon embroidery, pale silver accents and a soft moonlight glow on the trim. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1200,7 +1200,7 @@
   "duration": null
  },
  "a12549e7-4ee3-4d70-b613-9a9c510dae8c": {
-  "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Ironbristle': dark riveted iron plate armor with steel spikes along the shoulders, a charcoal fur mantle and red leather straps. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
+  "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Ironhide': dark riveted iron plate armor with steel spikes along the shoulders, a charcoal fur mantle and red leather straps. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1210,7 +1210,7 @@
   "duration": null
  },
  "bc303afa-9cd8-4370-90c2-5391ca9f9338": {
-  "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Ashen Exile': a tattered ash-grey hooded cloak over charcoal leathers with ember-orange stitching and smudged soot markings. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
+  "prompt": "The exact same character, same pose, proportions and framing as the reference, but with a new skin 'Exile': a tattered ash-grey hooded cloak over charcoal leathers with ember-orange stitching and smudged soot markings. Keep the hands empty and in the same position. Full body, centered, clean cartoon mobile game art, smooth dark outline, soft cel shading. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1644,7 +1644,7 @@
   "duration": 1
  },
  "58077da5-ed17-4ed4-92d5-3ffdcfea8278": {
-  "prompt": "Game item sprite: 'Bastion Lance', a rare spear with a broad flat kite-shaped steel head shaped like a tower shield's edge, teal enamel inlay down the head, a small square crenellated collar, ash-wood shaft with steel bands and a teal grip wrap. Perfectly vertical, spearhead pointing straight UP, butt at the bottom, centered, whole weapon visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
+  "prompt": "Game item sprite: 'Rampart', a rare spear with a broad flat kite-shaped steel head shaped like a tower shield's edge, teal enamel inlay down the head, a small square crenellated collar, ash-wood shaft with steel bands and a teal grip wrap. Perfectly vertical, spearhead pointing straight UP, butt at the bottom, centered, whole weapon visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1664,7 +1664,7 @@
   "duration": null
  },
  "0e82104b-585e-4be9-8640-ed9956e82351": {
-  "prompt": "Game item sprite: 'Warden's Edge', a rare greatsword with a wide steel blade bearing an etched shield emblem near the hilt, a crossguard shaped like two small curved shields, deep blue leather grip and a round steel pommel with a teal gem. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
+  "prompt": "Game item sprite: 'Oathblade', a rare greatsword with a wide steel blade bearing an etched shield emblem near the hilt, a crossguard shaped like two small curved shields, deep blue leather grip and a round steel pommel with a teal gem. Perfectly vertical, blade pointing straight UP, grip at the bottom, centered, whole sword visible with margin. Clean cartoon mobile game art matching the reference style, smooth dark outline, soft cel shading. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "9:16",
   "refs": [
@@ -1714,7 +1714,7 @@
   "duration": null
  },
  "a8b93e71-a854-4f8f-868b-a57880e1d776": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Lanternguard' skin: pale ivory-silver armor plates with fine gold filigree trim, a warm amber lantern-glass gem on the chest, a crimson plume, crimson half-cape with a gold border. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Sunsworn' skin: pale ivory-silver armor plates with fine gold filigree trim, a warm amber lantern-glass gem on the chest, a crimson plume, crimson half-cape with a gold border. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "2:3",
   "refs": [
@@ -1744,7 +1744,7 @@
   "duration": null
  },
  "34354a51-6e92-48fd-bf9a-3e91b6aa72d9": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Lanternguard' skin: pale ivory-silver armor plates with fine gold filigree trim, a warm amber lantern-glass gem on the chest, a crimson plume, crimson half-cape with a gold border. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Sunsworn' skin: pale ivory-silver armor plates with fine gold filigree trim, a warm amber lantern-glass gem on the chest, a crimson plume, crimson half-cape with a gold border. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -1754,7 +1754,7 @@
   "duration": null
  },
  "46b175de-2cac-4677-99b7-6b7981628611": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Lanternguard' skin: pale ivory-silver armor plates with fine gold filigree trim, a warm amber lantern-glass gem on the chest, a crimson plume, crimson half-cape with a gold border. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Sunsworn' skin: pale ivory-silver armor plates with fine gold filigree trim, a warm amber lantern-glass gem on the chest, a crimson plume, crimson half-cape with a gold border. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [
@@ -1764,7 +1764,7 @@
   "duration": null
  },
  "42547a0d-3ff8-46db-b886-f44d407a624f": {
-  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Lanternguard' skin: pale ivory-silver armor plates with fine gold filigree trim, a warm amber lantern-glass gem on the chest, a crimson plume, crimson half-cape with a gold border. Hands stay empty. Fully transparent background, no text.",
+  "prompt": "Edit this exact image. Keep the identical pose, body proportions, silhouette, helmet shape with closed narrow visor, outline style, framing and position on the canvas. Only restyle the armor into the 'Sunsworn' skin: pale ivory-silver armor plates with fine gold filigree trim, a warm amber lantern-glass gem on the chest, a crimson plume, crimson half-cape with a gold border. Hands stay empty. Fully transparent background, no text.",
   "model": "gpt_image_2_6",
   "aspect_ratio": "1:1",
   "refs": [

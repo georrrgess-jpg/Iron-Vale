@@ -369,7 +369,7 @@ register('combat', (params) => {
   const bonusGuardOf = (s: CombatState) => Math.max(0, (s.bank as { bonusGuard?: number }).bonusGuard ?? 0);
   /** Guard shown on the Guard counter: natural (capped) + ability guard, without the Keystone bonus chip. */
   const baseGuard = (s: CombatState) => flatGuard(s) - bonusGuardOf(s);
-  /** Warden's Edge pending bank, usable on the next turn's first natural clear. */
+  /** Oathblade pending bank, usable on the next turn's first natural clear. */
   const wardenOf = (s: CombatState) => { const w = (s as { wardenBank?: { units: number; turn: number } | null }).wardenBank; return w && w.units > 0 ? w : null; };
   let shownBank = { strike: state.bank.strikeUnits, guard: baseGuard(state), bonus: bonusGuardOf(state) };
   const renderBank = () => {
@@ -390,7 +390,7 @@ register('combat', (params) => {
     const bonusChip = bonus > 0 ? chip('bonus-guard', `Bonus guard +${bonus}: above the guard cap, expires after this enemy response.`,
       svg(ICONS.shield, 'ico'), h('b', { class: 'num' }, `+${bonus}`), lbl('bonus')) : null;
     if (bonusChip) kids.push(bonusChip);
-    // Warden's Edge: banked Attack carried to the next turn
+    // Oathblade: banked Attack carried to the next turn
     const wardChip = ward ? chip('warden-bank' + (ward.turn === state.turn ? ' live' : ''),
       ward.turn === state.turn ? `Banked Attack +${ward.units}: added to your first clear this turn.` : `Banked Attack +${ward.units}: added to your first clear next turn, lost if unused.`,
       svg(ICONS.swords, 'ico'), h('b', { class: 'num' }, `+${ward.units}`), h('span', { class: 'when' }, ward.turn === state.turn ? 'now' : 'next')) : null;
@@ -1000,7 +1000,7 @@ register('combat', (params) => {
     persist();
     lastHit = { kind: 'attack', name: intent.name };
     await settleEnemyAttack(res.events, full);
-    // Warden's Edge: surplus natural guard banked for next turn (marker drawn from state.wardenBank)
+    // Oathblade: surplus natural guard banked for next turn (marker drawn from state.wardenBank)
     for (const e of res.events) if (e.type === 'perk' && perkKind(e) === 'warden_bank') { floatText(e.label.replace(/ if you clear$/, ''), bank, 'perk warden'); sfx('perk'); }
     renderBank();
     busy = false;
@@ -1031,13 +1031,13 @@ register('combat', (params) => {
     if (!reduced()) await anim(foeBox, [{ transform: lunge }, { transform: last ? 'none' : 'translateX(14px) rotate(5deg)' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
   };
 
-  /** Guard covers the whole announced attack and no equipped perk uses the guard grade (Warden's Edge does, until it has a bank). */
+  /** Guard covers the whole announced attack and no equipped perk uses the guard grade (Oathblade does, until it has a bank). */
   const fullyGuarded = () => {
     const it = state.enemy.intent;
     const gradeMatters = weapon.trait === 'warden_bank' && !(state as { wardenBank?: unknown }).wardenBank;
     return it.damage > 0 && flatGuard(state) >= it.damage && !gradeMatters;
   };
-  /** Warden's Edge with a full guard: the prompt stays, and says why. */
+  /** Oathblade with a full guard: the prompt stays, and says why. */
   const wardenGuardOnly = () => {
     const it = state.enemy.intent;
     return weapon.trait === 'warden_bank' && !(state as { wardenBank?: unknown }).wardenBank && it.damage > 0 && flatGuard(state) >= it.damage;
@@ -1652,7 +1652,7 @@ register('combat', (params) => {
     });
   };
   const perkKind = (e: Extract<CombatEvent, { type: 'perk' }>) => perkFx(e, (weapon as { trait?: string }).trait);
-  /** Bastion Lance: break points jump from the edge clear to the armor bar, which flashes its gain. */
+  /** Rampart: break points jump from the edge clear to the armor bar, which flashes its gain. */
   const lanceToArmor = (cells: number[]) => {
     const armorEl = plates.querySelector('.armor-row') as HTMLElement | null;
     if (!armorEl) return;
@@ -1663,7 +1663,7 @@ register('combat', (params) => {
       a2.classList.remove('lance-hit'); void a2.offsetWidth; a2.classList.add('lance-hit');
     }, reduced() ? 0 : 360);
   };
-  /** Warden's Edge: the banked marker flies into the Attack counter when the first clear uses it. */
+  /** Oathblade: the banked marker flies into the Attack counter when the first clear uses it. */
   const wardenFly = () => {
     const from = bank.querySelector('.warden-bank') as HTMLElement | null;
     const to = bank.querySelector('.pill.atk') as HTMLElement | null;

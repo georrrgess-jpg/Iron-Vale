@@ -10,7 +10,7 @@
  *  - map Garrick's obsolete ability ('shatter' / 'rotate') to Brace (abilities live on HeroDef, so
  *    this is recorded as flags.migratedAbilityToBrace),
  *  - ensure Gatekeeper, Vanguard and Garrick are owned (previously owned gear is kept: a v1 save whose
- *    starter was the split sword keeps Riftbreaker and stays equipped with it),
+ *    starter was the split sword keeps Ruin and stays equipped with it),
  *  - preserve an active encounter's already-offered tray piece coordinates, board, turn and committed
  *    timing results exactly (no rotation applied, no turn replayed). Migrated combat states are
  *    flagged with flags.migratedCombat so the combat core may re-validate the witness solution.
@@ -575,8 +575,8 @@ export function migrateV3toV4(v3: Omit<SaveState, 'entitlements' | 'contracts'> 
 
 /**
  * v4 -> v5 (master update): crests, challenge records and the optional profile crest, then reconcile the new
- * fixed milestones exactly once: Lanternguard (all 24 Chapter 1 stars) and the sidegrade weapons whose
- * first-clear mission (2-4 Bastion Lance, 3-4 Keystone Maul) was already cleared. Owned items mark their
+ * fixed milestones exactly once: Sunsworn (all 24 Chapter 1 stars) and the sidegrade weapons whose
+ * first-clear mission (2-4 Rampart, 3-4 Keystone Maul) was already cleared. Owned items mark their
  * entitlement fulfilled with no duplicate compensation. Pure: running it twice (interrupted migration, or on
  * an already-migrated object) gives the identical result.
  */

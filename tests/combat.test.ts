@@ -420,7 +420,7 @@ describe('armor, interrupts, weapon traits', () => {
   });
 
   it('an attack that breaks armor deals damage in the exposed state; interruptible attacks are cancelled', () => {
-    const intent: Intent = { name: 'Heavy Swing', damage: 30, hits: 1, interruptible: true };
+    const intent: Intent = { name: 'Cleave', damage: 30, hits: 1, interruptible: true };
     const { state, ctx } = setup({ enemy: armored(3, intent), board: CROSS, tray: ['M1', 'M1', 'M1'] });
     const s = placeAll(state, ctx, [[0, 0], [1, idx(3, 3)], [2, idx(5, 5)]]).state;
     expect(previewStrike(s, ctx, 'miss')).toMatchObject({ breaksArmor: true, interrupts: true, damage: 30 });

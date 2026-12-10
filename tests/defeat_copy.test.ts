@@ -28,8 +28,8 @@ describe('defeat copy (F-05)', () => {
 
   it('names the grades that were landed, with the real damage', () => {
     expect(attackCauseLine('Bell Tyrant', 'Bell Slam', dead(20, 1, ['perfect']))).toBe("Bell Tyrant's Bell Slam hit you for 10, through a Perfect guard.");
-    expect(attackCauseLine('Mirror Knight', 'Echo Slash', dead(24, 2, ['good', 'miss'], 4)))
-      .toBe("Mirror Knight's Echo Slash hit you for 18 over 2 hits, through 1 of 2 guards (1 Good). Your guard of 4 absorbed 4 first.");
+    expect(attackCauseLine('Mirror Knight', 'Echo', dead(24, 2, ['good', 'miss'], 4)))
+      .toBe("Mirror Knight's Echo hit you for 18 over 2 hits, through 1 of 2 guards (1 Good). Your guard of 4 absorbed 4 first.");
   });
 
   it('falls back safely without a saved defeat state', () => {

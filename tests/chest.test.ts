@@ -288,7 +288,7 @@ describe('owned starter is not a chest drop (F-12)', () => {
     for (let seed = 0; seed < 300; seed++) expect(openChest(s, s.chests[0].id, seed).outcome!.itemId).not.toBe('gatekeeper');
   });
 
-  it('later chapters keep a real Common tier (Harbor Hooks from chapter 3)', () => {
+  it('later chapters keep a real Common tier (Gaffs from chapter 3)', () => {
     const s = withChests(createNewSave(0, 1), 1, 3);
     const odds = computeOdds(s, s.chests[0]);
     expect(odds.rarity.common).toBeCloseTo(0.55, 10);

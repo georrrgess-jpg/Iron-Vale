@@ -137,12 +137,12 @@ export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
 
 // ---------------------------------------------------------------- Master update: sidegrade weapons
 
-/** Bastion Lance: armor-break points added once per tray when a natural clear touches row 0/7 or col 0/7. */
+/** Rampart: armor-break points added once per tray when a natural clear touches row 0/7 or col 0/7. */
 export const LANCE_EDGE_BREAK = 2;
 /** Keystone Maul: bonus guard (above the natural cap) once per tray when one placement clears exactly 2 lines. */
 export const MAUL_BONUS_GUARD = 3;
 /**
- * Warden's Edge (lead decision, Dec 9): a Perfect guard against an enemy response banks WARDEN_PERFECT_UNITS
+ * Oathblade (lead decision, Dec 9): a Perfect guard against an enemy response banks WARDEN_PERFECT_UNITS
  * Attack, or WARDEN_BANK_MAX when that turn's natural guard (clears only) was at least WARDEN_STRONG_GUARD.
  */
 export const WARDEN_PERFECT_UNITS = 1;

@@ -153,7 +153,7 @@ function touchesEdge(rows: readonly number[], cols: readonly number[]): boolean 
 }
 
 /**
- * Warden's Edge strike units banked by an enemy response (lead decision, Dec 9): a guard graded Perfect banks
+ * Oathblade strike units banked by an enemy response (lead decision, Dec 9): a guard graded Perfect banks
  * 1 Attack, or 2 when this turn's natural guard (from clears; no Brace, no bonus guard) was at least 6.
  * Good or Miss banks nothing; a response with no guard prompt (0-damage intent, empty grades) banks nothing.
  * Two-pulse attacks: one Perfect pulse is enough (each response banks at most once).
@@ -416,7 +416,7 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
   removeThornsAt(s, res.clearedCells);
 
   const fam = family(ctx);
-  // sidegrade traits that replace their family perk (Keystone Maul: no hammer charge; Bastion Lance: no row+column)
+  // sidegrade traits that replace their family perk (Keystone Maul: no hammer charge; Rampart: no row+column)
   const ownPerk = ctx.weapon.trait !== 'maul_two_line_guard' && ctx.weapon.trait !== 'lance_edge_break';
   if (res.lines > 0) {
     const clear: ClearEvent = { placementIndex, rows: res.rows, cols: res.cols, units: res.units };
@@ -714,7 +714,7 @@ export function resolveStrike(state: CombatState, ctx: CombatContext, grade: Tim
   }
   if (r.bell) {
     s.bellBonusUsed = true;
-    events.push({ type: 'perk', source: 'trait', units: 1, label: 'Bellbreaker: +1 Attack on armor break' });
+    events.push({ type: 'perk', source: 'trait', units: 1, label: 'Deathknell: +1 Attack on armor break' });
   }
   if (r.interrupts) s.interruptedThisTurn = true;
   e.hp = Math.max(0, e.hp - r.damage);
@@ -819,7 +819,7 @@ export function resolveDefense(state: CombatState, ctx: CombatContext, grades: r
     endEncounter(s);
     events.push({ type: 'playerDefeated' });
   } else {
-    // Warden's Edge: only after a nonlethal, non-interrupted response that had a guard prompt (an interrupted or
+    // Oathblade: only after a nonlethal, non-interrupted response that had a guard prompt (an interrupted or
     // lethal strike never reaches here), and never while a bank is still pending.
     if (ctx.weapon.trait === 'warden_bank' && !s.wardenBank) {
       const units = wardenBankFor(g, naturalGuard(s));

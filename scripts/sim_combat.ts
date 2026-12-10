@@ -113,7 +113,7 @@ function leafScore(policy: PolicyId, board: TileColor[], bank: SimBank, w: Weapo
   const dmg = s.enemy.intent.damage;
   const guardW = dmg >= 10 ? 0.35 : 0.15;
   if (bank.clears > 0 && s.wardenBank && s.wardenBank.turn === s.turn) units += s.wardenBank.units;
-  // Warden's Edge: a Perfect guard banks 1 Attack (2 with natural guard >= 6); the planner does not know its own
+  // Oathblade: a Perfect guard banks 1 Attack (2 with natural guard >= 6); the planner does not know its own
   // timing, so it values the jump to the 2-unit bank lightly. Guard grades themselves come from the timing profile.
   const wardenVal = w.trait === 'warden_bank' && !s.wardenBank && dmg > 0 && natural >= 6 ? 0.15 : 0;
   const breakNeed = armored ? Math.max(0, s.enemy.armor) : 0;
