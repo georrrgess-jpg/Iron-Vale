@@ -599,6 +599,8 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Equip | `src/ui/screens/rewards.ts:287` | owner |
 | All equipped | `src/ui/screens/rewards.ts:293` | owner |
 | Equip new… | `src/ui/screens/rewards.ts:297` | owner |
+| Equipped | `src/ui/screens/rewards.ts` (inline chooser row) | owner — new: a row already equipped |
+| All equipped | `src/ui/screens/rewards.ts` (inline chooser) | owner — new: every new item is worn |
 | Victory summary | `src/ui/screens/rewards.ts:310` | owner — screen-reader label |
 | {chapter}-{index} {name} | `src/ui/screens/rewards.ts:311` | owner |
 | First clear | `src/ui/screens/rewards.ts:311` | owner |

@@ -73,7 +73,8 @@ async function findMove(page) {
 }
 
 async function toTiming(page) {
-  for (let k = 0; k < 16; k++) {
+  // a fully guarded response skips the guard prompt, so the next prompt can be a whole tray away
+  for (let k = 0; k < 32; k++) {
     const t = await page.evaluate(() => (window.__cb && window.__cb.timing ? window.__cb.timing() : 'gone'));
     if (t === 'gone') return null;
     if (t) return t;
