@@ -287,17 +287,23 @@ register('combat', (params) => {
   let heroPose: Pose = 'battle';
   const drawHero = (pose: Pose = heroPose) => {
     heroPose = pose;
-    const rig = buildRig({ hero: heroId, skin, weapon: weapon.id, family: weapon.family, pose, height: arenaH * 0.6, breathe: pose === 'battle' });
+    const rig = buildRig({ hero: heroId, skin, weapon: weapon.id, family: weapon.family, pose, height: Math.min(arenaH * 0.6, plates.offsetHeight ? Math.max(arenaH * 0.42, arenaH - plates.offsetTop - plates.offsetHeight - 6) : arenaH * 0.6), breathe: pose === 'battle' });
     heroBox.replaceChildren(rig);
     Object.assign(rig.style, { left: '0', bottom: '0', top: 'auto' });
     heroBox.style.width = rig.style.width;
     heroBox.style.height = rig.style.height;
   };
+  /** Foe sprite height: its usual share of the arena, but never tall enough to rise under the name and HP plates. */
+  const foeHeight = () => {
+    const share = arenaH * (encounter.enemy.boss ? 0.72 : 0.58);
+    const hud = plates.offsetHeight ? plates.offsetTop + plates.offsetHeight + 4 : 0;
+    return `${Math.round(hud ? Math.min(share, Math.max(arenaH * 0.42, arenaH - hud - 2)) : share)}px`;
+  };
   const drawFoe = () => {
     const boss = !!encounter.enemy.boss;
     const key = state.enemy.id === 'c1_bell_tyrant' && state.enemy.phase > 0 && img('enemy_c1_bell_tyrant_p2') ? 'enemy_c1_bell_tyrant_p2' : enemyArtKey(state.enemy.id);
     foeImg.src = img(key);
-    foeImg.style.height = `${arenaH * (boss ? 0.72 : 0.58)}px`;
+    foeImg.style.height = foeHeight();
     foeBox.classList.toggle('elite', state.enemy.id.endsWith('_elite'));
     foeBox.classList.toggle('phase2', state.enemy.phase > 0 && key === enemyArtKey(state.enemy.id));
     // later boss phases keep a lasting arena accent (ember rim), so the change reads after the banner
@@ -354,6 +360,7 @@ register('combat', (params) => {
       h('div', { class: 'plate hero' }, h('div', { class: 'pname' }, heroDef.name), bar(state.hp, state.maxHp, 'hero', 'Your HP'), h('div', { class: 'tags' }, ...statuses)),
       h('div', { class: 'plate foe' }, h('div', { class: 'pname' }, encounter.enemy.name), bar(e.hp, e.maxHp, 'enemy', 'Enemy HP'), armor, h('div', { class: 'tags' }, ...extras)),
       intent);
+    if (foeImg.getAttribute('src')) foeImg.style.height = foeHeight();
   };
 
   // ---------------------------------------------------------------- bank / tray / ability
@@ -743,8 +750,8 @@ register('combat', (params) => {
       svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), h('span', null, kind === 'strike' ? 'Strike' : 'Guard'));
     btn.addEventListener('pointerdown', (ev) => onTimingTap(ev));
     btn.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) onTimingTap(ev); } });
-    const coachLine = kind === 'strike' && !store.save.flags['tut:strike'] ? 'Tap STRIKE while the cursor is over the green. The bright center is Perfect.'
-      : kind === 'defense' && !store.save.flags['tut:defense'] ? 'Tap GUARD while the cursor is over the green. Good blocks 25%, Perfect 50%.' : '';
+    const coachLine = kind === 'strike' && !store.save.flags['tut:strike'] ? 'The cursor sweeps right, then back left. Tap STRIKE while it is over the green; the bright center is Perfect.'
+      : kind === 'defense' && !store.save.flags['tut:defense'] ? 'The cursor sweeps right, then back left. Tap GUARD while it is over the green. Good blocks 25%, Perfect 50%.' : '';
     timingPanel.replaceChildren(h('div', { class: 'tp-top' }, label, sub, pulses, scale, result, coachLine ? h('div', { class: 'tcoach' }, coachLine) : null), h('div', { class: 'tp-fill' }), btn);
     timingPanel.classList.remove('hidden');
     if (!reduced()) { timingPanel.classList.remove('enter'); void timingPanel.offsetWidth; timingPanel.classList.add('enter'); }
@@ -757,6 +764,8 @@ register('combat', (params) => {
     els.trackW = els.track.clientWidth;
   };
 
+  /** About one display frame plus compositing between drawing the cursor and it being visible. */
+  const DISPLAY_LEAD_MS = 20;
   let lastShown = { pulse: -1, stage: '' };
   const resultText = (kind: 'strike' | 'defense', g: TimingGrade, hint: TimingHint): [string, string] => {
     if (g === 'perfect') return ['Perfect', kind === 'strike' ? '+25% damage' : 'blocks 50%'];
@@ -769,7 +778,14 @@ register('combat', (params) => {
     const v: TimingView = timingView(timing.sess, now);
     const els = timingEls;
     if (!els.trackW) measureTrack(els);
-    els.cursor.style.transform = `translateX(${els.trackX + v.cursor * els.trackW}px)`;
+    // The pixels reach the glass about one display frame after this callback, so draw the cursor where the clock
+    // will be then. What the player sees at the moment they tap is then the position that gets scored.
+    let cur = v.cursor;
+    if (v.stage === 'sweep' && !v.hold) {
+      const ahead = timingView(timing.sess, now + DISPLAY_LEAD_MS);
+      if (ahead.stage === 'sweep') cur = ahead.cursor;
+    }
+    els.cursor.style.transform = `translate3d(${els.trackX + cur * els.trackW}px,0,0)`;
     els.cursor.classList.toggle('cue', v.stage === 'cue');
     els.cursor.classList.toggle('frozen', v.stage === 'result' || v.stage === 'done');
     els.btn.classList.toggle('idle-btn', v.stage !== 'sweep' || v.hold !== null);
@@ -853,7 +869,9 @@ register('combat', (params) => {
     if (!timing || paused) return;
     ev.preventDefault();
     // event time on the same monotonic clock as the cursor; only fresh presses after the panel appeared
-    const t = ev.timeStamp && ev.timeStamp > 1 ? ev.timeStamp : performance.now();
+    // (some WebViews stamp events with epoch time or a stale clock: fall back to now when it is not plausible)
+    const nowT = performance.now();
+    const t = ev.timeStamp > 1 && ev.timeStamp <= nowT + 5 && ev.timeStamp >= nowT - 400 ? ev.timeStamp : nowT;
     if (t < timing.shownAt) return;
     timing.sess = tap(timing.sess, t); // checks the frame gap first; a late tap enters recovery unconsumed
     commitPulseGrades();
@@ -869,7 +887,7 @@ register('combat', (params) => {
     busy = true;
     renderFoot();
     const [grade] = await runTiming('strike', (_i, g) => {
-      sfx(g === 'perfect' ? 'perfect' : g === 'good' ? 'good' : 'tap', { weapon: weapon.family });
+      sfx(g === 'perfect' ? 'accentPerfect' : g === 'good' ? 'accentGood' : 'tap');
       buzz(g === 'perfect' ? [12, 30, 12] : g === 'good' ? 14 : 8);
     });
     if (exiting) return;
@@ -1003,7 +1021,7 @@ register('combat', (params) => {
       popGrade(g === 'perfect' ? 'Perfect' : 'Good', g, heroBox);
       if (!reduced()) void anim(heroBox, [{ transform: 'translateX(0)' }, { transform: `translateX(${-W * (g === 'perfect' ? 0.01 : 0.025)}px)` }, { transform: 'translateX(0)' }], { duration: 200 });
     } else {
-      sfx('hurt'); buzz(30);
+      sfx('hurt', { n: state.enemy.intent.damage / Math.max(1, hits) / 28 }); buzz(30);
       hitFlash(heroBox);
       popGrade('Hit', 'miss', heroBox);
       if (!reduced()) void anim(heroBox, [{ transform: 'translateX(0)' }, { transform: `translateX(${-W * 0.04}px) rotate(-3deg)` }, { transform: 'translateX(0)' }], { duration: 220 });

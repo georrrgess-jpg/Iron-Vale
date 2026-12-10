@@ -25,7 +25,9 @@ type Sfx =
   | 'guard' | 'guardPerfect' | 'hurt' | 'enemyHit' | 'armorBreak' | 'latch' | 'tick' | 'reveal' | 'fanfare'
   | 'whoosh' | 'chestOpen' | 'encounterClear' | 'victory' | 'defeat' | 'ability' | 'phase' | 'glint' | 'coin'
   // master update: sidegrade perk procs, cosmetic and mastery rewards
-  | 'perk' | 'skin' | 'crest' | 'mastery';
+  | 'perk' | 'skin' | 'crest' | 'mastery'
+  // timing accents (a light ping when the tap is graded; the weapon impact lands at contact)
+  | 'accentGood' | 'accentPerfect';
 export type Weapon = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
 export type MusicCue = 'title' | 'home' | 'battle' | 'battle_action' | 'boss' | 'boss_p2';
 export type Stinger = 'victory' | 'defeat' | 'discovery' | 'logo';
@@ -49,6 +51,8 @@ let uiBus: GainNode | null = null;
 let sfxVol = 0.8;
 let musicVol = 0.6;
 let noiseBuf: AudioBuffer | null = null;
+let verbSend: GainNode | null = null;   // short room tail shared by impacts
+let impactBus: GainNode | null = null;  // trim + fast limiter so stacked impact layers never clip
 
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Map<string, Promise<AudioBuffer | null>>();
@@ -102,6 +106,7 @@ export function unlockAudio(): void {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    buildVerb(ctx, sfxBus);
     for (const f of SFX_FILES) void load(f, 'sfx/');
     if (wanted) requestCue(wanted, true);
   } catch { ctx = null; }
@@ -279,13 +284,12 @@ const HIT: Record<Weapon, string> = {
   greatsword: 'sfx_hit_greatsword', twin: 'sfx_hit_twin', hammer: 'sfx_hit_hammer', spear: 'sfx_hit_spear', bow: 'sfx_hit_bow',
 };
 
-/** Weapon-specific impact layered with the timing-quality accent. */
+/** Weapon-specific impact: a recorded hit underneath, a layered synthesized impact on top. */
 export function sfxHit(weapon: Weapon | string, quality: 'miss' | 'good' | 'perfect' = 'good'): void {
   if (!ctx) return;
   const f = HIT[weapon as Weapon] ?? HIT.greatsword;
-  const ok = sample(f, { vary: 0.04, gain: quality === 'miss' ? 0.55 : quality === 'perfect' ? 1 : 0.85, max: 2 });
-  if (quality === 'perfect') { [1046.5, 1318.5, 1568].forEach((fr, i) => tone(fr, 0.3, 'triangle', 0.1, 0.05 + i * 0.05)); duck(0.3); }
-  if (!ok) sfx(quality === 'perfect' ? 'perfect' : quality === 'good' ? 'good' : 'strike');
+  sample(f, { vary: 0.05, gain: quality === 'miss' ? 0.5 : quality === 'perfect' ? 0.8 : 0.65, max: 2 });
+  impactHit(weapon, quality);
 }
 
 // ---------------- synthesis helpers ----------------
@@ -313,6 +317,199 @@ function noise(dur: number, vol: number, freq: number, q = 1, at = 0, type: Biqu
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(f); f.connect(g); g.connect(sfxBus);
   s.start(t); s.stop(t + dur + 0.02);
+}
+
+// ---------------- impact engine ----------------
+// Hits are built from layers so each one has weight and a material: a pitch-dropping body thump, a bright crack, a
+// gritty crunch (noise through a soft clipper), a metallic ring (inharmonic partials), and a short room tail.
+const GRIT = (() => {
+  const n = 1024, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(x * 4) / Math.tanh(4); }
+  return c;
+})();
+
+function buildVerb(c: BaseAudioContext, bus: AudioNode): GainNode {
+  const len = Math.floor(c.sampleRate * 0.42);
+  const ir = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
+  }
+  const conv = c.createConvolver(); conv.buffer = ir;
+  const send = c.createGain(); send.gain.value = 0.7;
+  const ret = c.createGain(); ret.gain.value = 0.5;
+  send.connect(conv); conv.connect(ret); ret.connect(bus);
+  verbSend = send;
+  const lim = c.createDynamicsCompressor();
+  lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.001; lim.release.value = 0.1;
+  const trim = c.createGain(); trim.gain.value = 0.95;
+  trim.connect(lim); lim.connect(bus);
+  impactBus = trim;
+  return send;
+}
+
+function toBus(node: AudioNode, wet = 0.15): void {
+  if (!ctx || !sfxBus) return;
+  node.connect(impactBus ?? sfxBus);
+  if (verbSend && wet > 0) { const w = ctx.createGain(); w.gain.value = wet; node.connect(w); w.connect(verbSend); }
+}
+
+/** Sine body with a fast pitch drop: the "weight" of a hit. */
+function thump(at: number, f: number, dur: number, vol: number, to = 0.3): void {
+  if (!ctx) return;
+  const t = ctx.currentTime + at;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(24, f * to), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol * 0.42, t + 0.004);   // sub body: felt on good speakers, absent on phones
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); toBus(g, 0.04);
+  o.start(t); o.stop(t + dur + 0.03);
+  // Phone speakers cannot reproduce the sub body, so a falling triangle two and a bit octaves up carries the weight.
+  if (f >= 60) {
+    const h = ctx.createOscillator(), hg = ctx.createGain(), d2 = dur * 0.65;
+    h.type = 'triangle';
+    h.frequency.setValueAtTime(f * 3.4, t);
+    h.frequency.exponentialRampToValueAtTime(Math.max(80, f * 3.4 * to), t + d2);
+    hg.gain.setValueAtTime(0.0001, t);
+    hg.gain.exponentialRampToValueAtTime(vol * 0.9, t + 0.004);
+    hg.gain.exponentialRampToValueAtTime(0.0001, t + d2);
+    h.connect(hg); toBus(hg, 0.05);
+    h.start(t); h.stop(t + d2 + 0.03);
+  }
+}
+
+/** Filtered noise burst (crack, crunch, slash, rumble). `grit` runs it through a soft clipper first. */
+function burst(at: number, dur: number, vol: number, type: BiquadFilterType, f0: number, f1: number, q: number, grit = false, wet = 0.15): void {
+  if (!ctx || !noiseBuf) return;
+  const t = ctx.currentTime + at;
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f);
+  if (grit) { const w = ctx.createWaveShaper(); w.curve = GRIT; f.connect(w); w.connect(g); } else f.connect(g);
+  toBus(g, wet);
+  s.start(t, Math.random() * 0.12); s.stop(t + dur + 0.03);
+}
+
+/** Metallic ring: inharmonic partials that decay faster the higher they are. */
+function ring(at: number, base: number, vol: number, dur: number, ratios: number[] = [1, 2.76, 5.4, 8.93]): void {
+  if (!ctx) return;
+  const t = ctx.currentTime + at;
+  ratios.forEach((r, i) => {
+    const o = ctx!.createOscillator(), g = ctx!.createGain();
+    const d = dur / (1 + i * 0.7);
+    o.type = 'sine'; o.frequency.value = base * r;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol / (1 + i * 0.8), t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); toBus(g, 0.22);
+    o.start(t); o.stop(t + d + 0.03);
+  });
+}
+
+/** A short pained grunt: a falling saw through two vowel-like formants. */
+function grunt(at: number, f0: number, vol: number, dur: number): void {
+  if (!ctx) return;
+  const t = ctx.currentTime + at;
+  const o = ctx.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(f0 * 0.62, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  for (const [f1, f2, q, mix] of [[700, 480, 5, 1], [1150, 900, 6, 0.6]] as const) {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+    bp.frequency.setValueAtTime(f1, t); bp.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    const m = ctx.createGain(); m.gain.value = mix;
+    o.connect(bp); bp.connect(m); m.connect(g);
+  }
+  toBus(g, 0.1);
+  o.start(t); o.stop(t + dur + 0.03);
+}
+
+/** What a strike sounds like on the enemy, per weapon and timing quality. */
+function impactHit(weapon: string, q: 'miss' | 'good' | 'perfect'): void {
+  const p = (q === 'perfect' ? 1.2 : q === 'good' ? 0.95 : 0.7) * (weapon === 'hammer' ? 1.5 : 1);
+  const j = 1 + (Math.random() * 2 - 1) * 0.06;
+  // shared: the crunch of a blow landing
+  burst(0.003, 0.13, 0.4 * p, 'bandpass', 1500 * j, 260, 0.9, true, 0.2);
+  switch (weapon) {
+    case 'hammer':
+      thump(0, 96 * j, 0.42, 0.7 * p, 0.3);
+      thump(0.01, 52, 0.5, 0.3 * p, 0.55);
+      burst(0, 0.2, 0.5 * p, 'bandpass', 650, 320, 1.1, true, 0.2);       // mid slap that survives small speakers
+      burst(0, 0.14, 0.55 * p, 'bandpass', 700, 180, 0.8, true, 0.25);
+      burst(0.01, 0.36, 0.3 * p, 'lowpass', 420, 70, 0.7, false, 0.3);
+      ring(0, 210 * j, 0.14 * p, 0.35, [1, 2.4, 4.1]);
+      [0.05, 0.1, 0.16].forEach((d) => burst(d, 0.03, 0.12 * p, 'highpass', 3200, 3200, 1, false, 0.1)); // debris
+      break;
+    case 'spear':
+      burst(0, 0.085, 0.34 * p, 'bandpass', 1400, 6200, 1.6);            // thrust zip
+      burst(0.055, 0.05, 0.5 * p, 'highpass', 2600, 2600, 1, true, 0.1);  // point strikes
+      thump(0.05, 175 * j, 0.17, 0.5 * p, 0.4);
+      ring(0.055, 1900 * j, 0.1 * p, 0.2, [1, 2.76]);
+      break;
+    case 'twin':
+      for (const d of [0, 0.075]) {
+        burst(d, 0.07, 0.3 * p, 'bandpass', 2600, 7600, 1.4);
+        burst(d + 0.03, 0.05, 0.38 * p, 'highpass', 2200, 2200, 1, true, 0.1);
+        thump(d + 0.03, 190 * j * (d ? 1.08 : 1), 0.13, 0.38 * p, 0.4);
+        ring(d + 0.03, 2300 * j * (d ? 1.1 : 1), 0.08 * p, 0.16, [1, 2.76]);
+      }
+      break;
+    case 'bow':
+      tone(jitter(310), 0.2, 'triangle', 0.13 * p, 0, 150);               // string
+      burst(0.03, 0.06, 0.5 * p, 'highpass', 1300, 1300, 1, true, 0.12);  // thwack
+      thump(0.03, 130 * j, 0.15, 0.55 * p, 0.4);
+      ring(0.035, 1500 * j, 0.06 * p, 0.14, [1, 3.1]);
+      break;
+    default: // greatsword: slash, bite, ring
+      burst(0, 0.09, 0.4 * p, 'bandpass', 2200, 7200, 1.2);              // blade through air
+      burst(0.05, 0.06, 0.5 * p, 'highpass', 1800, 1800, 1, true, 0.1);
+      thump(0.05, 140 * j, 0.24, 0.65 * p, 0.35);
+      ring(0.05, 1150 * j, 0.18 * p, 0.42);
+  }
+  if (q !== 'miss') grunt(0.07, 128 * j, 0.1 * p, 0.2);
+  if (q === 'perfect') {
+    // critical: a deep boom, a bell and a bright upward shimmer
+    thump(0.02, 66, 0.6, 0.85, 0.6);
+    ring(0.04, 1568, 0.14, 0.7, [1, 1.5, 2.0, 3.0]);
+    burst(0.05, 0.28, 0.14, 'highpass', 4200, 9000, 1.2, false, 0.35);
+    duck(0.35, -9);
+  }
+}
+
+/** The hero taking a hit: heavier and lower than a strike, with armor clang and a grunt. `power` is 0..1. */
+function hurtHit(power = 0.6): void {
+  const p = 1.05 + Math.min(1, Math.max(0, power)) * 0.6;
+  const j = 1 + (Math.random() * 2 - 1) * 0.05;
+  thump(0, 92 * j, 0.36, 0.7 * p, 0.3);
+  thump(0.01, 48, 0.46, 0.28 * p, 0.6);
+  burst(0, 0.22, 0.5 * p, 'bandpass', 620, 300, 1.1, true, 0.2);       // mid slap that survives small speakers
+  burst(0, 0.17, 0.52 * p, 'bandpass', 950, 170, 0.8, true, 0.25);   // crunch
+  burst(0, 0.05, 0.45 * p, 'highpass', 2400, 2400, 1, true, 0.12);    // crack
+  burst(0.01, 0.32, 0.3 * p, 'lowpass', 480, 75, 0.7, false, 0.3);   // whomp
+  ring(0.005, 640 * j, 0.2 * p, 0.38, [1, 2.4, 4.1, 6.3]);            // armor clang
+  grunt(0.05, 150 * j, 0.2 * p, 0.24);
+  duck(0.25, -5);
+}
+
+/** Shield contact: bright clank plus a solid thud. */
+function guardHit(perfect: boolean): void {
+  const j = 1 + (Math.random() * 2 - 1) * 0.05;
+  burst(0, 0.05, 0.4, 'highpass', 2800, 2800, 1, true, 0.12);
+  ring(0, 1320 * j, perfect ? 0.22 : 0.16, perfect ? 0.6 : 0.34, [1, 2.76, 5.4]);
+  thump(0, 150 * j, 0.16, perfect ? 0.5 : 0.4, 0.5);
+  if (perfect) { ring(0.02, 1975, 0.1, 0.8, [1, 1.5, 2]); burst(0.03, 0.25, 0.12, 'highpass', 5000, 9000, 1.2, false, 0.3); }
 }
 const jitter = (f: number, amt = 0.04) => f * (1 + (Math.random() * 2 - 1) * amt);
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
@@ -343,22 +540,21 @@ export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string } = {
     case 'whoosh': noise(0.28, 0.22, 600, 0.8, 0, 'bandpass', 2400); break;
     case 'strike':
       if (opt.weapon) { sfxHit(opt.weapon, 'miss'); break; }
-      noise(0.12, 0.35, 900, 1); tone(110, 0.18, 'triangle', 0.35, 0, 60); break;
+      impactHit('greatsword', 'miss'); break;
     case 'good':
       if (opt.weapon) { sfxHit(opt.weapon, 'good'); break; }
-      noise(0.12, 0.4, 1400, 1); tone(140, 0.2, 'triangle', 0.4, 0, 70); tone(1320, 0.12, 'sine', 0.12, 0.02); break;
+      impactHit('greatsword', 'good'); break;
     case 'perfect':
       if (opt.weapon) { sfxHit(opt.weapon, 'perfect'); break; }
-      noise(0.18, 0.5, 1200, 0.8); tone(90, 0.3, 'sine', 0.6, 0, 45);
-      [1046.5, 1318.5, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.12, 0.05 + i * 0.05));
-      duck(0.3);
-      break;
-    case 'guard': tone(jitter(620), 0.25, 'square', 0.07); tone(jitter(930), 0.2, 'triangle', 0.1); noise(0.08, 0.2, 3000, 2); break;
+      impactHit('greatsword', 'perfect'); break;
+    case 'accentGood': tone(1318.5, 0.14, 'sine', 0.1); tone(1760, 0.16, 'sine', 0.06, 0.05); break;
+    case 'accentPerfect': tone(1568, 0.22, 'triangle', 0.12); tone(2093, 0.26, 'sine', 0.08, 0.05); tone(3136, 0.3, 'sine', 0.04, 0.1); break;
+    case 'guard': guardHit(false); break;
     case 'guardPerfect':
-      if (!sample('sfx_guard_perfect', { max: 1 })) { [784, 1175, 1568].forEach((f, i) => tone(f, 0.4, 'triangle', 0.12, i * 0.02)); noise(0.1, 0.25, 4000, 2); }
+      sample('sfx_guard_perfect', { max: 1, gain: 0.7 }); guardHit(true);
       duck(0.4); break;
-    case 'hurt': tone(160, 0.22, 'sawtooth', 0.12, 0, 80); noise(0.15, 0.25, 500, 1); break;
-    case 'enemyHit': if (!sample('sfx_enemy_hurt', { vary: 0.06, gain: 0.8, max: 2 })) { noise(0.1, 0.3, 700, 1); tone(jitter(240), 0.16, 'triangle', 0.25, 0, 120); } break;
+    case 'hurt': hurtHit(opt.n ?? 0.6); break;
+    case 'enemyHit': sample('sfx_enemy_hurt', { vary: 0.06, gain: 0.7, max: 2 }); impactHit('greatsword', 'good'); break;
     case 'armorBreak':
       if (!sample('sfx_armor_break', { max: 1 })) { noise(0.35, 0.4, 2500, 0.6, 0, 'bandpass', 500); [880, 660, 440].forEach((f, i) => tone(f, 0.18, 'square', 0.06, i * 0.05)); }
       duck(0.5); break;
@@ -397,4 +593,29 @@ export function setHaptics(on: boolean): void { hapticsOn = on; }
 export function buzz(ms: number | number[]): void {
   if (!hapticsOn) return;
   try { navigator.vibrate?.(ms); } catch { /* unsupported */ }
+}
+
+// ---------------- dev: offline render (measures a sound without playing it) ----------------
+if (import.meta.env.DEV) {
+  (window as unknown as { __renderSfx: unknown }).__renderSfx = async (name: Sfx, opt: { n?: number; weapon?: string } = {}, seconds = 1.2, raw = false) => {
+    const sr = 44100;
+    const off = new OfflineAudioContext(1, Math.floor(sr * seconds), sr);
+    const keep = { ctx, sfxBus, uiBus, noiseBuf, verbSend, impactBus, musicDuck };
+    const bus = off.createGain(); bus.connect(off.destination);
+    ctx = off as unknown as AudioContext; sfxBus = bus; uiBus = bus; musicDuck = null;
+    noiseBuf = off.createBuffer(1, sr, sr);
+    const nd = noiseBuf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    buildVerb(off, bus);
+    try { sfx(name, opt); } finally { ({ ctx, sfxBus, uiBus, noiseBuf, verbSend, impactBus, musicDuck } = keep); }
+    const d = (await off.startRendering()).getChannelData(0);
+    if (raw) return d;
+    let peak = 0, sum = 0, last = 0;
+    for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; sum += d[i] * d[i]; if (a > 0.01) last = i; }
+    // crude band energy: low (<250 Hz), mid, high (>2.5 kHz) via first-order splits
+    let lo = 0, hi = 0, lp = 0, hp = 0;
+    const aLo = 1 - Math.exp(-2 * Math.PI * 250 / sr), aHi = 1 - Math.exp(-2 * Math.PI * 2500 / sr);
+    for (let i = 0; i < d.length; i++) { lp += aLo * (d[i] - lp); hp += aHi * (d[i] - hp); const h = d[i] - hp; lo += lp * lp; hi += h * h; }
+    return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(4), tailMs: Math.round(last / sr * 1000), lowShare: +(lo / (sum || 1)).toFixed(2), highShare: +(hi / (sum || 1)).toFixed(2) };
+  };
 }

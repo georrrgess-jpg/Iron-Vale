@@ -184,14 +184,46 @@ describe('input acceptance', () => {
 
   it('no tap: Outside once the sweep ends; a tap after the timeout is ignored', () => {
     let s = createStrikeSession(0);
-    s = run(s, 0, CUE + 900 - 1);
+    s = run(s, 0, CUE + 1800 - 1);
     expect(s.done).toBe(false);
-    s = frame(s, CUE + 900);
+    s = frame(s, CUE + 1800);
     expect(s.done).toBe(true);
     expect(sessionGrades(s)).toEqual(['miss']);
-    expect(timingView(s, CUE + 900).hint).toBe('none');
-    s = tap(s, CUE + 905);
+    expect(timingView(s, CUE + 1800).hint).toBe('none');
+    s = tap(s, CUE + 1805);
     expect(sessionGrades(s)).toEqual(['miss']);
+  });
+
+  it('the cursor sweeps right, then back left, over the same track', () => {
+    const s = createStrikeSession(0);
+    const at = (ms: number) => timingView(s, CUE + ms);
+    expect(at(0).cursor).toBe(0);
+    expect(at(450).cursor).toBeCloseTo(0.5, 5);
+    expect(at(450).leg).toBe(0);
+    expect(at(900).leg).toBe(1);
+    expect(at(1350).cursor).toBeCloseTo(0.5, 5);
+    expect(at(1350).leg).toBe(1);
+    expect(at(1700).cursor).toBeCloseTo(0.111, 2);
+  });
+
+  it('a tap on the return pass scores by the cursor position, and early/late flip on the way back', () => {
+    // 1350 ms into the sweep the cursor is back at the centre: Perfect
+    let s = createStrikeSession(0);
+    s = run(s, 0, CUE + 1350);
+    s = tap(s, CUE + 1350);
+    expect(sessionGrades(s)).toEqual(['perfect']);
+    expect(s.pulses[0].tapLeg).toBe(1);
+    // still far right on the return pass (pos 780): that is early, not late
+    let e = createStrikeSession(0);
+    e = run(e, 0, CUE + 1020);
+    e = tap(e, CUE + 1020);
+    expect(sessionGrades(e)).toEqual(['miss']);
+    expect(timingView(e, CUE + 1030).hint).toBe('early');
+    // past the target on the return pass (pos 100): late
+    let l = createStrikeSession(0);
+    l = run(l, 0, CUE + 1700);
+    l = tap(l, CUE + 1700);
+    expect(timingView(l, CUE + 1710).hint).toBe('late');
   });
 
   it('the cursor freezes at the accepted position for the result beat, then the prompt is done', () => {
@@ -389,10 +421,10 @@ describe('sequential defense prompts', () => {
 
   it('missing pulse 1 commits it as Outside at its timeout; pulse 2 can still be Perfect', () => {
     let s = createDefenseSession(0, 2, { assist: true });
-    s = run(s, 0, CUE + 900);
+    s = run(s, 0, CUE + 1800);
     expect(s.pulses[0].grade).toBe('miss');
-    const p1 = CUE + 900 + s.beatMs;
-    s = run(s, CUE + 900, p1 + CUE + 450);
+    const p1 = CUE + 1800 + s.beatMs;
+    s = run(s, CUE + 1800, p1 + CUE + 450);
     s = tap(s, p1 + CUE + 450);
     expect(sessionGrades(s)).toEqual(['miss', 'perfect']);
   });

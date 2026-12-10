@@ -1,9 +1,10 @@
 /**
  * IRONVALE — the timing model. One clock drives both the rendered cursor and the score.
  *
- * Every prompt (a strike, or one defense pulse) is: a 350 ms cue, then one 900 ms left-to-right
- * sweep at constant speed, then a short result beat during which the cursor stays frozen at the
- * accepted position. Multi-hit defense runs these prompts one after another (never overlapping).
+ * Every prompt (a strike, or one defense pulse) is: a 350 ms cue, then a sweep at constant speed that
+ * goes left-to-right (900 ms) and straight back right-to-left (900 ms), then a short result beat during
+ * which the cursor stays frozen at the accepted position. The target sits in the middle, so the cursor
+ * crosses it twice: the first tap on either pass commits the prompt. Multi-hit defense runs these prompts one after another (never overlapping).
  *
  * Intervals are half-open [start, end) in sweep milliseconds (0 = sweep start). At the default
  * settings Good = [340, 560) and Perfect = [405, 495). Grading checks Perfect first, then Good,
@@ -27,6 +28,8 @@
 import type { TimingConfig, TimingGrade } from './types';
 
 export const DEFAULT_TIMING: TimingConfig = { cueMs: 350, sweepMs: 900, goodMs: 220, perfectMs: 90 };
+/** The cursor goes right, then back left. */
+export const SWEEP_LEGS = 2;
 export const ASSIST_WIDEN = 1.3;
 /** Kite's Focus widening fraction (factor 1 + KITE_WIDEN). */
 export const KITE_WIDEN = 0.4;
@@ -97,11 +100,21 @@ export function gradeAt(t: number, w: Pick<Windows, 'good' | 'perfect'>): Timing
 
 export type TimingHint = 'early' | 'late' | 'none' | null;
 
-/** Early/Late hint for a scored sweep time (null when inside Good). */
-export function hintAt(t: number | null, w: Pick<Windows, 'good'>): TimingHint {
+/** Cursor position (ms along the track) and the pass it is on, for a time since the sweep began. */
+export function foldSweep(raw: number, sweepMs: number, legs = SWEEP_LEGS): { pos: number; leg: number } {
+  if (raw < 0) return { pos: raw, leg: 0 };
+  if (raw >= sweepMs * legs) return { pos: legs % 2 === 0 ? 0 : sweepMs, leg: legs - 1 };
+  const leg = Math.floor(raw / sweepMs);
+  const within = raw - leg * sweepMs;
+  return { pos: leg % 2 === 0 ? within : sweepMs - within, leg };
+}
+
+/** Early/Late hint for a scored track position (null when inside Good). On the way back, "short of the target" means early. */
+export function hintAt(t: number | null, w: Pick<Windows, 'good'>, leg = 0): TimingHint {
   if (t === null) return 'none';
-  if (t < w.good[0]) return 'early';
-  if (t >= w.good[1]) return 'late';
+  const back = leg % 2 === 1;
+  if (t < w.good[0]) return back ? 'late' : 'early';
+  if (t >= w.good[1]) return back ? 'early' : 'late';
   return null;
 }
 
@@ -111,8 +124,10 @@ export interface PulseState {
   /** active-clock ms when this pulse's cue starts (null until reached) */
   start: number | null;
   grade: TimingGrade | null;
-  /** scored sweep time of the accepted tap (latency applied), null = no tap */
+  /** scored track position (ms, latency applied) of the accepted tap, null = no tap */
   tapT: number | null;
+  /** which pass the accepted tap was on (0 = rightwards, 1 = back leftwards) */
+  tapLeg: number;
   /** active-clock ms when the pulse resolved (tap or timeout) = the contact moment */
   resolvedAt: number | null;
 }
@@ -130,6 +145,8 @@ export interface TimingSession {
   startedAt: number;
   cueMs: number;
   sweepMs: number;
+  /** number of passes (right, then left) */
+  legs: number;
   beatMs: number;
   good: Interval;
   perfect: Interval;
@@ -167,6 +184,7 @@ function makeSession(kind: TimingSession['kind'], now: number, pulses: number, b
     startedAt: now,
     cueMs: cfg.cueMs,
     sweepMs: cfg.sweepMs,
+    legs: SWEEP_LEGS,
     beatMs,
     good: w.good,
     perfect: w.perfect,
@@ -176,7 +194,7 @@ function makeSession(kind: TimingSession['kind'], now: number, pulses: number, b
     holdUntil: null,
     recovering: false,
     lastFrameAt: now,
-    pulses: Array.from({ length: Math.max(1, pulses) }, (_, i) => ({ start: i === 0 ? 0 : null, grade: null, tapT: null, resolvedAt: null })),
+    pulses: Array.from({ length: Math.max(1, pulses) }, (_, i) => ({ start: i === 0 ? 0 : null, grade: null, tapT: null, tapLeg: 0, resolvedAt: null })),
     cur: 0,
     done: false,
     recoveries: 0,
@@ -226,7 +244,7 @@ function advance(s: TimingSession, A: number): void {
     const p = s.pulses[s.cur];
     if (p.start === null) return;
     if (p.resolvedAt === null) {
-      const end = p.start + s.cueMs + s.sweepMs;
+      const end = p.start + s.cueMs + s.sweepMs * s.legs;
       if (A < end) return;
       p.grade = 'miss';
       p.resolvedAt = end;
@@ -300,11 +318,13 @@ export function tap(sess: TimingSession, now: number): TimingSession {
   if (p.start === null || p.resolvedAt !== null) { log(out, 'ignored', A, 'beat'); return out; }
   const raw = A - p.start - out.cueMs;
   if (raw < 0) { log(out, 'ignored', A, 'cue'); return out; }
-  if (raw >= out.sweepMs) { log(out, 'ignored', A, 'late'); return out; }
+  if (raw >= out.sweepMs * out.legs) { log(out, 'ignored', A, 'late'); return out; }
   // µs rounding removes float noise from clock arithmetic (timestamps are never finer than this)
-  const t = r3(raw - out.latencyMs);
+  const f = foldSweep(raw - out.latencyMs, out.sweepMs, out.legs);
+  const t = r3(f.pos);
   p.grade = gradeAt(t, out);
   p.tapT = t;
+  p.tapLeg = f.leg;
   p.resolvedAt = A;
   log(out, 'tap', A, `${p.grade}@${Math.round(t)}`);
   if (out.cur === out.pulses.length - 1) out.done = true;
@@ -363,6 +383,8 @@ export interface TimingView {
   /** result of the shown pulse (during 'result' / 'done') */
   grade: TimingGrade | null;
   hint: TimingHint;
+  /** pass the cursor is on (0 = rightwards, 1 = back leftwards); the accepted pass during a result */
+  leg: number;
 }
 
 /** Everything the UI needs to draw for a given `now` (same clock and intervals as scoring). */
@@ -385,13 +407,13 @@ export function timingView(sess: TimingSession, now: number): TimingView {
       cue = Math.min(1, Math.max(0, (A - beatEnd) / s.cueMs));
       cursorMs = 0;
     } else {
-      cursorMs = p.tapT ?? s.sweepMs;
+      cursorMs = p.tapT ?? foldSweep(s.sweepMs * s.legs, s.sweepMs, s.legs).pos;
     }
   } else {
     const raw = A - start - s.cueMs;
     if (raw < 0) { stage = 'cue'; cue = Math.min(1, Math.max(0, (A - start) / s.cueMs)); cursorMs = 0; }
-    else if (raw < s.sweepMs) { stage = 'sweep'; cursorMs = raw; }
-    else { stage = 'result'; cursorMs = s.sweepMs; }
+    else if (raw < s.sweepMs * s.legs) { stage = 'sweep'; cursorMs = foldSweep(raw, s.sweepMs, s.legs).pos; }
+    else { stage = 'result'; cursorMs = foldSweep(raw, s.sweepMs, s.legs).pos; }
   }
   let hold: TimingView['hold'] = null;
   let holdLeft = 0;
@@ -411,7 +433,8 @@ export function timingView(sess: TimingSession, now: number): TimingView {
     pulses: s.pulses.length,
     grades: s.pulses.map((x) => x.grade),
     grade,
-    hint: grade ? hintAt(shown.tapT, s) : null,
+    hint: grade ? hintAt(shown.tapT, s, shown.tapLeg) : null,
+    leg: stage === 'sweep' ? Math.max(0, Math.min(s.legs - 1, Math.floor((A - start - s.cueMs) / s.sweepMs))) : (shown.tapT !== null ? shown.tapLeg : 0),
   };
 }
 
@@ -428,7 +451,7 @@ export function restorePulseGrades(sess: TimingSession, saved: ReadonlyArray<Tim
   if (k === 0) return sess;
   const out = copy(sess);
   for (let i = 0; i < out.pulses.length; i++) {
-    out.pulses[i] = i < k ? { start: null, grade: saved[i] as TimingGrade, tapT: null, resolvedAt: null } : { start: i === k ? 0 : null, grade: null, tapT: null, resolvedAt: null };
+    out.pulses[i] = i < k ? { start: null, grade: saved[i] as TimingGrade, tapT: null, tapLeg: 0, resolvedAt: null } : { start: i === k ? 0 : null, grade: null, tapT: null, tapLeg: 0, resolvedAt: null };
   }
   if (k >= out.pulses.length) { out.cur = out.pulses.length - 1; out.done = true; return out; }
   out.cur = k;

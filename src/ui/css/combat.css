@@ -70,7 +70,10 @@
 .select-bar.show { display: grid; } .select-bar .btn { min-height: 52px; }
 .perk-hint { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); z-index: 5; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; pointer-events: none; }
 .perk-hint.show { opacity: 1; } .perk-hint span { padding: 3px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 800; background: #1e8f88; border: 1.5px solid #9ff6ec; white-space: nowrap; }
-.cb-lower.dim .board, .cb-lower.dim .cb-tray, .cb-lower.dim .cb-foot { filter: brightness(.38) saturate(.5); pointer-events: none; }
+/* Dimming is one fading overlay (compositor-only). A CSS filter on the board re-rasterised it exactly when the timing prompt appears. */
+.cb-lower::before { content: ''; position: absolute; inset: 0; z-index: 7; background: rgba(14,9,24,.64); opacity: 0; transition: opacity .16s linear; pointer-events: none; }
+.cb-lower.dim::before { opacity: 1; }
+.cb-lower.dim .board, .cb-lower.dim .cb-tray, .cb-lower.dim .cb-foot { pointer-events: none; }
 .fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
 .ftext { position: absolute; padding: 3px 10px; border-radius: 999px; font-size: 0.9375rem; font-weight: 800; white-space: nowrap; background: rgba(30,20,40,.85); border: 1.5px solid var(--gold); }
 .ftext.gain { border-color: #5ff0e0; color: #c9fff8; } .ftext.perk { border-color: #f1b84f; color: #ffe3a1; } .ftext.armor { border-color: #c7d3e3; color: #fff; font-size: 1.125rem; }
@@ -193,7 +196,8 @@
 .tbracket.perfect { top: 0; border-color: #a6ec5e; color: #c9f88f; }
 .tbracket.good { top: 16px; border-color: #2fbf7f; color: #8fe7bd; }
 /* left: 0 — the JS transform (trackX + cursor * trackW) already includes the scale's padding and the track border (F-01). */
-.tcursor { position: absolute; left: 0; top: 0; width: 0; height: 64px; z-index: 3; will-change: transform; pointer-events: none; }
+.tcursor { position: absolute; left: 0; top: 0; width: 0; height: 64px; z-index: 3; will-change: transform; pointer-events: none; backface-visibility: hidden; contain: layout style; }
+.tscale { contain: layout style; }
 .tcursor svg { position: absolute; left: -12px; top: 0; width: 24px; height: 22px; overflow: visible; }
 .tcursor .stem { position: absolute; left: -2px; top: 20px; width: 4px; height: 38px; border-radius: 2px; background: #3d4553; box-shadow: 0 0 0 1px #f1b84f; }
 .tcursor.cue { opacity: .55; }
@@ -216,7 +220,7 @@
 .tbtn.guard { background: linear-gradient(#3cc4bd, #1f8f8a); border-color: #9ff6ec; }
 .tbtn.pressed { transform: translateY(2px) scale(.98); filter: brightness(1.1); }
 .tbtn.idle-btn { filter: saturate(.6) brightness(.8); }
-.cb-lower.dim .board, .cb-lower.dim .cb-tray, .cb-lower.dim .cb-foot { filter: brightness(.38) saturate(.5); pointer-events: none; }
+
 
 /* ---------- arena effects (pooled) ---------- */
 .fxs { position: absolute; left: 0; top: 0; display: none; pointer-events: none; will-change: transform, opacity; background: center/contain no-repeat; }
@@ -267,9 +271,9 @@
 .intent .tag { flex: none; }
 
 /* ---------- narrow screens (< 380 px wide): compact plates, coach on the hero side ---------- */
-.combat-screen.narrow .cb-plates { gap: 3px 6px; }
-.combat-screen.narrow .pname { font-size: 0.75rem; letter-spacing: 0; padding: 1px 6px; }
-.combat-screen.narrow .intent { max-width: 52%; font-size: 0.75rem; line-height: 1.15; padding: 2px 8px; }
+.combat-screen .cb-plates { gap: 3px 6px; }
+.combat-screen .pname { font-size: 0.75rem; letter-spacing: 0; padding: 1px 6px; }
+.combat-screen .intent { max-width: 52%; font-size: 0.75rem; line-height: 1.15; padding: 2px 8px; }
 /* the coach takes the hero (left) side so the enemy intent on the right stays visible */
 .combat-screen.narrow .coach { left: 6px; transform: none; width: 60%; text-align: left; }
 .combat-screen.narrow .tag { padding: 1px 5px; font-size: 0.75rem; }
@@ -393,16 +397,16 @@ button.pill.mini:active { transform: scale(.96); }
 /* M-13 / N-2 / N-4: on narrow screens the intent sits between the two plates (hero | intent | enemy) so it never
    covers the enemy. Line 1: damage, hits and the interruptible bolt; line 2: the attack name (ellipsis if long,
    full name in the aria-label and on the guard prompt). Plate names wrap to two lines instead of truncating. */
-.combat-screen.narrow .cb-plates { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 4px; }
-.combat-screen.narrow .plate.hero { grid-column: 1; grid-row: 1; }
-.combat-screen.narrow .plate.foe { grid-column: 3; grid-row: 1; }
-.combat-screen.narrow .intent { grid-column: 2; grid-row: 1; align-self: start; justify-self: center; max-width: 31vw; flex-wrap: wrap; justify-content: center;
+.combat-screen .cb-plates { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 4px; }
+.combat-screen .plate.hero { grid-column: 1; grid-row: 1; }
+.combat-screen .plate.foe { grid-column: 3; grid-row: 1; }
+.combat-screen .intent { grid-column: 2; grid-row: 1; align-self: start; justify-self: center; max-width: 31vw; flex-wrap: wrap; justify-content: center;
   gap: 1px 3px; padding: 2px 6px 3px; line-height: 1.1; text-align: center; }
-.combat-screen.narrow .intent > b { order: 9; flex: 1 0 100%; min-width: 0; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.combat-screen.narrow .intent > .tag:not(.int):not(.hits):not([class*="st-"]) { display: none; }
-.combat-screen.narrow .intent .tag.int { font-size: 0; gap: 0; padding: 1px 4px; } .combat-screen.narrow .intent .tag.int .ico { width: 12px; height: 12px; }
-.combat-screen.narrow .intent > .ico { width: 14px; height: 14px; }
-.combat-screen.narrow .pname { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.05; font-size: 0.75rem; letter-spacing: 0; padding: 1px 5px; }
+.combat-screen .intent > b { order: 9; flex: 1 0 100%; min-width: 0; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combat-screen .intent > .tag:not(.int):not(.hits):not([class*="st-"]) { display: none; }
+.combat-screen .intent .tag.int { font-size: 0; gap: 0; padding: 1px 4px; } .combat-screen .intent .tag.int .ico { width: 12px; height: 12px; }
+.combat-screen .intent > .ico { width: 14px; height: 14px; }
+.combat-screen .pname { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.05; font-size: 0.75rem; letter-spacing: 0; padding: 1px 5px; }
 /* name/HP bars scale with the root text size so the numbers are never clipped at 125% */
 .plate .bar { height: 1.15rem; }
 /* counters never squash: the perk chips drop their word labels when the row is crowded */
