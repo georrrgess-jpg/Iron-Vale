@@ -153,7 +153,7 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
     await shot(page, `victory_${fights}_settled`);
     let again = false;
     for (let k = 0; k < 12; k++) {
-      const st = await page.evaluate(() => ({ cb: !!(window.__cb && document.querySelector('.board .cell')), tabs: (() => { const n = [...document.querySelectorAll('nav.tabbar, nav[aria-label=Main]')].find((e) => e.getBoundingClientRect().height > 0); if (!n || document.querySelector('.modal-back')) return false; const r = n.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && n.contains(hit); })() }));
+      const st = await page.evaluate(() => ({ cb: (() => { const b = window.__cb && document.querySelector('.board'); if (!b) return false; const r = b.getBoundingClientRect(); if (!r.height) return false; const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && b.contains(hit); })(), tabs: (() => { const n = [...document.querySelectorAll('nav.tabbar, nav[aria-label=Main]')].find((e) => e.getBoundingClientRect().height > 0); if (!n || document.querySelector('.modal-back')) return false; const r = n.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && n.contains(hit); })() }));
       if (st.cb) { again = true; break; }
       if (st.tabs && k > 0) break;
       const before = await page.evaluate(() => document.body.innerText.length + '|' + document.body.innerText.slice(0, 400));
@@ -178,7 +178,7 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
         if (!(await clickText(page, /^(Keep current|Later|Skip|Not now|Close|Continue)\b/i, 'a, button, .link'))) break;
         await page.waitForTimeout(1500);
       }
-      if (await page.evaluate(() => !!(window.__cb && document.querySelector('.board .cell')))) { again = true; break; }
+      if (await page.evaluate(() => (() => { const b = window.__cb && document.querySelector('.board'); if (!b) return false; const r = b.getBoundingClientRect(); if (!r.height) return false; const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && b.contains(hit); })())) { again = true; break; }
       await shot(page, `after_${fights}_${k + 1}`);
     }
     if (!again && (await missionActive())) {
