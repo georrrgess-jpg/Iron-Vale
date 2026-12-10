@@ -31,9 +31,17 @@ describe("Veteran's mercy", () => {
       expect(mercyPct(s, 'c1m8')).toBe(Math.min(n, MERCY_MAX_LOSSES) * 5);
     }
     expect(mercyPct(s, 'c1m7')).toBe(0);
-    // standard missions never get mercy; abandon (failMission) does not count
+    // standard missions: nothing after the first loss, then -5% per further loss (max -10%); abandon (failMission) does not count
     s = lose(s, 'c1m3');
     expect(mercyPct(s, 'c1m3')).toBe(0);
+    s = lose(s, 'c1m3');
+    expect(mercyPct(s, 'c1m3')).toBe(5);
+    s = lose(s, 'c1m3');
+    expect(mercyPct(s, 'c1m3')).toBe(10);
+    s = lose(s, 'c1m3');
+    expect(mercyPct(s, 'c1m3')).toBe(10);
+    const ab = allocateTx(s);
+    expect(mercyPct(failMission(ab.save, 'c1m4', ab.txId), 'c1m4')).toBe(0);
     const t = allocateTx(s);
     expect(mercyPct(failMission(t.save, 'c1m8', t.txId), 'c1m8')).toBe(15);
     // idempotent per tx
@@ -46,6 +54,11 @@ describe("Veteran's mercy", () => {
     const w = completeMission({ ...s, unlockedHeroes: s.unlockedHeroes }, 'c1m8', { txId: 'x1', hpFraction: 1, stats: BASIC });
     if (w.summary.ok) expect(mercyPct(w.save, 'c1m8')).toBe(0);
     expect(mercyPct(s, 'c1m6')).toBe(5);
+    // a win on a standard mission clears its counter
+    let st = createNewSave(1000, 1);
+    st = lose(lose(st, 'c1m1'), 'c1m1');
+    expect(mercyPct(st, 'c1m1')).toBe(5);
+    expect(mercyPct(win(st, 'c1m1').save, 'c1m1')).toBe(0);
   });
 
   it('withMercy trims enemy HP only', () => {

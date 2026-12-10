@@ -48,7 +48,7 @@
 .col-detail .cm-txt { display: grid; gap: 4px; min-width: 0; }
 .col-detail .cm-txt b { font-size: 1.0625rem; line-height: 1.1; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-detail .cm-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; font: 700 .75rem/1.2 var(--font-ui); color: var(--ivory-dim); white-space: nowrap; }
-.col-detail .cm-meta .rarity { font-size: .625rem; padding: 1px 8px 1px 6px; flex: none; }
+.col-detail .cm-meta .rarity { font-size: .6875rem; padding: 1px 8px 1px 6px; flex: none; }
 .col-detail .cm-act { display: flex; gap: 8px; align-items: center; }
 .col-detail .cm-act .btn { min-height: 48px; padding: 0 14px; }
 .col-detail .cm-act .btn.try { width: 48px; min-width: 48px; padding: 0; }
@@ -193,15 +193,66 @@
 }
 
 @media (max-height: 700px) { .heroes-screen .hs-head .ribbon-wrap { visibility: hidden; } }
-.hs-panel .hs-name { flex-wrap: nowrap; min-width: 0; }
-.hs-panel .hs-name > b, .hs-panel .hs-name > .rarity, .hs-panel .hs-name > .hs-chip { flex: none; }
-.hs-panel .hs-name > span:not(.rarity):not(.hs-chip) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-panel .hs-name { flex-wrap: wrap; row-gap: 4px; min-width: 0; }
+.hs-panel .hs-name > .rarity, .hs-panel .hs-name > .hs-chip { flex: none; }
+/* the name is never hard-clipped: it shrinks, then wraps onto a second line */
+.hs-panel .hs-name > b { flex: 1 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: break-word; text-wrap: balance; line-height: 1.1; }
+.hs-panel .hs-name > span:not(.rarity):not(.hs-chip) { flex: 1 1 100%; order: 3; min-width: 0; white-space: normal; overflow: visible; font-size: .8125rem; line-height: 1.2; }
+.hs-panel .hs-name .hs-chip { margin-left: 0; }
 
 /* 320px polish: locked-hero captions and identity line stay readable */
 @media (max-width: 340px) {
-  .heroes-screen .hs-card .cap { font-size: 0.5625rem; letter-spacing: 0; padding-inline: 2px; }
-  .heroes-screen .hs-name span { white-space: normal; overflow: visible; text-overflow: clip; font-size: 0.8125rem; line-height: 1.15; }
+  .heroes-screen .hs-card .cap { font-size: 0.6875rem; letter-spacing: 0; padding-inline: 3px; }
 }
 
 /* ---- compare chip on Armory cards ---- */
 .col-grid .card .cmp-chip { position: absolute; top: 6px; right: 6px; z-index: 2; padding: 2px 7px; border-radius: 6px; font: 800 .6875rem/1.2 var(--font-ui); letter-spacing: .02em; color: #0f3a26; background: linear-gradient(#9af0b4, #4fd16a); border: 1.5px solid #e8ffe9; box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+
+/* ============================================================ FIXMENUS: armory footer names, short-screen sheet, badge size */
+.col-detail .cm-txt b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; text-overflow: clip;
+  overflow-wrap: normal; word-break: normal; hyphens: none; text-wrap: balance; }
+.col-detail .cm-rar, .col-detail .cm-meta .rarity, .card .rlabel, .card .cap { font-size: max(11px, .6875rem); }
+@media (max-height: 700px) {
+  .collection-screen .col-detail.expanded { grid-template-columns: 64px 1fr; padding: 8px 10px 10px; gap: 4px 10px; }
+  .collection-screen .col-detail.expanded .col-art { width: 64px; height: 64px; }
+  .collection-screen .col-detail.expanded .col-art .item-art { transform: scale(.7); }
+  .collection-screen .col-detail.expanded .col-info { gap: 2px; }
+  .collection-screen .col-grid .card { padding: 4px 5px 6px; }
+  .collection-screen .col-grid .card .item-art { margin: 0; }
+}
+
+/* token catalog: the ribbon stays on one line, names break only between words, price buttons are slimmer */
+.modal-back .panel > .ribbon-wrap .ribbon, .modal-back .panel > .ribbon { white-space: nowrap; font-size: clamp(17px, 5.4vw, 24px); padding-inline: clamp(16px, 5vw, 28px); max-width: 100%; }
+.cat-text b, .cat-row .cat-text b { overflow-wrap: normal; word-break: normal; hyphens: none; font-size: clamp(.8125rem, 3.7vw, .9375rem); letter-spacing: .01em; }
+.cat-row { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 8px; }
+.cat-art { width: 52px; height: 52px; }
+.cat-row .btn { min-width: 60px; padding-inline: 10px; }
+
+/* ============================================================ FIXMENUS: calibration modal reuses the combat timing scale */
+.cal-panel { gap: 10px; }
+.cal-panel .cal-scale { padding: 22px 6px 0; margin-top: 0; }
+.cal-panel .cal-scale .tcursor { height: 72px; }
+.cal-dots { display: flex; gap: 8px; margin-top: 4px; }
+.cal-dot { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, .14); border: 1.5px solid rgba(255, 238, 200, .35); }
+.cal-dot.ok { background: var(--teal-hi); border-color: #c6fff7; }
+.cal-dot.miss { background: #8a4a55; border-color: #e0a0a0; }
+.cal-actions { display: flex; gap: 10px; width: 100%; justify-content: center; }
+.cal-actions .btn { flex: 1 1 0; }
+.cal-panel .tbtn.pressed { transform: translateY(2px); }
+
+/* narrow footer: the goal button is icon-only so the weapon name keeps its room */
+@media (max-width: 359px) {
+  .col-detail:not(.expanded) .cm-act .btn.goal-btn { width: 48px; min-width: 48px; padding: 0; }
+  .col-detail:not(.expanded) .cm-act .btn.goal-btn span:not(.ico) { display: none; }
+  .col-detail:not(.expanded) .cm-act .btn.goal-btn .ico { display: inline-grid; }
+}
+
+/* the grid ends above the footer (fading out) instead of scrolling text underneath it */
+.collection-screen .col-grid { padding-bottom: 20px; margin-bottom: calc(var(--detail-h, 96px) + var(--tabbar-h) + 14px);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
+.collection-screen.pushed .col-grid { padding-bottom: 20px; margin-bottom: calc(var(--detail-h, 96px) + var(--safe-b) + 18px); }
+@media (max-width: 379px) {
+  .col-detail:not(.expanded) .cm-act .btn.state, .col-detail:not(.expanded) .cm-act .btn.goal-btn { width: 48px; min-width: 48px; padding: 0; }
+  .col-detail:not(.expanded) .cm-act .btn.state span:not(.ico), .col-detail:not(.expanded) .cm-act .btn.goal-btn span:not(.ico) { display: none; }
+  .col-detail:not(.expanded) .cm-act .btn.state .ico, .col-detail:not(.expanded) .cm-act .btn.goal-btn .ico { display: inline-grid; }
+}

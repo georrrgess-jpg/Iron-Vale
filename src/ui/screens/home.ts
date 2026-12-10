@@ -9,15 +9,17 @@ import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { button, iconBtn, itemArt, openSettings, rarityTag, ribbon, compactNum, countUp, flyTo, stagger } from '../components';
-import { dailyButton, freeChestPill, milestonePill, nextUnlockHint, openDaily } from '../retention';
+import { rewardsButton, chestPill } from '../retention';
 import { vista } from './title';
 import { bodyThumb } from './preview';
-import { pursuitStrip } from '../journal';
+import { pursuitTiers, type Goal } from '../core_adapters';
+import { goalCount } from '../journal';
 import { getMission, CHAPTERS } from '../../core/content/campaign';
 import { homeMission, missionRewardPreview } from '../../core/progression';
 import { oddsPct } from './rewards';
 import { getWeapon, itemName, itemRarity, getHero } from '../../core/content/items';
 import { playMusic, sfx, buzz } from '../../game/audio';
+import * as saveCore from '../../core/save';
 
 export function mapKey(chapter: number): string {
   return img(`bg_map_c${chapter}`) ? `bg_map_c${chapter}` : 'bg_map_c1';
@@ -67,16 +69,14 @@ register('home', () => {
     const equip = h('button', { class: 'equip-chip', type: 'button', 'aria-label': `Equipped: ${getHero(lo.hero)?.name ?? ''} with ${w?.name ?? ''}. Change hero`, onclick: () => app.reset('heroes') },
       avatar, h('span', { class: 'hm-names' }, h('b', null, getHero(lo.hero)?.name ?? ''), h('span', null, w ? w.name : '')));
     tickers = [];
-    // Currency counter (landing spot for coin fly-ins), the daily-gift button, the short-screen free-chest circle and Settings.
+    // Currency counter (landing spot for coin fly-ins), ONE Rewards button (daily gift, free chest, milestones) and Settings.
     tokenNum = h('b', { class: 'num fx-num' }, compactNum(s.tokens));
     tokenChip = h('button', { class: 'home-tokens', type: 'button', 'data-fly': 'tokens', 'aria-label': `${s.tokens} tokens. Open the Armory to spend them` }, h('span', { class: 'coin' }), tokenNum);
     tokenChip.addEventListener('click', () => { sfx('tap'); buzz(8); app.reset('armory'); });
-    const daily = dailyButton();
-    const free = freeChestPill();
-    if (daily) tickers.push(daily.update);
-    if (free) tickers.push(free.update);
+    const rewards = rewardsButton();
+    if (rewards) tickers.push(rewards.update);
     top.replaceChildren(h('div', { class: 'home-id' }, equip),
-      h('div', { class: 'home-tools' }, tokenChip, daily?.el, free?.circle, iconBtn('gear', 'Settings', () => openSettings(), 'round')));
+      h('div', { class: 'home-tools' }, tokenChip, rewards?.el, iconBtn('gear', 'Settings', () => openSettings(), 'round')));
 
     // The card always shows the mission Play/Resume will open: the encounter in progress first (F-09).
     const missionId = homeMission(s);
@@ -109,24 +109,11 @@ register('home', () => {
 
     play.classList.add('play-cta');
     const kids: Node[] = [card, play];
-    // One row of quiet "something to do" pills under the one primary Play button.
-    const pills: Node[] = [];
-    if (s.chests.length > 0) {
-      const chest = h('button', { class: 'pill-btn open-chest ready', type: 'button', 'aria-label': `Open chest, ${s.chests.length} waiting` },
-        h('span', { class: 'fc-ring plain' }, h('img', { src: img('chest_closed'), alt: '' })),
-        h('span', { class: 'pb-txt' }, h('small', null, 'Open chest'), h('b', { class: 'num' }, `×${s.chests.length}`)), h('i', { class: 'rb-dot' }));
-      chest.addEventListener('click', () => { sfx('tap'); buzz(8); app.push('victory', { chestOnly: true }); });
-      pills.push(chest);
-    }
-    if (free) pills.push(free.el);
-    const ms = milestonePill();
-    if (ms) pills.push(ms);
-    if (pills.length) kids.push(h('div', { class: 'home-pills', 'data-n': String(pills.length) }, ...pills));
-    const hint = nextUnlockHint();
-    if (hint) kids.push(hint);
-    let strip: HTMLElement | null = null;
-    try { strip = pursuitStrip(); } catch { strip = null; }
-    if (strip) kids.push(h('div', { class: 'home-pursuit' }, strip));
+    // One pill at most under Play: Victory Chests waiting. Everything else claimable sits behind the Rewards button.
+    const chest = chestPill();
+    if (chest) kids.push(h('div', { class: 'home-pills', 'data-n': '1' }, chest));
+    // One quiet goal line (the next goal only); the three-tier detail lives in the Journal.
+    try { kids.push(goalRow(pursuitTiers(s).short)); } catch { /* a missing goal never blocks Home */ }
     body.replaceChildren(...kids);
     stagger(body, { cap: 6 });
     requestAnimationFrame(() => placeHero());
@@ -162,16 +149,49 @@ register('home', () => {
       window.addEventListener('resize', onResize);
       // A committed chest result that was never shown resumes its reveal.
       if (store.save.pendingReveal) setTimeout(() => app.push('reveal', { resume: true }), 250);
-      else if (store.migrationNotice) showMigrationNotice();
+      else if (!showSaveNotice() && store.migrationNotice) showMigrationNotice();
     },
     onHide: () => { window.removeEventListener('resize', onResize); window.clearInterval(tick); },
   };
 });
 
+/** The single "next goal" row under Play: label, title, count and a thin bar. Tap opens the Journal. */
+function goalRow(g: Goal): HTMLElement {
+  const [n, of] = g.progress;
+  const pct = of > 0 ? Math.round(Math.min(1, n / of) * 100) : 0;
+  const ready = g.action?.label === 'Claim';
+  const el = h('button', { class: 'home-goal' + (ready ? ' ready' : ''), type: 'button', 'aria-label': `Open journal. ${ready ? 'Ready' : 'Next goal'}: ${g.title}, ${goalCount(g)}` },
+    h('small', null, ready ? 'Ready' : 'Next'), h('b', null, g.title), h('span', { class: 'num' }, goalCount(g)),
+    h('span', { class: 'tier-bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${pct}%` } })));
+  el.addEventListener('click', () => { sfx('tap'); buzz(8); app.reset('journal', { tab: g.action?.params?.tab ?? 'pursuit' }); });
+  return el;
+}
+
+/**
+ * One-time friendly panel when the save was damaged, restored from a backup, or comes from a newer build (G-10).
+ * Written defensively: a core build without `consumeSaveNotice` simply shows nothing. Returns true when shown.
+ */
+function showSaveNotice(): boolean {
+  const fn = (saveCore as { consumeSaveNotice?: () => { kind: string; title: string; message: string } | null }).consumeSaveNotice;
+  if (typeof fn !== 'function' || app.modalLayer) return false;
+  let n: { kind: string; title: string; message: string } | null = null;
+  try { n = fn(); } catch { n = null; }
+  if (!n) return false;
+  const panel = h('div', { class: 'panel carry-panel save-notice' },
+    ribbon(n.kind === 'future_version' ? 'Update needed' : n.kind === 'recovered_backup' ? 'Save restored' : 'Fresh start', true),
+    h('h2', null, n.title),
+    h('p', null, n.message),
+    button('OK', 'gold wide', () => closeModal()));
+  openModal(panel);
+  return true;
+}
+
 /** One-time panel after a save upgrade (F-22): says what the update added, so a token jump is explained. */
 function showMigrationNotice(): void {
   const n = store.migrationNotice;
   if (!n || app.modalLayer) return;
+  // An upgrade that added nothing has nothing to announce: no "Welcome back" panel for an empty carry-over.
+  if (n.tokens <= 0 && !n.items.length && !n.heroes.length) { store.dismissMigrationNotice(); return; }
   const lines: HTMLElement[] = [];
   if (n.tokens > 0) lines.push(h('li', null, h('span', { class: 'coin' }), h('span', null, `+${n.tokens} tokens (chapter bounties for bosses you already beat)`)));
   for (const id of n.items) lines.push(h('li', { class: `r-${itemRarity(id) ?? 'common'}` }, itemArt(id, 36), h('span', null, `${itemName(id)} added to your collection`)));

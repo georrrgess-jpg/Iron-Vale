@@ -14,24 +14,38 @@
   html,body{margin:0;height:100%;background:#120f1b}
   /* Branded boot splash: first paint is dark plum with the crest and a loader, so there is no white or grey flash and the
      title fades in from it (src/ui/screens/title.ts removes it once the title art is decoded). */
-  #boot{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;place-items:center;background:radial-gradient(120% 78% at 50% 36%,#43305f 0%,#1f1634 52%,#0e0a17 100%);color:#f5d58c;font:700 12px system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;transition:opacity .55s ease}
+  #boot{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;place-items:center;background:radial-gradient(120% 78% at 50% 36%,#43305f 0%,#1f1634 52%,#0e0a17 100%);color:#f5d58c;font:700 12px system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;transition:opacity .5s cubic-bezier(.4,0,.6,1)}
   #boot.out{opacity:0;pointer-events:none}
-  #boot .bt{display:grid;justify-items:center;gap:20px;margin-top:-6vh}
+  #boot .bt{position:relative;display:grid;justify-items:center;gap:20px;margin-top:-6vh;transition:transform .55s cubic-bezier(.3,.6,.3,1),opacity .4s ease}
+  /* the crest blooms toward the camera as the splash lifts, so it hands over to the title scene instead of just fading */
+  #boot.out .bt{transform:scale(1.4);opacity:0}
+  #boot .tip{position:absolute;left:50%;top:calc(100% + 22px);width:min(80vw,300px);margin-left:calc(min(80vw,300px)/-2);text-align:center;font:600 13px/1.35 system-ui,sans-serif;letter-spacing:.02em;text-transform:none;color:#ffeccb;text-shadow:0 1px 2px rgba(10,4,20,.8);opacity:0;transition:opacity .45s ease}
+  #boot .tip.on{opacity:.82}
   #boot .crest{width:76px;height:76px;filter:drop-shadow(0 0 14px rgba(245,190,90,.45));animation:bcrest 2.6s ease-in-out infinite}
   #boot .bar{width:min(46vw,190px);height:4px;border-radius:4px;overflow:hidden;background:rgba(245,213,140,.16);box-shadow:0 0 0 1px rgba(245,213,140,.12)}
   #boot .bar i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(.06);background:linear-gradient(90deg,#c58a2c,#ffe39a);transition:transform .3s ease-out}
-  #boot .cap{opacity:.62;font-size:10px}
+  #boot .cap{opacity:.7;font-size:11px}
   @keyframes bcrest{0%,100%{transform:scale(1);opacity:.88}50%{transform:scale(1.05);opacity:1}}
-  @media (prefers-reduced-motion:reduce){#boot .crest{animation:none}}
+  @media (prefers-reduced-motion:reduce){#boot .crest{animation:none}#boot .tip,#boot .bt{transition:none}#boot.out .bt{transform:none}}
 </style>
 </head>
 <body>
 <div id="rotate" role="alert"><div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="6" width="24" height="44" rx="5" fill="none" stroke="#f5d58c" stroke-width="3"/><path d="M50 40a20 20 0 0 1-12 16" fill="none" stroke="#5ff0e0" stroke-width="3" stroke-linecap="round"/><path d="M34 54l4 3 1-5" fill="none" stroke="#5ff0e0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Ironvale plays in portrait.<br>Turn your phone upright, or make the window taller.</p></div></div>
-<div id="stage"><div id="app"><div id="boot" role="status" aria-label="Loading Ironvale"><div class="bt"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffeaa8"/><stop offset=".55" stop-color="#f1b73f"/><stop offset="1" stop-color="#b9731c"/></linearGradient></defs><path d="M8 22l10 8 8-16 6 12 6-12 8 16 10-8-4 24H12z" fill="url(#bg)" stroke="#4a2160" stroke-width="2.6" stroke-linejoin="round"/><rect x="12" y="48" width="40" height="7" rx="2.5" fill="url(#bg)" stroke="#4a2160" stroke-width="2.6"/><circle cx="32" cy="37" r="3.6" fill="#e04fb0" stroke="#4a2160" stroke-width="1.6"/></svg><div class="bar"><i id="bootbar"></i></div><div class="cap">Loading</div></div></div></div></div>
+<div id="stage"><div id="app"><div id="boot" role="status" aria-label="Loading Ironvale"><div class="bt"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffeaa8"/><stop offset=".55" stop-color="#f1b73f"/><stop offset="1" stop-color="#b9731c"/></linearGradient></defs><path d="M8 22l10 8 8-16 6 12 6-12 8 16 10-8-4 24H12z" fill="url(#bg)" stroke="#4a2160" stroke-width="2.6" stroke-linejoin="round"/><rect x="12" y="48" width="40" height="7" rx="2.5" fill="url(#bg)" stroke="#4a2160" stroke-width="2.6"/><circle cx="32" cy="37" r="3.6" fill="#e04fb0" stroke="#4a2160" stroke-width="1.6"/></svg><div class="bar"><i id="bootbar"></i></div><div class="cap">Loading</div><div class="tip" id="boottip" aria-hidden="true"></div></div></div></div></div>
 <script>
   // Boot loader: a smooth cosmetic creep to ~1/3 while the code starts, then the real art progress (title.ts) takes over.
   (function () {
     var bar, shown = 0.06, real = 0, t0 = Date.now(), over = false;
+    // One gameplay tip at a time under the loader: first one after 0.8 s (fast loads never see it), then a gentle crossfade every 2.8 s.
+    var TIPS = ['Perfect taps chain for glow', 'Line up two rows to double-clear', 'Guard Perfectly to counter', 'Time your Strike taps for bonus damage', 'Fill a whole row or column to clear it'];
+    var tipEl, tipI = Math.floor(Math.random() * TIPS.length);
+    function tip() {
+      if (over) return;
+      tipEl = tipEl || document.getElementById('boottip'); if (!tipEl) return;
+      if (tipEl.className.indexOf('on') >= 0) { tipEl.className = 'tip'; setTimeout(function () { if (over) return; tipEl.textContent = TIPS[tipI++ % TIPS.length]; tipEl.className = 'tip on'; }, 460); }
+      else { tipEl.textContent = TIPS[tipI++ % TIPS.length]; tipEl.className = 'tip on'; }
+    }
+    setTimeout(function () { tip(); var tv = setInterval(function () { if (over) clearInterval(tv); else tip(); }, 2800); }, 800);
     function paint() { bar = bar || document.getElementById('bootbar'); if (bar) bar.style.transform = 'scaleX(' + shown.toFixed(3) + ')'; }
     var iv = setInterval(function () {
       if (over) { clearInterval(iv); return; }

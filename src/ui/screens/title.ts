@@ -2,20 +2,21 @@
  * Startup + Title.
  *
  * The branded boot splash (index.html) stays up while the core art decodes (its bar shows the real byte progress),
- * then fades into a ~4.4 s cinematic opening, played once per first launch:
- *   0.00-1.0  splash dissolves; plum grade lifts; god rays and ambient particles fade up; letterbox bars frame the shot
- *   0.00-3.6  camera push (four depth layers settle with different parallax)
- *   0.55-2.45 the hero, a rim-lit silhouette, walks forward out of the haze into a spotlight and colours in
- *   2.45-2.75 settle into the idle pose
- *   2.60      LOGO SLAM: scale-down hit, white-gold flash, shockwave ring, spark burst, camera shake; bars slide away
- *   2.72-3.7  metallic shine pass; tagline; weapon glint
- *   3.70-4.4  Play rises in with its glow; settings + version fade up; idle loops begin
- * Tap anywhere (or any key) skips straight to the composed state, landing the logo with the slam effects.
+ * then its crest blooms away into a ~3.8 s cinematic opening, played once per first launch:
+ *   0.00-3.2  camera dolly: four depth layers settle with different parallax, a slow truck and a handheld drift
+ *   0.00-3.6  god rays swing in, dust and embers drift, banners ripple (canvas cloth), mist clears
+ *   0.25-1.80 the hero, a rim-lit silhouette, strides out of the haze into a spotlight and colours in
+ *   1.65-2.25 letterbox bars lift off (before the logo lands, so nothing crosses it); a glint builds where the logo will land
+ *   2.05      LOGO SLAM (lands at 2.22): scale-down hit, gold flash, shockwave ring, spark burst, camera shake
+ *   2.2-3.0   metallic shine pass; tagline; weapon glint
+ *   3.05-3.75 Play rises in with its glow; settings + version fade up; idle loops begin
+ * Tap anywhere (or any key) skips: the camera, hero and logo slam finish together in ~240 ms (a crossfade, not a cut).
  * Returning launches (introSeen flag), reduced motion and later visits in a session show the composed state at once
- * (returning players still get a short fade-up). The synthesized sting is scheduled against the audio clock when the
- * audio context is already running; otherwise the first tap (the skip) unlocks audio and plays the logo hit.
- * Play leaves through a gate-open push-in and light flood into Home. Everything animated is transform/opacity.
- * Open the page with ?intro to replay the cinematic regardless of the flag.
+ * (returning players still get a short fade-up). The synthesized sting is scheduled against the audio clock (output
+ * timestamp) so its hit lands on the slam frame when the audio context is already running; otherwise the first tap
+ * (a gesture, normally the skip) unlocks audio and plays the logo hit.
+ * Play leaves through a gate-open push-in and a capped light flood into Home (softer with Screen flash off, none with
+ * Reduced motion). Everything animated is transform/opacity. Open the page with ?intro to replay the cinematic.
  */
 import { h, anim } from '../dom';
 import { register, app } from '../../app/app';
@@ -25,7 +26,7 @@ import { buildRig, bodyKey, weaponRig } from '../rig';
 import { button, iconBtn, openSettings } from '../components';
 import { getWeapon } from '../../core/content/items';
 import { highestUnlockedChapter } from '../../core/content/campaign';
-import { sfx, unlockAudio, playMusic, audioUnlocked } from '../../game/audio';
+import { sfx, unlockAudio, playMusic, audioUnlocked, playIntroSting, cancelSting } from '../../game/audio';
 import { createFx, type TitleFx } from './title_fx';
 import { version } from '../../../package.json';
 import processed from '../../../art/processed.json';
@@ -39,9 +40,14 @@ const INTRO_FLAG = 'introSeen';
 const TAGLINE = 'Place. Strike. Conquer.';
 
 /** Intro timeline (ms from the start of the sequence). */
-const T = { walk: 550, walkLen: 1900, slam: 2600, slamLen: 380, bars: 2600, shine: 2720, tag: 3000, glint: 3300, cta: 3700, done: 4400 };
-/** The logo lands at this fraction of its slam animation; the audio hit is scheduled for this moment. */
-const IMPACT = T.slam + T.slamLen * 0.55;
+const T = { walk: 250, walkLen: 1550, dolly: 3200, slam: 2050, slamLen: 560, bars: 1650, barsLen: 600, tag: 2450, glint: 2750, cta: 3050, done: 3750 };
+/** The logo lands at this fraction of its slam animation (keyframe offset below); the audio hit and the flash share this moment. */
+const LAND = 0.3;
+const IMPACT = T.slam + T.slamLen * LAND;
+/** Skip: how long the camera, hero and logo take to reach the composed pose. */
+const SKIP_MS = 240;
+/** Handheld drift (px, px, deg) the camera passes through; amplitude fades out with the dolly. */
+const HAND: Array<[number, number, number]> = [[0, 0, 0], [-3.4, 2.4, -0.2], [2.8, -2, 0.17], [-2.2, 2.6, -0.12], [3, -1.2, 0.2], [-1.6, 1.6, -0.1], [1, -0.8, 0.05], [0, 0, 0]];
 
 /** Set once a title has shown its first frame in this page session (later visits never replay). */
 let shownThisSession = false;
@@ -153,9 +159,9 @@ function walkFrames(): Keyframe[] {
   for (let i = 0; i <= N; i++) {
     const t = i / N, p = 1 - Math.pow(1 - t, 1.55);
     const wave = Math.sin(t * steps * Math.PI);
-    const bob = Math.abs(wave) * 5 * (1 - t * 0.75);
+    const bob = Math.abs(wave) * 8 * (1 - t * 0.7);
     out.push({
-      transform: `translate(${(-15 * (1 - p)).toFixed(2)}%, calc(${(-3.2 * (1 - p)).toFixed(2)}% - ${bob.toFixed(2)}px)) rotate(${(wave * 1.3 * (1 - t * 0.6)).toFixed(2)}deg) scale(${(0.74 + 0.26 * p).toFixed(3)})`,
+      transform: `translate(${(-18 * (1 - p)).toFixed(2)}%, calc(${(-3.6 * (1 - p)).toFixed(2)}% - ${bob.toFixed(2)}px)) rotate(${(wave * 1.9 * (1 - t * 0.6)).toFixed(2)}deg) scale(${(0.7 + 0.3 * p).toFixed(3)})`,
       offset: t, easing: 'linear',
     });
   }
@@ -210,13 +216,19 @@ register('title', () => {
   const gear = iconBtn('gear', 'Settings', () => openSettings(), 'round settings');
   const ver = h('span', { class: 'ti-ver', 'aria-hidden': 'true' }, `v${version}`);
   const skip = h('button', { class: 'skip', type: 'button', 'aria-label': 'Skip intro' }, 'Tap to skip');
-  el.append(world, barTop, barBot, logo, loading, ctaGlow, ctaRing, cont, gear, ver, skip);
+  // a small glint that builds where the logo is about to land
+  const spark = h('div', { class: 'ti-spark', 'aria-hidden': 'true' });
+  el.append(world, barTop, barBot, logo, spark, loading, ctaGlow, ctaRing, cont, gear, ver, skip);
   cont.disabled = true;
   skip.hidden = true;
 
   let skippedEarly = false, ready = false, started = false, retried = false;
-  let gestured = false, playing = false, composed = false, slammed = false, stingPlayed = false, leaving = false;
+  let gestured = false, playing = false, composed = false, slammed = false, stingPlayed = false, leaving = false, skipping = false;
   let seqAt = 0;
+  const flashOn = () => store.save.settings.flash !== false;
+  /** Animations whose end state the skip crossfade replaces (camera + hero walk), cancelled when a skip hands over. */
+  const camAnims: Animation[] = [];
+  const walkAnims: Animation[] = [];
   // Entry-level phones (<= 4 cores or <= 2 GB) get half the particles and fewer light layers.
   const nav = navigator as Navigator & { deviceMemory?: number };
   const lite = (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 4) <= 2;
@@ -230,8 +242,16 @@ register('title', () => {
   const forceIntro = (() => { try { return new URLSearchParams(location.search).has('intro'); } catch { return false; } })();
 
   // The first touch anywhere is a gesture (audio may start from here on). While the cinematic plays it is also a skip.
+  const landAt = () => seqAt + IMPACT;
+  /** The first tap came while the sting was not yet scheduled (audio was locked): schedule it now if the landing is still ahead. */
+  const lateSting = (tries: number) => {
+    if (!playing || skipping || slammed || stingPlayed) return;
+    if (landAt() - performance.now() < 320) return;     // too close: the slam's own hit covers it
+    if (playIntroSting(landAt())) { stingPlayed = true; return; }
+    if (tries > 0) later(60, () => lateSting(tries - 1));
+  };
   const onPointer = () => {
-    if (!gestured) { gestured = true; unlockAudio(); playMusic('title'); }
+    if (!gestured) { gestured = true; unlockAudio(); playMusic('title'); if (playing && !stingPlayed) lateSting(8); }
     if (playing && performance.now() - seqAt > 300) skipIntro();
   };
   const onKey = (e: KeyboardEvent) => { if (playing && performance.now() - seqAt > 300 && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); skipIntro(); } };
@@ -243,60 +263,88 @@ register('title', () => {
     performance.mark('iv:title-interactive');
   };
 
-  const logoCenter = () => {
-    const r = logoImg.getBoundingClientRect(), b = el.getBoundingClientRect();
-    return { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height * 0.46 };
-  };
+  /** Where the logo's emblem sits (read from offsets, never a rect, so a mid-slam scale cannot skew it). */
+  const logoCenter = () => ({ x: el.clientWidth / 2, y: logo.offsetTop + logoImg.offsetHeight * 0.46 });
 
-  /** The moment the logo lands: flash, shockwave, sparks, shake, glow, shine. `quick` is the skip version (logo punches in too). */
-  const slamFx = (quick: boolean) => {
+  /** The moment the logo lands: flash, shockwave, sparks, shake, glow, shine. `lead` ms from now is when it lands (WAAPI delays carry the precision). */
+  const slamFx = (lead: number) => {
     if (slammed || reduced) return;
     slammed = true;
-    if (quick) anim(logo, [{ opacity: 0, transform: 'scale(1.35)' }, { opacity: 1, transform: 'scale(.97)', offset: .6 }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.25,1)' });
-    anim(flash, [{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 0 }], { duration: 560, easing: 'ease-out' });
-    anim(ring, [{ opacity: .95, transform: 'scale(.25)' }, { opacity: 0, transform: 'scale(3.6)' }], { duration: 820, easing: 'cubic-bezier(.1,.7,.3,1)' });
+    const d = Math.max(0, lead);
+    const fl = flashOn() ? 0.9 : 0.35;
+    anim(flash, [{ opacity: 0 }, { opacity: fl, offset: .1 }, { opacity: 0 }], { duration: 560, delay: d, easing: 'ease-out' });
+    anim(ring, [{ opacity: .95, transform: 'scale(.25)' }, { opacity: 0, transform: 'scale(3.6)' }], { duration: 820, delay: d, easing: 'cubic-bezier(.1,.7,.3,1)' });
     anim(world, [
       { translate: '0 0', scale: 1.0 }, { translate: '-5px 3px', scale: 1.022, offset: .12 }, { translate: '4px -4px', offset: .3 },
       { translate: '-3px 2px', offset: .5 }, { translate: '2px -1px', scale: 1.006, offset: .75 }, { translate: '0 0', scale: 1.0 },
-    ], { duration: 380, easing: 'linear' });
+    ], { duration: 380, delay: d, easing: 'linear' });
     anim(shineBar, [
       { opacity: 1, transform: 'translateX(-140%) skewX(-18deg)' }, { opacity: 1, transform: 'translateX(340%) skewX(-18deg)' },
-    ], { duration: 900, delay: quick ? 120 : 120, easing: 'cubic-bezier(.4,0,.2,1)' });
-    anim(star, [{ opacity: 0, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.15) rotate(25deg)', offset: .4 }, { opacity: 0, transform: 'scale(.3) rotate(70deg)' }], { duration: 700, delay: 520, easing: 'ease-out' });
+    ], { duration: 900, delay: d + 120, easing: 'cubic-bezier(.4,0,.2,1)' });
+    anim(star, [{ opacity: 0, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.15) rotate(25deg)', offset: .4 }, { opacity: 0, transform: 'scale(.3) rotate(70deg)' }], { duration: 700, delay: d + 520, easing: 'ease-out' });
     const c = logoCenter();
-    fx?.burst(c.x, c.y, 28);
-    fx?.setIntensity(1);
+    const go = () => { fx?.burst(c.x, c.y, 28); fx?.setIntensity(1); };
+    if (d > 8) later(d, go); else go();
   };
 
-  /** Jump to the composed final state (skip, reduced motion, returning launch, end of the sequence). */
-  const compose = () => {
-    if (composed) return;
-    composed = true;
-    playing = false;
-    timers.forEach(clearTimeout); timers.length = 0;
-    el.getAnimations({ subtree: true }).forEach((a) => { const t = a.effect?.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); });
-    // put the hero back in the slot, drop the silhouette
+  /** Finish what is left, put the hero back in the slot and switch to the composed + idle state. `only` limits which animations are finished. */
+  const settle = (only?: Animation[]) => {
+    composed = true; playing = false; skipping = false;
+    (only ?? el.getAnimations({ subtree: true })).forEach((a) => {
+      try { const t = a.effect?.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); } catch { /* already cancelled */ }
+    });
     const mover = v.heroSlot.querySelector('.ti-mover');
     if (mover) { if (v.hero) v.heroSlot.appendChild(v.hero); mover.remove(); }
+    el.classList.remove('playing');
     el.classList.add('composed', 'ti-idle');
     skip.hidden = true;
     showContinue();
     if (fx) { fx.setIntensity(1); fx.setIdle(true); fx.start(); }
   };
 
+  /** Jump to the composed final state (reduced motion, returning launch, resize, end of the sequence). */
+  const compose = () => {
+    if (composed) return;
+    timers.forEach(clearTimeout); timers.length = 0;
+    settle();
+  };
+
+  /**
+   * Skip as a crossfade, not a cut: the camera and the hero hand over from their current pose to the rest pose, every other
+   * layer (logo slam, bars, colour, Play) is sped up to finish in SKIP_MS, and the slam effects fire if they have not yet.
+   */
   const skipIntro = () => {
-    if (!playing) return;
-    const pre = !slammed;
-    compose();
+    if (!playing || skipping) return;
+    skipping = true;
+    timers.forEach(clearTimeout); timers.length = 0;
+    window.removeEventListener('keydown', onKey);
     store.setFlag(INTRO_FLAG);
     performance.mark('iv:intro-skipped');
-    if (pre) slamFx(true);
-    if (!stingPlayed) {
-      stingPlayed = true;
-      unlockAudio();
-      // the noise table is built just after the context exists: let it land first so the hit has its full body
-      window.setTimeout(() => sfx('logoSlam'), 45);
-    }
+    const ease = 'cubic-bezier(.25,.7,.3,1)';
+    // camera layers + hero walk: from where they are now to rest
+    const nodes = [v.sky, v.ruins, v.heroSlot, v.fore, v.el];
+    const from = nodes.map((n) => { const cs = getComputedStyle(n); return { translate: cs.translate, scale: cs.scale, rotate: cs.rotate }; });
+    const mover = v.heroSlot.querySelector<HTMLElement>('.ti-mover');
+    const moverFrom = mover ? getComputedStyle(mover).transform : 'none';
+    [...camAnims, ...walkAnims].forEach((a) => a.cancel());
+    nodes.forEach((n, i) => n.animate([from[i], { translate: 'none', scale: 'none', rotate: 'none' }], { duration: SKIP_MS, easing: ease }));
+    if (mover) mover.animate([{ transform: moverFrom }, { transform: 'none' }], { duration: SKIP_MS, easing: ease });
+    // everything else on the timeline reaches its end together
+    const rest = el.getAnimations({ subtree: true }).filter((a) => a.playState !== 'idle' && a.effect?.getComputedTiming().endTime !== Infinity);
+    rest.forEach((a) => {
+      const end = Number(a.effect?.getComputedTiming().endTime ?? 0), now = Number(a.currentTime ?? 0);
+      if (end - now > SKIP_MS) a.updatePlaybackRate((end - now) / SKIP_MS);
+    });
+    anim(skip, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
+    // the sped-up logo lands (and the flash, sparks and hit with it) at its scaled landing time
+    const elapsed = performance.now() - seqAt;
+    const pending = !slammed;
+    const lead = !pending ? 0 : Math.max(0, IMPACT - elapsed) / Math.max(1, (T.slam + T.slamLen - elapsed) / SKIP_MS);
+    if (pending) slamFx(lead);
+    // audio: a hit that is still pending is pulled and replayed with the landing; with locked audio this tap unlocks it and plays the hit
+    if (stingPlayed) { if (pending && cancelSting()) window.setTimeout(() => sfx('logoSlam'), lead); }
+    else { stingPlayed = true; unlockAudio(); window.setTimeout(() => sfx('logoSlam'), Math.max(45, lead)); }
+    later(SKIP_MS + 30, () => { if (!composed) settle(rest); });
   };
   skip.addEventListener('click', () => { if (playing) skipIntro(); });
 
@@ -308,12 +356,13 @@ register('title', () => {
     fx?.resize();
   };
 
-  /** Short fade-up for returning launches: instantly interactive, no letterbox, no slam. */
+  /** Short fade-up for returning launches: instantly interactive, no letterbox, no slam. Every floating control fades with Play. */
   const quickIn = () => {
     if (reduced) return;
     const E = 'cubic-bezier(.2,.8,.25,1)';
     anim(logo, [{ opacity: 0, transform: 'translateY(-10px) scale(1.03)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 120, easing: E, fill: 'backwards' });
     anim(cont, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 320, easing: E, fill: 'backwards' });
+    [ctaGlow, ctaRing, gear, ver].forEach((n) => anim(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, delay: 320, easing: E, fill: 'backwards' }));
     anim(world, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease-out', fill: 'backwards' });
     anim(canvas, [{ opacity: 0 }, { opacity: 1 }], { duration: 1400, delay: 300, fill: 'backwards' });
   };
@@ -325,64 +374,80 @@ register('title', () => {
     playing = true;
     skip.hidden = false;
     const E = 'cubic-bezier(.2,.8,.25,1)';
-    const cam = 'cubic-bezier(.16,.7,.2,1)';
+    const cam = 'cubic-bezier(.3,.55,.35,1)';
     window.addEventListener('keydown', onKey);
+    const c0 = logoCenter();                 // layout is clean here: the only measurement of the whole sequence
+    Object.assign(spark.style, { left: `${c0.x}px`, top: `${c0.y}px` });
+    // the logo punches in from a clamped scale so its overshoot never runs past the viewport edges
+    const S0 = Math.max(1.12, Math.min(1.4, (el.clientWidth * 1.02) / (logoImg.offsetWidth || 312)));
+    const drop = Math.round(Math.max(0, Math.min(24, logo.offsetTop - ((S0 - 1) * logoImg.offsetHeight) / 2 - 4)));   // never lift the crown past the top edge
 
-    // audio: schedule the sting against the audio clock only if a gesture already unlocked it
-    if (audioUnlocked()) { stingPlayed = true; sfx('introSting', { n: IMPACT / 1000 }); }
+    // logo slam: it is the clock, and the audio hit, flash and sparks all key off the landing frame
+    const slamA = logo.animate([
+      { transform: `translateY(${-drop}px) scale(${S0})`, easing: 'cubic-bezier(.6,0,.9,.45)' },
+      { transform: 'translateY(3px) scale(.935)', offset: LAND, easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { transform: 'translateY(-1px) scale(1.03)', offset: .62, easing: 'ease-in-out' },
+      { transform: 'none' },
+    ], { duration: T.slamLen, delay: T.slam, fill: 'backwards' });
+    logo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, delay: T.slam, fill: 'backwards' });
+    void slamA.ready.then(() => { if (slamA.startTime != null) seqAt = Number(slamA.startTime) - T.slam; });
+    anim(glow, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: IMPACT, fill: 'backwards' });
+    laterAt(IMPACT - 90, () => slamFx(IMPACT - (performance.now() - seqAt)));
+    // audio: schedule the sting against the audio clock only if a gesture already unlocked it (spread away from the first frame)
+    later(150, () => { if (!stingPlayed && !skipping && playIntroSting(landAt())) stingPlayed = true; });
+    // a glint builds where the logo will land
+    spark.animate([
+      { opacity: 0, transform: 'scale(.15) rotate(0deg)' }, { opacity: 1, transform: 'scale(.95) rotate(22deg)', offset: .78 }, { opacity: 0, transform: 'scale(1.5) rotate(44deg)' },
+    ], { duration: 360, delay: T.slam - 250, easing: 'ease-in', fill: 'backwards' });
 
     // world grade + rays + particles
-    anim(dim, [{ opacity: 1 }, { opacity: 0.5, offset: .25 }, { opacity: 0 }], { duration: 2400, easing: 'ease-out', fill: 'backwards' });
-    anim(rays, [{ opacity: 0 }, { opacity: 1 }], { duration: 1800, delay: 400, fill: 'backwards' });
-    fx?.setIntensity(0.25); fx?.setIdle(false); fx?.start();
-    laterAt(600, () => fx?.setIntensity(0.5));
-    laterAt(1700, () => fx?.setIntensity(0.75));
+    anim(dim, [{ opacity: .8 }, { opacity: .3, offset: .3 }, { opacity: 0 }], { duration: 1900, easing: 'ease-out', fill: 'backwards' });
+    anim(sun, [{ opacity: .4 }, { opacity: 1 }], { duration: 2200, easing: 'ease-out', fill: 'backwards' });
+    rays.animate([{ opacity: 0, rotate: '8deg', translate: '-6% 0' }, { opacity: 1, rotate: '0deg', translate: '0 0' }], { duration: 3400, easing: cam, fill: 'backwards' });
+    fx?.setIntensity(0.6); fx?.setIdle(false); fx?.start();
+    laterAt(900, () => fx?.setIntensity(0.8));
+    laterAt(1700, () => fx?.setIntensity(1));
 
-    // camera push: four depth layers settle with different parallax
-    const push = (node: HTMLElement, from: Keyframe) => anim(node, [from, { translate: '0 0', scale: 1 }], { duration: 3600, easing: cam, fill: 'backwards' });
-    push(v.sky, { scale: 1.07 });
-    push(v.ruins, { translate: '0 3%', scale: 1.12 });
-    push(v.heroSlot, { translate: '0 5.5%', scale: 1.18 });
-    push(v.fore, { translate: '0 9%', scale: 1.28 });
+    // camera dolly: four depth layers with a slow truck, plus a handheld drift whose amplitude dies with the move
+    const dolly = (node: HTMLElement, from: Keyframe) => camAnims.push(node.animate([from, { translate: '0 0', scale: 1 }], { duration: T.dolly, easing: cam, fill: 'backwards' }));
+    dolly(v.sky, { translate: '.8% 0', scale: 1.1 });
+    dolly(v.ruins, { translate: '2% 4%', scale: 1.2 });
+    dolly(v.heroSlot, { translate: '3.5% 7%', scale: 1.3 });
+    dolly(v.fore, { translate: '7% 14%', scale: 1.5 });
+    camAnims.push(v.el.animate(HAND.map(([x, y, r], i) => {
+      const o = i / (HAND.length - 1), f = 1 - o * 0.85;
+      return { translate: `${(x * f).toFixed(2)}px ${(y * f).toFixed(2)}px`, rotate: `${(r * f).toFixed(3)}deg`, scale: 1 + 0.03 * (1 - o), offset: o, easing: 'ease-in-out' };
+    }), { duration: T.dolly + 400, fill: 'backwards' }));
 
-    // hero: silhouette steps out of the haze into the spotlight and colours in
+    // hero: silhouette strides out of the haze into the spotlight and colours in
     const mover = h('div', { class: 'ti-mover' });
     const sil = rig.cloneNode(true) as HTMLElement;
     sil.classList.add('ti-sil'); sil.classList.remove('breath'); sil.setAttribute('aria-hidden', 'true');
     v.heroSlot.appendChild(mover);
     mover.append(rig, sil);
     v.heroSlot.appendChild(mist);
-    anim(mist, [{ opacity: 1 }, { opacity: 0.4, offset: .55 }, { opacity: 0.2 }], { duration: 3000, delay: 300, easing: 'ease-out', fill: 'backwards' });
-    anim(mover, walkFrames(), { duration: T.walkLen, delay: T.walk, easing: 'linear', fill: 'backwards' });
-    anim(mover, [
+    anim(mist, [{ opacity: 1 }, { opacity: 0.4, offset: .55 }, { opacity: 0.2 }], { duration: 2600, delay: 150, easing: 'ease-out', fill: 'backwards' });
+    walkAnims.push(mover.animate(walkFrames(), { duration: T.walkLen, delay: T.walk, easing: 'linear', fill: 'backwards' }));
+    walkAnims.push(mover.animate([
       { transform: 'scale(1.03, .955)' }, { transform: 'scale(.99, 1.02)', offset: .5 }, { transform: 'none' },
-    ], { duration: 320, delay: T.walk + T.walkLen, easing: 'ease-out' });
-    const colourIn = (a: number, b: number) => [{ opacity: a }, { opacity: a, offset: .6 }, { opacity: b }];
-    anim(rig, colourIn(0, 1), { duration: 1700, delay: T.walk + 400, fill: 'backwards' });
-    anim(sil, colourIn(1, 0), { duration: 1700, delay: T.walk + 400, fill: 'forwards' });
-    anim(spot, [{ opacity: 0 }, { opacity: 1 }], { duration: 1500, delay: 900, easing: 'ease-out', fill: 'backwards' });
+    ], { duration: 320, delay: T.walk + T.walkLen, easing: 'ease-out' }));
+    const colourIn = (a: number, b: number) => [{ opacity: a }, { opacity: a, offset: .5 }, { opacity: b }];
+    anim(rig, colourIn(0, 1), { duration: 1300, delay: T.walk + 450, fill: 'backwards' });
+    anim(sil, colourIn(1, 0), { duration: 1300, delay: T.walk + 450, fill: 'forwards' });
+    anim(spot, [{ opacity: 0 }, { opacity: 1 }], { duration: 1300, delay: 500, easing: 'ease-out', fill: 'backwards' });
 
-    // letterbox
-    anim(barTop, [{ transform: 'none' }, { transform: 'translateY(-101%)' }], { duration: 750, delay: T.bars, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' });
-    anim(barBot, [{ transform: 'none' }, { transform: 'translateY(101%)' }], { duration: 750, delay: T.bars, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' });
-
-    // logo slam
-    anim(logo, [
-      { opacity: 0, transform: 'scale(2.15)', easing: 'cubic-bezier(.7,0,.9,.5)' },
-      { opacity: 1, transform: 'scale(.93)', offset: .55, easing: 'cubic-bezier(.2,.8,.3,1)' },
-      { transform: 'scale(1.035)', offset: .8, easing: 'ease-in-out' },
-      { transform: 'scale(1)' },
-    ], { duration: T.slamLen + 160, delay: T.slam, fill: 'backwards' });
-    anim(glow, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: IMPACT, fill: 'backwards' });
-    laterAt(IMPACT, () => { slamFx(false); });
+    // letterbox: lifts off before the logo lands, so no bar ever crosses it
+    anim(barTop, [{ transform: 'none' }, { transform: 'translateY(-101%)' }], { duration: T.barsLen, delay: T.bars, easing: 'cubic-bezier(.55,0,.25,1)', fill: 'forwards' });
+    anim(barBot, [{ transform: 'none' }, { transform: 'translateY(101%)' }], { duration: T.barsLen, delay: T.bars, easing: 'cubic-bezier(.55,0,.25,1)', fill: 'forwards' });
     anim(tag, [{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: T.tag, easing: E, fill: 'backwards' });
+    anim(skip, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 350, fill: 'backwards' });
 
     // weapon glint
     const wpn = rig.querySelector<HTMLElement>('[data-part=main]');
-    if (wpn) laterAt(T.glint, () => { if (playing) { glint(v.heroSlot, wpn); sfx('glint'); } });
+    if (wpn) laterAt(T.glint, () => { if (playing && !skipping) { glint(v.heroSlot, wpn); sfx('glint'); } });
 
     // controls
-    laterAt(T.cta, () => { showContinue(); skip.hidden = true; });
+    laterAt(T.cta, () => { if (skipping) return; showContinue(); skip.hidden = true; });
     anim(cont, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: T.cta, easing: E, fill: 'backwards' });
     anim(ctaGlow, [{ opacity: 0 }, { opacity: .55 }], { duration: 700, delay: T.cta, fill: 'backwards' });
     anim(gear, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: T.cta + 200, fill: 'backwards' });
@@ -390,26 +455,38 @@ register('title', () => {
     laterAt(T.done, () => { performance.mark('iv:intro-done'); compose(); store.setFlag(INTRO_FLAG); });
   };
 
+  /** Decode every image of the title (the very elements it paints) behind the boot splash, so no frame pays for it. */
+  const predecode = () => {
+    const work = Promise.all([...el.querySelectorAll<HTMLImageElement>('img')].map((im) => (im.decode ? im.decode().catch(() => undefined) : undefined)));
+    return Promise.race([work, new Promise<void>((r) => setTimeout(r, 700))]);
+  };
+
   const start = async () => {
     if (started) return;
     started = true;
     el.classList.remove('load-failed');
     const keys = coreKeys();
+    const early = predecode();   // the layer and logo elements decode while the byte progress runs
     const failed = await loadKeys(keys, (f) => {
       const p = Math.round(f * 100);
       bar.style.width = `${p}%`; pct.textContent = `${p}%`; loading.setAttribute('aria-valuenow', String(p));
       bootHook()?.set?.(f);
     });
+    await early;
     if (!el.isConnected) return;
     if (failed.length) { started = false; showFailure(failed); return; }
-    finishLoad();
+    void finishLoad();
   };
 
-  const finishLoad = () => {
+  const finishLoad = async () => {
     ready = true;
     if (retried) { v.refresh(); logoImg.src = img('logo'); }
     el.classList.remove('retrying');
     layout();
+    await predecode();
+    if (!el.isConnected) return;
+    const ruinsArt = v.ruins.querySelector('img');
+    if (fx && ruinsArt?.complete && ruinsArt.naturalWidth) fx.setCloth(ruinsArt, v.ruins);
     preloadAllInBackground(Math.min(10, highestUnlockedChapter(store.save) + 1));
     performance.mark('iv:title-ready');
     const replay = !shownThisSession && (forceIntro || !store.save.flags[INTRO_FLAG]);
@@ -430,7 +507,7 @@ register('title', () => {
     el.classList.add('load-failed');
     dismissBoot();
     const retry = button('Retry', 'sm', () => { fail.remove(); retried = true; el.classList.add('retrying'); start(); });
-    const anyway = h('button', { class: 'link', type: 'button', onclick: () => { fail.remove(); finishLoad(); } }, 'Play anyway');
+    const anyway = h('button', { class: 'link', type: 'button', onclick: () => { fail.remove(); void finishLoad(); } }, 'Play anyway');
     const fail = h('div', { class: 'ld-fail panel', role: 'alert' },
       h('p', null, `Some art didn't load (${failed.length} of ${coreKeys().length}). Check your connection.`), h('div', { class: 'ld-actions' }, retry, anyway));
     loading.after(fail);
@@ -445,17 +522,20 @@ register('title', () => {
     el.classList.add('leaving');
     sfx('whoosh');
     const host = app.root;
-    const flood = h('div', { class: 'ti-flood' });
+    const soft = !flashOn();
+    const flood = h('div', { class: soft ? 'ti-flood soft' : 'ti-flood' });
     const iris = h('div', { class: 'ti-iris' });
     host.append(iris, flood);
     const E = 'cubic-bezier(.5,0,.9,.4)';
+    // the flood is capped (never near-white) and softer still with Screen flash off
+    const peak = soft ? 0.55 : 0.9;
     anim(world, [{ transform: 'none' }, { transform: 'scale(1.55)' }], { duration: 640, easing: E, fill: 'forwards' });
     anim(logo, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px) scale(1.4)' }], { duration: 420, easing: E, fill: 'forwards' });
     [cont, ctaGlow, ctaRing, gear, ver].forEach((n) => anim(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }));
     anim(iris, [{ opacity: 0 }, { opacity: 1 }], { duration: 560, easing: 'ease-in', fill: 'forwards' });
-    anim(flood, [{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 640, delay: 80, easing: 'ease-in', fill: 'forwards' }).then(() => {
+    anim(flood, [{ opacity: 0 }, { opacity: 0 }, { opacity: peak }], { duration: 640, delay: 80, easing: 'ease-in', fill: 'forwards' }).then(() => {
       app.reset('home');
-      anim(flood, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.18)' }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+      anim(flood, [{ opacity: peak, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.18)' }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
       anim(iris, [{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' }).then(() => { iris.remove(); });
       window.setTimeout(() => flood.remove(), 700);
     });

@@ -271,3 +271,6 @@
 .vs-loot.scroll-x { flex-wrap: wrap; overflow-x: visible; }
 .vs-loot .vs-line { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 .vs-loot .vs-line b { white-space: normal; overflow-wrap: anywhere; }
+
+/* FIXMENUS: journal content fades out above the tab bar instead of running into it */
+.journal-screen.is-root .jr-body { -webkit-mask-image: linear-gradient(#000 calc(100% - var(--tabbar-h) - 24px), transparent calc(100% - var(--tabbar-h) + 4px)); mask-image: linear-gradient(#000 calc(100% - var(--tabbar-h) - 24px), transparent calc(100% - var(--tabbar-h) + 4px)); }

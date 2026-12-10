@@ -18,7 +18,13 @@ afterEach(() => {
 });
 const tz = (zone: string) => { process.env.TZ = zone; };
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
+const mem = (): StorageAdapter & { data: Map<string, string> } => {
+  const data = new Map<string, string>();
+  return { data, get: (k) => data.get(k) ?? null, set: (k, v) => void data.set(k, v) };
+};
 const fresh = (): SaveState => createNewSave(0, 12345);
+/** A player who already opened the scripted tutorial chest (the free chest is locked before that). */
+const played = (): SaveState => ({ ...createNewSave(0, 12345), progress: { c1m1: { cleared: true, stars: 1 } } });
 
 describe('daily streak', () => {
   it('a fresh save can claim day 1 with seven published rewards (day 7 is the Victory Chest)', () => {
@@ -233,21 +239,48 @@ describe('daily streak', () => {
       expect(dailyStatus(s, now).willUseShield).toBe(true);
     });
 
-    it('a clock moved back one day changes nothing; a clock rewound far (corrected wrong clock) can claim again', () => {
+    it('a clock moved back never pays again; a clock once moved far forward stays claimed until real time catches up', () => {
       tz('UTC');
       let s = fresh();
       s = claimDaily(s, at(2026, 6, 10)).save;
       s = claimDaily(s, at(2026, 6, 11)).save;
       expect(dailyStatus(s, at(2026, 6, 10, 20))).toMatchObject({ canClaim: false, streak: 2 }); // back 1 day
       expect(dailyStatus(s, at(2026, 6, 9, 20))).toMatchObject({ canClaim: false, streak: 2 }); // back 2 days
-      // phone clock had been a year ahead and got fixed
-      const ahead = claimDaily(s, at(2027, 6, 10)).save; // reset (far future)
-      const fixed = dailyStatus(ahead, at(2026, 6, 12));
-      expect(fixed.canClaim).toBe(true);
-      expect(claimDaily(ahead, at(2026, 6, 12)).claimed).toBe(true);
-      // and no free money inside one day: the repeated claim is refused
-      const again = claimDaily(claimDaily(ahead, at(2026, 6, 12)).save, at(2026, 6, 12, 18));
-      expect(again.claimed).toBe(false);
+      expect(dailyStatus(s, at(2026, 6, 1))).toMatchObject({ canClaim: false, streak: 2 }); // back 10 days (G-01)
+      const ahead = claimDaily(s, at(2027, 6, 10)); // clock a year ahead: a reset claim, but only once
+      expect(ahead.claimed).toBe(true);
+      expect(claimDaily(ahead.save, at(2026, 6, 12)).claimed).toBe(false);
+      expect(dailyStatus(ahead.save, at(2026, 6, 12)).canClaim).toBe(false);
+      expect(dailyStatus(ahead.save, at(2027, 6, 11)).canClaim).toBe(true); // real time catches up
+    });
+
+    it('G-01: toggling the clock forward and back 20 times pays exactly one daily gift', () => {
+      tz('UTC');
+      const T0 = at(2026, 12, 10);
+      let s = fresh();
+      let claims = 0;
+      for (let i = 0; i < 10; i++) {
+        const a = claimDaily(s, T0 + 3 * DAY); if (a.claimed) { s = a.save; claims++; }
+        const b = claimDaily(s, T0); if (b.claimed) { s = b.save; claims++; }
+      }
+      expect(claims).toBe(1);
+      expect(s.tokens).toBe(5);
+      expect(dailyStatus(s, T0)).toMatchObject({ canClaim: false, streak: 1 });
+      // after claiming, setting the clock back 3 days no longer pays or bumps the streak
+      expect(dailyStatus(s, T0 - 3 * DAY)).toMatchObject({ canClaim: false, streak: 1 });
+      expect(claimDaily(s, T0 - 3 * DAY).claimed).toBe(false);
+    });
+
+    it('normal use still works around the high-water mark: daily, a 40-day absence, and the same-day msUntilNext', () => {
+      tz('UTC');
+      let s = fresh();
+      for (let i = 0; i < 3; i++) s = claimDaily(s, at(2026, 6, 1 + i, 9)).save;
+      expect(dailyStatus(s, at(2026, 6, 3, 21))).toMatchObject({ canClaim: false, streak: 3, msUntilNext: 3 * HOUR });
+      expect(dailyStatus(s, at(2026, 6, 4, 0, 1))).toMatchObject({ canClaim: true, streak: 3 });
+      const back = claimDaily(s, at(2026, 7, 13)); // 40 days away: streak restarts, best kept
+      expect(back.claimed).toBe(true);
+      expect(dailyStatus(back.save, at(2026, 7, 13)).streak).toBe(1);
+      expect(dailyStatus(back.save, at(2026, 7, 13)).bestStreak).toBe(3);
     });
 
     it('an invalid clock never claims and never throws', () => {
@@ -256,8 +289,8 @@ describe('daily streak', () => {
       const r = claimDaily(fresh(), NaN);
       expect(r.claimed).toBe(false);
       expect(r.save.tokens).toBe(0);
-      expect(freeChestStatus(fresh(), NaN).ready).toBe(true); // no timer yet; NaN claim is refused below
-      expect(claimFreeChest(fresh(), NaN).chestId).toMatch(/^chest_free_/); // first chest has no timer to compare
+      expect(freeChestStatus(played(), NaN).ready).toBe(true); // no timer yet; NaN claim is refused below
+      expect(claimFreeChest(played(), NaN).chestId).toMatch(/^chest_free_/); // first chest has no timer to compare
     });
   });
 });
@@ -265,7 +298,7 @@ describe('daily streak', () => {
 describe('free chest', () => {
   it('is ready on a fresh save, then refills over the interval and stores at most one', () => {
     const t0 = 1_800_000_000_000;
-    let s = fresh();
+    let s = played();
     expect(freeChestStatus(s, t0)).toEqual({ ready: true, msLeft: 0, progress: 1 });
     const c = claimFreeChest(s, t0);
     expect(c.chestId).toMatch(/^chest_free_/);
@@ -290,20 +323,64 @@ describe('free chest', () => {
   });
 
   it('a free chest opens like a normal Victory Chest', () => {
-    const c = claimFreeChest(fresh(), 1_800_000_000_000);
+    const c = claimFreeChest(played(), 1_800_000_000_000);
     const o = openChest(c.save, c.chestId);
     expect(o.outcome).not.toBeNull();
     expect(o.save.chests.some((x) => x.id === c.chestId)).toBe(false);
   });
 
-  it('clock going backwards: a small rewind keeps it locked, a large rewind unlocks (corrected clock)', () => {
+  it('clock going backwards never refills the timer, however far it is set back', () => {
     const t0 = 1_800_000_000_000;
-    const s = claimFreeChest(fresh(), t0).save;
+    const s = claimFreeChest(played(), t0).save;
     const back = freeChestStatus(s, t0 - 2 * HOUR);
     expect(back.ready).toBe(false);
-    expect(back.msLeft).toBeLessThanOrEqual(FREE_CHEST_INTERVAL_MS);
+    expect(back.msLeft).toBe(FREE_CHEST_INTERVAL_MS); // frozen at the high-water mark, not extended
     expect(back.progress).toBe(0);
-    expect(freeChestStatus(s, t0 - 3 * DAY).ready).toBe(true);
+    expect(freeChestStatus(s, t0 - 3 * DAY).ready).toBe(false);
+    expect(freeChestStatus(s, t0 - 400 * DAY).ready).toBe(false);
+    expect(freeChestStatus(s, t0 + FREE_CHEST_INTERVAL_MS).ready).toBe(true); // honest time still works
+  });
+
+  it('G-01: 12 free-chest claims with a toggling clock and 0 real time give exactly 1 chest', () => {
+    const T0 = at(2026, 12, 10);
+    let sv = played();
+    let chests = 0;
+    for (let i = 0; i < 6; i++) {
+      const f = claimFreeChest(sv, T0 + 2 * DAY); if (f.chestId) { sv = f.save; chests++; }
+      const b = claimFreeChest(sv, T0); if (b.chestId) { sv = b.save; chests++; }
+    }
+    expect(chests).toBe(1);
+    expect(sv.chests).toHaveLength(1);
+    // the same holds across a reload: clockHigh is part of the saved state
+    const store = mem();
+    writeSave(store, sv);
+    const loaded = loadSave(store, 0, 1).save;
+    expect(claimFreeChest(loaded, T0).chestId).toBe('');
+    expect(claimFreeChest(loaded, T0 + 2 * DAY + FREE_CHEST_INTERVAL_MS).chestId).not.toBe('');
+  });
+
+  it('forward-only play: a claim every interval always works, a long absence stores one chest', () => {
+    let s = played();
+    let t = at(2026, 6, 1);
+    let n = 0;
+    for (let i = 0; i < 10; i++) { const x = claimFreeChest(s, t); if (x.chestId) { s = x.save; n++; } t += FREE_CHEST_INTERVAL_MS; }
+    expect(n).toBe(10);
+    expect(claimFreeChest(s, t + 90 * DAY).chestId).not.toBe('');
+  });
+
+  it('G-13: the free chest is locked until the tutorial chest has been opened', () => {
+    const t0 = 1_800_000_000_000;
+    const f = freeChestStatus(fresh(), t0);
+    expect(f).toMatchObject({ ready: false, msLeft: 0, locked: true });
+    expect(claimFreeChest(fresh(), t0).chestId).toBe('');
+    // tutorial chest earned but not opened yet: still locked
+    const withChest: SaveState = { ...played(), chests: [{ id: 'chest_tut', chapter: 1, pool: ['twin_fangs'], tutorial: 'twin_fangs', source: 'campaign' }] };
+    expect(freeChestStatus(withChest, t0)).toMatchObject({ ready: false, locked: true });
+    // opened (chest gone, mission cleared): unlocked and no locked flag
+    expect(freeChestStatus(played(), t0).locked).toBeUndefined();
+    expect(freeChestStatus(played(), t0).ready).toBe(true);
+    // an old save that already owns the weapon is unlocked too
+    expect(freeChestStatus({ ...fresh(), ownedWeapons: ['gatekeeper', 'twin_fangs'] }, t0).ready).toBe(true);
   });
 });
 
@@ -383,11 +460,6 @@ describe('records and milestones', () => {
 });
 
 describe('old saves and persistence', () => {
-  const mem = (): StorageAdapter & { data: Map<string, string> } => {
-    const data = new Map<string, string>();
-    return { data, get: (k) => data.get(k) ?? null, set: (k, v) => void data.set(k, v) };
-  };
-
   it('a current save without any retention fields loads and every API works', () => {
     tz('UTC');
     const store = mem();
@@ -397,7 +469,8 @@ describe('old saves and persistence', () => {
     expect((save as any).daily).toBeUndefined();
     expect(validateSave(save)).toEqual([]);
     expect(dailyStatus(save, at(2026, 6, 1)).canClaim).toBe(true);
-    expect(freeChestStatus(save, 1_800_000_000_000).ready).toBe(true);
+    expect(freeChestStatus(save, 1_800_000_000_000).locked).toBe(true); // fresh: tutorial chest not opened yet
+    expect(freeChestStatus({ ...save, progress: { c1m1: { cleared: true, stars: 1 } } }, 1_800_000_000_000).ready).toBe(true);
     expect(bestStats(save).fightsWon).toBe(0);
     expect(pendingMilestones(save)).toEqual([]);
     expect(nextUnlockHint(save).progress).toBeLessThan(1);
@@ -436,7 +509,7 @@ describe('old saves and persistence', () => {
 
   it('garbage in the optional fields is ignored rather than crashing', () => {
     tz('UTC');
-    const bad = { ...fresh(), daily: { lastDay: 'x', streak: null }, freeChest: { lastClaimMs: 'soon' }, best: { fightsWon: 'many' } } as unknown as SaveState;
+    const bad = { ...played(), daily: { lastDay: 'x', streak: null }, freeChest: { lastClaimMs: 'soon' }, best: { fightsWon: 'many' } } as unknown as SaveState;
     expect(dailyStatus(bad, at(2026, 6, 1)).canClaim).toBe(true);
     expect(freeChestStatus(bad, 1_800_000_000_000).ready).toBe(true);
     expect(bestStats(bad)).toEqual({ ...EMPTY_BEST, comboRecord: {} });

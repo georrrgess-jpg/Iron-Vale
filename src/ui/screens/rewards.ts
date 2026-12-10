@@ -71,6 +71,14 @@ export function oddsModal(odds: ChestOdds): void {
 
 /** Leave the reward flow: back to the map with the next mission selected. */
 function toCampaign(): void { app.reset('campaign'); }
+/** One more run: the map underneath, the next mission's briefing on top (Back lands on the map). Returns false when there is none. */
+function goNextMission(): boolean {
+  const nextId = homeMission(store.save);
+  const nm = getMission(nextId);
+  toCampaign();
+  if (nm) app.push('preview', { missionId: nextId });
+  return !!nm;
+}
 /** Where the reveal flow returns to: Home when chests were opened from Home's chest pill. */
 let revealFrom: 'home' | 'campaign' = 'campaign';
 function leaveReveal(): void { if (revealFrom === 'home') app.reset('home'); else toCampaign(); }
@@ -184,24 +192,31 @@ register('victory', (params) => {
     el.append(top, scene, info, actions);
   } else {
     card = victoryCard(m, summary, params ?? {});
-    // primary: the chest (Open = continue into the earned loot) or Continue; Equip when a new item was earned
-    const equipBtn = equipButton(summary);
+    // Equip lives with the new items it belongs to (inside the card), so the sticky stack stays at three short rows.
+    const equipInCard = equipButton(summary);
+    if (equipInCard) {
+      const slot = h('div', { class: 'vs-sec vs-equip-row' }, equipInCard);
+      const after = [...card.querySelectorAll('.vs-loot, .vs-show')].pop() ?? card.querySelector('.vc-stars');
+      if (after) after.after(slot); else card.append(slot);
+    }
+    // primary: ONE MORE RUN (the next mission, 1 tap). The chest stays one tap away as the big secondary and on the chest itself.
+    const nextId = homeMission(store.save);
+    const nm = getMission(nextId);
+    const nextBtn = button(nm ? 'Next mission' : 'Continue', 'gold big wide glow', () => { goNextMission(); }, 'swords');
     if (chest) {
       const count = store.save.chests.length;
-      actions.append(button('Open chest', 'gold big wide glow', openChest, 'chest'));
-      const row = h('div', { class: 'vs-sub-actions' });
-      if (equipBtn) row.append(equipBtn);
-      row.append(h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, count > 1 ? `Continue • ${count} chests wait` : 'Continue'));
-      actions.append(row);
-      // disclosed odds stay one tap away, on the chest itself
+      actions.append(nextBtn);
+      if (nm) actions.append(h('div', { class: 'vs-next-name' }, `${nm.chapter}-${nm.index} · ${nm.name}`));
+      const openBtn = button(count > 1 ? `Open chest • ${count}` : 'Open chest', 'plum vs-open-chest', openChest, 'chest');
+      actions.append(h('div', { class: 'vs-cta-row' }, openBtn, h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, 'Map')));
+      // the chest in the scene opens it too, and disclosed odds stay one tap away
+      chestImg.addEventListener('click', () => { sfx('tap'); openChest(); });
+      chestImg.setAttribute('role', 'button');
       chestWrap.append(iconBtn('info', 'Chest odds', () => oddsModal(odds!), 'sm vs-odds-btn'));
     } else {
-      // One more run: the big primary goes straight to the next mission's briefing (Back lands on the map).
-      const nextId = homeMission(store.save);
-      const nm = getMission(nextId);
-      actions.append(button(nm ? 'Next mission' : 'Continue', 'gold big wide glow', () => { toCampaign(); if (nm) app.push('preview', { missionId: nextId }); }, 'swords'));
+      actions.append(nextBtn);
       if (nm) actions.append(h('div', { class: 'vs-next-name' }, `${nm.chapter}-${nm.index} · ${nm.name}`));
-      row2 = h('div', { class: 'vs-sub-actions' }, ...(equipBtn ? [equipBtn] : []), h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, 'Map'));
+      row2 = h('div', { class: 'vs-cta-row' }, h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, 'Map'));
       actions.append(row2);
     }
     el.append(top, scene, card, actions);
@@ -240,7 +255,7 @@ register('victory', (params) => {
     timers.push(window.setTimeout(() => sfx('glint'), 520));
     // 560 ms: one grouped summary card rises, its rows follow quickly
     anim(card, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 560, easing: 'ease-out', fill: 'backwards' });
-    card.querySelectorAll<HTMLElement>('.vs-sec').forEach((n, i) => anim(n, [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, delay: 680 + i * 70, easing: 'ease-out', fill: 'backwards' }));
+    card.querySelectorAll<HTMLElement>('.vs-sec').forEach((n, i) => anim(n, [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: 640 + i * 150, easing: 'ease-out', fill: 'backwards' }));
     // Stars pop one after another: earned ones burst in gold with a glint, missed ones just settle in dim.
     card.querySelectorAll<HTMLElement>('.vc-star').forEach((cell, i) => {
       const n = cell.querySelector<HTMLElement>('.star');
@@ -353,6 +368,14 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   const card = h('div', { class: 'vs-card', role: 'group', 'aria-label': 'Victory summary' });
   card.append(h('div', { class: 'vs-head' }, h('b', null, `${m.chapter}-${m.index} ${m.name}`), h('span', null, summary?.firstClear ? 'First clear' : 'Cleared')));
   if (!summary) return card;
+  // Stars (compact)
+  const labels = ['Complete', `Above ${Math.round(m.hpStarThreshold * 100)}% HP`, m.skill.text];
+  card.append(h('div', { class: 'vs-sec vc-stars vs-stars' }, ...summary.stars.map((on, i) =>
+    h('div', { class: 'vc-star' + (on ? ' on' : ''), title: labels[i] }, svg(ICONS.star, 'star' + (on ? ' on' : '')), h('small', null, labels[i])))));
+  // short screens hide the per-star labels; the missed condition still reads as one line
+  const missed = labels.filter((_, i) => !summary.stars[i]);
+  if (missed.length) card.append(h('div', { class: 'vs-sec vs-missed' }, h('small', null, 'Missed'), h('span', null, missed.join(' • '))));
+
   const records = fightRecords(params, true);
   if (records.length) card.append(h('div', { class: 'vs-sec vs-records' }, ...records.map((t, i) => h('span', { class: 'vs-record', style: `animation-delay:${600 + i * 160}ms` }, svg(ICONS.star, 'ico'), t))));
 
@@ -374,14 +397,6 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   }
   if (showcase) card.append(h('div', { class: 'vs-sec vs-show' }, revealBlock('skin', showcase.id, 120)));
   if (loot.length) card.append(h('div', { class: 'vs-sec vs-loot scroll-x' }, ...loot));
-
-  // Stars (compact)
-  const labels = ['Complete', `Above ${Math.round(m.hpStarThreshold * 100)}% HP`, m.skill.text];
-  card.append(h('div', { class: 'vs-sec vc-stars vs-stars' }, ...summary.stars.map((on, i) =>
-    h('div', { class: 'vc-star' + (on ? ' on' : ''), title: labels[i] }, svg(ICONS.star, 'star' + (on ? ' on' : '')), h('small', null, labels[i])))));
-  // short screens hide the per-star labels; the missed condition still reads as one line
-  const missed = labels.filter((_, i) => !summary.stars[i]);
-  if (missed.length) card.append(h('div', { class: 'vs-sec vs-missed' }, h('small', null, 'Missed'), h('span', null, missed.join(' • '))));
 
   // Weapon mastery of the weapon that won (+ any duplicate mastery from this clear)
   const wid = String(params.weapon ?? s.loadout.weapon);
@@ -488,8 +503,13 @@ register('reveal', (params) => {
   const glow = h('div', { class: 'rvl-glow' });
   const burstRays = rays('rv-rays');
   const chestImg = h('img', { src: img('chest_closed'), alt: '' });
-  const chestBtn = h('button', { class: 'rvl-chest', type: 'button', 'aria-label': 'Open the chest' }, burstRays, chestImg);
-  const prompt = h('div', { class: 'rvl-prompt', 'aria-hidden': 'true' }, 'Tap to open');
+  burstRays.classList.add('idle');
+  // Light burst on the latch (before the lid lifts), drifting motes and a pulsing prompt keep the wait alive.
+  const lightBurst = h('i', { class: 'rvl-burst', 'aria-hidden': 'true' });
+  const chestBtn = h('button', { class: 'rvl-chest', type: 'button', 'aria-label': 'Open the chest' }, burstRays, chestImg, lightBurst);
+  const motes = h('div', { class: 'rvl-motes', 'aria-hidden': 'true' },
+    ...Array.from({ length: 18 }, (_, i) => h('i', { style: `left:${(i * 37 + 11) % 96}%;--dur:${(5 + (i * 7) % 5).toFixed(1)}s;--del:${(-((i * 13) % 9)).toFixed(1)}s;--sz:${3 + (i * 5) % 5}px;--dx:${((i % 5) - 2) * 9}px` })));
+  const prompt = h('div', { class: 'rvl-prompt', 'aria-hidden': 'true' }, h('span', null, 'Tap to open'));
   const reelWrap = h('div', { class: 'rvl-reel' });
   const pointer = h('div', { class: 'rv-pointer' });
   const track = h('div', { class: 'rv-track' });
@@ -498,7 +518,7 @@ register('reveal', (params) => {
   const flash = h('i', { class: 'rvl-flash' });
   const skip = h('button', { class: 'rvl-skip', type: 'button', 'aria-label': 'Skip to the result' }, 'Skip');
   const oddsBtn = odds && !odds.tutorial ? iconBtn('info', 'Chest odds', () => oddsModal(odds!), 'sm rv-odds') : null;
-  arena.append(glow, chestBtn, prompt, reelWrap, ring, flash);
+  arena.append(glow, motes, chestBtn, prompt, reelWrap, ring, flash);
   el.append(st.el, h('div', { class: 'rw-veil' }), top, arena, skip);
   if (oddsBtn) el.append(oddsBtn);
 
@@ -581,6 +601,7 @@ register('reveal', (params) => {
       { transform: 'rotate(4.5deg) scale(1.09)' }, { transform: 'rotate(-2deg) scale(1.12)' }, { transform: 'rotate(0) scale(1.1)' },
     ], { duration: 560, easing: 'ease-in-out' });
     later(() => buzz(20), 260);
+    later(() => { burstRays.classList.add('on'); lightBurst.animate([{ opacity: 0, transform: 'scale(.35)' }, { opacity: 1, transform: 'scale(1.25)', offset: 0.4 }, { opacity: 0, transform: 'scale(2.1)' }], { duration: 480, easing: 'ease-out' }); }, 330);
     later(unlock, 560);
   };
   chestBtn.addEventListener('click', () => { unlockAudio(); open(); });
@@ -789,10 +810,16 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
       app.reset('campaign');
       app.push('preview', { missionId: r.missionId });
     }));
-    actions.append(button(remaining ? `Keep current • Open next (${remaining})` : 'Keep current', 'plum wide', () => { remaining ? openNext() : leaveReveal(); }));
+    // Keep current: more chests wait -> open the next one; the last one -> straight to the next mission.
+    actions.append(button(remaining ? `Keep current • Open next (${remaining})` : 'Keep current • Next mission', 'plum wide', () => { if (remaining) openNext(); else if (!goNextMission()) leaveReveal(); }));
+  } else if (remaining) {
+    actions.append(button(`Open next • ${remaining}`, 'gold big wide', () => openNext()));
+    actions.append(button('Later', 'plum wide', () => leaveReveal()));
   } else {
-    actions.append(button(remaining ? `Open next • ${remaining}` : 'Continue', 'gold big wide', () => remaining ? openNext() : leaveReveal()));
-    if (remaining) actions.append(button('Later', 'plum wide', () => leaveReveal()));
+    // The last chest is open: ONE MORE RUN is the primary (1 tap), the map is the quiet secondary.
+    const nm = getMission(homeMission(store.save));
+    actions.append(button(nm ? 'Next mission' : 'Continue', 'gold big wide glow', () => { if (!goNextMission()) leaveReveal(); }, nm ? 'swords' : undefined));
+    if (nm) actions.append(button(revealFrom === 'home' ? 'Home' : 'Map', 'plum wide', () => leaveReveal()));
   }
 
   // A new skin shows the actual hero wearing it; weapons get the whole stage to themselves (no overlap).

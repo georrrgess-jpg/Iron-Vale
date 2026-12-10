@@ -156,7 +156,53 @@ export function serializeSave(save: SaveState): string {
   return JSON.stringify(save);
 }
 
-export type LoadStatus = 'new' | 'loaded' | 'migrated' | 'recovered_backup' | 'reset_corrupt';
+export type LoadStatus = 'new' | 'loaded' | 'migrated' | 'recovered_backup' | 'reset_corrupt' | 'future_version';
+
+/**
+ * Where a session's progress is written while SAVE_KEY holds a save from a NEWER build (version >
+ * SAVE_VERSION, e.g. after a rolled-back deploy). The newer save is never touched, so updating the app
+ * again brings it back intact.
+ */
+export const FUTURE_SESSION_KEY = 'ironvale.save.session';
+
+/** One-time message for the player about a save problem found at load (see consumeSaveNotice). */
+export interface SaveNotice {
+  kind: 'reset_corrupt' | 'recovered_backup' | 'future_version';
+  title: string;
+  message: string;
+}
+
+const NOTICES: Record<SaveNotice['kind'], SaveNotice> = {
+  reset_corrupt: { kind: 'reset_corrupt', title: 'Save could not be read', message: 'Your saved game was damaged, so a new game was started. The damaged data was kept on this device in case it can be recovered.' },
+  recovered_backup: { kind: 'recovered_backup', title: 'Save restored', message: 'Your latest save was damaged, so the previous backup was restored. A few recent minutes may be missing.' },
+  future_version: { kind: 'future_version', title: 'Update the app', message: 'This device holds progress from a newer version of Ironvale. It has been left untouched; please update the app to continue it. Meanwhile you are playing a separate temporary game.' },
+};
+
+let pendingNotice: SaveNotice | null = null;
+
+/**
+ * The one-time notice produced by the last loadSave (reset_corrupt / recovered_backup / future_version), or
+ * null. Returns it once and then clears it, so the UI can call it at boot and show a toast or modal.
+ */
+export function consumeSaveNotice(): SaveNotice | null {
+  const n = pendingNotice;
+  pendingNotice = null;
+  return n;
+}
+
+/** The notice for a load status (null for new / loaded / migrated). */
+export function noticeForStatus(status: LoadStatus): SaveNotice | null {
+  return status === 'reset_corrupt' || status === 'recovered_backup' || status === 'future_version' ? { ...NOTICES[status] } : null;
+}
+
+/** True when raw is valid JSON of an object whose version is newer than this build understands. */
+export function isFutureSave(raw: string | null): boolean {
+  if (raw === null) return false;
+  try {
+    const o = JSON.parse(raw) as unknown;
+    return isObj(o) && isNum(o.version) && o.version > SAVE_VERSION;
+  } catch { return false; }
+}
 
 /** What the v3 -> v4 reconciliation added, shown once to the player (F-22). */
 export interface MigrationNotice {
@@ -170,7 +216,8 @@ export interface MigrationNotice {
 
 /**
  * Diff the save just before the v4 step (pre is the v3 state, or the raw object for a v4+ source) against
- * the migrated result. Returns null when the source was already v4 or nothing was added.
+ * the migrated result. Returns null when the source was already current or nothing was added (no tokens,
+ * no items, no heroes), so an upgrade that changed nothing shows no "Welcome back".
  */
 export function migrationNotice(raw: Record<string, unknown>): MigrationNotice | null {
   if (!isNum(raw.version) || raw.version >= SAVE_VERSION) return null;
@@ -187,6 +234,7 @@ export function migrationNotice(raw: Record<string, unknown>): MigrationNotice |
     ...after.ownedSkins.filter((k) => !before.ownedSkins.includes(k) && !defaults.has(k)),
   ];
   const tokens = Math.max(0, after.tokens - before.tokens);
+  if (tokens === 0 && items.length === 0 && heroes.length === 0) return null;
   return { fromVersion: raw.version, tokens, items, heroes };
 }
 
@@ -207,9 +255,25 @@ export function parseSave(raw: string | null): { save: SaveState; migrated: bool
 /**
  * Load the save. Order: main key -> backup key -> fresh save. A corrupt main is copied to
  * CORRUPT_KEY and never overwrites the backup. Migrated/recovered saves are written back.
+ *
+ * A save from a NEWER build (version > SAVE_VERSION) is never read, repaired or overwritten: SAVE_KEY keeps
+ * the raw string untouched, status is 'future_version', and the session plays from FUTURE_SESSION_KEY
+ * (continuing an earlier temporary game there, else a new game). writeSave keeps writing to that key
+ * while the newer save sits in SAVE_KEY.
+ *
+ * The UI shows consumeSaveNotice() once for reset_corrupt, recovered_backup and future_version.
  */
 export function loadSave(storage: StorageAdapter, now: number, seed: number): { save: SaveState; status: LoadStatus } {
+  pendingNotice = null;
+  const done = (save: SaveState, status: LoadStatus) => { pendingNotice = noticeForStatus(status); return { save, status }; };
   const raw = storage.get(SAVE_KEY);
+  if (isFutureSave(raw)) {
+    const session = parseSave(storage.get(FUTURE_SESSION_KEY));
+    if (session) return done(session.save, 'future_version');
+    const fresh = createNewSave(now, seed);
+    storage.set(FUTURE_SESSION_KEY, serializeSave(fresh));
+    return done(fresh, 'future_version');
+  }
   const main = parseSave(raw);
   if (main) {
     if (main.migrated) {
@@ -222,22 +286,31 @@ export function loadSave(storage: StorageAdapter, now: number, seed: number): { 
       try { notice = migrationNotice(JSON.parse(raw!)); } catch { notice = null; }
       if (notice) storage.set(MIGRATION_NOTICE_KEY, JSON.stringify(notice));
     }
-    return { save: main.save, status: main.migrated ? 'migrated' : 'loaded' };
+    return done(main.save, main.migrated ? 'migrated' : 'loaded');
   }
-  if (raw !== null) storage.set(CORRUPT_KEY, raw);
+  if (raw !== null) {
+    // keep the raw text of every distinct damaged save: the previous one moves aside instead of being replaced
+    const old = storage.get(CORRUPT_KEY);
+    if (old !== null && old !== raw) storage.set(`${CORRUPT_KEY}.prev`, old);
+    storage.set(CORRUPT_KEY, raw);
+  }
   const backup = parseSave(storage.get(BACKUP_KEY));
   if (backup) {
     storage.set(SAVE_KEY, serializeSave(backup.save));
-    return { save: backup.save, status: 'recovered_backup' };
+    return done(backup.save, 'recovered_backup');
   }
   const fresh = createNewSave(now, seed);
   storage.set(SAVE_KEY, serializeSave(fresh));
-  return { save: fresh, status: raw === null ? 'new' : 'reset_corrupt' };
+  return done(fresh, raw === null ? 'new' : 'reset_corrupt');
 }
 
-/** Persist. The previous main save becomes the backup if it is still valid. */
+/**
+ * Persist. The previous main save becomes the backup if it is still valid. While SAVE_KEY holds a save from
+ * a newer build it is left untouched and the session is written to FUTURE_SESSION_KEY instead.
+ */
 export function writeSave(storage: StorageAdapter, save: SaveState): void {
   const prev = storage.get(SAVE_KEY);
+  if (isFutureSave(prev)) { storage.set(FUTURE_SESSION_KEY, serializeSave(save)); return; }
   if (prev !== null && parseSave(prev)) storage.set(BACKUP_KEY, prev);
   storage.set(SAVE_KEY, serializeSave(save));
 }

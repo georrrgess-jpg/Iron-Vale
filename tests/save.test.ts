@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BACKUP_KEY, CORRUPT_KEY, DEFAULT_SETTINGS, SAVE_KEY, createNewSave, loadSave, migrate, parseSave, serializeSave,
+  BACKUP_KEY, CORRUPT_KEY, DEFAULT_SETTINGS, FUTURE_SESSION_KEY, SAVE_KEY, SAVE_VERSION, consumeSaveNotice, createNewSave, loadSave, migrate, parseSave, serializeSave,
   validateSave, writeSave, type SaveV1, type SaveV2, type StorageAdapter,
 } from '../src/core/save';
 import { acknowledgeReveal, makeChest, openChest } from '../src/core/chest';
@@ -221,5 +221,59 @@ describe('migrations', () => {
     s = { ...s, chests: [...s.chests, makeChest(s, 'extra', 1, 't')] };
     const r = openChest(s, 'extra', 5);
     expect(r.outcome!.txId).toBe('tx18');
+  });
+});
+
+describe('corrupt and future-version saves (G-10)', () => {
+  it('a save from a newer build is never overwritten, even by later writeSave calls', () => {
+    const raw = JSON.stringify({ version: SAVE_VERSION + 1, tokens: 999, shiny: { new: 'format' } });
+    const st = memStorage({ [SAVE_KEY]: raw });
+    const l = loadSave(st, 5, 6);
+    expect(l.status).toBe('future_version');
+    expect(validateSave(l.save)).toEqual([]);
+    expect(st.data.get(SAVE_KEY)).toBe(raw);
+    expect(st.data.has(BACKUP_KEY)).toBe(false);
+    // the store persists right after load and after every change: the raw string must survive all of it
+    writeSave(st, { ...l.save, tokens: 7 });
+    writeSave(st, { ...l.save, tokens: 8 });
+    expect(st.data.get(SAVE_KEY)).toBe(raw);
+    // the temporary game continues next launch from the session key
+    const again = loadSave(st, 9, 9);
+    expect(again.status).toBe('future_version');
+    expect(again.save.tokens).toBe(8);
+    expect(JSON.parse(st.data.get(FUTURE_SESSION_KEY)!).tokens).toBe(8);
+    expect(st.data.get(SAVE_KEY)).toBe(raw);
+  });
+
+  it('consumeSaveNotice returns a one-time notice for corrupt, restored and future saves, nothing otherwise', () => {
+    expect(loadSave(memStorage(), 1, 1).status).toBe('new');
+    expect(consumeSaveNotice()).toBeNull();
+    const okStore = memStorage();
+    writeSave(okStore, createNewSave(1, 1));
+    expect(loadSave(okStore, 1, 1).status).toBe('loaded');
+    expect(consumeSaveNotice()).toBeNull();
+
+    expect(loadSave(memStorage({ [SAVE_KEY]: 'garbage{' }), 1, 1).status).toBe('reset_corrupt');
+    expect(consumeSaveNotice()).toMatchObject({ kind: 'reset_corrupt' });
+    expect(consumeSaveNotice()).toBeNull(); // consumed
+
+    const st = memStorage({ [BACKUP_KEY]: serializeSave(createNewSave(1, 2)), [SAVE_KEY]: '{"version":' });
+    expect(loadSave(st, 1, 1).status).toBe('recovered_backup');
+    expect(consumeSaveNotice()).toMatchObject({ kind: 'recovered_backup' });
+
+    expect(loadSave(memStorage({ [SAVE_KEY]: JSON.stringify({ version: 99 }) }), 1, 1).status).toBe('future_version');
+    const n = consumeSaveNotice();
+    expect(n).toMatchObject({ kind: 'future_version' });
+    expect(n!.message.length).toBeGreaterThan(10);
+  });
+
+  it('a corrupt save keeps its raw text under the corrupt key, and an older damaged one is not lost', () => {
+    const st = memStorage({ [SAVE_KEY]: 'broken-one' });
+    loadSave(st, 1, 1);
+    expect(st.data.get(CORRUPT_KEY)).toBe('broken-one');
+    st.data.set(SAVE_KEY, 'broken-two');
+    loadSave(st, 1, 1);
+    expect(st.data.get(CORRUPT_KEY)).toBe('broken-two');
+    expect(st.data.get(`${CORRUPT_KEY}.prev`)).toBe('broken-one');
   });
 });

@@ -78,3 +78,7 @@
 /* Modal close button sits top-right: keep the header ribbon clear of it */
 .modal > .modal-x ~ .ribbon-wrap:first-of-type { padding-inline: 40px; }
 .modal > .modal-x ~ .ribbon-wrap:first-of-type > .ribbon { min-width: 0; max-width: 100%; text-align: center; white-space: normal; }
+
+/* FIXMENUS: the Token catalog ribbon is one line at every width (long modal ribbons elsewhere still wrap) */
+.modal-back .modal .cat .ribbon-wrap:first-of-type > .ribbon, .modal-back .modal.cat .ribbon-wrap:first-of-type > .ribbon { white-space: nowrap; font-size: clamp(16px, 5.2vw, 22px); padding-inline: 16px; }
+.modal-back .modal .cat .ribbon-wrap:first-of-type, .modal-back .modal.cat .ribbon-wrap:first-of-type { padding-inline: 30px; }

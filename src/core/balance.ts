@@ -189,7 +189,7 @@ export const DAILY_REWARDS: readonly DailyRewardDef[] = [
 ];
 /** Tokens paid instead of a Streak Shield the player already holds (max one stored). */
 export const SHIELD_SPARE_TOKENS = 10;
-/** Free chest cadence: one every 4 hours of real time, never more than one stored. */
+/** Free chest cadence: one every 8 hours of real time (at most 3 a day, 21 a week), never more than one stored. */
 export const FREE_CHEST_INTERVAL_MS = 8 * 60 * 60 * 1000;
 
 export interface RecordMilestoneDef {

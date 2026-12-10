@@ -685,18 +685,52 @@ function logoHit(at: number): void {
   burst(at + 0.06, 1.1, 0.12, 'highpass', 4200, 9500, 1.1, false, 0.45);
   for (let i = 0; i < 7; i++) pv(semis(1568, MAJ[i]), 0.7 - i * 0.04, 'sine', 0.05, at + 0.12 + i * 0.065, undefined, 0.45, 0.004);
 }
+/** The pre-roll + hit of the current intro sting go through one gain so a skip can pull the pending hit and play its own. */
+let stingGain: GainNode | null = null, stingHitAt = 0;
 function introSting(lead: number): void {
-  const L = Math.max(0.05, Math.min(3, lead));
-  if (L > 0.3) {
-    riseTone(0, L, 0.1, 196, 392);
-    riseTone(0, L, 0.05, 293.66, 587.33);
-    riser(0, L, 0.18, 350, 6200, 1.1);
-    // heartbeat pulses accelerating into the hit
-    for (let i = 0; i < 4; i++) { const d = L * (0.35 + i * 0.17); thump(d, 128, 0.2, 0.2 + i * 0.06, 0.5); }
-    pv(semis(783.99, 0), L, 'triangle', 0.04, 0, semis(783.99, 12), 0.3, L * 0.9);
-  }
-  logoHit(L);
+  if (!ctx) return;
+  const L = Math.max(0.05, Math.min(3.5, lead));
+  const real = impactBus ?? sfxBus;
+  const g = ctx.createGain(); g.gain.value = 0.7;   // headroom: the stacked hit peaked at 0.78-0.86 across renders (limiter-shaped)
+  if (real) g.connect(real);
+  const keep = impactBus;
+  if (real) impactBus = g;
+  try {
+    if (L > 0.3) {
+      riseTone(0, L, 0.1, 196, 392);
+      riseTone(0, L, 0.05, 293.66, 587.33);
+      riser(0, L, 0.18, 350, 6200, 1.1);
+      // heartbeat pulses accelerating into the hit
+      for (let i = 0; i < 4; i++) { const d = L * (0.35 + i * 0.17); thump(d, 128, 0.2, 0.2 + i * 0.06, 0.5); }
+      pv(semis(783.99, 0), L, 'triangle', 0.04, 0, semis(783.99, 12), 0.3, L * 0.9);
+    }
+    logoHit(L);
+  } finally { impactBus = keep; }
+  stingGain = g; stingHitAt = ctx.currentTime + L;
   duck(L + 1.2, -6);
+}
+/**
+ * Schedule the intro sting so its hit lands exactly when `impactAt` (a performance.now() time) is on screen.
+ * Uses the audio clock's output timestamp, so output latency is already accounted for. False when the context is not running.
+ */
+export function playIntroSting(impactAt: number): boolean {
+  if (!ctx || ctx.state !== 'running') return false;
+  let lead = (impactAt - performance.now()) / 1000 - Math.min(0.12, ctx.outputLatency || ctx.baseLatency || 0);
+  try {
+    const ts = ctx.getOutputTimestamp();
+    if (ts.contextTime && ts.performanceTime) lead = ts.contextTime + (impactAt - ts.performanceTime) / 1000 - ctx.currentTime;
+  } catch { /* older engines: the latency-corrected estimate above */ }
+  if (lead < 0.05) { sfx('logoSlam'); return true; }
+  sfx('introSting', { n: lead });
+  return true;
+}
+/** Pull a pending intro sting (the hit has not sounded yet) so a skip can play the hit at once. True when something was cancelled. */
+export function cancelSting(): boolean {
+  if (!ctx || !stingGain || ctx.currentTime >= stingHitAt - 0.01) return false;
+  const g = stingGain.gain, t = ctx.currentTime;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(0, t, 0.01);
+  stingGain = null;
+  return true;
 }
 /** Grade stamp: a punchy slap, bright ting and short sparkle. */
 function perfectStamp(): void {
@@ -911,7 +945,7 @@ if (import.meta.env.DEV) {
     noiseBuf = off.createBuffer(1, sr, sr);
     fillNoise(noiseBuf.getChannelData(0));
     buildVerb(off, bus);
-    try { sfx(name, opt); } finally { ({ ctx, sfxBus, uiBus, noiseBuf, verbSend, impactBus, musicDuck } = keep); }
+    try { sfx(name, opt); } finally { ({ ctx, sfxBus, uiBus, noiseBuf, verbSend, impactBus, musicDuck } = keep); stingGain = null; }
     const d = (await off.startRendering()).getChannelData(0);
     if (raw) return d;
     let peak = 0, sum = 0, last = 0;

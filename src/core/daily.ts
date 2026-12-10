@@ -2,22 +2,29 @@
  * IRONVALE — retention systems (core only; the UI calls these by name).
  *
  *  - Daily streak (7 days, local calendar day, Streak Shield, best streak kept)
- *  - Free chest every 4 hours of real time (never more than one stored)
+ *  - Free chest every 8 hours of real time (never more than one stored; locked until the tutorial chest is opened)
  *  - Records: best streak / damage per hero, Perfect strikes, fights won, one-time record milestones
  *  - nextUnlockHint: the single closest reward the player is working toward
  *
  * Everything is pure and immutable: functions return a new SaveState. All new save fields are OPTIONAL
- * (`daily`, `freeChest`, `best`); a save without them behaves like a fresh player, so v4/v5 saves load
+ * (`daily`, `freeChest`, `best`, `clockHigh`); a save without them behaves like a fresh player, so v4/v5 saves load
  * untouched and no version bump is needed. Milestone payouts are recorded as entitlements
  * (`record.<id>.v1`) so they are paid exactly once.
  *
  * Time: callers pass `nowMs` (Date.now()). The daily streak is counted in LOCAL calendar days via a
  * day number built from the local year/month/day (so DST changes never add or lose a day). Travelling
- * or a manual clock change never punishes the player: a day number that goes backwards by up to two
- * days just means "already claimed", and a bigger rewind is treated as a corrected clock.
+ * or a manual clock change never punishes the player: a day number that goes backwards just means
+ * "already claimed".
+ *
+ * Clock high-water mark: every claim stores `clockHigh` (the latest time ever used for a claim) and all
+ * elapsed/day maths use max(now, clockHigh). Setting the device clock back therefore never makes a
+ * claim ready again (no free chests or daily gifts from clock toggling); the price is that a clock that
+ * was once moved far FORWARD and then claimed keeps that claim locked until real time catches up.
+ * A long honest absence works as before (time only moves forward).
  */
 import type { HeroId, SaveState } from './types';
 import { getWeapon } from './content/items';
+import { MISSIONS } from './content/campaign';
 import { addMastery, makeChest } from './chest';
 import { masteryInfo, currentChestChapter, pursuitInfo, pursuitTiers } from './progression';
 import { MASTERY_THRESHOLDS } from './chest';
@@ -55,11 +62,31 @@ export interface BestStats {
   comboRecord: Partial<Record<HeroId, number>>;
 }
 
-type RetentionSave = SaveState & { daily?: DailyState; freeChest?: FreeChestState; best?: BestStats };
+type RetentionSave = SaveState & { daily?: DailyState; freeChest?: FreeChestState; best?: BestStats; clockHigh?: number };
 const ext = (s: SaveState): RetentionSave => s as RetentionSave;
 
 const MS_DAY = 86_400_000;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+// ---------------------------------------------------------------- clock high-water mark
+
+/** The highest clock reading ever used for a claim (0 when none, or when the saved value is junk). */
+export function clockHigh(save: SaveState): number {
+  const c = ext(save).clockHigh;
+  return isNum(c) && c > 0 ? c : 0;
+}
+
+/** The time all retention maths use: the device clock, but never earlier than the high-water mark. NaN stays NaN. */
+export function effectiveNow(save: SaveState, nowMs: number): number {
+  if (!isNum(nowMs)) return nowMs;
+  return Math.max(nowMs, clockHigh(save));
+}
+
+/** Record `nowMs` as the clock high-water mark (returns the same object when nothing changes). Safe to call on any persist. */
+export function noteClock(save: SaveState, nowMs: number): SaveState {
+  if (!isNum(nowMs) || nowMs <= clockHigh(save)) return save;
+  return { ...save, clockHigh: nowMs } as SaveState;
+}
 
 // ---------------------------------------------------------------- local day keys
 
@@ -101,9 +128,11 @@ export interface DailyStatus {
   willUseShield: boolean;
 }
 
-type Mode = 'first' | 'continue' | 'shield' | 'reset' | 'rewind' | 'claimed' | 'invalid';
+type Mode = 'first' | 'continue' | 'shield' | 'reset' | 'claimed' | 'invalid';
 interface Plan {
   mode: Mode;
+  /** the (high-water-adjusted) time the plan was made for */
+  at: number;
   today: number;
   canClaim: boolean;
   /** streak after claiming (only when canClaim) */
@@ -117,17 +146,23 @@ function readDaily(save: SaveState): DailyState | null {
 }
 
 function planDaily(save: SaveState, nowMs: number): Plan {
-  const today = localDayKey(nowMs);
-  if (!isNum(today)) return { mode: 'invalid', today, canClaim: false, nextStreak: 0 };
+  const at = effectiveNow(save, nowMs);
+  const today = localDayKey(at);
+  if (!isNum(today)) return { mode: 'invalid', at, today, canClaim: false, nextStreak: 0 };
   const d = readDaily(save);
-  if (!d) return { mode: 'first', today, canClaim: true, nextStreak: 1 };
+  if (!d) return { mode: 'first', at, today, canClaim: true, nextStreak: 1 };
   const gap = today - d.lastDay;
-  if (gap === 0 || (gap < 0 && gap >= -2)) return { mode: 'claimed', today, canClaim: false, nextStreak: d.streak };
-  // a rewind of more than two days (beyond any timezone hop) is a corrected clock: keep the streak going
-  if (gap < -2) return { mode: 'rewind', today, canClaim: true, nextStreak: d.streak + 1 };
-  if (gap === 1) return { mode: 'continue', today, canClaim: true, nextStreak: d.streak + 1 };
-  if (gap === 2 && d.shield > 0) return { mode: 'shield', today, canClaim: true, nextStreak: d.streak + 1 };
-  return { mode: 'reset', today, canClaim: true, nextStreak: 1 };
+  // today or any earlier day (travel west, clock set back) means "already claimed": no pay for a rewound clock
+  if (gap <= 0) return { mode: 'claimed', at, today, canClaim: false, nextStreak: d.streak };
+  if (gap === 1) return { mode: 'continue', at, today, canClaim: true, nextStreak: d.streak + 1 };
+  if (gap === 2 && d.shield > 0) return { mode: 'shield', at, today, canClaim: true, nextStreak: d.streak + 1 };
+  return { mode: 'reset', at, today, canClaim: true, nextStreak: 1 };
+}
+
+/** Real ms from `nowMs` until the local midnight that ends calendar day `dayKey`. */
+function msUntilEndOfDay(dayKey: number, nowMs: number): number {
+  const u = new Date(dayKey * MS_DAY);
+  return Math.max(0, new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate() + 1).getTime() - nowMs);
 }
 
 const rewardForStreak = (streak: number): DailyReward => DAILY_REWARDS[(Math.max(1, streak) - 1) % DAILY_REWARDS.length];
@@ -141,7 +176,7 @@ export function dailyStatus(save: SaveState, nowMs: number): DailyStatus {
     day,
     streak: plan.canClaim && plan.mode === 'reset' ? 0 : streak,
     canClaim: plan.canClaim,
-    msUntilNext: plan.canClaim ? 0 : msUntilLocalMidnight(nowMs),
+    msUntilNext: plan.canClaim ? 0 : plan.mode === 'invalid' ? msUntilLocalMidnight(nowMs) : msUntilEndOfDay(d ? Math.max(d.lastDay, plan.today) : plan.today, nowMs),
     rewards: DAILY_REWARDS.map((r) => ({ ...r })),
     shieldAvailable: (d?.shield ?? 0) > 0,
     bestStreak: d?.best ?? 0,
@@ -200,34 +235,47 @@ export function claimDaily(save: SaveState, nowMs: number): { save: SaveState; r
   const gotShield = def.kind === 'shield' && paid.reward.kind === 'shield';
   const daily: DailyState = {
     lastDay: plan.today,
-    lastClaimMs: nowMs,
+    lastClaimMs: plan.at,
     streak: plan.nextStreak,
     best: Math.max(d?.best ?? 0, plan.nextStreak),
     shield: gotShield ? 1 : shieldAfterMiss,
   };
-  return { save: { ...paid.save, daily } as SaveState, reward: paid.reward, claimed: true };
+  return { save: { ...paid.save, daily, clockHigh: Math.max(plan.at, clockHigh(save)) } as SaveState, reward: paid.reward, claimed: true };
 }
 
 // ---------------------------------------------------------------- free chest
 
 export interface FreeChestStatus {
   ready: boolean;
-  /** ms until the next free chest (0 when ready) */
+  /** ms until the next free chest (0 when ready, and 0 while locked) */
   msLeft: number;
-  /** 0..1 fill of the timer (1 when ready) */
+  /** 0..1 fill of the timer (1 when ready, 0 while locked) */
   progress: number;
+  /**
+   * Optional: true while the free chest is not offered yet because the scripted tutorial chest (first
+   * clear of mission 1-1) has not been opened. `ready` is false and `msLeft` 0 then; the UI should hide
+   * the pill instead of showing a countdown.
+   */
+  locked?: boolean;
+}
+
+/** True once the scripted tutorial chest was earned AND opened (so a random free chest never comes first). */
+export function tutorialChestOpened(save: SaveState): boolean {
+  if (save.chests.some((c) => !!c.tutorial) || save.pendingReveal?.tutorial === true) return false;
+  const m = MISSIONS.find((x) => x.tutorialChest);
+  if (!m) return true;
+  return !!save.progress[m.id]?.cleared || save.ownedWeapons.includes(m.tutorialChest!);
 }
 
 function freeChestElapsed(save: SaveState, nowMs: number): number {
   const fc = ext(save).freeChest;
   if (!fc || !isNum(fc.lastClaimMs) || !isNum(nowMs)) return Infinity;
-  const elapsed = nowMs - fc.lastClaimMs;
-  // a clock rewound by more than a day is a corrected clock, not a reason to lock the chest for months
-  if (elapsed < -MS_DAY) return Infinity;
-  return Math.max(0, elapsed);
+  // never earlier than the high-water mark: a clock set back (or forward and back) cannot refill the timer
+  return Math.max(0, effectiveNow(save, nowMs) - fc.lastClaimMs);
 }
 
 export function freeChestStatus(save: SaveState, nowMs: number): FreeChestStatus {
+  if (!tutorialChestOpened(save)) return { ready: false, msLeft: 0, progress: 0, locked: true };
   const elapsed = freeChestElapsed(save, nowMs);
   if (elapsed >= FREE_CHEST_INTERVAL_MS) return { ready: true, msLeft: 0, progress: 1 };
   return { ready: false, msLeft: Math.ceil(FREE_CHEST_INTERVAL_MS - elapsed), progress: elapsed / FREE_CHEST_INTERVAL_MS };
@@ -243,10 +291,12 @@ export function claimFreeChest(save: SaveState, nowMs: number): { save: SaveStat
   let n = claims + 1;
   while (save.chests.some((c) => c.id === `chest_free_${n}`)) n++;
   const chestId = `chest_free_${n}`;
+  const at = effectiveNow(save, nowMs);
   const next: RetentionSave = {
     ...save,
     chests: [...save.chests, makeChest(save, chestId, currentChestChapter(save), 'free')],
-    freeChest: { lastClaimMs: nowMs, claims: n },
+    freeChest: { lastClaimMs: isNum(at) ? at : 0, claims: n },
+    ...(isNum(at) ? { clockHigh: Math.max(at, clockHigh(save)) } : {}),
   };
   return { save: next, chestId };
 }

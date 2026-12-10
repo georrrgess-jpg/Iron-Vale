@@ -211,7 +211,9 @@ register('combat', (params) => {
   const timingPanel = h('div', { class: 'timing-panel hidden' });
   lower.appendChild(timingPanel);
   const fx = h('div', { class: 'fx-layer' });
-  el.appendChild(fx);
+  /** Arena-only FX (damage numbers, grade stamps, K.O., contact sprites): same coordinates as `fx`, clipped to the arena at layout(). */
+  const fxa = h('div', { class: 'fx-layer fx-arena' });
+  el.append(fx, fxa);
 
   const st = stage(battleBgKey(mission?.chapter ?? 1), 1280 / 850);
   arena.appendChild(st.el);
@@ -242,6 +244,9 @@ register('combat', (params) => {
   let arenaH = 200;
   const glyphs = () => !!store.save.flags.glyphs;
   const reduced = () => store.reduced;
+  /** Adaptive FX budget: set when the frame loop stutters during clears and strikes, cleared after a calm stretch (see watchFrames). */
+  let fxLow = false;
+  let fxAdaptive = true;
 
   // ---------------------------------------------------------------- local coordinates (scale-aware)
   /**
@@ -301,8 +306,13 @@ register('combat', (params) => {
     hudH = plates.offsetHeight + plates.offsetTop;
     arena.style.setProperty('--hud', `${hudH}px`);
     trayBox = { w: trayEl.clientWidth, h: trayEl.clientHeight };
+    // the Strike / Guard button fills exactly the space below the tray (44..76 px), so it never sits over the tray slots
+    const padB = parseFloat(getComputedStyle(timingPanel).paddingBottom) || 8;
+    timingPanel.style.setProperty('--tbtn-h', `${Math.max(44, Math.min(76, Math.floor(lower.clientHeight - (trayEl.offsetTop + trayEl.offsetHeight) - padB)))}px`);
     const [ar, bk] = localRects([arena, bank]);
     laneBox = { left: ar.left + 6, right: ar.left + ar.width - 6, top: Math.min(ar.top + ar.height - 30, ar.top + hudH + 4), bottom: ar.top + ar.height - 6, bankMid: bk.left + bk.width / 2 };
+    // the arena FX layer shows only what is inside the arena's rounded frame (nothing bleeds onto the counters or the board)
+    fxa.style.clipPath = `inset(${ar.top.toFixed(1)}px ${(W - ar.left - ar.width).toFixed(1)}px ${(H - ar.top - ar.height).toFixed(1)}px ${ar.left.toFixed(1)}px round 16px)`;
     board.invalidate();
     st.layout();
     drawActors();
@@ -369,7 +379,7 @@ register('combat', (params) => {
     if (it.status) tags.push(h('span', { class: `tag st-${it.status}` }, STATUS_LABEL[it.status]));
     if ((it.tempo ?? 1) > 1.05) tags.push(h('span', { class: 'tag' }, 'Slow'));
     if ((it.tempo ?? 1) < 0.95) tags.push(h('span', { class: 'tag' }, 'Fast'));
-    intentEl.className = 'intent' + (it.damage <= 0 ? ' calm' : '') + (heavy ? ' heavy' : '') + (it.interruptible ? ' interruptible' : '');
+    intentEl.className = 'intent' + (it.damage <= 0 ? ' calm' : '') + (heavy ? ' heavy' : '') + (it.interruptible ? ' interruptible' : '') + (state.enemy.hp <= 0 ? ' gone' : '');
     intentEl.setAttribute('aria-label', `Enemy intent: ${it.name}, ${intentText}${it.interruptible ? ', interruptible' : ''}`);
     // 'Next:' what the foe will do after this attack (core provides it); a short tick when it changes
     const nx = state.enemy.nextIntent;
@@ -394,7 +404,7 @@ register('combat', (params) => {
       e.armorBroken ? null : h('span', { class: 'num' }, `${e.armor}`)) : h('div', { class: 'prow' });
     const statuses = state.statuses.map((s) => h('span', { class: `tag st-${s.id}`, title: STATUS_TEXT[s.id] }, `${STATUS_LABEL[s.id]} ${s.turns}`));
     plates.replaceChildren(
-      h('div', { class: 'plate hero' }, hpBar(heroDef.name, state.hp, state.maxHp, 'hero', 'Your HP'), h('div', { class: 'prow tags' }, ...statuses)),
+      h('div', { class: 'plate hero' }, hpBar(heroDef.name, state.hp, state.maxHp, 'hero', 'Your HP'), h('div', { class: 'prow tags' }, chainEl, ...statuses)),
       h('div', { class: 'plate foe' }, hpBar(encounter.enemy.name, e.hp, e.maxHp, 'enemy', 'Enemy HP', pips), armor));
     const extras: Node[] = [];
     if (e.shielded) extras.push(h('span', { class: 'tag shield' }, svg(ICONS.shield, 'ico'), 'Shielded −50%'));
@@ -605,6 +615,42 @@ register('combat', (params) => {
     top.replaceChildren(h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, h('div', { class: 'ribbon small' }, 'Battle'), line), pauseBtn);
   };
 
+  // ---------------------------------------------------------------- Perfect chain (feedback only: no damage bonus, balance unchanged)
+  /**
+   * Consecutive Perfect grades across strikes AND guard pulses in this fight; any other grade resets it. The meter sits
+   * in the hero's plate row (empty unless a status is on), shows from x2, and its glow escalates in tiers
+   * (x2 mint, x3 gold, x5 ember, x8 radiant). Presentation only: nothing here reads or writes the combat state.
+   */
+  let perfectChain = 0;
+  let chainTimer = 0;
+  const chainEl = h('span', { class: 'chain' });
+  const chainTier = (n: number) => (n >= 8 ? 4 : n >= 5 ? 3 : n >= 3 ? 2 : n >= 2 ? 1 : 0);
+  const paintChain = () => {
+    const n = perfectChain;
+    chainEl.classList.remove('broke');
+    if (n < 2) { chainEl.className = 'chain'; chainEl.removeAttribute('aria-label'); chainEl.replaceChildren(); return; }
+    chainEl.className = `chain on t${chainTier(n)}`;
+    chainEl.setAttribute('role', 'status');
+    chainEl.setAttribute('aria-label', `Perfect chain of ${n}`);
+    chainEl.replaceChildren(h('i', { class: 'flame', 'aria-hidden': 'true' }), h('b', { class: 'num' }, `×${n}`), h('small', null, 'Perfect'));
+  };
+  const noteGrade = (g: TimingGrade) => {
+    const prev = perfectChain;
+    window.clearTimeout(chainTimer);
+    if (g === 'perfect') {
+      perfectChain++;
+      paintChain();
+      if (perfectChain >= 2) {
+        sfx('streakFlame', { n: perfectChain }); buzz(perfectChain >= 5 ? [10, 20, 10] : 8);
+        if (!reduced()) void anim(chainEl, [{ transform: 'scale(.6)', opacity: 0.4 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.5 }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+        if ([3, 5, 8, 12, 16, 20].includes(perfectChain) && state.enemy.hp > 0) floatText(`Perfect chain ×${perfectChain}!`, bank, 'perk combo');
+      }
+    } else if (prev > 0) {
+      perfectChain = 0;
+      if (prev >= 2) { chainEl.classList.add('broke'); chainTimer = window.setTimeout(paintChain, reduced() ? 120 : 420); } else paintChain();
+    }
+  };
+
   // ---------------------------------------------------------------- coach (tutorial)
   const coachMsg = (): string => {
     const f = store.save.flags;
@@ -706,16 +752,15 @@ register('combat', (params) => {
             if (pv.strikeGain > 0) { try { const rs = place(state, ctx, slot, pick); if (!rs.error) dmg = Math.max(0, damageOf(rs.state) - pendingDamage()); } catch { dmg = 0; } }
             projected.set(pick, dmg);
           }
-          board.showGhost(pv.cells, true, p.color, pv.rows, pv.cols, pv.clearedCells, { strike: pv.strikeGain, guard: pv.guardGain, lines: pv.rows.length + pv.cols.length, dmg });
+          board.showGhost(pv.cells, true, p.color, pv.rows, pv.cols, pv.clearedCells, { strike: pv.strikeGain, guard: pv.guardGain, lines: pv.rows.length + pv.cols.length, dmg, perks: pv.perkPreview.map((x) => x.label) });
           pending = { strike: pv.strikeGain, guard: pv.guardGain };
           renderBank();
-          showPerkHint(pv.perkPreview.map((x) => x.label));
           float.classList.remove('invalid');
           float.classList.add('snapped');
           sfx('tick'); buzz(4); // a tick under the finger each time the ghost snaps to a new cell
         }
       } else {
-        if (target !== null) { pending = null; renderBank(); showPerkHint([]); float.classList.remove('snapped'); }
+        if (target !== null) { pending = null; renderBank(); float.classList.remove('snapped'); }
         target = null;
         const near = g.fx > -2 && g.fx < 9 && g.fy > -2 && g.fy < 9;
         float.classList.toggle('invalid', near);
@@ -733,7 +778,6 @@ register('combat', (params) => {
       board.clearGhost();
       pending = null;
       mid.classList.remove('dragging');
-      showPerkHint([]);
     };
     const returnHome = (ms: number, bounce = false) => {
       const back = localRect(src);
@@ -775,13 +819,6 @@ register('combat', (params) => {
   };
   /** Blur, backgrounding and system gestures: return the piece, consume nothing, leave no ghost. */
   const cancelDrag = () => { if (drag && !committing) drag.cancel(); };
-
-  const perkHint = h('div', { class: 'perk-hint' });
-  mid.appendChild(perkHint);
-  const showPerkHint = (labels: string[]) => {
-    perkHint.replaceChildren(...labels.map((l) => h('span', null, l)));
-    perkHint.classList.toggle('show', labels.length > 0);
-  };
 
   // ---------------------------------------------------------------- committing actions
   /** Commits synchronously and deterministically; decorative effects finish on their own. */
@@ -852,18 +889,19 @@ register('combat', (params) => {
     const tint = total >= 3 ? RARITY_TINT.legendary : RARITY_TINT[(weapon as { rarity?: string }).rarity ?? 'common'] ?? RARITY_TINT.common;
     for (const c of clears) {
       const lines = c.rows.length + c.cols.length;
-      board.flashClear(c.cells, colorOf, c.rows, red ? T.clearReduced : T.clear, { cols: c.cols, lines, tint, reduced: red });
+      board.flashClear(c.cells, colorOf, c.rows, red ? T.clearReduced : T.clear, { cols: c.cols, lines, tint, reduced: red, lowFx: fxLow, maxShards: fxLow ? 6 : undefined });
       if (geo) {
-        // arcs: Attack always, Guard when the clear added guard; more of them for bigger clears
-        sparkTo(c.cells, geo.atk, geo.board, Math.min(8, 3 + lines * 2), lines >= 2 ? 'multi' : '');
-        if (c.guard > 0) sparkTo(c.cells.slice().reverse(), geo.grd, geo.board, Math.min(5, 2 + lines), 'guard');
+        // arcs: Attack always, Guard when the clear added guard; more of them for bigger clears (a third of them on a struggling device)
+        sparkTo(c.cells, geo.atk, geo.board, fxLow ? 2 : Math.min(8, 3 + lines * 2), lines >= 2 ? 'multi' : '');
+        if (c.guard > 0) sparkTo(c.cells.slice().reverse(), geo.grd, geo.board, fxLow ? 1 : Math.min(5, 2 + lines), 'guard');
       }
     }
+    watchFrames(red ? 500 : 1100);
     sfx('clearTier', { n: tier }); buzz(total >= 3 ? [30, 25, 40] : total >= 2 ? 35 : 20);
     if (streak >= 2) window.setTimeout(() => sfx('comboTick', { n: streak }), 120);
     if (red) return;
     board.nudge(total, !store.save.settings.shake);
-    if (total >= 2) board.multiAccent(total);
+    if (total >= 2 && !fxLow) board.multiAccent(total);
     if (total >= 2 && geo) callout(total, clears.flatMap((c) => c.cells), geo.board);
   };
 
@@ -878,7 +916,7 @@ register('combat', (params) => {
     const final = state.phase !== 'placement';
     if (final) { x = (laneBox.left + laneBox.right) / 2; y = laneBox.top + (laneBox.bottom - laneBox.top) * 0.35; }
     const f = h('div', { class: `callout t${Math.min(4, lines)}`, 'aria-hidden': 'true', style: { left: `${x}px`, top: `${y}px` } }, txt);
-    fx.appendChild(f);
+    (final ? fxa : fx).appendChild(f);
     void anim(f, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-62%) scale(1.3)', opacity: 1, offset: 0.2 },
       { transform: 'translate(-50%,-70%) scale(1)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%,-110%) scale(1)', opacity: 0 }], { duration: 860 + lines * 60, easing: 'ease-out' }).then(() => f.remove());
   };
@@ -912,7 +950,7 @@ register('combat', (params) => {
   };
 
   // ---------------------------------------------------------------- timing: green success scale
-  interface TimingEls { btn: HTMLButtonElement; scale: HTMLElement; track: HTMLElement; cursor: HTMLElement; hold: HTMLElement; result: HTMLElement; pulses: HTMLElement; trackX: number; trackW: number }
+  interface TimingEls { btn: HTMLButtonElement; scale: HTMLElement; track: HTMLElement; cursor: HTMLElement; hold: HTMLElement; wait: HTMLElement; result: HTMLElement; pulses: HTMLElement; trackX: number; trackW: number }
   let timingEls: TimingEls | null = null;
   const CHEVRON = '<svg viewBox="0 0 24 22"><path d="M2 2 H22 L12 20 Z" fill="#3d4553" stroke="#f1b84f" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 4.5 H18" stroke="#6b7586" stroke-width="1.4"/></svg>';
 
@@ -931,7 +969,8 @@ register('combat', (params) => {
     const cursor = h('div', { class: 'tcursor cue' }, h('i', { class: 'stem' }));
     cursor.insertAdjacentHTML('afterbegin', CHEVRON);
     const hold = h('div', { class: 'thold', role: 'status' });
-    const scale = h('div', { class: 'tscale', role: 'img', 'aria-label': 'Timing scale: tap when the cursor is in the green' }, track, tickRow, labels, cursor, hold);
+    const waitEl = h('div', { class: 'twait', 'aria-hidden': 'true' }, 'Wait for the sweep');
+    const scale = h('div', { class: 'tscale', role: 'img', 'aria-label': 'Timing scale: tap when the cursor is in the green' }, track, tickRow, labels, cursor, hold, waitEl);
     const intent = state.enemy.intent;
     const label = h('div', { class: 'tlabel display' }, svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), kind === 'strike' ? 'Strike!' : intent.hits > 1 ? 'Guard each hit!' : 'Guard!');
     const sub = kind === 'strike' ? h('div', { class: 'tsub' }, `${pendingDamage() || state.bank.strikeUnits} ${pendingDamage() ? 'damage' : 'Attack'} ready`)
@@ -950,7 +989,7 @@ register('combat', (params) => {
     timingPanel.replaceChildren(h('div', { class: 'tp-card' }, h('div', { class: 'tp-head' }, label, sub), pulses, scale, result, hint), h('div', { class: 'tp-fill' }), btn);
     timingPanel.classList.remove('hidden');
     if (!reduced()) { timingPanel.classList.remove('enter'); void timingPanel.offsetWidth; timingPanel.classList.add('enter'); }
-    const els: TimingEls = { btn, scale, track, cursor, hold, result, pulses, trackX: 0, trackW: 0 };
+    const els: TimingEls = { btn, scale, track, cursor, hold, wait: waitEl, result, pulses, trackX: 0, trackW: 0 };
     measureTrack(els);
     return els;
   };
@@ -1019,7 +1058,39 @@ register('combat', (params) => {
     lastShown = { pulse: v.pulse, stage: v.stage };
   };
 
-  const runTiming = (kind: 'strike' | 'defense', onPulse?: (i: number, g: TimingGrade) => void, over: Partial<{ assist: boolean; widen: number; latencyMs: number; tempo: number; hits: number }> = {}): Promise<TimingGrade[]> => new Promise((resolve) => {
+  /**
+   * Resumed after a reload or an OS kill (RESUME from the home screen): the screen is still fading in under the
+   * player's thumb. The first prompt therefore waits for the screen's enter animation to finish, then holds a short
+   * 'Ready?' beat (a tap, or 700 ms) BEFORE its clock exists: the sweep clock only starts once the beat is over.
+   */
+  let resumeGate = !!params?.resume && !params?.retry && ['strikeCue', 'strike', 'defenseCue', 'defense'].includes(state.phase);
+  const READY_MS = 700;
+  const readyBeat = async (kind: 'strike' | 'defense') => {
+    await Promise.race([Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined))), wait(1200)]);
+    if (exiting) return;
+    const card = h('div', { class: 'ready-beat', role: 'button', 'aria-label': `Ready? Tap to ${kind === 'strike' ? 'strike' : 'guard'}` },
+      h('b', { class: 'display' }, 'Ready?'), h('small', null, kind === 'strike' ? 'Tap to strike' : 'Tap to guard'));
+    lower.appendChild(card);
+    lower.classList.add('dim');
+    await new Promise<void>((res) => {
+      const end = () => { window.clearTimeout(t); card.removeEventListener('pointerdown', end); res(); };
+      const t = window.setTimeout(end, READY_MS);
+      card.addEventListener('pointerdown', end);
+    });
+    card.remove();
+    lower.classList.remove('dim');
+    while (paused && !exiting) await wait(120); // opened the pause menu during the beat: stay put until it closes
+  };
+  const runTiming = async (kind: 'strike' | 'defense', onPulse?: (i: number, g: TimingGrade) => void, over: Partial<{ assist: boolean; widen: number; latencyMs: number; tempo: number; hits: number }> = {}): Promise<TimingGrade[]> => {
+    if (resumeGate) {
+      resumeGate = false;
+      const savedAll = pendingTiming && pendingTiming.kind === kind && pendingTiming.turn === state.turn && pendingTiming.grades.every((g) => g);
+      if (!savedAll) await readyBeat(kind);
+      if (exiting) return [];
+    }
+    return startTiming(kind, onPulse, over);
+  };
+  const startTiming = (kind: 'strike' | 'defense', onPulse?: (i: number, g: TimingGrade) => void, over: Partial<{ assist: boolean; widen: number; latencyMs: number; tempo: number; hits: number }> = {}): Promise<TimingGrade[]> => new Promise((resolve) => {
     const opts = { assist: store.save.settings.timingAssist, widen: state.bank.timingWiden, latencyMs: store.save.settings.latencyMs, ...over };
     const now = performance.now();
     let sess = kind === 'strike' ? createStrikeSession(now, opts) : createDefenseSession(now, over.hits ?? state.enemy.intent.hits, { tempo: state.enemy.intent.tempo, ...opts });
@@ -1087,31 +1158,45 @@ register('combat', (params) => {
    * resolved value, and the lead hack only ever applies to an unresolved prompt.
    */
   const downPointers = new Map<number, number>();
-  const onTimingTap = (ev: PointerEvent | KeyboardEvent) => {
-    if (!timing || paused) return;
+  /** Returns true when this press resolved the prompt (was consumed). */
+  const onTimingTap = (ev: PointerEvent | KeyboardEvent): boolean => {
+    if (!timing || paused) return false;
     ev.preventDefault();
     const nowT = performance.now();
     // only fresh presses after the panel appeared; stamps that are not on this clock fall back to now
     const t = eventTime(ev.timeStamp, nowT, performance.timeOrigin);
-    if (t < timing.shownAt) return;
+    if (t < timing.shownAt) return false;
     const resolved = (x: TimingSession) => x.pulses.reduce((n, p) => n + (p.resolvedAt !== null ? 1 : 0), 0);
     const was = resolved(timing.sess);
-    timing.sess = tap(timing.sess, t); // checks the frame gap first; a late tap enters recovery unconsumed
+    // After a stall the glass still shows the last presented frame (drawn at frame time + lead): the core scores the
+    // tap THERE instead of discarding it (shown == scored), so a hitch never eats the player's input.
+    timing.sess = tap(timing.sess, t, timing.lead);
     const els = timingEls;
+    const consumed = resolved(timing.sess) > was;
     // consumed: freeze the cursor at the scored position right now, in this task (an ignored tap changes nothing)
-    if (els && resolved(timing.sess) > was) placeCursor(els, timingView(timing.sess, t).cursor);
+    if (els && consumed) placeCursor(els, timingView(timing.sess, t).cursor);
     commitPulseGrades();
     els?.btn.classList.add('pressed');
     setTimeout(() => timingEls?.btn.classList.remove('pressed'), 90);
+    // a tap during the cue is not scored but is acknowledged: a tiny cursor nudge and a 'Wait' flash
+    if (!consumed && els && timingView(timing.sess, t).stage === 'cue' && timingView(timing.sess, t).hold === null) waitFlash(els);
     drawTiming(nowT);
+    return consumed;
   };
+  const waitFlash = (els: TimingEls) => {
+    els.wait.classList.add('show');
+    window.clearTimeout(waitTimer);
+    waitTimer = window.setTimeout(() => els.wait.classList.remove('show'), 520);
+    if (!reduced()) void anim(els.cursor, [{ scale: '1' }, { scale: '1.35 1.1', offset: 0.4 }, { scale: '1' }], { duration: 200, easing: 'ease-out' });
+  };
+  let waitTimer = 0;
   const onTimingPointer = (ev: PointerEvent) => {
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
     const now = performance.now();
     for (const [id, at] of downPointers) if (now - at > 1500) downPointers.delete(id); // a lost pointerup never blocks
-    if (downPointers.size && !downPointers.has(ev.pointerId)) return; // second finger: ignored
-    downPointers.set(ev.pointerId, now);
-    onTimingTap(ev);
+    if (downPointers.size && !downPointers.has(ev.pointerId)) return; // second finger while a scored finger is still down: ignored
+    // only a press that was consumed holds the pointer: a finger resting during the cue never blocks the others
+    if (onTimingTap(ev)) downPointers.set(ev.pointerId, now);
   };
   const onPointerUp = (ev: PointerEvent) => { downPointers.delete(ev.pointerId); };
   timingPanel.addEventListener('pointerdown', onTimingPointer, { capture: true });
@@ -1123,6 +1208,7 @@ register('combat', (params) => {
     busy = true;
     renderFoot();
     const [grade] = await runTiming('strike', (_i, g) => {
+      noteGrade(g);
       sfx(g === 'perfect' ? 'accentPerfect' : g === 'good' ? 'accentGood' : 'tap');
       buzz(g === 'perfect' ? [12, 30, 12] : g === 'good' ? 14 : 8);
     });
@@ -1149,6 +1235,7 @@ register('combat', (params) => {
     const m = MOTION[weapon.family] ?? MOTION.greatsword;
     const W = arena.clientWidth;
     const red = reduced();
+    watchFrames(2200);
     // anticipation
     if (!red) {
       await anim(heroBox, [{ transform: 'none' }, { transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg) scaleY(${m.squash ?? 1})` }],
@@ -1176,31 +1263,38 @@ register('combat', (params) => {
       hitFlash(foeImg);
       spendPending();
       if (grade !== 'miss') { impactRing(grade); weaponAccent(grade); }
-      // the timing bonus as a big call-out over the foe at contact ('PERFECT +25%')
+      // The moment stamps go through the FX director, in order: damage number, then the grade stamp ('PERFECT +25%',
+      // on the foe's side, with its own sound as it lands), then K.O. (koFlourish). Each gets its own lane and its own beat.
+      let pct = 0;
       if (grade !== 'miss') {
-        let pct = 0;
         try { const base = previewStrike(before, ctx, 'miss').damage, hit = previewStrike(before, ctx, grade).damage; if (base > 0) pct = Math.round((hit / base - 1) * 100); } catch { pct = 0; }
-        popGrade(grade === 'perfect' ? 'PERFECT' : 'GOOD', grade, foeBox, pct > 0 ? `+${pct}%` : '');
       }
-      // Perfect: stamp + gold burst + camera punch, then a hit-stop that holds the impact frame (presentation only:
+      direct(() => floatNumber(`−${s.damage}`, foeBox, grade === 'perfect' ? 'dmg crit' : 'dmg', dmgFrac), killed ? 170 : 190);
+      if (grade !== 'miss') {
+        direct(() => {
+          popGrade(grade === 'perfect' ? 'PERFECT' : 'GOOD', grade, foeBox, pct > 0 ? `+${pct}%` : '');
+          if (grade === 'perfect') sfx('perfectStamp');
+          momentFx(grade === 'perfect' ? 900 : 650);
+        }, killed ? 280 : 120);
+      }
+      // Perfect: gold burst + camera punch, then a hit-stop that holds the impact frame (presentation only:
       // scoring and damage are already committed). Good gets a short hold; a plain hit just lands.
       if (grade === 'perfect') {
-        sfx('perfectStamp'); goldBurst(10); cameraPunch(m.heavy ? 0.05 : 0.04);
+        goldBurst(10); cameraPunch(m.heavy ? 0.05 : 0.04);
         if (!red && store.save.settings.flash) screenFlash('perf');
         if (!killed) await hitStop(m.heavy ? 100 : 80);
       } else if (grade === 'good') { cameraPunch(0.02); if (!killed) await hitStop(38); }
       else if (dmgFrac > 0.25) cameraPunch(0.02);
       shake(foeBox, (m.heavy ? 1.4 : grade === 'perfect' ? 1.1 : 0.8) * (1 + Math.min(0.5, dmgFrac * 2)));
-      floatNumber(`−${s.damage}`, foeBox, grade === 'perfect' ? 'dmg crit' : 'dmg', dmgFrac);
       recoil(dmgFrac);
       updateArmorVisual(true);
       if (s.armorBroken && !before.enemy.armorBroken) {
         sfx('armorBreak'); buzz(40);
         playFx('fx_armor_shatter', foeCenter(0.45), Math.min(foeImg.clientHeight, arenaH) * 0.75, 0, 420, 'shatter');
         armorShards();
-        floatText('Armor broken!', foeBox, 'armor');
+        direct(() => floatText('Armor broken!', foeBox, 'armor'), 160); // after the stamp, never on top of it
       }
-      if (s.interrupted) floatText('Interrupted!', foeBox, 'int');
+      if (s.interrupted) direct(() => floatText('Interrupted!', foeBox, 'int'), 160);
     }
     for (const e of events) {
       if (e.type === 'heal') floatNumber(`+${e.amount}`, heroBox, 'heal');
@@ -1241,7 +1335,7 @@ register('combat', (params) => {
       foeBox.classList.remove('telegraph');
       if (exiting) return;
     } else {
-      grades = await runTiming('defense', (i, g) => { void defenseContact(i, g, intent.hits); });
+      grades = await runTiming('defense', (i, g) => { noteGrade(g); void defenseContact(i, g, intent.hits); });
       foeBox.classList.remove('telegraph');
       if (exiting) return;
       hideTiming();
@@ -1386,13 +1480,11 @@ register('combat', (params) => {
     const flag = `seen:phase:${encounter.enemy.id}:${phase}`;
     const skippable = !!store.save.flags[flag];
     const red = reduced();
-    const ar = localRect(arena);
-    const b = h('div', { class: 'phase-banner', role: 'status', style: { top: `${ar.top + ar.height / 2}px` } },
-      h('span', { class: 'pb-rule' }, h('i'), h('i')),
-      h('small', { class: 'pb-kicker' }, 'The foe changes'),
+    // A strip over the title row (the Pause button stays clear), so both HP bars and the foe stay visible while it rears up.
+    const b = h('div', { class: 'phase-banner', role: 'status' },
       h('b', { class: 'display' }, `Phase ${ROMAN[phase + 1] ?? phase + 1}`),
-      h('span', { class: 'pb-notice' }, notice),
-      armorRestored ? h('em', null, 'Armor restored') : null, skippable ? h('small', { class: 'pb-skip' }, 'Tap to continue') : null);
+      h('span', { class: 'pb-text' }, h('span', { class: 'pb-notice' }, notice),
+        armorRestored ? h('em', null, 'Armor restored') : null, skippable ? h('small', { class: 'pb-skip' }, 'Tap to continue') : null));
     // hit-stop: the whole arena holds for a beat, with a flash, before the foe rears up
     if (!red) {
       if (store.save.settings.flash) screenFlash('perf');
@@ -1411,7 +1503,7 @@ register('combat', (params) => {
       shake(foeBox, 1.4); cameraPunch(0.06); impactRing('ko', foeCenter(0.4));
     }
     const dur = red ? 900 : 1400;
-    const a = b.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.88)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.04)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.2 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: dur });
+    const a = b.animate([{ opacity: 0, transform: 'translateY(-12px)' }, { opacity: 1, transform: 'translateY(2px)', offset: 0.14 }, { opacity: 1, transform: 'none', offset: 0.22 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: dur });
     if (skippable) b.addEventListener('pointerdown', () => a.finish(), { once: true });
     await a.finished.catch(() => undefined);
     b.remove();
@@ -1428,6 +1520,7 @@ register('combat', (params) => {
       h('i', { class: 'bi-bar top' }), h('i', { class: 'bi-bar bot' }),
       h('div', { class: 'bi-card' }, h('small', null, mission?.kind === 'boss' ? 'Boss' : 'Elite'), h('b', { class: 'display' }, e.name), h('span', null, e.boss?.phases[0].notice ?? ''), h('em', null, 'Tap to continue')));
     arena.appendChild(card);
+    arena.classList.add('intro-on'); // HP bars, intent and the foe's stats hide behind the opaque card (CSS), so nothing ghosts through it
     if (!red) {
       void anim(foeBox, [{ opacity: 0, transform: 'translateY(26px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.3,1)' });
       cameraPunch(0.05);
@@ -1444,6 +1537,7 @@ register('combat', (params) => {
     card.addEventListener('pointerdown', () => anims.forEach((a) => a.finish()), { once: true });
     await Promise.all(anims.map((a) => a.finished.catch(() => undefined)));
     card.remove();
+    arena.classList.remove('intro-on');
     busy = false;
   };
 
@@ -1616,6 +1710,7 @@ register('combat', (params) => {
       state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex) });
       tally = freshTally(encIndex);
       pendingTiming = null;
+      perfectChain = 0; paintChain(); // the chain lives within one fight
       crackStage = 0;
       persist();
       foeBox.style.opacity = ''; foeBox.style.transform = ''; foeBox.style.filter = '';
@@ -1791,6 +1886,65 @@ register('combat', (params) => {
     if (sandbox) app.back(); else app.reset('home');
   };
 
+  // ---------------------------------------------------------------- FX director
+  /**
+   * The moment stamps (damage number -> grade stamp -> K.O.) are queued and play in sequence: each starts `gap` ms
+   * after the one before, in a lane of its own inside the arena, so two of them are never on the same pixels at the same time.
+   * `quietAt` is when the last stamp has mostly faded: banners that would sit on top of them (YOUR MOVE) wait for it.
+   * While a stamp is up the intent card dims (`.fx-moment`) so big type never fights its text.
+   */
+  const dq: Array<{ run: () => void; gap: number }> = [];
+  let dqTimer = 0, dqLive = false, momentTimer = 0, quietAt = 0;
+  const markFx = (ms: number) => { quietAt = Math.max(quietAt, performance.now() + ms); };
+  const momentFx = (ms: number) => {
+    arena.classList.add('fx-moment');
+    window.clearTimeout(momentTimer);
+    momentTimer = window.setTimeout(() => arena.classList.remove('fx-moment'), ms);
+  };
+  const dqPump = () => {
+    const it = dq.shift();
+    if (!it || exiting) { dqLive = false; return; }
+    it.run();
+    dqTimer = window.setTimeout(dqPump, reduced() ? Math.min(it.gap, 90) : it.gap);
+  };
+  const direct = (run: () => void, gap: number) => { dq.push({ run, gap }); if (!dqLive) { dqLive = true; dqPump(); } };
+  const stopDirector = () => { dq.length = 0; dqLive = false; window.clearTimeout(dqTimer); window.clearTimeout(momentTimer); };
+
+  // ---------------------------------------------------------------- adaptive FX budget
+  /**
+   * During a clear or a strike a light rAF probe times the frames. Two CONSECUTIVE frames over 50 ms mean the device
+   * cannot afford the full show: shard count, glow (waves, rim accent, flashes) and particles are cut for the rest of
+   * the fight (BoardView `maxShards` / `lowFx`, fewer sparks and bursts, plainer text glow via `.fx-low`). 150 calm
+   * frames (about 2.5 s of probed time) bring the full budget back. Gaps over 1.5 s are a hidden tab, not slowness.
+   * Presentation only: nothing here touches the combat state or the timing clock.
+   */
+  const FX_SLOW_MS = 50, FX_CALM_FRAMES = 150;
+  const mon = { raf: 0, last: 0, slow: 0, calm: 0, until: 0, cuts: 0, restores: 0 };
+  const setFxLow = (v: boolean) => {
+    if (fxLow === v) return;
+    fxLow = v;
+    el.classList.toggle('fx-low', v);
+    if (v) mon.cuts++; else mon.restores++;
+  };
+  const watchFrames = (ms: number) => {
+    if (!fxAdaptive || exiting) return;
+    mon.until = Math.max(mon.until, performance.now() + ms);
+    if (mon.raf) return;
+    mon.last = 0; mon.slow = 0;
+    const tick = (ts: number) => {
+      mon.raf = 0;
+      if (mon.last) {
+        const dt = ts - mon.last;
+        if (dt > FX_SLOW_MS && dt < 1500) { mon.calm = 0; if (++mon.slow >= 2) setFxLow(true); }
+        else if (dt <= FX_SLOW_MS) { mon.slow = 0; if (fxLow && ++mon.calm >= FX_CALM_FRAMES) { setFxLow(false); mon.calm = 0; } }
+        else mon.slow = 0;
+      }
+      mon.last = ts;
+      if (!exiting && ts < mon.until) mon.raf = requestAnimationFrame(tick); else mon.last = 0;
+    };
+    mon.raf = requestAnimationFrame(tick);
+  };
+
   // ---------------------------------------------------------------- effects (pooled)
   const pool = new Map<string, HTMLElement[]>();
   const fxEl = (key: string): HTMLElement => {
@@ -1801,7 +1955,8 @@ register('combat', (params) => {
       e = h('div', { class: 'fxs' });
       const src = img(key);
       if (src) e.style.backgroundImage = `url("${src}")`; else e.classList.add('css-slash');
-      fx.appendChild(e);
+      // sparks fly from the board to the counters and the flashes cover the screen: they use the open layer; everything else stays in the arena
+      (key === 'spark' || key.startsWith('flash-') ? fx : fxa).appendChild(e);
       list.push(e);
     }
     return e;
@@ -1866,9 +2021,11 @@ register('combat', (params) => {
     Object.assign(e.style, { display: 'block', width: '', height: '', left: '0px', top: '0px' });
     const r = localRect(anchor), lane = arenaLane();
     const w = e.offsetWidth, hh = e.offsetHeight;
+    // clamped inside the arena lane: on the foe's side for a strike stamp, over the hero for a guard
     const x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2));
     const y = Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, r.top + r.height * 0.12));
     Object.assign(e.style, { left: `${x}px`, top: `${y}px` });
+    markFx(g === 'perfect' ? 760 : 520);
     // Perfect lands like a stamp (huge -> slightly small -> settled); Good pops; both hold, then lift away
     const frames: Keyframe[] = g === 'perfect' && !reduced()
       ? [{ opacity: 0, transform: 'translate(-50%,-50%) scale(2.3) rotate(-7deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.94) rotate(-3deg)', offset: 0.14 }, { transform: 'translate(-50%,-50%) scale(1.1) rotate(-3deg)', offset: 0.24 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(-3deg)', offset: 0.34 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(-3deg)', offset: 0.74 }, { opacity: 0, transform: 'translate(-50%,-75%) scale(1) rotate(-3deg)' }]
@@ -1894,7 +2051,7 @@ register('combat', (params) => {
   let perkStack = { n: 0, at: 0 };
   const floatText = (text: string, anchor: HTMLElement, cls: string) => {
     const f = h('div', { class: `ftext ${cls}` }, text);
-    fx.appendChild(f);
+    (anchor === bank ? fx : fxa).appendChild(f);
     let x: number, y: number;
     if (anchor === bank) {
       // perk and counter labels: inside the arena, just above its floor, never over the counters or HP bars
@@ -1928,12 +2085,20 @@ register('combat', (params) => {
   };
   /** Damage numbers: big, outlined, coloured per type; strike hits rise from the foe, hurt numbers from the hero. */
   const floatNumber = (text: string, anchor: HTMLElement, cls: string, frac = 0) => {
-    const r = localRect(anchor);
+    const r = localRect(anchor), lane = arenaLane();
     const crit = cls.includes('crit');
     // bigger numbers for bigger bites of the foe's health; crits are larger again
-    const k = (crit ? 1.2 : 1) * (1 + Math.min(0.55, frac * 1.6));
+    let k = (crit ? 1.2 : 1) * (1 + Math.min(0.55, frac * 1.6));
     const f = h('div', { class: `fnum display ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * (crit ? 0.62 : 0.55)}px` } }, text);
-    fx.appendChild(f);
+    fxa.appendChild(f);
+    // keep the slam's peak inside the arena: cap its size to half the lane and clamp where it sits
+    const w0 = Math.max(1, f.offsetWidth);
+    k *= Math.min(1, ((lane.right - lane.left) * 0.5) / (w0 * 1.5 * k));
+    const half = (w0 * 1.5 * k) / 2;
+    f.style.left = `${Math.min(lane.right - half, Math.max(lane.left + half, r.left + r.width / 2))}px`;
+    const halfH = (Math.max(1, f.offsetHeight) * 1.5 * k) / 2;
+    f.style.top = `${Math.min(lane.bottom + 22 - halfH, Math.max(lane.top + 34, r.top + r.height * (crit ? 0.62 : 0.55)))}px`;
+    markFx(crit ? 700 : 600);
     if (reduced()) { window.setTimeout(() => f.remove(), 700); return; }
     // slam up, drop, bounce twice (diminishing), hold, then drift away
     void anim(f, [
@@ -1943,7 +2108,7 @@ register('combat', (params) => {
       { transform: `translate(-50%, -24px) scale(${1.12 * k})`, opacity: 1, offset: 0.43 },
       { transform: `translate(-50%, -16px) scale(${1 * k})`, opacity: 1, offset: 0.55 },
       { transform: `translate(-50%, -20px) scale(${1 * k})`, opacity: 1, offset: 0.7 },
-      { transform: `translate(-50%, -54px) scale(${0.95 * k})`, opacity: 0 }], { duration: crit ? 1250 : 1050, easing: 'ease-out' }).then(() => f.remove());
+      { transform: `translate(-50%, -54px) scale(${0.95 * k})`, opacity: 0 }], { duration: crit ? 1100 : 1000, easing: 'ease-out' }).then(() => f.remove());
   };
   /** Live decorative flying bits (arcs, shards): capped so effects never pile up. */
   let liveParticles = 0;
@@ -2002,7 +2167,7 @@ register('combat', (params) => {
   const armorShards = () => {
     if (reduced()) return;
     const c = foeCenter(0.42);
-    const n = 7;
+    const n = fxLow ? 3 : 7;
     for (let i = 0; i < n && liveParticles < MAX_FLY; i++) {
       liveParticles++;
       const sh = fxEl('shard');
@@ -2052,7 +2217,7 @@ register('combat', (params) => {
   /** Shake moves only scenery and actors (never the HUD, the board or any hit target). */
   const shake = (t: HTMLElement, amt = 1) => { if (!reduced() && store.save.settings.shake) void anim(t, [{ translate: '0 0' }, { translate: `${-6 * amt}px ${2 * amt}px` }, { translate: `${5 * amt}px ${-2 * amt}px` }, { translate: `${-3 * amt}px ${amt}px` }, { translate: '0 0' }], { duration: 220 }); };
   const screenFlash = (kind: 'perf' | 'hurt') => {
-    if (reduced() || !store.save.settings.flash) return;
+    if (reduced() || !store.save.settings.flash || (fxLow && kind === 'perf')) return;
     const f = fxEl(`flash-${kind}`);
     f.className = `fxs screen-flash ${kind}`;
     f.style.backgroundImage = '';
@@ -2108,6 +2273,7 @@ register('combat', (params) => {
   /** Radial burst of gold sparks from the point of contact. */
   const goldBurst = (n: number, at = foeCenter(0.45), reach = 0.34) => {
     if (reduced()) return;
+    if (fxLow) n = Math.max(3, Math.ceil(n / 3));
     for (let i = 0; i < n && liveParticles < MAX_FLY; i++) {
       liveParticles++;
       const e = fxEl(`burst-${i}`);
@@ -2125,7 +2291,8 @@ register('combat', (params) => {
   const stampWord = (text: string, cls: string, hold = 700) => {
     const lane = arenaLane();
     const w = h('div', { class: `stamp display ${cls}`, 'aria-hidden': 'true' }, text);
-    fx.appendChild(w);
+    fxa.appendChild(w);
+    markFx(hold + 250); momentFx(hold + 150);
     const hw = w.offsetWidth, hh = w.offsetHeight;
     // left of centre and low, so it never stacks on the grade call-out and the damage number (both ride the foe)
     const cx = lane.left + (lane.right - lane.left) * 0.3, cy = lane.top + (lane.bottom - lane.top) * 0.7;
@@ -2147,7 +2314,8 @@ register('combat', (params) => {
     sfx('koHit'); buzz([30, 40, 80]);
     impactRing('ko'); goldBurst(16, foeCenter(0.45), 0.55); cameraPunch(0.07);
     if (store.save.settings.flash) screenFlash('perf');
-    stampWord('K.O.', 'ko', 900);
+    intentEl.classList.add('gone'); // the foe is down: its next attack card fades out instead of lingering over the stamps
+    direct(() => stampWord('K.O.', 'ko', 900), 0); // last in the sequence, smaller on small screens (CSS clamp)
     if (reduced()) { await wait(260); return; }
     arena.classList.add('ko-dim');
     await hitStop(170);
@@ -2163,12 +2331,19 @@ register('combat', (params) => {
   const yourMove = (first: boolean) => {
     sfx('turnStart');
     if (reduced()) return;
+    // wait until the last stamp / number of the enemy's attack has mostly faded (HIT, damage), so the banner never sits on them
+    const wait4 = Math.min(900, Math.max(0, quietAt - performance.now() - 250));
+    if (wait4 > 40) { window.setTimeout(() => { if (!exiting && state.phase === 'placement') showMoveBanner(first); }, wait4); return; }
+    showMoveBanner(first);
+  };
+  const showMoveBanner = (first: boolean) => {
     turnBannerEl?.remove();
     const ar = localRect(arena);
     const b = h('div', { class: 'turn-banner display', 'aria-hidden': 'true', style: { top: `${Math.min(ar.top + ar.height - (first ? 38 : 50), ar.top + Math.max(hudH + 44, ar.height * 0.55))}px` } }, first ? 'Your move' : `Turn ${state.turn}`, ...(first ? [] : [h('small', null, 'Your move')]));
     if (!first) b.classList.add('again');
-    fx.appendChild(b);
+    fxa.appendChild(b);
     turnBannerEl = b;
+    momentFx(780);
     void anim(b, [{ transform: 'translate(-130%, 0) skewX(-12deg)', opacity: 0 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.7 }, { transform: 'translate(40%, 0) skewX(-12deg)', opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.2,.8,.3,1)' }).then(() => { b.remove(); if (turnBannerEl === b) turnBannerEl = null; });
   };
 
@@ -2176,6 +2351,9 @@ register('combat', (params) => {
   const onBackground = () => { cancelDrag(); if (!paused && !app.modalLayer) openPause(); };
   const onBlur = () => cancelDrag();
   const onResize = () => { cancelDrag(); layout(); if (timingEls) measureTrack(timingEls); };
+  /** The 'rotate to portrait' overlay covers the game in short landscape: treat it as backgrounding (opens Pause, clocks freeze). */
+  const landscapeMq = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
+  const onLandscape = () => { if (landscapeMq.matches) window.dispatchEvent(new Event('iv:background')); };
   let started = false;
   /** boss loop for bosses, action loop for elite or final encounters, standard loop otherwise */
   const musicCue = () => encounter.enemy.boss ? 'boss' : (encounter.enemy.id.endsWith('_elite') || (!!mission && mission.encounters.length > 1 && encIndex === mission.encounters.length - 1)) ? 'battle_action' : 'battle';
@@ -2196,6 +2374,13 @@ register('combat', (params) => {
       },
       devSweepEnd: () => { if (timing) { cancelAnimationFrame(timing.raf); timing = null; } pendingTiming = null; hideTiming(); },
       get presentLead() { return timing?.lead ?? lastLead; },
+      /** adaptive FX budget: current level, how often it cut / restored, and a switch to compare with and without it */
+      get fx() { return { low: fxLow, cuts: mon.cuts, restores: mon.restores, adaptive: fxAdaptive }; },
+      setFxAdaptive: (on: boolean) => { fxAdaptive = on; if (!on) setFxLow(false); },
+      forceFxLow: (v: boolean) => setFxLow(v),
+      get chain() { return perfectChain; },
+      noteGrade,
+      get resumeGate() { return resumeGate; },
       /** test hook: play the phase-change banner */
       devPhase: (n = 1, notice = 'The foe shifts its rhythm', armor = true) => phaseBeat(n, notice, armor),
     };
@@ -2209,6 +2394,7 @@ register('combat', (params) => {
       window.addEventListener('pointercancel', onPointerUp, true);
       window.addEventListener('blur', onBlur);
       window.addEventListener('resize', onResize);
+      landscapeMq.addEventListener('change', onLandscape);
       requestAnimationFrame(() => {
         renderAll();
         layout();
@@ -2225,8 +2411,8 @@ register('combat', (params) => {
         }
       });
     },
-    onHide: () => { cancelDrag(); downPointers.clear(); window.removeEventListener('pointerup', onPointerUp, true); window.removeEventListener('pointercancel', onPointerUp, true); window.removeEventListener('iv:background', onBackground); window.removeEventListener('blur', onBlur); window.removeEventListener('resize', onResize); },
-    onDestroy: () => { exiting = true; if (timing) cancelAnimationFrame(timing.raf); timing = null; },
+    onHide: () => { cancelDrag(); downPointers.clear(); window.removeEventListener('pointerup', onPointerUp, true); window.removeEventListener('pointercancel', onPointerUp, true); window.removeEventListener('iv:background', onBackground); window.removeEventListener('blur', onBlur); window.removeEventListener('resize', onResize); landscapeMq.removeEventListener('change', onLandscape); },
+    onDestroy: () => { exiting = true; stopDirector(); cancelAnimationFrame(mon.raf); if (timing) cancelAnimationFrame(timing.raf); timing = null; },
     onBack: () => { if (exiting) return false; if (!paused) openPause(); return true; },
   };
 });

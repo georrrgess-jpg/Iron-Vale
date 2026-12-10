@@ -21,9 +21,12 @@ export interface GhostGain {
   lines: number;
   /** damage this placement adds to the Attack bank (core preview), when known */
   dmg?: number;
+  /** perk preview labels for this placement ('Armor break ×2 (+9 break)'), shown as the badge's second line */
+  perks?: string[];
 }
 
-export interface ClearFxOpts { cols?: number[]; lines?: number; tint?: string; reduced?: boolean; maxShards?: number }
+/** `lowFx`: the device is struggling, so the glow waves are skipped and `maxShards` caps the shards (the tiles still pop and clear). */
+export interface ClearFxOpts { cols?: number[]; lines?: number; tint?: string; reduced?: boolean; maxShards?: number; lowFx?: boolean }
 
 export class BoardView {
   el: HTMLDivElement;
@@ -172,9 +175,9 @@ export class BoardView {
     d.style.display = '';
   }
 
-  /** Snapped ghost: covered cells, the exact lines that clear, and the gain badge next to it. */
+  /** Snapped ghost: covered cells, the exact lines that clear, and one gain badge anchored above it. */
   showGhost(cells: number[], valid: boolean, color: number, rows: number[], cols: number[], clearCells: number[], gain?: GhostGain): void {
-    const key = `${valid}|${color}|${cells.join(',')}|${rows.join(',')}|${cols.join(',')}|${gain ? `${gain.strike},${gain.guard},${gain.dmg ?? 0}` : ''}`;
+    const key = `${valid}|${color}|${cells.join(',')}|${rows.join(',')}|${cols.join(',')}|${gain ? `${gain.strike},${gain.guard},${gain.dmg ?? 0},${(gain.perks ?? []).join(';')}` : ''}`;
     if (key === this.ghostKey) return;
     this.clearGhost();
     this.ghostKey = key;
@@ -209,51 +212,50 @@ export class BoardView {
       d.className = 'line-mark col';
       Object.assign(d.style, { display: '', top: '', height: '', left: `${this.pad + c * this.pitch - 2}px`, width: `${this.cell + 4}px` });
     }
-    if (gain && (gain.strike > 0 || gain.guard > 0)) {
-      const parts: Node[] = [];
-      if (gain.lines > 0) parts.push(h('span', { class: 'lines' }, `${gain.lines} line${gain.lines > 1 ? 's' : ''}`));
-      if (gain.strike > 0) parts.push(h('span', null, h('b', null, `+${gain.strike}`), ' Attack', gain.dmg && gain.dmg > 0 ? h('i', { class: 'dmg' }, `≈ ${gain.dmg} dmg`) : null));
-      if (gain.guard > 0) parts.push(h('span', { class: 'g' }, h('b', null, `+${gain.guard}`), ' Guard'));
-      this.badge.replaceChildren(...parts);
-      // beside the ghost, never on the lines it previews: try above, below, left and right of the footprint
-      // (clamped inside the board) and keep the spot that covers the least of the clearing lines and the ghost
+    const perks = gain?.perks ?? [];
+    if (gain && (gain.strike > 0 || gain.guard > 0 || perks.length)) {
+      // ONE badge: the gain line ('N lines +X Attack ≈ Y dmg +Z Guard') and, as a second line, the perk preview
+      // ('Armor break ×2 (+X break)'). It may wrap, never overflows the board, and is never split in two pieces.
+      const main: Node[] = [];
+      if (gain.lines > 0) main.push(h('span', { class: 'lines' }, `${gain.lines} line${gain.lines > 1 ? 's' : ''}`));
+      if (gain.strike > 0) main.push(h('span', null, h('b', null, `+${gain.strike}`), ' Attack', gain.dmg && gain.dmg > 0 ? h('i', { class: 'dmg' }, `≈ ${gain.dmg} dmg`) : null));
+      if (gain.guard > 0) main.push(h('span', { class: 'g' }, h('b', null, `+${gain.guard}`), ' Guard'));
+      const kids: Node[] = [];
+      if (main.length) kids.push(h('div', { class: 'gb-main' }, ...main));
+      if (perks.length) kids.push(h('div', { class: 'gb-perk' }, perks.join(' · ')));
+      this.badge.replaceChildren(...kids);
+      const inner = this.size - 2 * (this.rc ? this.rc.cl : 3); // inside the board's border
+      this.badge.style.maxWidth = `${Math.max(120, inner - 8)}px`;
+      this.badge.style.transform = 'none';
+      this.badge.style.display = '';
       const rs = cells.map((i) => Math.floor(i / 8)), cs = cells.map((i) => i % 8);
       const P = this.pitch, pad = this.pad;
       const gT = pad + Math.min(...rs) * P, gB = pad + Math.max(...rs) * P + this.cell;
       const gL = pad + Math.min(...cs) * P, gR = pad + Math.max(...cs) * P + this.cell;
-      this.badge.classList.remove('below', 'stack');
-      this.badge.style.transform = 'none';
-      this.badge.style.display = '';
-      const midX = (gL + gR) / 2, midY = (gT + gB) / 2;
+      const midX = (gL + gR) / 2;
       const ov = (x: number, y: number, w: number, bh: number, x0: number, y0: number, x1: number, y1: number) => Math.max(0, Math.min(x + w, x1) - Math.max(x, x0)) * Math.max(0, Math.min(y + bh, y1) - Math.max(y, y0));
-      const sizeKey = parts.map((n) => (n as HTMLElement).textContent).join('|');
-      const place = () => {
-        const stacked = this.badge.classList.contains('stack');
-        const memo = this.badgeSize.get(sizeKey + (stacked ? '#s' : ''));
-        if (!memo) { const m = { w: this.badge.offsetWidth || 120, h: this.badge.offsetHeight || 22 }; this.badgeSize.set(sizeKey + (stacked ? '#s' : ''), m); }
-        const sz = this.badgeSize.get(sizeKey + (stacked ? '#s' : ''))!;
-        const w = sz.w, bh = sz.h;
-        const clampX = (x: number) => Math.min(this.size - w - 2, Math.max(2, x));
-        const clampY = (y: number) => Math.min(this.size - bh - 2, Math.max(2, y));
-        const xs = [midX - w / 2, gL - 4 - w, gR + 4, 2, this.size - w - 2].map(clampX);
-        const ys = [gT - 4 - bh, gB + 4, midY - bh / 2, ...Array.from({ length: 8 }, (_, r) => pad + r * P + (this.cell - bh) / 2)].map(clampY);
-        const cost = (x: number, y: number) => {
-          let c = 0;
-          for (const r of rows) c += ov(x, y, w, bh, 0, pad + r * P, this.size, pad + r * P + this.cell);
-          for (const col of cols) c += ov(x, y, w, bh, pad + col * P, 0, pad + col * P + this.cell, this.size);
-          return c + 2 * ov(x, y, w, bh, gL, gT, gR, gB);
-        };
-        let best = { x: xs[0], y: ys[0], score: Infinity, c: Infinity };
-        for (const y of ys) for (const x of xs) {
-          const c = cost(x, y);
-          const score = c * 1000 + Math.hypot(x + w / 2 - midX, y + bh / 2 - midY);
-          if (score < best.score) best = { x, y, score, c };
-        }
-        return best;
+      const sizeKey = `${inner}|${kids.map((n) => (n as HTMLElement).textContent).join('|')}`;
+      let sz = this.badgeSize.get(sizeKey);
+      if (!sz) { sz = { w: this.badge.offsetWidth || 120, h: this.badge.offsetHeight || 22 }; this.badgeSize.set(sizeKey, sz); }
+      const w = sz.w, bh = sz.h;
+      // always fully inside the board (never on its border), x clamped to its bounds
+      const clampX = (x: number) => Math.min(inner - w - 2, Math.max(2, x));
+      const clampY = (y: number) => Math.min(inner - bh - 2, Math.max(2, y));
+      // anchored above the ghost; below, beside, then the open rows only when that would cover a clearing line
+      const aboveY = gT - 4 - bh;
+      const xs = [midX - w / 2, gL - 4 - w, gR + 4, 2, inner - w - 2].map(clampX);
+      const ys = [aboveY, gB + 4, (gT + gB) / 2 - bh / 2, ...Array.from({ length: 8 }, (_, r) => pad + r * P + (this.cell - bh) / 2)].map(clampY);
+      const cost = (x: number, y: number) => {
+        let c = 0;
+        for (const r of rows) c += ov(x, y, w, bh, 0, pad + r * P, this.size, pad + r * P + this.cell);
+        for (const col of cols) c += ov(x, y, w, bh, pad + col * P, 0, pad + col * P + this.cell, this.size);
+        return c + 2 * ov(x, y, w, bh, gL, gT, gR, gB);
       };
-      let best = place();
-      // too wide to clear a full line on either side: stack the badge onto two short lines and try again
-      if (best.c > 0) { this.badge.classList.add('stack'); const b2 = place(); if (b2.c < best.c) best = b2; else this.badge.classList.remove('stack'); }
+      let best = { x: xs[0], y: ys[0], score: Infinity };
+      for (const y of ys) for (const x of xs) {
+        const score = cost(x, y) * 1000 + Math.hypot(x + w / 2 - midX, y + bh / 2 - (aboveY + bh / 2));
+        if (score < best.score) best = { x, y, score };
+      }
       this.badge.style.left = `${best.x}px`;
       this.badge.style.top = `${best.y}px`;
     }
@@ -291,8 +293,8 @@ export class BoardView {
     /** time the wave centre (which starts one pitch before the line) reaches a position along the line */
     const reach = (pos: number) => ((pos + P) / travel) * waveMs;
     const used: HTMLDivElement[] = [];
-    if (rich) this.sweepWaves(rows, cols, waveMs, travel, lines, used);
-    const shardBudget = rich ? Math.min(o.maxShards ?? 24, 8 + lines * 4) : 0;
+    if (rich && !o.lowFx) this.sweepWaves(rows, cols, waveMs, travel, lines, used);
+    const shardBudget = rich ? Math.min(o.lowFx ? Math.min(6, o.maxShards ?? 6) : (o.maxShards ?? 24), 8 + lines * 4) : 0;
     const perCell = cells.length ? Math.max(1, Math.min(2, Math.floor(shardBudget / cells.length))) : 0;
     let shardsLeft = shardBudget;
     const tileMs = rich ? Math.max(150, dur - waveMs * 0.9 - 20) : dur - 40;

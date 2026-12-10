@@ -6,6 +6,7 @@ import type { Rarity } from '../core/types';
 import { getWeapon, getSkin, itemKind, itemName, itemRarity } from '../core/content/items';
 import { store } from '../app/store';
 import { HAMMER_MAX_CHARGES } from '../core/combat';
+import { createStrikeSession, frame, tap, timingView, eventTime, isFinished } from '../core/timing';
 import { openModal, closeModal } from '../app/app';
 
 export { countUp, flyTo, rewardBurst, confetti, checkBadge, squash, glint, fillBar, banner, stagger, bump, markNew, gainTokens } from './juice';
@@ -243,38 +244,121 @@ export function starRow(n: number, size = 18): HTMLElement {
   return row;
 }
 
-/** Tap-along calibration: 10 beats, median offset of the taps (ignoring outliers) becomes the latency setting. */
+/**
+ * Timing calibration, silent and visual: the exact sweep cursor from combat (same session, clock, lead and scale)
+ * runs a handful of strikes; the player taps as it crosses the bright centre. The tap's position on the sweep clock
+ * (latency 0) minus the centre is how late they tap; the trimmed mean of those offsets becomes `latencyMs`, which
+ * the core folds into the sweep clock so the drawn cursor and the score move together, exactly as in a fight.
+ */
+const CAL_CHEVRON = '<svg viewBox="0 0 24 22"><path d="M2 2 H22 L12 20 Z" fill="#3d4553" stroke="#f1b84f" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 4.5 H18" stroke="#6b7586" stroke-width="1.4"/></svg>';
 export function calibrate(done: () => void): void {
-  const N = 10, GAP = 700;
-  const pulse = h('div', { class: 'cal-pulse' });
-  const status = h('p', { class: 'cal-status' }, 'Tap the button on every beat.');
-  const tapBtn = h('button', { class: 'btn gold big wide', type: 'button' }, 'Tap');
-  const panel = h('div', { class: 'panel cal-panel' }, ribbon('Calibrate', true), pulse, status, tapBtn);
-  const timers: number[] = [];
-  openModal(panel, { dismissable: false, onClose: () => { timers.forEach((t) => clearTimeout(t)); done(); } });
-  const beats: number[] = [];
-  const taps: number[] = [];
-  const start = performance.now() + 900;
-  for (let i = 0; i < N; i++) {
-    beats.push(start + i * GAP);
-    timers.push(window.setTimeout(() => {
-      sfx('cue');
-      pulse.classList.remove('on'); void pulse.offsetWidth; pulse.classList.add('on');
-      status.textContent = `Beat ${i + 1} / ${N}`;
-    }, start + i * GAP - performance.now()));
-  }
-  tapBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); taps.push(e.timeStamp); buzz(5); });
-  timers.push(window.setTimeout(() => {
-    const offs = taps.map((t) => { let best = Infinity; for (const b of beats) if (Math.abs(t - b) < Math.abs(best)) best = t - b; return best; })
-      .filter((o) => Math.abs(o) < 300).sort((a, b) => a - b);
-    if (offs.length < 5) {
-      status.textContent = 'Not enough taps on the beat. Try again.';
+  const TRIALS = 6, MIN_VALID = 4, LEAD_MIN = 8, LEAD_MAX = 34, LEAD_SAMPLES = 8;
+  const pct = (x: number) => `${x * 100}%`;
+  const probe = createStrikeSession(0, { latencyMs: 0 });
+  const v0 = timingView(probe, 0);
+  const track = h('div', { class: 'ttrack', 'aria-hidden': 'true' },
+    h('i', { class: 'tband good', style: { left: pct(v0.good[0]), width: pct(v0.good[1] - v0.good[0]) } }),
+    h('i', { class: 'tband perfect', style: { left: pct(v0.perfect[0]), width: pct(v0.perfect[1] - v0.perfect[0]) } }));
+  const tickRow = h('div', { style: { position: 'relative', height: '0' } }, h('i', { class: 'ttick edge', style: { left: '50%' } }));
+  const cursor = h('div', { class: 'tcursor cue' }, h('i', { class: 'stem' }));
+  cursor.insertAdjacentHTML('afterbegin', CAL_CHEVRON);
+  const scale = h('div', { class: 'tscale cal-scale', role: 'img', 'aria-label': 'Calibration scale: tap when the cursor crosses the bright centre' }, track, tickRow, cursor);
+  const dots = Array.from({ length: TRIALS }, () => h('i', { class: 'cal-dot' }));
+  const status = h('p', { class: 'cal-status', 'aria-live': 'polite' }, 'Tap when the cursor crosses the bright centre.');
+  const tapBtn = h('button', { class: 'btn gold big wide tbtn', type: 'button', 'aria-label': 'Tap' }, 'Tap');
+  const cancel = button('Cancel', 'plum sm', () => closeModal());
+  const panel = h('div', { class: 'panel cal-panel' }, ribbon('Calibrate', true), scale, h('div', { class: 'cal-dots', 'aria-hidden': 'true' }, ...dots), status, tapBtn, cancel);
+
+  let raf = 0, alive = true;
+  let sess = createStrikeSession(0, { latencyMs: 0 });
+  let trial = -1, shownAt = 0, lastT = 0, started = false, finishedTrial = false;
+  let lead = 17, leadLocked = false;
+  const dts: number[] = [];
+  const offsets: number[] = [];
+  let trackX = 0, trackW = 0;
+  const measure = () => { trackX = track.offsetLeft + track.clientLeft; trackW = track.clientWidth; };
+  const place = (frac: number) => { cursor.style.transform = `translate3d(${trackX + frac * trackW}px,0,0)`; };
+
+  openModal(panel, { dismissable: false, onClose: () => { alive = false; cancelAnimationFrame(raf); done(); } });
+
+  const finish = () => {
+    cancelAnimationFrame(raf);
+    tapBtn.remove(); cancel.remove();
+    const valid = offsets.filter((o) => Math.abs(o) < 300).sort((a, b) => a - b);
+    const row = h('div', { class: 'cal-actions' });
+    if (valid.length < MIN_VALID) {
+      status.textContent = 'Not enough clean taps. Try again, tapping as the cursor crosses the centre.';
+      row.append(button('Try again', 'plum sm', () => { closeModal(); calibrate(done); }), button('Close', 'sm', () => closeModal()));
     } else {
-      const med = offs[Math.floor(offs.length / 2)];
-      const v = Math.max(-120, Math.min(200, Math.round(med / 5) * 5));
+      const core = valid.length >= 5 ? valid.slice(1, -1) : valid; // trim the best and worst tap
+      const mean = core.reduce((a, b) => a + b, 0) / core.length;
+      const v = Math.max(-120, Math.min(200, Math.round(mean / 5) * 5));
       store.setSettings({ latencyMs: v });
-      status.textContent = `Offset set to ${v} ms.`;
+      status.textContent = v === 0 ? 'Perfectly in sync. Offset set to 0 ms.' : `Offset set to ${v > 0 ? '+' : ''}${v} ms.`;
+      row.append(button('Done', 'wide', () => closeModal()));
     }
-    tapBtn.replaceWith(button('Done', 'wide', () => closeModal()));
-  }, start + N * GAP + 300 - performance.now()));
+    panel.append(row);
+  };
+
+  const nextTrial = (t: number) => {
+    trial++;
+    if (trial >= TRIALS) { finish(); return; }
+    sess = createStrikeSession(t, { latencyMs: 0 });
+    started = false; finishedTrial = false;
+    shownAt = t;
+    status.textContent = `Strike ${trial + 1} of ${TRIALS}`;
+    cursor.classList.add('cue'); cursor.classList.remove('frozen');
+    place(0);
+  };
+
+  const loop = (ts: number) => {
+    if (!alive) return;
+    const t = Math.min(performance.now(), Math.max(ts, lastT));
+    if (!leadLocked && t > lastT) {
+      const dt = t - lastT;
+      if (dt < 60) dts.push(dt);
+      if (dts.length >= LEAD_SAMPLES) { const sorted = dts.slice().sort((a, b) => a - b); lead = Math.max(LEAD_MIN, Math.min(LEAD_MAX, sorted[sorted.length >> 1])); leadLocked = true; }
+    }
+    if (trial < 0) { measure(); nextTrial(t); }
+    // the clock starts at the first PRESENTED frame of the prompt, as in combat
+    if (!started) { started = true; sess = { ...sess, startedAt: t, lastFrameAt: t }; shownAt = t; }
+    lastT = t;
+    sess = frame(sess, t);
+    const v = timingView(sess, t, lead);
+    place(v.cursor);
+    cursor.classList.toggle('cue', v.stage === 'cue');
+    if (!finishedTrial && isFinished(sess, t)) {
+      finishedTrial = true;
+      const pl = sess.pulses[0];
+      if (pl.tapT !== null) {
+        const half = sess.sweepMs / 2;
+        const off = pl.tapLeg % 2 === 0 ? pl.tapT - half : half - pl.tapT;
+        offsets.push(off);
+        dots[trial].classList.add('ok');
+      } else dots[trial].classList.add('miss');
+      nextTrial(t);
+    }
+    raf = requestAnimationFrame(loop);
+  };
+
+  const onTap = (ev: PointerEvent | KeyboardEvent) => {
+    if (!alive || trial < 0 || trial >= TRIALS || finishedTrial) return;
+    ev.preventDefault();
+    const nowT = performance.now();
+    const t = eventTime(ev.timeStamp, nowT, performance.timeOrigin);
+    if (t < shownAt) return;
+    const before = sess.pulses[0].resolvedAt;
+    sess = tap(sess, t, lead);
+    if (before === null && sess.pulses[0].resolvedAt !== null) {
+      buzz(6);
+      cursor.classList.remove('cue'); cursor.classList.add('frozen');
+      place(timingView(sess, t).cursor);
+    } else if (timingView(sess, t).stage === 'cue') {
+      status.textContent = 'Wait for the sweep, then tap at the centre.';
+    }
+    tapBtn.classList.add('pressed'); setTimeout(() => tapBtn.classList.remove('pressed'), 90);
+  };
+  tapBtn.addEventListener('pointerdown', (e) => onTap(e));
+  tapBtn.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) onTap(e); });
+  requestAnimationFrame(() => { measure(); raf = requestAnimationFrame(loop); });
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyPlacement, bestPlacements, boardFromCells, previewClears, snapCandidates, validAnchors } from '../src/core/board';
 import { POOL, getShape } from '../src/core/pieces';
-import { analyzeBoard, dealTray, findSequence, generateStartLayout, type DealMemory } from '../src/core/solver';
+import { analyzeBoard, dealTray, findSequence, findSetupPlan, generateStartLayout, SETUP_PLAN_CHANCE, type DealMemory } from '../src/core/solver';
 import { seedState, nextInt, shuffle } from '../src/core/rng';
 import { boardOf, setup } from './combat_helpers';
 import { endTurn, place } from '../src/core/combat';
@@ -20,6 +20,29 @@ const NEAR_MISS = boardOf(['........', '........', '........', '####.###', '....
 const CROWDED = boardOf(['###.####', '##.#.###', '#.####.#', '####.###', '##.#####', '#####.##', '.#.#####', '####.#.#']);
 /** rows 2 and 3 are both full except columns 2..4: a 2x3 block (or a 2x1 bar per column) clears two rows */
 const SETUP = boardOf(['........', '........', '##...###', '##...###', '........', '........', '.......#', '#.......']);
+
+/** rows 2 and 3 are near-complete with offset gaps (row 2: cols 2-4, row 3: cols 3-5): no single piece clears both, two or three can */
+const STAGGER = boardOf(['........', '........', '##...###', '###...##', '........', '........', '.......#', '#.......']);
+
+const STAGGER_GAPS = new Set([2 * 8 + 2, 2 * 8 + 3, 2 * 8 + 4, 3 * 8 + 3, 3 * 8 + 4, 3 * 8 + 5]);
+
+/** true when some order of gap-only placements (every cell inside the two lines' gaps) completes 2+ lines at once */
+function hasDoubleInGaps(board: TileColor[], shapeIds: string[]): boolean {
+  const rec = (b: TileColor[], left: number[]): boolean => {
+    for (const k of left) {
+      const cells = getShape(shapeIds[k]).cells;
+      for (const a of validAnchors(b, [], cells)) {
+        const r0 = (a / 8) | 0, c0 = a % 8;
+        if (!cells.every(([dr, dc]) => STAGGER_GAPS.has((r0 + dr) * 8 + c0 + dc))) continue;
+        const r = applyPlacement(b, [], cells, a, 1);
+        if (r.lines >= 2) return true;
+        if (r.lines === 0 && rec(r.board, left.filter((x) => x !== k))) return true;
+      }
+    }
+    return false;
+  };
+  return rec(board, shapeIds.map((_, i) => i));
+}
 
 function fitsClear(shapeId: string, board: TileColor[]): boolean {
   const cells = getShape(shapeId).cells;
@@ -131,6 +154,34 @@ describe('adaptive dealing', () => {
       if (cells.some((c) => validAnchors(SETUP, [], c).some((a) => applyPlacement(SETUP, [], c, a, 1).lines >= 2))) multi++;
     }
     expect(multi / N).toBeGreaterThan(0.45);
+  });
+
+  it('two-step setups: two near-complete lines with offset gaps get trays that finish them together', () => {
+    const a = analyzeBoard(STAGGER);
+    expect(a.canMulti).toBe(false); // no single piece makes a Double here
+    expect(findSetupPlan(boardOf(['', '', '', '', '', '', '', '']), [], 0.3)).toBeNull();
+    expect(findSetupPlan(STAGGER, [], 0.3)).not.toBeNull();
+    for (const pick of [0, 0.3, 0.6, 0.99]) {
+      const plan = findSetupPlan(STAGGER, [], pick)!;
+      expect(plan.ids.length).toBeGreaterThanOrEqual(2);
+      expect(plan.ids.length).toBeLessThanOrEqual(3);
+      expect(hasDoubleInGaps(STAGGER, plan.ids)).toBe(true);
+    }
+    let setup = 0;
+    const N = 200;
+    for (let seed = 1; seed <= N; seed++) {
+      const d = dealTray({ board: STAGGER, reserved: [], rngState: seedState(seed), turn: 5, memory: { last: [], dry: 0 } });
+      expect(findSequence(STAGGER, [], d.tray.map((p) => p!.cells)).ok).toBe(true);
+      const ids = d.tray.map((p) => p!.shapeId);
+      if (d.tags?.includes('setup')) {
+        setup++;
+        expect(hasDoubleInGaps(STAGGER, ids)).toBe(true);
+      }
+    }
+    expect(setup / N).toBeGreaterThan(SETUP_PLAN_CHANCE * 0.8);
+    // determinism per seed
+    const one = () => dealTray({ board: STAGGER, reserved: [], rngState: seedState(7), turn: 5, memory: { last: [], dry: 0 } });
+    expect(one().tray.map((p) => p!.shapeId)).toEqual(one().tray.map((p) => p!.shapeId));
   });
 
   it('variety: no near-identical triples, and trays rarely repeat the last tray shapes', () => {

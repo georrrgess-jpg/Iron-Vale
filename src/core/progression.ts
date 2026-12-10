@@ -312,15 +312,23 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
 /** Mastery earned per victory (any mission), and for a boss. */
 export const WIN_MASTERY = 1;
 export const WIN_MASTERY_BOSS = 2;
-/** Veteran's mercy: enemy HP reduction per consecutive loss on a boss or challenge mission, and its cap in losses. */
+/**
+ * Veteran's mercy: enemy HP reduction per consecutive loss, and the cap on counted losses.
+ * Boss and challenge missions: -5% per loss from the first (max 3 = -15%).
+ * Standard missions: the first loss is free of help, then -5% per further loss (2 losses = -5%, 3+ = -10%).
+ */
 export const MERCY_STEP_PCT = 5;
 export const MERCY_MAX_LOSSES = 3;
+/** Standard missions need this many consecutive losses before mercy starts (the Nth loss gives (N - 1) steps). */
+export const MERCY_STANDARD_AFTER = 2;
 
-/** Enemy HP reduction (percent, 0..15) the next attempt at this mission gets; 0 unless it is a boss or challenge mission. */
+/** Enemy HP reduction (percent: 0..15 boss/challenge, 0..10 standard) the next attempt at this mission gets. */
 export function mercyPct(save: Pick<SaveState, 'mercy'>, missionId: string): number {
   const m = getMission(missionId);
-  if (!m || m.kind === 'standard') return 0;
-  return Math.min(MERCY_MAX_LOSSES, Math.max(0, save.mercy?.[missionId] ?? 0)) * MERCY_STEP_PCT;
+  if (!m) return 0;
+  const losses = Math.min(MERCY_MAX_LOSSES, Math.max(0, Math.floor(save.mercy?.[missionId] ?? 0)));
+  if (m.kind === 'standard') return Math.max(0, losses - (MERCY_STANDARD_AFTER - 1)) * MERCY_STEP_PCT;
+  return losses * MERCY_STEP_PCT;
 }
 
 /** The encounter with enemy HP reduced by `pct` percent (a copy; ids and patterns untouched). */

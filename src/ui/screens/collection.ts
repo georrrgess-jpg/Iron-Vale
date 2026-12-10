@@ -103,7 +103,7 @@ register('armory', (params) => {
       const have = s.ownedWeapons.includes(w.id);
       const hidden = !have && w.region > highestUnlockedChapter(s);
       const card = itemCard(w.id, {
-        selected: w.id === sel, locked: !have, hidden, isNew: s.newItems.includes(w.id), size: 84,
+        selected: w.id === sel, locked: !have, hidden, isNew: s.newItems.includes(w.id), size: window.innerHeight <= 640 ? 64 : 84,
         lockText: have ? undefined : (hidden ? 'Undiscovered' : shortSource(w.id)),
         label: hidden ? '???' : w.name,
         onClick: () => { sel = w.id; if (store.save.newItems.includes(w.id)) store.set(markSeen(store.save, w.id)); renderGrid(); renderDetail(); },
@@ -192,9 +192,10 @@ register('armory', (params) => {
       actions.append(tryBtn, main);
     } else {
       const entry = catalog(s).find((e) => e.id === w.id);
-      const goalBtn = button(isGoal ? 'Goal set' : 'Set goal', 'plum sm' + (isGoal ? ' state' : ''), () => {
+      const goalBtn = button(isGoal ? 'Goal set' : 'Set goal', 'plum sm goal-btn' + (isGoal ? ' state' : ''), () => {
         store.set(setPursuit(store.save, w.id)); sfx('equip'); toast(`Goal: ${w.name}`); renderDetail();
       }, isGoal ? 'check' : 'star');
+      goalBtn.setAttribute('aria-label', isGoal ? `${w.name} is your goal` : `Set ${w.name} as your goal`);
       if (entry && entry.purchasable) { main = button(`Buy ${entry.price}`, 'gold sm', () => confirmBuy(w.id, entry.price, () => renderAll())); actions.append(tryBtn, goalBtn, main); }
       else { actions.classList.add('two'); main = goalBtn; actions.append(tryBtn, goalBtn); }
     }

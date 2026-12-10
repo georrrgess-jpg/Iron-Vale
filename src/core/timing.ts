@@ -32,8 +32,11 @@
  *
  * Frame-gap recovery: if more than 100 ms passed since the last presented frame, the session
  * freezes the active clock at the last presented position before advancing, then resumes after a
- * short countdown from that same position. Both `frame` and `tap` check this; a tap that triggers
- * recovery is not consumed. Committed results are never rewound or replayed.
+ * short countdown from that same position. Both `frame` and `tap` check this. A tap that arrives
+ * after such a stall is scored at the last PRESENTED position (the one the glass is still showing,
+ * so shown == scored) instead of being thrown away, and the stalled time is excluded from the clock;
+ * only a tap that would not have been accepted there (cue, beat, past the end) is not consumed and
+ * starts the countdown. Committed results are never rewound or replayed.
  */
 import type { TimingConfig, TimingGrade } from './types';
 
@@ -56,7 +59,8 @@ export const MIN_BEAT_MS = MIN_CONTACT_GAP_MS - DEFAULT_TIMING.cueMs;
 export const MAX_BEAT_MS = 640;
 /** A presentation gap longer than this triggers timing recovery. */
 export const FRAME_GAP_MS = 100;
-export const RECOVERY_COUNTDOWN_MS = 600;
+/** Short "Steady..." hold after a stall (was 600 ms; a stalled device already lost enough time). */
+export const RECOVERY_COUNTDOWN_MS = 300;
 
 export const STRIKE_MULT: Readonly<Record<TimingGrade, number>> = { miss: 1.0, good: 1.1, perfect: 1.25 };
 export const GUARD_REDUCTION: Readonly<Record<TimingGrade, number>> = { miss: 0, good: 0.25, perfect: 0.5 };
@@ -339,24 +343,18 @@ export function frame(sess: TimingSession, now: number): TimingSession {
 export const tick = frame;
 
 /**
- * Input path. The first fresh tap during the current pulse's sweep commits that pulse.
- * Ignored: taps while paused / counting down, during a cue, during a result beat, after the end.
- * A tap more than 100 ms after the last presented frame enters recovery and is NOT consumed.
+ * Accept a tap at active-clock moment `at` (monotonic ms) if the current prompt is in its sweep. Mutates `out`
+ * (a private copy). Returns true when the tap was consumed (the prompt resolved), false when it was ignored.
  */
-export function tap(sess: TimingSession, now: number): TimingSession {
-  if (sess.done) return sess;
-  const out = copy(sess);
-  if (out.pausedAt !== null || (out.holdUntil !== null && now < out.holdUntil)) { log(out, 'ignored', phaseTime(out, now), 'held'); return out; }
-  if (needsRecovery(out, now)) { enterRecovery(out, now); return out; }
-  if (out.holdUntil !== null) { out.holdUntil = null; out.recovering = false; }
-  const A = phaseTime(out, now);
+function acceptTap(out: TimingSession, at: number, note = ''): boolean {
+  const A = phaseTime(out, at);
   advance(out, A);
-  if (out.done) return out;
+  if (out.done) return false;
   const p = out.pulses[out.cur];
-  if (p.start === null || p.resolvedAt !== null) { log(out, 'ignored', A, 'beat'); return out; }
+  if (p.start === null || p.resolvedAt !== null) { log(out, 'ignored', A, 'beat'); return false; }
   const raw = A - sweepOrigin(out, p); // the sweep clock: same definition the renderer uses
-  if (raw < 0) { log(out, 'ignored', A, 'cue'); return out; }
-  if (raw >= out.sweepMs * out.legs) { log(out, 'ignored', A, 'late'); return out; }
+  if (raw < 0) { log(out, 'ignored', A, 'cue'); return false; }
+  if (raw >= out.sweepMs * out.legs) { log(out, 'ignored', A, 'late'); return false; }
   // µs rounding removes float noise from clock arithmetic (timestamps are never finer than this)
   const f = foldSweep(raw, out.sweepMs, out.legs);
   const t = r3(f.pos);
@@ -364,8 +362,43 @@ export function tap(sess: TimingSession, now: number): TimingSession {
   p.tapT = t;
   p.tapLeg = f.leg;
   p.resolvedAt = A;
-  log(out, 'tap', A, `${p.grade}@${Math.round(t)}`);
+  log(out, 'tap', A, `${p.grade}@${Math.round(t)}${note}`);
   if (out.cur === out.pulses.length - 1) out.done = true;
+  return true;
+}
+
+/**
+ * Input path. The first fresh tap during the current pulse's sweep commits that pulse.
+ * Ignored: taps while paused / counting down, during a cue, during a result beat, after the end.
+ *
+ * A tap more than 100 ms after the last presented frame means the main thread stalled. The glass is still
+ * showing the last presented frame (the cursor drawn at that frame's time plus the presentation lead), so the
+ * tap is scored THERE (`presentLeadMs` = the lead the renderer used; capped at the frame gap), not discarded and
+ * not at the later real time the player never saw. The stalled time is then excluded from the active clock so
+ * nothing downstream shifts. If the tap would not have been accepted at that position (cue, beat, past the
+ * end) it is ignored and the recovery countdown starts, exactly as `frame` would.
+ */
+export function tap(sess: TimingSession, now: number, presentLeadMs = 0): TimingSession {
+  if (sess.done) return sess;
+  const out = copy(sess);
+  if (out.pausedAt !== null || (out.holdUntil !== null && now < out.holdUntil)) { log(out, 'ignored', phaseTime(out, now), 'held'); return out; }
+  if (needsRecovery(out, now)) {
+    const last = runningSince(out);
+    const shownAt = Math.min(now, last + Math.max(0, Math.min(presentLeadMs, FRAME_GAP_MS)));
+    const trial = copy(out);
+    if (acceptTap(trial, shownAt, ' stall')) {
+      trial.pausedTotal += now - last; // the stall never happened as far as the clock is concerned
+      trial.lastFrameAt = now;
+      trial.holdUntil = null;
+      trial.recovering = false;
+      trial.recoveries++;
+      return trial;
+    }
+    enterRecovery(out, now);
+    return out;
+  }
+  if (out.holdUntil !== null) { out.holdUntil = null; out.recovering = false; }
+  acceptTap(out, now);
   return out;
 }
 

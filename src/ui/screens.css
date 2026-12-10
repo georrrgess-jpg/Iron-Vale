@@ -333,7 +333,7 @@
 input[type=range] { height: 44px; }
 .toggle-row .chip, .col-filters .chip { min-height: 44px; min-width: 44px; justify-content: center; }
 .token-pill { min-height: 44px; }
-.dr-loot span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.1; font-size: 0.625rem; text-align: center; }
+.dr-loot span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.1; font-size: 0.6875rem; text-align: center; }
 .pv-load-text { min-width: 0; }
 .pv-load-text b { overflow-wrap: anywhere; }
 @media (max-width: 380px) {

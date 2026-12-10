@@ -224,7 +224,7 @@ input[type=range] { height: var(--hit); }
 .hs-card .name { padding: 3px 5px 4px; letter-spacing: 0; }
 @media (max-height: 620px) {
   .hs-head .ribbon-wrap { visibility: hidden; }
-  .hs-card .name { font-size: 0.625rem; }
+  .hs-card .name { font-size: 0.6875rem; }
   .hs-card { width: 96px; } .hs-art { width: 82px; }
 }
 
@@ -488,3 +488,7 @@ button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
   .heroes-screen .hs-panel { gap: 4px; padding-top: 6px; }
   .heroes-screen .hs-name b { font-size: 1.125rem; }
 }
+
+/* FIXMENUS: shared bottom fade for scroll areas that end above a sticky bar. Pair with padding-bottom >= the bar's overlap. */
+.scroll-fade { padding-bottom: 28px; -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.scroll-fade.fade-both { -webkit-mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 26px), transparent); }

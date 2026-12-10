@@ -156,14 +156,14 @@ describe('pre-migration original is kept (F-10) and the upgrade is announced onc
     expect(st.data.get(MIGRATION_NOTICE_KEY)).toBe('');
   });
 
-  it('the notice reports the bounty tokens and nothing for a fresh v3 save', async () => {
+  it('the notice reports the bounty tokens and is null when the upgrade added nothing', async () => {
     const { MIGRATION_NOTICE_KEY, migrationNotice } = await import('../src/core/save');
     const played = clearThrough(createNewSave(1, 2), 'c1m8');
     const st = memStorage({ [SAVE_KEY]: JSON.stringify(asV3(played)) });
     loadSave(st, 0, 1);
     const n = JSON.parse(st.data.get(MIGRATION_NOTICE_KEY)!);
     expect(n).toMatchObject({ fromVersion: 3, tokens: CHAPTER_BOUNTY_TOKENS[0], items: [], heroes: [] });
-    expect(migrationNotice(asV3(createNewSave(1, 2)))).toMatchObject({ tokens: 0, items: [], heroes: [] });
+    expect(migrationNotice(asV3(createNewSave(1, 2)))).toBeNull(); // nothing added: no "Welcome back" (G-11)
     expect(migrationNotice({ ...createNewSave(1, 2) } as unknown as Record<string, unknown>)).toBeNull();
   });
 });

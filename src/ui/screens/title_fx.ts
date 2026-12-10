@@ -18,6 +18,8 @@ export interface TitleFx {
   setIntensity(v: number): void;
   /** Idle mode draws at 30 fps. */
   setIdle(idle: boolean): void;
+  /** Sway the painted banners: redraws them from the decoded ruins art as rippling strips (call once the image has loaded). */
+  setCloth(art: HTMLImageElement, layer: HTMLElement): void;
   destroy(): void;
 }
 
@@ -35,6 +37,63 @@ function sprite(inner: string, mid: string, size = 48): HTMLCanvasElement {
   return c;
 }
 
+/** Banner cloths in the 752x1344 ruins frame (source px): where the strips are redrawn, where the rod ends, how far the hem swings. */
+const CLOTHS = [
+  { x: 4, y: 522, w: 116, h: 212, fix: 52, amp: 4.2, ph: 0 },
+  { x: 528, y: 562, w: 96, h: 160, fix: 30, amp: 3.6, ph: 1.9 },
+];
+const ART_W = 752, ART_H = 1344, ROW = 5;
+
+/**
+ * Redraws each banner as horizontal strips shifted by a travelling wave (pinned at the rod); edges feather into the static art.
+ * The banner pieces are cut once into small ImageBitmaps (off the main thread), so the first draw never pays a 750x1344 decode.
+ */
+function createCloth(art: HTMLImageElement, layer: HTMLElement): { draw(t: number): void; destroy(): void } {
+  const k = (art.naturalWidth || ART_W) / ART_W;
+  let dead = false;
+  const items = CLOTHS.map((c) => {
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(c.w * k); cv.height = Math.round(c.h * k);
+    Object.assign(cv.style, { position: 'absolute', left: `${(c.x / ART_W) * 100}%`, top: `${(c.y / ART_H) * 100}%`, width: `${(c.w / ART_W) * 100}%`, height: `${(c.h / ART_H) * 100}%`, pointerEvents: 'none' });
+    cv.className = 'ti-cloth';
+    const g = cv.getContext('2d')!;
+    const hg = g.createLinearGradient(0, 0, cv.width, 0), edge = Math.min(0.2, 12 * k / cv.width);
+    hg.addColorStop(0, 'rgba(0,0,0,0)'); hg.addColorStop(edge, '#000'); hg.addColorStop(1 - edge, '#000'); hg.addColorStop(1, 'rgba(0,0,0,0)');
+    const vg = g.createLinearGradient(0, 0, 0, cv.height), vedge = 14 * k / cv.height;
+    vg.addColorStop(0, '#000'); vg.addColorStop(1 - vedge, '#000'); vg.addColorStop(1, 'rgba(0,0,0,0)');
+    const it = { c, cv, g, hg, vg, bmp: null as ImageBitmap | null };
+    if (typeof createImageBitmap === 'function') {
+      createImageBitmap(art, Math.round(c.x * k), Math.round(c.y * k), cv.width, cv.height).then((b) => {
+        if (dead) { b.close(); return; }
+        it.bmp = b; layer.appendChild(cv);
+      }).catch(() => undefined);
+    }
+    return it;
+  });
+  let t0 = -1;
+  return {
+    draw(t) {
+      if (t0 < 0) t0 = t;
+      const ramp = Math.min(1, (t - t0) / 1.4);
+      for (const { c, cv, g, hg, vg, bmp } of items) {
+        if (!bmp) continue;
+        g.globalCompositeOperation = 'source-over';
+        g.clearRect(0, 0, cv.width, cv.height);
+        for (let r = 0; r * ROW < c.h; r++) {
+          const sy = r * ROW, q = Math.max(0, (sy - c.fix) / (c.h - c.fix));
+          const sway = Math.sin(t * 2.1 - sy * 0.04 + c.ph) + 0.45 * Math.sin(t * 3.6 - sy * 0.075 + c.ph * 2);
+          const dx = c.amp * ramp * Math.pow(q, 1.2) * sway;
+          g.drawImage(bmp, 0, sy * k, c.w * k, (ROW + 0.6) * k, dx * k, sy * k, c.w * k, (ROW + 0.6) * k);
+        }
+        g.globalCompositeOperation = 'destination-in';
+        g.fillStyle = hg; g.fillRect(0, 0, cv.width, cv.height);
+        g.fillStyle = vg; g.fillRect(0, 0, cv.width, cv.height);
+      }
+    },
+    destroy() { dead = true; items.forEach((i) => { i.cv.remove(); i.bmp?.close(); }); },
+  };
+}
+
 export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = false): TitleFx {
   const ctx = canvas.getContext('2d', { alpha: true })!;
   const sprites = {
@@ -50,6 +109,7 @@ export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = fa
   let W = 0, H = 0, dpr = 1;
   let raf = 0, last = 0, running = false, idle = false, intensity = 0, skipFrame = false, acc = 0;
 
+  let cloth: ReturnType<typeof createCloth> | null = null;
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
   function spawn(i: number, k: K, initial: boolean): void {
@@ -156,6 +216,7 @@ export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = fa
     last = now;
     if (idle) { skipFrame = !skipFrame; if (skipFrame) return; }
     const dt = acc; acc = 0;
+    cloth?.draw(now / 1000);
     if (Math.random() < dt * 4) fill(false);
     step(dt, now / 1000);
   }
@@ -183,6 +244,7 @@ export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = fa
     },
     setIntensity(v) { intensity = v; if (W) fill(intensity > 0 && kind.every((k) => k === K.Dead)); },
     setIdle(v) { idle = v; },
-    destroy() { wantRun = false; pause(); document.removeEventListener('visibilitychange', onVis); },
+    setCloth(art, layer) { cloth?.destroy(); cloth = createCloth(art, layer); },
+    destroy() { wantRun = false; pause(); cloth?.destroy(); document.removeEventListener('visibilitychange', onVis); },
   };
 }

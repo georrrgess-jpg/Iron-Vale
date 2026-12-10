@@ -701,3 +701,6 @@ These come back from the exported APIs and are shown as-is by the UI. Edit them 
 | {weapon} Mastery {n} | `nextUnlockHint` label | new |
 | {n} token(s) to go / {n} Mastery points to go / Pays {reward} | `nextUnlockHint` detail | new |
 | Your next hunt / Win a fight to start earning | `nextUnlockHint` fallback | new |
+| Save could not be read / Your saved game was damaged, so a new game was started. The damaged data was kept on this device in case it can be recovered. | `NOTICES.reset_corrupt` in `src/core/save.ts` (via `consumeSaveNotice()`) | new — shown once at boot by the UI |
+| Save restored / Your latest save was damaged, so the previous backup was restored. A few recent minutes may be missing. | `NOTICES.recovered_backup` | new |
+| Update the app / This device holds progress from a newer version of Ironvale. It has been left untouched; please update the app to continue it. Meanwhile you are playing a separate temporary game. | `NOTICES.future_version` | new — the newer save is never overwritten |

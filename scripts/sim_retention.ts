@@ -20,14 +20,15 @@ const START = new Date(2026, 5, 1, 0, 0).getTime();
 interface Pattern { name: string; visits: (day: number) => number[] }
 const patterns: Pattern[] = [
   { name: 'once a day (evening)', visits: () => [20] },
-  { name: 'three times a day (8, 13, 20)', visits: () => [8, 13, 20] },
+  { name: 'three visits a day (8, 13, 20: 2 chests)', visits: () => [8, 13, 20] },
   { name: 'every other day', visits: (d) => (d % 2 === 0 ? [20] : []) },
   { name: 'weekends only', visits: (d) => (d % 7 >= 5 ? [10, 18] : []) },
-  { name: 'every 4 hours awake (8..24)', visits: () => [8, 12, 16, 20, 24 - 0.01] },
+  { name: 'every 8 h, worst case (0:30, 8:30, 16:30)', visits: () => [0.5, 8.5, 16.5] },
 ];
 
 function run(p: Pattern, days: number, seed: number) {
-  let s: SaveState = createNewSave(START, seed);
+  // a post-tutorial player: the free chest stays locked until the scripted 1-1 chest has been opened
+  let s: SaveState = { ...createNewSave(START, seed), progress: { c1m1: { cleared: true, stars: 1 } } };
   let dailyTokens = 0;
   let dailyChests = 0;
   let freeChests = 0;

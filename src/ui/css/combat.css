@@ -49,8 +49,6 @@
 .btn.ability.disabled { filter: grayscale(.75) brightness(.72); pointer-events: none; }
 .select-bar { position: absolute; inset: 6px 14px calc(8px + var(--safe-b)); display: none; grid-template-columns: 1fr 1fr; gap: 10px; z-index: 2; }
 .select-bar.show { display: grid; } .select-bar .btn { min-height: 52px; }
-.perk-hint { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); z-index: 5; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; pointer-events: none; }
-.perk-hint.show { opacity: 1; } .perk-hint span { padding: 3px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 800; background: #1e8f88; border: 1.5px solid #9ff6ec; white-space: nowrap; }
 /* Dimming is one fading overlay (compositor-only). A CSS filter on the board re-rasterised it exactly when the timing prompt appears. */
 .cb-lower::before { content: ''; position: absolute; inset: 0; z-index: 7; background: rgba(14,9,24,.4); opacity: 0; transition: opacity .16s linear; pointer-events: none; }
 .cb-lower.dim::before { opacity: 1; }
@@ -234,8 +232,9 @@
 /* the coach takes the hero (left) side so the enemy intent on the right stays visible */
 
 /* ---------- short screens (< 680 px tall): compact fixed rows so the board, tray and footer fit (F-02) ---------- */
-.combat-screen.short .cb-top { grid-template-columns: 40px 1fr 40px; padding: calc(2px + var(--safe-t)) 8px 1px; gap: 4px; }
-.combat-screen.short .cb-top .icon-btn { width: 40px; height: 40px; }
+.combat-screen.short .cb-top { grid-template-columns: 44px 1fr 44px; padding: calc(2px + var(--safe-t)) 8px 1px; gap: 4px; }
+/* 44 px target kept on short screens: the title row shrinks instead (the button's margin lets it overlap the row's padding, so the row does not grow) */
+.combat-screen.short .cb-top .icon-btn { width: 44px; height: 44px; margin: -2px 0; }
 .combat-screen.short .cb-title { gap: 1px; }
 .combat-screen.short .cb-title .ribbon { font-size: 0.875rem; padding: 2px 20px 3px; }
 .combat-screen.short .cb-title small { font-size: 0.75rem; }
@@ -340,7 +339,5 @@ button.pill.mini:active { transform: scale(.96); }
 /* counters never squash: the perk chips drop their word labels when the row is crowded */
 .cb-bank > .pill { flex: none; }
 .cb-bank:has(> :nth-child(4)) .pill.mini .lbl { display: none; }
-/* preview badge stacked onto short lines when a full line leaves no room beside it (M-29) */
-.gain-badge.stack { flex-wrap: wrap; justify-content: center; max-width: 6.5em; row-gap: 0; border-radius: 10px; padding: 2px 7px; text-align: center; }
 .chip-tip { position: absolute; z-index: 12; transform: translateX(-50%); padding: 6px 12px; border-radius: 12px; background: #22182f; border: 1.5px solid var(--gold);
   color: var(--ivory); font: 700 0.875rem/1.25 var(--font-ui); text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,.55); pointer-events: none; width: max-content; }

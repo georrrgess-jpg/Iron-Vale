@@ -246,3 +246,95 @@
 .df-cheer { margin: 6px 0 0; font-weight: 800; color: var(--gold, #f3c969); text-align: center; }
 .df-cheer.record { text-shadow: 0 0 10px rgba(255, 205, 90, .5); }
 .reduced .vs-record { animation: none; }
+
+/* ============================================================ Home: hero + one mission card + Play + one goal line ============================================================ */
+.home-goal { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; min-height: 48px; padding: 8px 14px 9px; border-radius: var(--r-m); text-align: left; color: var(--ivory);
+  background: rgba(28, 18, 40, .78); border: 1.5px solid var(--line); }
+.home-goal small { font: 800 .75rem/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-hi); }
+.home-goal b { min-width: 0; font: 700 .9375rem/1.15 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-goal .num { font: 800 .8125rem/1 var(--font-ui); color: var(--ivory-dim); white-space: nowrap; }
+.home-goal .tier-bar { grid-column: 1 / -1; }
+.home-goal.ready { border-color: var(--gold-hi); box-shadow: 0 0 14px rgba(255, 214, 120, .4); }
+.home-goal.ready .tier-bar i { background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
+.home-goal:active { transform: scale(.985); }
+@media (max-height: 640px) { .home-goal { display: none; } }
+
+/* ============================================================ Chest reveal idle: rays, motes, pulsing prompt, light burst ============================================================ */
+.rvl-chest { top: 41%; width: min(78vw, 330px, calc(44svh * 1.15)); }
+.rvl-chest .rv-rays.idle:not(.on) { opacity: .5; }
+.rvl-glow { background: radial-gradient(ellipse 70% 38% at 50% 41%, rgba(255,205,120,.38), transparent 72%), radial-gradient(ellipse 90% 30% at 50% 88%, rgba(157,133,196,.26), transparent 74%); }
+.rvl-motes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.rvl-motes i { position: absolute; bottom: -12px; width: var(--sz, 4px); height: var(--sz, 4px); border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff6d8 0 35%, rgba(255,214,130,0) 72%); animation: rvl-mote var(--dur, 6s) linear var(--del, 0s) infinite; }
+@keyframes rvl-mote { 0% { opacity: 0; transform: translate3d(0, 0, 0); } 15% { opacity: .9; } 85% { opacity: .5; } 100% { opacity: 0; transform: translate3d(var(--dx, 0px), -78vh, 0); } }
+.reduced .rvl-motes { display: none; }
+.rvl-burst { position: absolute; left: -22%; right: -22%; top: -30%; bottom: -30%; border-radius: 50%; opacity: 0; pointer-events: none; z-index: 2; will-change: transform, opacity;
+  background: radial-gradient(circle, #fffbe6 0%, rgba(255,226,150,.85) 24%, rgba(255,200,110,.35) 48%, rgba(255,200,110,0) 70%); }
+.rvl-prompt { top: 64%; display: grid; place-items: center; }
+.rvl-prompt span { display: block; padding: 11px 26px 12px; border-radius: 999px; font: 900 1.25rem/1 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: #fff4c8;
+  background: rgba(30, 20, 44, .82); border: 2px solid var(--gold-hi); box-shadow: 0 3px 0 #120c1c, 0 0 22px rgba(245,213,140,.45); text-shadow: 0 2px 0 #3a1f2c; }
+.rvl-prompt { animation: rvl-prompt 1.3s ease-in-out infinite alternate; }
+@keyframes rvl-prompt { from { opacity: .78; transform: scale(.96); } to { opacity: 1; transform: scale(1.05); } }
+.rvl-prompt.gone { animation: none; }
+.reduced .rvl-prompt { animation: none; opacity: 1; }
+@media (max-height: 640px) { .rvl-chest { top: 36%; } .rvl-prompt { top: 61%; } .rvl-prompt span { padding: 9px 20px 10px; font-size: 1.0625rem; } }
+@media (min-height: 760px) { .rvl-chest { top: 43%; } .rvl-prompt { top: 66%; } }
+.reduced .rvl-prompt.gone { opacity: 0; }
+
+/* ============================================================ Victory: the screen scrolls, the CTA stack is sticky ============================================================
+   Nothing inside the summary card clips or scrolls on its own: the scene yields height first, then the whole screen scrolls
+   under a sticky action stack (Next mission is always on screen). Rows keep the priority order of the card: stars, new items and
+   bounty, mastery, contract, next goal. */
+.victory-screen.vs-grouped { overflow-y: auto; overflow-x: hidden; overscroll-behavior: none; scrollbar-width: none; padding-bottom: 0; justify-content: flex-start; }
+.victory-screen.vs-grouped::-webkit-scrollbar { display: none; }
+.vs-grouped > * { flex: none; }
+.vs-grouped .vc-scene { flex: none; height: clamp(132px, 25svh, 250px); min-height: 0; }
+.vs-grouped .vs-card { flex: none; overflow: visible; min-height: 0; }
+.vs-grouped .vc-actions { position: sticky; bottom: 0; z-index: 4; width: calc(100% + 36px); max-width: none; margin: 8px -18px 0; padding: 18px 18px calc(var(--safe-b) + 12px); gap: 6px;
+  background: linear-gradient(rgba(27,24,40,0), rgba(27,24,40,.88) 22px, rgba(27,24,40,.96)); }
+.vs-grouped .vc-actions > * { max-width: 400px; }
+.vs-grouped .vs-open-chest { min-height: var(--hit); }
+.vs-grouped .vs-open-chest .ico { color: var(--gold-hi); }
+.vs-grouped .vc-chest { cursor: pointer; }
+/* scene: hero left, shield badge centre-top, chest right; none overlap the ribbon or each other */
+.vs-grouped .rw-top { padding-bottom: 2px; }
+.vs-grouped .vc-hero { left: 4%; }
+.vs-grouped .vs-crest { left: 50%; top: 22%; width: 50px; height: 58px; }
+.vs-grouped .vc-chestwrap { right: 2%; bottom: 0; width: min(40%, 180px, 25vh); }
+.vs-grouped .vc-chestwrap .vs-odds-btn { right: -2px; top: -48px; }
+@media (max-height: 640px) {
+  .vs-grouped .vs-crest { left: 50%; top: 20%; width: 40px; height: 46px; }
+  .vs-grouped .vs-stars .vc-star small { display: none; }
+}
+.victory-screen .vc-hint { min-height: var(--hit); }
+.victory-screen .vc-odds { font-size: .9375rem; padding: 6px 14px; font-weight: 800; letter-spacing: .04em; }
+.vs-cta-row { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.vs-cta-row .vs-open-chest { flex: 1 1 auto; min-width: 0; }
+.vs-cta-row .link-btn { flex: none; padding: 0 12px; }
+.vs-cta-row:has(.vs-open-chest) { justify-content: stretch; }
+.vs-equip-row { display: grid; }
+.vs-equip-row > .btn, .vs-equip-row > .vs-equip-group { width: 100%; }
+.vs-grouped .vs-next-name { margin-top: -4px; }
+.vs-grouped .vc-chestwrap .vs-odds-btn { right: auto; left: -18px; top: auto; bottom: -6px; }
+@media (max-height: 700px) {
+  .vs-grouped .vs-next-name { display: none; }
+  .vs-grouped .vc-scene { height: clamp(104px, 21svh, 200px); }
+  .vs-grouped .vc-actions { padding-top: 14px; padding-bottom: calc(var(--safe-b) + 8px); gap: 4px; }
+  .vs-grouped .vs-show .rv-stage { height: 84px !important; }
+}
+
+/* ============================================================ FIXMENUS: campaign dock cap, header fit, wax-seal locked nodes */
+.cmp-name { font-size: clamp(.9375rem, 4.6vw, 1.3125rem); letter-spacing: .03em; line-height: 1.08; white-space: normal; text-wrap: balance;
+  overflow: visible; text-overflow: clip; }
+.dk-name { white-space: normal; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.dk-sub span { white-space: normal; text-overflow: clip; overflow: visible; }
+.cmp-dock.open { max-height: 45%; grid-template-rows: auto minmax(0, 1fr) auto; }
+.cmp-dock.open .dk-detail { max-height: none; min-height: 0; padding-bottom: 14px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+@media (max-height: 700px) { .cmp-dock.open .dk-foes, .cmp-dock.open .dk-goal { display: none; } .cmp-dock.open { max-height: 48%; } }
+
+/* locked missions read as an unbroken wax seal, not a padlock disc */
+.node.locked { background: radial-gradient(circle at 36% 30%, #b8505e 0, #8a2f43 38%, #5a1d2e 78%); border: 2.5px solid #3d1220; color: #f0b9c0;
+  border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%; box-shadow: 0 3px 0 #2a0c16, 0 6px 10px rgba(0,0,0,.45), inset 0 2px 3px rgba(255,190,190,.35), inset 0 -3px 5px rgba(30,4,12,.55); }
+.node.locked::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1.5px solid rgba(40,6,16,.55); box-shadow: 0 1px 0 rgba(255,170,170,.28), inset 0 1px 2px rgba(30,4,12,.5); pointer-events: none; }
+.node.locked .ico { width: 20px; height: 20px; color: #3d1220; filter: drop-shadow(0 1px 0 rgba(255,190,190,.4)); opacity: .9; }

@@ -16,14 +16,15 @@
 .rail-btn .rb-n { position: absolute; right: -5px; bottom: -3px; width: 22px; text-align: center; font: 900 .6875rem/22px var(--font-ui); color: #3a1f2c; z-index: 1; text-shadow: 0 1px 0 rgba(255, 244, 214, .7); }
 .rb-dot { position: absolute; top: -1px; right: -1px; z-index: 2; width: 14px; height: 14px; border-radius: 50%; background: var(--new); border: 2px solid var(--ivory); box-shadow: 0 1px 2px rgba(0, 0, 0, .5); animation: rb-dot 1.4s ease-in-out infinite; }
 .rail-btn.ready { border-color: #fff0c4; background: linear-gradient(#7a6194, #4a3a5c); }
+.rb-count { position: absolute; top: -4px; right: -4px; z-index: 2; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font: 900 .8125rem/1 var(--font-ui); font-style: normal; color: #fff; background: var(--new); border: 2px solid var(--ivory); box-shadow: 0 1px 3px rgba(0, 0, 0, .55); animation: rb-dot 1.4s ease-in-out infinite; }
+.rb-count[hidden], .rail-btn .rb-flame[hidden], .rail-btn .rb-n[hidden] { display: none; }
+.reduced .rb-count { animation: none; }
 .rail-btn.ready::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(255, 214, 120, .85); animation: rb-ring 1.7s ease-out infinite; pointer-events: none; }
 .rail-btn.ready .rb-ico { animation: rb-wiggle 2.6s ease-in-out infinite; }
 @keyframes rb-ring { from { transform: scale(.9); opacity: .95; } to { transform: scale(1.45); opacity: 0; } }
 @keyframes rb-dot { 50% { transform: scale(1.18); } }
 @keyframes rb-flicker { 50% { transform: scale(1.1) rotate(4deg); } }
 @keyframes rb-wiggle { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-12deg); } 82% { transform: rotate(10deg); } 88% { transform: rotate(-6deg); } 94% { transform: rotate(3deg); } }
-.free-circle { display: none; }
-.free-circle .fc-ring { width: 40px; height: 40px; }
 
 /* ---- timer ring with the chest in the middle ---- */
 .fc-ring { position: relative; flex: none; width: 36px; height: 36px; display: block; }
@@ -40,11 +41,12 @@
 
 /* ---- pills row under Play ---- */
 .home-pills { display: flex; gap: 8px; justify-content: center; }
-.pill-btn { position: relative; flex: 1 1 0; max-width: 220px; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 7px; border-radius: 999px; text-align: left; color: var(--ivory);
+.pill-btn { position: relative; flex: 1 1 0; min-width: 0; max-width: 300px; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 7px; border-radius: 999px; text-align: left; color: var(--ivory);
   background: linear-gradient(#4f3d63, #35293f); border: 2px solid var(--line-hi); box-shadow: 0 3px 0 #1d1526, inset 0 1px 0 rgba(255, 255, 255, .16); }
-.pill-btn .pb-txt { display: grid; gap: 1px; min-width: 0; line-height: 1.1; }
-.pill-btn small { font: 700 .75rem/1.1 var(--font-ui); color: var(--ivory-dim); white-space: nowrap; }
-.pill-btn b { font: 800 .9375rem/1.1 var(--font-ui); white-space: nowrap; }
+.pill-btn .pb-txt { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; line-height: 1.1; }
+.pill-btn small, .pill-btn b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill-btn small { font: 700 .75rem/1.1 var(--font-ui); color: var(--ivory-dim); }
+.pill-btn b { font: 800 .9375rem/1.1 var(--font-ui); }
 .pill-btn .pb-ico { width: 32px; height: 32px; flex: none; color: var(--gold-hi); display: grid; place-items: center; }
 .pill-btn .pb-ico svg { width: 100%; height: 100%; }
 .pill-btn.ready { border-color: #fff0c4; background: linear-gradient(#7a5aa0, #4a3868); box-shadow: 0 3px 0 #1d1526, 0 0 16px rgba(255, 214, 120, .45), inset 0 1px 0 rgba(255, 255, 255, .25); }
@@ -53,7 +55,6 @@
 .pill-btn.open-chest.ready small { color: #5a3410; }
 .pill-btn .rb-dot { top: -3px; right: 8px; }
 .pill-btn:active { transform: translateY(2px) scale(.97); }
-@container homebody (max-width: 359px) { .home-pills[data-n="3"] .pb-txt small { display: none; } .home-pills[data-n="3"] .pill-btn { padding-right: 8px; gap: 5px; } }
 
 /* ---- the one primary action: a soft halo pulse ---- */
 .play-cta { overflow: visible; }
@@ -71,13 +72,7 @@
 .next-hint .nh-pct { font: 800 .8125rem/1 var(--font-ui); color: var(--gold-hi); }
 @media (max-height: 800px) { .next-hint { display: none; } }
 
-/* short screens: the free chest becomes a round top-row button, the pill steps aside */
-@media (max-height: 740px) {
-  .free-circle { display: grid; }
-  .home-pills .free-chest { display: none; }
-  .home-pills:not(:has(*:not(.free-chest))) { display: none; }
-}
-@media (max-width: 359px) { .home-top .hm-names { display: none; } .home-top .equip-chip { padding: 3px; } .home-tokens { padding: 0 8px 0 6px; font-size: .875rem; } .home-tools { gap: 4px; } .home-top .equip-chip { padding-right: 8px; } }
+@media (max-width: 359px) { .home-tokens { padding: 0 8px 0 6px; font-size: .875rem; } .home-tools { gap: 4px; } }
 
 /* ---- daily gift modal ---- */
 .dl-panel { display: grid; gap: 10px; }
@@ -116,7 +111,7 @@
 
 /* ---- milestones modal ---- */
 .ms-panel { display: grid; gap: 10px; max-height: 100%; }
-.ms-list { display: grid; gap: 8px; align-content: start; max-height: 56vh; overflow-y: auto; }
+.ms-list { display: grid; gap: 8px; align-content: start; max-height: min(56vh, 420px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .ms-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(30, 20, 40, .6); border: 1.5px solid var(--line); transition: opacity .3s, transform .3s; }
 .ms-row.claimed { opacity: 0; transform: translateX(20px); }
 .ms-ico { width: 32px; height: 32px; color: var(--gold-hi); }
@@ -125,3 +120,25 @@
 .ms-txt b { font: 800 .9375rem/1.2 var(--font-ui); }
 .ms-txt small { font: 700 .75rem/1.2 var(--font-ui); color: var(--gold-hi); }
 .ms-empty { margin: 8px 0; text-align: center; color: var(--ivory-dim); }
+
+/* ---- one pill under Play (open chests); the rest lives behind the Rewards button ---- */
+.home-pills { justify-content: stretch; }
+.home-pills .pill-btn { max-width: none; }
+.pill-btn.open-chest { padding-right: 16px; }
+
+/* ---- Rewards hub modal ---- */
+.rwh-panel { display: grid; gap: 10px; width: min(100%, 380px); }
+.rw-list { display: grid; gap: 8px; }
+.rwh-row { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 60px; padding: 6px 10px 6px 8px; border-radius: 14px; text-align: left; color: var(--ivory);
+  background: linear-gradient(#4a3a5c, #35293f); border: 2px solid var(--line-hi); box-shadow: 0 3px 0 #1d1526; }
+.rwh-row:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d1526; }
+.rwh-row.ready { border-color: #fff0c4; background: linear-gradient(#7a5aa0, #4a3868); box-shadow: 0 3px 0 #1d1526, 0 0 16px rgba(255, 214, 120, .4); }
+.rwh-ico { width: 40px; height: 40px; display: grid; place-items: center; color: var(--gold-hi); }
+.rwh-ico svg { width: 100%; height: 100%; }
+.rwh-row .fc-ring { width: 42px; height: 42px; }
+.rwh-txt { display: grid; gap: 2px; min-width: 0; }
+.rwh-txt b { font: 800 1rem/1.15 var(--font-ui); }
+.rwh-txt small { font: 700 .8125rem/1.2 var(--font-ui); color: var(--ivory-dim); }
+.rwh-row.ready .rwh-txt small { color: var(--gold-hi); }
+.rwh-chip { min-width: 64px; padding: 6px 12px; border-radius: 999px; text-align: center; font: 800 .875rem/1 var(--font-ui); letter-spacing: .02em; color: var(--ivory-dim); background: rgba(20, 14, 30, .55); border: 1.5px solid var(--line); }
+.rwh-row.ready .rwh-chip { color: #3a1f2c; background: linear-gradient(#ffe6a0, #e0a330); border-color: #fff2cc; }

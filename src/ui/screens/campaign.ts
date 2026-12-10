@@ -55,16 +55,25 @@ register('campaign', () => {
   el.append(scroller, header, dock);
 
   // ---- map fit: the whole path (nodes 1..8) sits between the header and the collapsed dock ----
+  // The dock (plus the Challenges chip above it) is the "occupied" bottom band. The map is fitted against the COLLAPSED band, and
+  // whenever the dock is taller (details open) the map gets scroll room for it, so any node can always be brought into the free area.
   let fits = true;
-  let collapsedH = 0;
+  let collapsedOcc = 0;
+  /** Pixels of the screen covered from the bottom by the dock and its chip, right now. */
+  const occupied = () => {
+    const er = el.getBoundingClientRect(), dr = dock.getBoundingClientRect();
+    const chip = chalBtn.hidden ? 0 : chalBtn.offsetHeight + 8;
+    return Math.max(0, Math.round(er.bottom - dr.top + chip + 6));
+  };
   const layoutMap = () => {
     const W = el.clientWidth, Hs = el.clientHeight;
     if (!W || !Hs) return;
-    if (!detailOpen || !collapsedH) collapsedH = dock.offsetHeight;
+    const occNow = occupied();
+    if (!detailOpen || !collapsedOcc) collapsedOcc = occNow;
+    el.style.setProperty('--dock-h', `${occNow}px`);
     const nat = W / MAP_ASPECT;
     const winTop = header.offsetHeight + 4;
-    const dockTop = Hs - (parseFloat(getComputedStyle(dock).bottom) || 0) - collapsedH;
-    const winBot = dockTop - 6;
+    const winBot = Hs - collapsedOcc;
     const span = NODE_POS[0][1] - NODE_POS[NODE_POS.length - 1][1];
     const need = 76; // boss node radius above the top node, node radius + star row below the lowest
     const q = Math.max(0.78, Math.min(1, (winBot - winTop - need) / (span * nat)));
@@ -75,14 +84,15 @@ register('campaign', () => {
     // A compressed map gets tighter node decorations (smaller star rows and ticks) so neighbouring nodes never touch.
     map.classList.toggle('compact', q < 0.9);
     map.style.marginTop = `${Math.round(winTop + 6 - (topNode - 34))}px`;
-    // When it cannot all fit, the map scrolls far enough for the lowest node to clear the dock.
+    // Scroll room: enough for the lowest node (and its stars) to clear the covered band, whichever way the dock is.
     const belowNode = H * (1 - NODE_POS[0][1]);
-    map.style.setProperty('--map-pad', fits ? '0px' : `${Math.max(0, Math.round(Hs - dockTop + 50 - belowNode))}px`);
+    const pad = Math.max(0, Math.round(occNow + 56 - belowNode));
+    map.style.setProperty('--map-pad', fits && !detailOpen ? '0px' : `${pad}px`);
     scroller.style.paddingTop = '0px';
   };
   if ('ResizeObserver' in window) {
     const ro = new ResizeObserver(() => requestAnimationFrame(() => { layoutMap(); }));
-    ro.observe(header); ro.observe(el);
+    ro.observe(header); ro.observe(el); ro.observe(dock);
   }
   /** Which challenge card is expanded in the panel (kept while the screen lives). */
   let chalOpen: string | null = null;
@@ -93,17 +103,23 @@ register('campaign', () => {
     renderNodes(false);
     renderDock();
     if (scrollTo) centerOn(id);
+    else requestAnimationFrame(() => { layoutMap(); centerOn(id, true); });
   };
 
-  const centerOn = (id: string) => {
+  /** Bring a node into the free area (between the header and the dock) when it is hidden or too close to either. */
+  const centerOn = (id: string, smooth = false) => {
     const m = getMission(id);
     if (!m) return;
-    if (fits) { scroller.scrollTop = 0; return; }
-    const [, y] = NODE_POS[m.index - 1];
-    const H = map.clientHeight;
-    const viewTop = header.offsetHeight;
-    const viewBottom = dock.offsetTop || scroller.clientHeight * 0.6;
-    scroller.scrollTop = Math.max(0, map.offsetTop + y * H - (viewTop + viewBottom) / 2);
+    const to = (top: number) => { const t = Math.max(0, Math.round(top)); if (Math.abs(scroller.scrollTop - t) < 2) return; scroller.scrollTo({ top: t, behavior: smooth && !store.reduced ? 'smooth' : 'auto' }); };
+    if (fits && !detailOpen) { to(0); return; }
+    const node = nodeLayer.querySelector<HTMLElement>(`.node[data-id="${id}"]`);
+    const sr = scroller.getBoundingClientRect(), er = el.getBoundingClientRect();
+    const viewTop = header.offsetHeight + 24;
+    const viewBottom = er.height - occupied() - 30; // keep the stars row under the node visible too
+    const nodeY = node ? node.getBoundingClientRect().top + node.offsetHeight / 2 - sr.top + scroller.scrollTop : map.offsetTop + NODE_POS[m.index - 1][1] * map.clientHeight;
+    const cur = nodeY - scroller.scrollTop + (sr.top - er.top);
+    if (cur >= viewTop && cur <= viewBottom) return;
+    to(nodeY - (viewTop + viewBottom) / 2 - (sr.top - er.top));
   };
 
   const renderHeader = () => {
@@ -141,7 +157,7 @@ register('campaign', () => {
       const stars = store.save.progress[m.id]?.stars ?? 0;
       const n = h('button', {
         class: `node k-${m.kind}` + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked') + (m.id === selected ? ' sel' : ''),
-        type: 'button', style: { left: `${x * 100}%`, top: `${y * 100}%` },
+        type: 'button', 'data-id': m.id, style: { left: `${x * 100}%`, top: `${y * 100}%` },
         'aria-label': `${m.chapter}-${m.index} ${m.name}${cleared ? `, cleared, ${stars} stars` : unlocked ? '' : ', locked'}`,
       });
       if (!unlocked) { n.appendChild(svg(ICONS.lock, 'ico')); }
@@ -202,7 +218,8 @@ register('campaign', () => {
     head.addEventListener('click', () => {
       detailOpen = !detailOpen; sfx('tick');
       dock.classList.toggle('open', detailOpen); head.setAttribute('aria-expanded', String(detailOpen));
-      if (!detailOpen) requestAnimationFrame(layoutMap);
+      // The dock changes height: re-measure the covered band, then keep the selected node in the free area above it.
+      requestAnimationFrame(() => { layoutMap(); centerOn(selected, true); });
     });
     dock.classList.toggle('open', detailOpen);
 

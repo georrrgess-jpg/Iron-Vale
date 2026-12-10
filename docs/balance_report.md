@@ -465,9 +465,9 @@ Daily week = 5 + 8 + 15 tokens, Mastery +2 and +3, a Streak Shield on day 4 and 
 | Visit pattern | Daily tokens | Daily Mastery | Daily chests | Free chests | Tokens from opened chests | Mastery from opened chests |
 | --- | --- | --- | --- | --- | --- | --- |
 | once a day (evening) | 35.5 | 5.0 | 1.0 | 7.0 | 19.6 | 16.9 |
-| three times a day (8, 13, 20) | 35.5 | 5.0 | 1.0 | 21.0 | 88.5 | 29.4 |
+| three visits a day (8, 13, 20: 2 chests) | 35.5 | 5.0 | 1.0 | 14.0 | 50.4 | 26.8 |
+| every 8 h, worst case (0:30, 8:30, 16:30) | 35.5 | 5.0 | 1.0 | 21.0 | 88.5 | 29.4 |
 | every other day | 17.5 | 0.0 | 0.0 | 3.5 | 6.3 | 6.3 |
 | weekends only | 13.0 | 0.0 | 0.0 | 4.0 | 7.6 | 7.6 |
-| every 4 hours awake | 35.5 | 5.0 | 1.0 | 28.0 | 130.2 | 30.0 |
 
-**Flag for the lead:** a free chest every 4 hours is as requested, but a player who opens the app five times a day takes 28 chests a week, about 130 extra tokens and 30 Mastery from chests alone. The campaign gives 8 chests per chapter, so a heavy visitor can out-earn it. If that is too much, raise `FREE_CHEST_INTERVAL_MS` (6 h allows 4 a day at most) or cap free chests per day. It is one constant in `balance.ts`.
+**Flag for the lead:** the free chest timer is 8 hours (`FREE_CHEST_INTERVAL_MS`), so the real worst case is 3 chests a day, 21 a week: about 88 extra tokens and 29 Mastery a week from chests alone (earlier text assumed 4 h, 28 a week, 130 tokens; that is no longer reachable). The campaign gives 8 chests per chapter, so a heavy visitor can still out-earn it a little. If that is too much, raise `FREE_CHEST_INTERVAL_MS` or cap free chests per day. The free chest is locked until the scripted tutorial chest is opened (`freeChestStatus().locked`), and the device clock cannot be used to refill it: claims store a `clockHigh` high-water mark (see `daily.ts`). The visit table above now starts from a post-tutorial save.

@@ -45,7 +45,7 @@ export function homeClaimText(s: SaveState): string | null {
   const d = safe(() => core.dailyStatus(s, Date.now()));
   if (d?.canClaim) parts.push('daily gift ready');
   const f = safe(() => core.freeChestStatus(s, Date.now()));
-  if (f?.ready) parts.push('free chest ready');
+  if (f?.ready && f.locked !== true) parts.push('free chest ready');
   const m = safe(() => core.pendingMilestones(s));
   if (m && m.length) parts.push(`${m.length} milestone reward${m.length > 1 ? 's' : ''}`);
   return parts.length ? parts.join(', ') : null;
@@ -56,7 +56,7 @@ const FLAME = '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><path
 const GIFT = '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round"><g stroke="#2a1630" stroke-width="2"><rect x="4" y="12" width="24" height="16" rx="2" fill="currentColor"/><rect x="3" y="8" width="26" height="6" rx="2" fill="#f5d58c"/><path d="M16 8v20" fill="none" stroke="#c0392b" stroke-width="4"/><path d="M16 8c-6-6-10 0-6 1M16 8c6-6 10 0 6 1" fill="none" stroke="#c0392b" stroke-width="2.5"/></g></svg>';
 const TROPHY = '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round"><g fill="currentColor" stroke="#2a1630" stroke-width="2"><path d="M9 4h14v8a7 7 0 0 1-14 0z"/><path d="M9 7H4c0 6 2 8 5 8M23 7h5c0 6-2 8-5 8" fill="none"/><path d="M13 19h6v4h-6z"/><rect x="9" y="23" width="14" height="5" rx="1.5"/></g></svg>';
 
-const tileText = (r: DailyReward): string => (r.kind === 'chest' ? 'Chest' : r.kind === 'tokens' ? String(r.amount) : r.kind === 'shield' ? 'Streak Shield' : `Mastery +${r.amount}`);
+const tileText = (r: DailyReward): string => (r.kind === 'chest' ? 'Chest' : r.kind === 'tokens' ? String(r.amount) : r.kind === 'shield' ? 'Shield' : `Mastery +${r.amount}`);
 const rewardArt = (r: DailyReward, size = 30): HTMLElement => {
   if (r.kind === 'chest') return h('img', { class: 'dl-ico', src: img('chest_closed'), alt: '', style: { height: `${size + 4}px` } });
   if (r.kind === 'tokens') return h('i', { class: 'coin dl-coin', style: { width: `${size - 4}px`, height: `${size - 4}px` } });
@@ -64,85 +64,132 @@ const rewardArt = (r: DailyReward, size = 30): HTMLElement => {
 };
 
 // ---------------------------------------------------------------- Home widgets
-/** Round Home button: flame + the streak day, a pulsing dot while today's gift is waiting. */
-export function dailyButton(): { el: HTMLButtonElement; update: () => void } | null {
+/** True while the free chest is not offered yet (the scripted first chest has not been opened). */
+const freeLocked = (f: { locked?: boolean } | null) => !!f && f.locked === true;
+
+/** How many things wait in the Rewards hub: the daily gift, a ready free chest, and each claimable milestone. */
+export function rewardsCount(): number {
+  const d = dailyNow(), f = freeNow();
+  return (d?.canClaim ? 1 : 0) + (f && !freeLocked(f) && f.ready ? 1 : 0) + milestonesNow().length;
+}
+
+/** Claim the ready free chest and play the normal reveal (shared by the Rewards hub). */
+function claimFreeAndOpen(from: HTMLElement | null): void {
+  const f = freeNow();
+  if (!f || freeLocked(f)) return;
+  if (!f.ready) { sfx('tap'); buzz(6); toast(`Next free chest in ${clock(f.msLeft)}`); return; }
+  const r = core.claimFreeChest(store.save, Date.now());
+  if (!r.chestId) return;
+  store.set(r.save);
+  sfx('claim'); buzz([14, 24, 28]);
+  if (from) rewardBurst(from, { rarity: 'rare', count: 14 });
+  window.setTimeout(() => app.push('reveal', { chestId: r.chestId, from: 'home' }), store.reduced ? 0 : 380);
+}
+
+/**
+ * One round Rewards button for the Home top row: the daily gift, the free chest and milestone claims live behind it.
+ * A count badge says how many things are waiting; the streak flame shows when nothing is. Replaces the former
+ * separate gift button, free-chest circle and pills (one control, one badge, no duplicated chest iconography).
+ */
+export function rewardsButton(): { el: HTMLButtonElement; update: () => void } | null {
   if (!dailyNow()) return null;
   const ic = h('span', { class: 'rb-ico', 'aria-hidden': 'true', html: GIFT });
   const flame = h('span', { class: 'rb-flame', 'aria-hidden': 'true', html: FLAME });
   const day = h('b', { class: 'rb-n num' });
-  const dot = h('i', { class: 'rb-dot' });
-  const el = h('button', { class: 'rail-btn daily', type: 'button' }, ic, flame, day, dot);
+  const badge = h('i', { class: 'rb-count num' });
+  const el = h('button', { class: 'rail-btn rewards-btn', type: 'button' }, ic, flame, day, badge);
+  let wasReady = -1;
   const update = () => {
     const d = dailyNow(); if (!d) return;
-    el.classList.toggle('ready', d.canClaim);
-    day.textContent = String(Math.max(1, d.streak + (d.canClaim ? 0 : 0)));
-    day.hidden = d.streak < 1;
-    flame.hidden = d.streak < 1;
-    dot.hidden = !d.canClaim;
-    el.setAttribute('aria-label', d.canClaim ? `Daily gift ready, day ${d.day} of 7, ${d.streak} day streak. Open` : `Daily gift claimed. ${d.streak} day streak. Next in ${clock(d.msUntilNext)}`);
+    const n = rewardsCount();
+    el.classList.toggle('ready', n > 0);
+    badge.hidden = n === 0;
+    badge.textContent = String(n);
+    const showStreak = n === 0 && d.streak >= 1;
+    day.hidden = !showStreak; flame.hidden = !showStreak;
+    day.textContent = String(Math.max(1, d.streak));
+    el.setAttribute('aria-label', n > 0 ? `Rewards, ${n} ready. Open` : `Rewards. ${d.streak} day streak. Open`);
+    if (wasReady === 0 && n > 0) { sfx('chestShake'); buzz([10, 40, 10]); }
+    wasReady = n;
   };
-  el.addEventListener('click', () => { sfx('tap'); buzz(8); openDaily(update); });
+  el.addEventListener('click', () => { sfx('tap'); buzz(8); openRewards(update); });
   update();
   return { el, update };
 }
 
-/** Pill: "Free chest" + countdown with a ring; ready = gold glow, shake, tap to open. */
-export function freeChestPill(): { el: HTMLButtonElement; update: () => void; circle: HTMLButtonElement } | null {
-  if (!freeNow()) return null;
-  const C = 2 * Math.PI * 15;
-  const build = (cls: string) => {
-    const ringSvg = h('span', { class: 'fc-ring', 'aria-hidden': 'true' });
-    ringSvg.innerHTML = `<svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" cx="18" cy="18" r="15" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/></svg>`;
-    ringSvg.append(h('img', { src: img('chest_closed'), alt: '' }));
-    return ringSvg;
-  };
-  const ring = build('pill');
-  const label = h('small', null, 'Free chest');
-  const time = h('b', { class: 'num' }, '');
-  const el = h('button', { class: 'pill-btn free-chest', type: 'button' }, ring, h('span', { class: 'pb-txt' }, label, time));
-  // Short screens show the same control as a 48 px round button in the top row instead.
-  const ring2 = build('circle');
-  const circle = h('button', { class: 'rail-btn free-circle', type: 'button' }, ring2, h('i', { class: 'rb-dot' }));
-  let wasReady: boolean | null = null;
-  const update = () => {
-    const f = freeNow(); if (!f) return;
-    for (const r of [ring, ring2]) (r.querySelector('.fg') as SVGElement).setAttribute('stroke-dashoffset', String(C * (1 - Math.min(1, Math.max(0, f.progress)))));
-    label.textContent = f.ready ? 'Free chest ready!' : 'Free chest in';
-    time.textContent = f.ready ? 'Tap to open' : clock(f.msLeft);
-    for (const b of [el, circle]) {
-      b.classList.toggle('ready', f.ready);
-      b.setAttribute('aria-label', f.ready ? 'Free chest ready. Open it' : `Free chest in ${clock(f.msLeft)}`);
-    }
-    (circle.querySelector('.rb-dot') as HTMLElement).hidden = !f.ready;
-    if (wasReady === false && f.ready) { sfx('chestShake'); buzz([10, 40, 10]); }
-    wasReady = f.ready;
-  };
-  const tap = () => {
-    const f = freeNow();
-    if (!f) return;
-    if (!f.ready) { sfx('tap'); buzz(6); toast(`Next free chest in ${clock(f.msLeft)}`); return; }
-    const r = core.claimFreeChest(store.save, Date.now());
-    if (!r.chestId) return;
-    store.set(r.save);
-    sfx('claim'); buzz([14, 24, 28]);
-    for (const b of [el, circle]) b.classList.remove('ready');
-    rewardBurst(el.offsetParent ? el : circle, { rarity: 'rare', count: 14 });
-    // short beat so the burst reads, then the normal reveal flow opens the chest
-    window.setTimeout(() => app.push('reveal', { chestId: r.chestId, from: 'home' }), store.reduced ? 0 : 380);
-    update();
-  };
-  el.addEventListener('click', tap); circle.addEventListener('click', tap);
-  update();
-  return { el, update, circle };
+const TIMER_C = 2 * Math.PI * 15;
+/** Small timer ring with the chest in the middle (Rewards hub row). */
+function chestRing(): { el: HTMLElement; set: (progress: number, ready: boolean) => void } {
+  const el = h('span', { class: 'fc-ring', 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" cx="18" cy="18" r="15" stroke-dasharray="${TIMER_C.toFixed(2)}" stroke-dashoffset="${TIMER_C.toFixed(2)}"/></svg>`;
+  el.append(h('img', { src: img('chest_closed'), alt: '' }));
+  const fg = el.querySelector('.fg') as SVGElement;
+  return { el, set: (p, ready) => { fg.setAttribute('stroke-dashoffset', String(TIMER_C * (1 - Math.min(1, Math.max(0, p))))); el.classList.toggle('ready', ready); } };
 }
 
-/** Pill: claimable milestone rewards (hidden when there are none). */
-export function milestonePill(): HTMLButtonElement | null {
-  const list = milestonesNow();
-  if (!list.length) return null;
-  const el = h('button', { class: 'pill-btn rewards ready', type: 'button', 'aria-label': `${list.length} milestone reward${list.length > 1 ? 's' : ''} to claim` },
-    h('span', { class: 'pb-ico', html: TROPHY }), h('span', { class: 'pb-txt' }, h('small', null, 'Milestones'), h('b', { class: 'num' }, `${list.length} ready`)), h('i', { class: 'rb-dot' }));
-  el.addEventListener('click', () => { sfx('tap'); buzz(8); openMilestones(); });
+/** The Rewards hub: every daily-style reward in one short list, ready ones first and glowing. */
+export function openRewards(onChange?: () => void): void {
+  let timer = 0;
+  const list = h('div', { class: 'rw-list' });
+  const panel = h('div', { class: 'panel rwh-panel' }, ribbon('Rewards', true), list);
+  const rows: Array<{ id: string; el: HTMLButtonElement; sub: HTMLElement; chip: HTMLElement; ring?: ReturnType<typeof chestRing> }> = [];
+
+  const row = (id: string, art: HTMLElement, title: string, onTap: () => void) => {
+    const sub = h('small', null, '');
+    const chip = h('span', { class: 'rwh-chip' }, '');
+    const el = h('button', { class: 'rwh-row', type: 'button', 'data-id': id }, art, h('span', { class: 'rwh-txt' }, h('b', null, title), sub), chip);
+    el.addEventListener('click', () => { sfx('tap'); buzz(8); onTap(); });
+    const r = { id, el, sub, chip, ring: undefined as ReturnType<typeof chestRing> | undefined };
+    rows.push(r);
+    return r;
+  };
+
+  const d0 = dailyNow();
+  if (d0) row('daily', h('span', { class: 'rwh-ico', html: GIFT }), 'Daily gift', () => openDaily(onChange));
+  const f0 = freeNow();
+  let freeRow: ReturnType<typeof row> | null = null;
+  if (f0 && !freeLocked(f0)) {
+    const ring = chestRing();
+    freeRow = row('free', ring.el, 'Free chest', () => { const was = !!freeNow()?.ready; claimFreeAndOpen(ring.el); if (was) closeModal(); });
+    freeRow.ring = ring;
+  }
+  if (milestonesNow().length) row('ms', h('span', { class: 'rwh-ico', html: TROPHY }), 'Milestones', () => openMilestones());
+
+  const paint = () => {
+    const d = dailyNow(), f = freeNow(), ms = milestonesNow();
+    for (const r of rows) {
+      let ready = false, sub = '', chip = '';
+      if (r.id === 'daily' && d) {
+        ready = d.canClaim; chip = ready ? 'Claim' : 'Claimed';
+        sub = ready ? `Day ${d.day} of 7${d.streak > 0 ? ` · ${d.streak} day streak` : ''}` : `Next in ${clock(d.msUntilNext)}`;
+      } else if (r.id === 'free' && f) {
+        ready = f.ready; chip = ready ? 'Open' : 'Soon';
+        sub = ready ? 'Ready to open' : `Ready in ${clock(f.msLeft)}`;
+        r.ring?.set(f.progress, f.ready);
+      } else if (r.id === 'ms') {
+        ready = ms.length > 0; chip = 'Claim'; sub = `${ms.length} ready`;
+      }
+      r.el.classList.toggle('ready', ready);
+      r.sub.textContent = sub; r.chip.textContent = chip;
+    }
+    // ready rows first, stable otherwise
+    const ordered = rows.slice().sort((a, b) => Number(b.el.classList.contains('ready')) - Number(a.el.classList.contains('ready')));
+    if (ordered.some((r, i) => list.children[i] !== r.el)) list.replaceChildren(...ordered.map((r) => r.el));
+  };
+  paint();
+  if (!rows.length) list.append(h('p', { class: 'ms-empty' }, 'Nothing to claim right now.'));
+  timer = window.setInterval(paint, 1000);
+  openModal(panel, { onClose: () => { window.clearInterval(timer); onChange?.(); } });
+}
+
+/** Pill under Play: the Victory Chests waiting to be opened (hidden when there are none). */
+export function chestPill(): HTMLButtonElement | null {
+  const n = store.save.chests.length;
+  if (n < 1) return null;
+  const el = h('button', { class: 'pill-btn open-chest ready', type: 'button', 'aria-label': `Open chest, ${n} waiting` },
+    h('span', { class: 'fc-ring plain' }, h('img', { src: img('chest_closed'), alt: '' })),
+    h('span', { class: 'pb-txt' }, h('b', null, n > 1 ? `Open chest ×${n}` : 'Open chest'), h('small', null, n > 1 ? 'Chests waiting' : 'Waiting for you')), h('i', { class: 'rb-dot' }));
+  el.addEventListener('click', () => { sfx('tap'); buzz(8); app.push('victory', { chestOnly: true }); });
   return el;
 }
 
@@ -253,7 +300,7 @@ export function openDaily(onChange?: () => void): void {
 // ---------------------------------------------------------------- Milestones modal
 
 export function openMilestones(): void {
-  const body = h('div', { class: 'ms-list scroll-y' });
+  const body = h('div', { class: 'ms-list scroll-y scroll-fade' });
   const draw = () => {
     const list = milestonesNow();
     if (!list.length) { body.replaceChildren(h('p', { class: 'ms-empty' }, 'All milestone rewards claimed.')); return; }

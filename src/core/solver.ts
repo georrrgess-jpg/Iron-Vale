@@ -513,10 +513,98 @@ function dealFallback(input: DealInput, s0: number, budget: number): DealResult 
   return { tray, witness: null, rngState: s, source: 'fallback', jam: true };
 }
 
+// ---------------------------------------------------------------- two-step setup plans
+
+/** Probability that a tray is built around a two-step Double/Triple setup when the board offers one (not crowded). */
+export const SETUP_PLAN_CHANCE = 0.3;
+
+/** A tray recipe that yields a 2+ line placement with its LAST piece, found from two near-complete lines. */
+export interface SetupPlan {
+  /** shape ids (2 or 3): together they exactly fill the gaps of two near-complete lines */
+  ids: string[];
+}
+
+/**
+ * Find trays that make two near-complete lines (each missing at most 3 cells) clearable together: shapes that
+ * lie entirely inside the gaps of both lines and exactly cover them (2 or 3 pieces), where one piece touches a
+ * gap in each line, so placing that piece last completes both at once (a Double). A single piece covering all
+ * gaps is the ordinary `canMulti` case and is not returned here. Pure and cheap (only the few near lines are
+ * inspected). `pick` is a uniform float in [0,1) used to choose among the plans found. Plans that would repeat
+ * two or more shapes of `avoid` (the previous tray) are skipped, so an unfinished setup is not dealt twice in a row.
+ */
+export function findSetupPlan(board: ArrayLike<number>, reserved: readonly number[], pick: number, avoid: readonly string[] = []): SetupPlan | null {
+  const plans = collectSetupPlans(board, reserved, avoid);
+  return plans.length === 0 ? null : { ids: plans[Math.min(plans.length - 1, Math.floor(pick * plans.length))] };
+}
+
+/** All setup plans (up to 12) for the board, minus those repeating 2+ shapes of `avoid`. See findSetupPlan. */
+export function collectSetupPlans(board: ArrayLike<number>, reserved: readonly number[], avoid: readonly string[] = []): string[][] {
+  const res = new Set(reserved);
+  const lines: number[][] = []; // gap cell indices of each near-complete line
+  for (let k = 0; k < BOARD_SIZE; k++) {
+    for (const horizontal of [true, false]) {
+      const gaps: number[] = [];
+      let blocked = false;
+      for (let j = 0; j < BOARD_SIZE; j++) {
+        const i = horizontal ? k * BOARD_SIZE + j : j * BOARD_SIZE + k;
+        if (board[i] === 0) { gaps.push(i); if (res.has(i)) blocked = true; }
+      }
+      if (!blocked && gaps.length >= 1 && gaps.length <= 3) lines.push(gaps);
+    }
+  }
+  if (lines.length < 2) return [];
+  const plans: string[][] = [];
+  for (let x = 0; x < lines.length && plans.length < 12; x++) {
+    for (let y = x + 1; y < lines.length && plans.length < 12; y++) {
+      const g = [...new Set([...lines[x], ...lines[y]])];
+      if (g.length < 2 || g.length > 6) continue;
+      const bit = new Map(g.map((cell, n) => [cell, 1 << n] as const));
+      const inX = lines[x].reduce((m, c) => m | bit.get(c)!, 0);
+      const inY = lines[y].reduce((m, c) => m | bit.get(c)!, 0);
+      const full = (1 << g.length) - 1;
+      // every shape placement lying completely inside the gap set
+      const places: Array<{ id: string; mask: number }> = [];
+      for (const p of POOL) {
+        if (p.size > g.length) continue;
+        const seen = new Set<number>();
+        for (const cell of g) {
+          for (const [dr, dc] of p.cells) {
+            const r0 = ((cell / BOARD_SIZE) | 0) - dr;
+            const c0 = (cell % BOARD_SIZE) - dc;
+            let mask = 0;
+            let ok = true;
+            for (const [er, ec] of p.cells) {
+              const rr = r0 + er;
+              const cc = c0 + ec;
+              const b = rr >= 0 && rr < BOARD_SIZE && cc >= 0 && cc < BOARD_SIZE ? bit.get(rr * BOARD_SIZE + cc) : undefined;
+              if (b === undefined) { ok = false; break; }
+              mask |= b;
+            }
+            if (ok && !seen.has(mask)) { seen.add(mask); places.push({ id: p.shapeId, mask }); }
+          }
+        }
+      }
+      // exact covers with 2 or 3 pieces; one piece must touch both lines
+      const cover = (got: Array<{ id: string; mask: number }>, covered: number): void => {
+        if (plans.length >= 12) return;
+        if (covered === full) {
+          if (got.length >= 2 && got.some((q) => q.mask & inX && q.mask & inY)) plans.push(got.map((q) => q.id));
+          return;
+        }
+        if (got.length >= 3) return;
+        const low = (~covered & full) & -(~covered & full);
+        for (const q of places) if (q.mask & low && !(q.mask & covered)) cover([...got, q], covered | q.mask);
+      };
+      cover([], 0);
+    }
+  }
+  return plans.filter((ids) => ids.filter((id) => avoid.includes(id)).length < 2);
+}
+
 /** Probability that a clearing piece is slipped into the tray when a line is open (before pity/crowding). */
 export const MERCY_BASE = 0.45;
-/** Probability of a multi-line "setup" piece when the board has one to offer and is not crowded. */
-export const SETUP_CHANCE = 0.5;
+/** Probability of a multi-line "setup" piece when the board has one to offer (one piece completes 2+ lines) and is not crowded. */
+export const SETUP_CHANCE = 0.7;
 /** Consecutive no-clear trays after which a clear-capable tray is forced. */
 export const PITY_AFTER = 2;
 
@@ -538,6 +626,17 @@ function dealAdaptive(input: DealInput, s0: number, budget: number, attempts: nu
   const guaranteed = crowd >= 0.5 && a.canClear;
   const wantSetup = a.canMulti && crowd < 0.75 && roll2 < SETUP_CHANCE;
   const need: Need = { clear: pity || mercy || guaranteed, multi: wantSetup };
+  // two near-complete lines whose gaps can be filled by 2-3 pieces: offer exactly those pieces (a Double on the last one)
+  let planIds: string[] | null = null;
+  if (crowd < 0.5 && !a.canMulti && !pity) {
+    const plans = collectSetupPlans(input.board, input.reserved, last);
+    if (plans.length > 0) {
+      let roll3: number;
+      [roll3, s] = nextFloat(s);
+      if (roll3 < SETUP_PLAN_CHANCE) planIds = plans[Math.min(plans.length - 1, Math.floor((roll3 / SETUP_PLAN_CHANCE) * plans.length))];
+    }
+  }
+  let planChosen = false;
 
   // more candidate trays the more crowded the board; each is vetted by quick imperfect-play playouts
   const want = 2 + Math.round(crowd * 3);
@@ -553,11 +652,19 @@ function dealAdaptive(input: DealInput, s0: number, budget: number, attempts: nu
     const strict = c >= 0.5 && att < attempts - 3;
     const [picked, ns] = drawAdaptive(a, c, last, att >= 3 ? { clear: need.clear, multi: false } : need, strict, s);
     s = ns;
-    const ids = picked.map((i) => POOL[i].shapeId);
+    let ids = picked.map((i) => POOL[i].shapeId);
+    const isPlan = att === 0 && planIds !== null;
+    if (isPlan) {
+      // a third slot keeps a clearing piece when there is one, so the tray never turns dry just for the setup
+      const filler = picked.slice().sort((x, y) => (a.profiles[y].bestLines > 0 ? 1 : 0) - (a.profiles[x].bestLines > 0 ? 1 : 0)).map((i) => POOL[i].shapeId);
+      ids = [...planIds!, ...filler].slice(0, 3);
+    }
     const sol = findSequence(input.board, input.reserved, ids.map((id) => getShape(id).cells), budget);
     if (!sol.ok) continue;
     let end = 0;
     if (playouts > 0) [end, s] = playoutRisk(input.board, input.reserved, ids, playouts, fillWeight, s);
+    // a setup tray that imperfect play cannot jam on is taken as is
+    if (isPlan && end < 100) { best = { ids, witness: sol.witness, end }; planChosen = true; break; }
     if (!best || end < best.end) best = { ids, witness: sol.witness, end };
     if (++solved >= want || (crowd < 0.5 && best.end < 100 && solved >= 2)) break;
   }
@@ -569,7 +676,7 @@ function dealAdaptive(input: DealInput, s0: number, budget: number, attempts: nu
     const clears = best.ids.some((id) => prof(id).bestLines > 0);
     if (clears && pity) tags.push('pity');
     else if (clears && mercy && a.nearMiss > 0) tags.push('mercy');
-    if (need.multi && best.ids.some((id) => prof(id).multiAnchors > 0)) tags.push('setup');
+    if (planChosen || (need.multi && best.ids.some((id) => prof(id).multiAnchors > 0))) tags.push('setup');
     if (crowd >= 0.5) tags.push('forgiving');
     return { tray, witness: best.witness, rngState: s, source: 'random', jam: false, tags, crowd };
   }

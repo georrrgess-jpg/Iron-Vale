@@ -363,16 +363,59 @@ describe('frame-gap recovery', () => {
     expect(s.recoveries).toBe(0);
   });
 
-  it('a late tap (> 100 ms after the last frame) enters recovery and is NOT consumed', () => {
+  it('a tap after a stall is scored at the last PRESENTED position, not discarded', () => {
     let s = createStrikeSession(0);
-    s = run(s, 0, CUE + 300);
-    s = tap(s, CUE + 300 + 150);
-    expect(s.recoveries).toBe(1);
-    expect(s.pulses[0].grade).toBe(null);
+    s = run(s, 0, CUE + 300); // last presented frame: cursor at 300 ms
+    s = tap(s, CUE + 300 + 150, 0); // main thread stalled, the finger landed 150 ms later
+    expect(s.pulses[0].grade).toBe('miss'); // 300 ms is outside Good [335, 565]: scored where the glass showed it
+    expect(s.pulses[0].tapT).toBeCloseTo(300, 6);
     expect(timingView(s, CUE + 460).cursor).toBeCloseTo(300 / 900, 6);
-    // taps during the recovery countdown are ignored too
-    s = tap(s, CUE + 500);
+    expect(s.recoveries).toBe(1);
+  });
+
+  it('a stalled tap uses the presentation lead (the glass shows frame time + lead) and never the later real time', () => {
+    let s = createStrikeSession(0);
+    s = run(s, 0, CUE + 380, 8); // last frame at 380 ms
+    const t = tap(s, CUE + 380 + 400, 17);
+    expect(t.pulses[0].tapT).toBeCloseTo(380 + 17, 6);
+    expect(t.pulses[0].grade).toBe('perfect');
+    // the lead is capped at the frame gap, so a bogus value can't score far ahead of what was shown
+    expect(tap(s, CUE + 380 + 400, 5000).pulses[0].tapT).toBeCloseTo(380 + FRAME_GAP_MS, 6);
+    // the drawn (frozen) cursor equals the scored one
+    expect(timingView(t, CUE + 380 + 401, 17).cursor * 900).toBeCloseTo(397, 6);
+  });
+
+  it('after a consumed stalled tap the stall is excluded: the next pulse keeps its full cue and nothing is replayed', () => {
+    let s = createDefenseSession(0, 2);
+    s = run(s, 0, CUE + 440);
+    const tapAt = CUE + 440 + 500; // 500 ms stall
+    s = tap(s, tapAt, 0);
+    expect(s.pulses[0].grade).toBe('perfect');
+    expect(s.recoveries).toBe(1);
+    // clock equals the last presented moment right after the stall, and the frame loop sees no new gap
+    expect(phaseTime(s, tapAt)).toBeCloseTo(CUE + 440, 6);
+    s = frame(s, tapAt + 16);
+    expect(s.recoveries).toBe(1);
+    // pulse 1 starts on the active clock at resolvedAt + beat, a full cue later
+    s = run(s, tapAt + 16, tapAt + 16 + s.beatMs + CUE - 1);
+    expect(s.cur).toBe(1);
+    expect(s.pulses[1].grade).toBe(null);
+  });
+
+  it('a stalled tap that would have landed in the cue (or after the end) is NOT consumed and starts the countdown', () => {
+    let s = createStrikeSession(0);
+    s = run(s, 0, CUE - 100);
+    s = tap(s, CUE - 100 + 300, 0);
     expect(s.pulses[0].grade).toBe(null);
+    expect(s.recoveries).toBe(1);
+    expect(timingView(s, CUE + 250).hold).toBe('recovery');
+    // taps during the recovery countdown are ignored too
+    s = tap(s, CUE + 250);
+    expect(s.pulses[0].grade).toBe(null);
+  });
+
+  it('the stall countdown is short (300 ms) so a hitch costs little', () => {
+    expect(RECOVERY_COUNTDOWN_MS).toBeLessThanOrEqual(300);
   });
 
   it('recovery preserves an already accepted pulse and never rewinds', () => {
