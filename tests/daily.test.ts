@@ -263,7 +263,7 @@ describe('daily streak', () => {
 });
 
 describe('free chest', () => {
-  it('is ready on a fresh save, then refills over 4 hours and stores at most one', () => {
+  it('is ready on a fresh save, then refills over the interval and stores at most one', () => {
     const t0 = 1_800_000_000_000;
     let s = fresh();
     expect(freeChestStatus(s, t0)).toEqual({ ready: true, msLeft: 0, progress: 1 });
@@ -272,12 +272,12 @@ describe('free chest', () => {
     s = c.save;
     expect(s.chests.find((x) => x.id === c.chestId)?.source).toBe('free');
     expect(freeChestStatus(s, t0)).toEqual({ ready: false, msLeft: FREE_CHEST_INTERVAL_MS, progress: 0 });
-    const half = freeChestStatus(s, t0 + 2 * HOUR);
+    const half = freeChestStatus(s, t0 + FREE_CHEST_INTERVAL_MS / 2);
     expect(half.ready).toBe(false);
     expect(half.progress).toBeCloseTo(0.5, 5);
-    expect(half.msLeft).toBe(2 * HOUR);
+    expect(half.msLeft).toBe(FREE_CHEST_INTERVAL_MS / 2);
     // refused early: unchanged save and empty id
-    const early = claimFreeChest(s, t0 + 3 * HOUR);
+    const early = claimFreeChest(s, t0 + FREE_CHEST_INTERVAL_MS - HOUR);
     expect(early.chestId).toBe('');
     expect(early.save).toBe(s);
     // two days later still just one chest to claim
@@ -286,7 +286,7 @@ describe('free chest', () => {
     expect(c2.chestId).not.toBe(c.chestId);
     expect(c2.save.chests).toHaveLength(2);
     expect(claimFreeChest(c2.save, t0 + 48 * HOUR + 1).chestId).toBe('');
-    expect(freeChestStatus(c2.save, t0 + 48 * HOUR + 4 * HOUR).ready).toBe(true);
+    expect(freeChestStatus(c2.save, t0 + 48 * HOUR + FREE_CHEST_INTERVAL_MS).ready).toBe(true);
   });
 
   it('a free chest opens like a normal Victory Chest', () => {

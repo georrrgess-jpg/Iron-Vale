@@ -402,3 +402,72 @@ Skilled boss play stays inside the earlier band (most cells within about 10 poin
 - The 3- and 4-line unit values (5, 8) are almost never reached by the sim policies, so they do not move the table; they reward real setup play.
 - Breakout alone (free first, no other change) moved win rates by under 5 points, mostly lowering jam losses (1-3 greedy 5 -> 2 of 24, 1-5 4-5 -> 1-2).
 - Economy: mastery on win adds no tokens, but weapons reach the 30-point cap sooner, so duplicate overflow pays the 2:1 token rate earlier. `simulate_economy.ts` does not model replays; no re-run needed for chest odds.
+
+---
+
+## Part C: Block dealing and retention systems (Dec 10)
+
+Two changes in `src/core`: a board-aware tray dealer (`solver.ts`, dealer memory in `combat.ts`) and the retention loop (`daily.ts`, numbers in `balance.ts`). Neither changes line, strike, guard or weapon rules.
+
+### C1. Adaptive fair dealing
+
+`dealTray` now defaults to `mode: 'adaptive'`; the old dealer stays available as `mode: 'classic'` for A/B sims.
+
+- **Reads the board.** `analyzeBoard` profiles every shape on the current board (legal anchors, best lines one placement completes, anchors that complete 2+ lines) and rates crowding 0..1 from fill and domino mobility.
+- **Fair weights.** Roomy boards lean to larger shapes; crowded boards lean to small, flexible ones and to shapes that fit in many places.
+- **Variety.** A repeated shape in one tray is nearly banned, a look-alike group (all bars, S/Z, L/J) is discouraged, and shapes from the last tray are discouraged (about 7% of trays repeat one, down from 23%).
+- **Near-miss mercy.** When a line can be completed, a tray piece that can complete it is added with probability 45% plus 50% of the crowding, plus 20% more when a line is one cell short. Every roll comes from the seeded stream, so replays and resume are identical.
+- **Crowd guarantee and pity.** At crowding 0.5 or more, or after two consecutive no-clear trays (`dealMemory.dry`), a clear-capable piece is forced whenever any shape can clear.
+- **Setup pieces.** When the board offers a 2+ line placement (two lines with shared gaps) and is not crowded, a multi-line piece is dealt half the time, so planning is paid.
+- **Jam vetting.** Each candidate tray must pass the exact solver (still 100% solvable) and then a few seeded playouts of imperfect play (random but clear-preferring, and greedy). The friendliest candidate wins; on stressed boards the one leaving the emptiest board wins. On roomy boards only jams count, so big shapes still appear and skilled play keeps its depth.
+- **Speed.** Mean 0.2 to 0.3 ms per tray (p99 under 1 ms) on an idle core; the unit test asserts a mean under 2 ms even on crowded boards.
+- **Memory.** `dealMemory = { last, dry }` rides on the combat state as an optional JSON field. Old saves lack it and the dealer treats them as fresh. A resumed fight deals the same trays as an uninterrupted one (`tests/deal.test.ts`).
+
+### C2. Results (`npx tsx scripts/sim_deal.ts 300 40`, board only, 40 trays per game)
+
+Bots: **casual** plays mostly random legal placements (60% of the time it takes a clear when one exists); **greedy** takes the best immediate clear with no lookahead; **planned** searches every placement order. A jam is a piece that fits nowhere (in the game: Breakout or defeat).
+
+| Bot | Dealer | Games jammed by tray 10 | by tray 20 | by tray 40 | Jam per tray | Avg trays survived | Lines per tray | Trays with a 2+ line placement |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| casual | classic | 92.7% | 99.0% | 100.0% | 17.2% | 5.8 | 0.75 | 2.8% |
+| casual | **adaptive** | **17.7%** | 32.7% | 65.0% | **2.4%** | **27.0** | 0.99 | 3.4% |
+| greedy | classic | 58.7% | 88.7% | 98.0% | 8.7% | 11.2 | 1.08 | 5.1% |
+| greedy | **adaptive** | **9.3%** | 16.7% | 32.7% | **1.0%** | **33.6** | 1.18 | 6.0% |
+| planned | classic | 0.0% | 0.0% | 1.0% | 0.0% | 39.9 | 1.35 | 9.0% |
+| planned | **adaptive** | 0.0% | 0.0% | 0.0% | 0.0% | 40.0 | **1.37** | **9.8%** |
+
+| Dealer (greedy games) | Look-alike groups per tray (max 3) | Tray repeats a shape from the last tray | Three look-alikes | Trays with a clearing piece | Setup trays | Pity fired | Deal ms (mean / p99) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| classic | 2.49 | 23.3% | 4.3% | 59.1% | 0.0% | 0.0% | 0.03 / 0.13 |
+| adaptive | 2.67 | 6.6% | 1.0% | 68.9% | 3.9% | 0.8% | 0.19 / 0.57 |
+
+Jam losses over the first 10 trays fall about 5x for casual play and 6x for greedy play, and the planned bot is not made worse (lines per tray and multi-line trays are level or slightly up), so skilled play keeps its depth. The casual bot still jams in the long run because 40% of its moves are random; no dealer can save a player who ignores the board.
+
+**Combat check** (`sim_combat.ts --missions c1m1,c1m4,c1m8,c4m8 --policies greedy,planned --timings mixed 40`, same seeds; before = commit 472b98c):
+
+| Cell | Policy | Win before -> after | Jam losses before -> after |
+| --- | --- | --- | --- |
+| 1-1 Gatekeeper | greedy | 93% -> 100% | 3 -> 0 |
+| 1-4 Wolffangs | greedy | 90% -> 98% | 3 -> 0 |
+| 1-4 Cindermaul | greedy | 65% -> 93% | 6 -> 0 |
+| 1-8 Wolffangs / Cindermaul | greedy | 0% -> 3% / 0% -> 0% | 6, 7 -> 0, 0 |
+| 4-8 Thorn / Drowner | greedy | 3% -> 0% / 5% -> 5% | 12, 13 -> 0, 0 |
+| 1-8 Wolffangs / Cindermaul | planned | 35% -> 40% / 10% -> 23% | 0 -> 0 |
+| 4-8 Thorn / Drowner | planned | 68% -> 65% / 85% -> 85% | 0 -> 0 |
+| 1-1, 1-4 | planned | 100% -> 100% | 0 -> 0 |
+
+Greedy-style play stops losing to jams in the early chapters; planned results are within noise of before (40 runs per cell, about plus or minus 8 points). Boss cells were not re-tuned: greedy there was losing to damage, not jams. If a later pass wants early chapters slightly harder for greedy play, the knobs are `MERCY_BASE` and `SETUP_CHANCE` in `solver.ts`.
+
+### C3. Retention economy (`npx tsx scripts/sim_retention.ts`, 28 days, 10 seeds, per week)
+
+Daily week = 5 + 8 + 15 tokens, Mastery +2 and +3, a Streak Shield on day 4 and a Victory Chest on day 7. The campaign pays about 5 tokens per cleared mission (docs/economy_simulation.md), so daily tokens are small on purpose; the pull is the streak and the chest.
+
+| Visit pattern | Daily tokens | Daily Mastery | Daily chests | Free chests | Tokens from opened chests | Mastery from opened chests |
+| --- | --- | --- | --- | --- | --- | --- |
+| once a day (evening) | 35.5 | 5.0 | 1.0 | 7.0 | 19.6 | 16.9 |
+| three times a day (8, 13, 20) | 35.5 | 5.0 | 1.0 | 21.0 | 88.5 | 29.4 |
+| every other day | 17.5 | 0.0 | 0.0 | 3.5 | 6.3 | 6.3 |
+| weekends only | 13.0 | 0.0 | 0.0 | 4.0 | 7.6 | 7.6 |
+| every 4 hours awake | 35.5 | 5.0 | 1.0 | 28.0 | 130.2 | 30.0 |
+
+**Flag for the lead:** a free chest every 4 hours is as requested, but a player who opens the app five times a day takes 28 chests a week, about 130 extra tokens and 30 Mastery from chests alone. The campaign gives 8 chests per chapter, so a heavy visitor can out-earn it. If that is too much, raise `FREE_CHEST_INTERVAL_MS` (6 h allows 4 a day at most) or cap free chests per day. It is one constant in `balance.ts`.
