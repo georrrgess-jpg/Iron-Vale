@@ -195,7 +195,7 @@ register('armory', (params) => {
     moreBtn.addEventListener('click', () => { moreOpen = !moreOpen; sfx('tick'); detail.classList.toggle('open', moreOpen); moreBtn.setAttribute('aria-expanded', String(moreOpen)); });
     detail.classList.toggle('open', moreOpen);
     detail.replaceChildren(
-      h('div', { class: 'col-art' }, hidden ? h('div', { class: 'qmark display' }, '?') : itemArt(w.id, 88)),
+      h('div', { class: 'col-art' }, hidden ? h('div', { class: 'qmark display' }, '?') : itemArt(w.id, 60)),
       h('div', { class: 'col-info' },
         h('div', { class: 'col-title' }, h('b', { class: 'display' }, hidden ? '???' : w.name)),
         h('div', { class: 'col-sub' }, rarityTag(w.rarity), ' ', `${familyLabel(w.family)}`),
