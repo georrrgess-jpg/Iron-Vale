@@ -335,10 +335,11 @@
 .chal-card { display: flex; flex-direction: column; gap: 10px; text-align: left; max-height: calc(100dvh - 40px); overflow: hidden; }
 /* the card body scrolls; the ribbon and the actions stay pinned */
 .chal-body { display: grid; gap: 10px; min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 4px; }
-.chal-card > .ribbon, .chal-card > .chal-actions { flex: none; }
+.chal-card > .ribbon-wrap, .chal-card > .chal-actions { flex: none; }
+.chal-card > .ribbon-wrap { max-width: 100%; }
 /* long titles wrap to two lines instead of clipping at 320 */
-.chal-card > .ribbon { max-width: 100%; white-space: normal; text-align: center; line-height: 1.05; padding-left: 22px; padding-right: 22px; font-size: clamp(1.125rem, 6.2vw, 1.625rem); }
-.chal-card > .ribbon { align-self: center; }
+.chal-card > .ribbon-wrap > .ribbon { min-width: 0; max-width: 100%; white-space: normal; text-align: center; line-height: 1.05; padding-left: 22px; padding-right: 22px; font-size: clamp(1.125rem, 6.2vw, 1.625rem); }
+.chal-card > .ribbon-wrap { align-self: stretch; }
 .chal-lesson { margin: 0; text-align: center; font-weight: 800; color: var(--gold-hi); }
 .chal-rules { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.3; }
 .chal-rules li::marker { color: var(--gold); }
@@ -363,7 +364,7 @@
 @media (max-height: 700px) {
   .chal-card, .chal-body { gap: 6px; }
   .chal-card { padding: 12px 14px; }
-  .chal-card > .ribbon { font-size: clamp(1.0625rem, 5.6vw, 1.25rem); }
+  .chal-card > .ribbon-wrap > .ribbon { font-size: clamp(1.0625rem, 5.6vw, 1.25rem); }
   .chal-lesson { font-size: 0.875rem; }
   .chal-rules { font-size: 0.8438rem; gap: 2px; line-height: 1.25; }
   .chal-loan, .chal-goal, .chal-row { padding: 5px 8px; font-size: 0.8125rem; }

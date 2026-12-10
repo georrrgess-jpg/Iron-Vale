@@ -345,6 +345,13 @@ Keystone Maul, region 3 (target: c3m6/c3m8 mixed within about ±15 of Cindermaul
 
 Without the charge, 7–8 attack is far too weak (0–30% in the region 3 fights). No single value meets both mixed targets. Cindermaul is weak on c3m6 (23) and strong on c3m8 (58), while the Maul's results move together on both. At 9 the Maul is +10 on c3m6 but −38 on c3m8. At 10 it is −5 on c3m8 but +32 on c3m6. **The final value is 10**: it is the closer fit overall (mean of the two mixed cells 54 vs Cindermaul 40.5) and stays below Rosethorn Pike in all four cells. **Flag for the lead:** c3m6 mixed is outside the ±15 band at 10, and 9 is the alternative if c3m6 matters more than c3m8.
 
-**Flag:** Warden's Edge was tuned against region 2 gear (Gatekeeper) and now arrives after 3-8. It was not re-measured in chapter 4 content.
+**Warden's Edge in chapter 4.** It now arrives after 3-8, so it was measured against the region 3 picks the player would own (same seed, 40 runs, planned policy, win %, mostlyGood / mixed):
+
+| Mission | Warden's Edge (9) | Gatekeeper | Keystone Maul (10) | Rosethorn Pike |
+| --- | --- | --- | --- | --- |
+| c4m6 | 38 / 3 | 33 / 0 | 45 / 13 | 83 / 48 |
+| c4m8 | 48 / 10 | 55 / 20 | 58 / 23 | 83 / 68 |
+
+It is within ±10 of Gatekeeper in every cell (+5 / +3 on c4m6, −7 / −10 on c4m8) and well below Rosethorn Pike, so attack stays at 9 and no re-run was needed. The lead accepted Maul's c3m6 mixed +32 as a known residual.
 
 Checks: `npx tsc --noEmit -p .` clean; `npx vitest run` 262/262.

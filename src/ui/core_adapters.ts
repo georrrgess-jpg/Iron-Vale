@@ -28,7 +28,7 @@ export interface ChallengeDef {
 export interface ChallengeRecord { cleared: boolean; mastered: boolean; bestTurns?: number; bestHp?: number }
 export interface Goal {
   /** 'Next' | 'This chapter' | 'Collection' (optional until every core build supplies it) */
-  tier?: string; title: string; detail: string; progress: [number, number];
+  tier?: 'Next' | 'This chapter' | 'Collection'; title: string; detail: string; progress: [number, number];
   /** what progress counts ('stars', 'challenges', ...) and what finishing pays, when core supplies them */
   unit?: string; reward?: string;
   action?: { label: string; route: string; params?: Record<string, unknown> };

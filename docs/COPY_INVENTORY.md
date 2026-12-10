@@ -550,6 +550,15 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | {perfect + good} of {hits} guards ({parts}) | `src/ui/defeat_copy.ts:37` | owner |
 | {who} hit you for {dmg}{over}, through {through}.{flat} | `src/ui/defeat_copy.ts:39` | owner |
 | Tip: tap Guard while the cursor is in the green: Good blocks {good)}, Perfect {perfect)}.{extra} Watch the enemy intent. | `src/ui/defeat_copy.ts:48` | owner |
+| {n} Attack ready | `src/ui/screens/combat.ts` (strike prompt) | edited — was “{n} Attack banked” (“bank” is kept for Warden's Edge) |
+| Fully guarded | `src/ui/screens/combat.ts` (fullyGuardedBeat) | new — the guard covered the whole attack, so the prompt is skipped |
+| {attack}: fully guarded. Perfect guard banks Attack | `src/ui/screens/combat.ts` (guard prompt) | new — Warden's Edge keeps the prompt when guard covers the attack |
+| bonus / charge | `src/ui/screens/combat.ts` (perk chips) | new — short chip labels, hidden on narrow or crowded rows |
+| Bonus guard +{n}: above the guard cap, expires after this enemy response. | `src/ui/screens/combat.ts` (chip toast) | new — tap explainer |
+| Banked Attack +{n}: added to your first clear this turn. / …next turn, lost if unused. | `src/ui/screens/combat.ts` (chip toast) | new — tap explainer |
+| Hammer charge {c} of {max}: a placement that clears nothing charges it; your next clear releases it for +1 Attack, once per tray. | `src/ui/screens/combat.ts` (chip toast) | new — tap explainer (not shown for Keystone Maul) |
+| Chain {n}: clear on back-to-back placements; the 2nd and 3rd clears add +1 Attack each. | `src/ui/screens/combat.ts` (chip toast) | new — tap explainer |
+| Clear a row and a column in one tray for +1 Attack. | `src/ui/screens/combat.ts` (chip toast) | new — tap explainer |
 
 ## Rewards, victory, defeat, reveal (listed only; battle owner)
 
@@ -658,6 +667,11 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Retry | `src/ui/screens/rewards.ts:700` | owner |
 | Practice {name} | `src/ui/screens/rewards.ts:701` | owner |
 | Change loadout | `src/ui/screens/rewards.ts:702` | owner |
+| Equip new… | `src/ui/screens/rewards.ts` (equipChoice) | new — two or more new items open a chooser |
+| Equip which? | `src/ui/screens/rewards.ts` (equip chooser ribbon) | new |
+| Equip | `src/ui/screens/rewards.ts` (chooser row) | new |
+| Not now | `src/ui/screens/rewards.ts` (chooser) | new |
+| Missed | `src/ui/screens/rewards.ts` (victory card, short screens) | new — the missed star condition on one line |
 
 ## Data-driven strings (rendered by the menus above)
 
