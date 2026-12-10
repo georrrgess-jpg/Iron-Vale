@@ -334,7 +334,7 @@
 /* ---------- Boss Challenge: rule card and result card ---------- */
 .chal-card { display: flex; flex-direction: column; gap: 10px; text-align: left; max-height: calc(100dvh - 40px); overflow: hidden; }
 /* the card body scrolls; the ribbon and the actions stay pinned */
-.chal-body { display: grid; gap: 10px; min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 4px; }
+.chal-body { display: grid; gap: 10px; min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: none; padding: 2px 2px 4px; }
 .chal-card > .ribbon-wrap, .chal-card > .chal-actions { flex: none; }
 .chal-card > .ribbon-wrap { max-width: 100%; }
 /* long titles wrap to two lines instead of clipping at 320 */
@@ -375,7 +375,7 @@
 
 /* coach fit pass (combat.ts fitCoach): long tips on small arenas must not cover the hero name or HP plate */
 .coach.tight { font-size: 0.75rem; line-height: 1.15; padding: 3px 8px; }
-.coach.clip { overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; touch-action: pan-y; scrollbar-width: thin;
+.coach.clip { overflow-y: auto; overscroll-behavior: none; pointer-events: auto; touch-action: pan-y; scrollbar-width: thin;
   -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,.35)); mask-image: linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,.35)); }
 
 /* perk chips are buttons: tap for a one-line explainer toast */

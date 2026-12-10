@@ -6,7 +6,9 @@ import '@fontsource/barlow-semi-condensed/latin-800.css';
 import './ui/styles.css';
 import './ui/screens.css';
 import './ui/css/ui.css';
+import './ui/css/rarity.css';
 import { app } from './app/app';
+import { installScrollStop } from './ui/scrollstop';
 import { store } from './app/store';
 import { suspendAudio, resumeAudio, audioState } from './game/audio';
 import './ui/screens/title';
@@ -38,6 +40,7 @@ function fontsReady(ms = 1500): Promise<void> {
 
 void fontsReady().then(() => {
   app.mount(root);
+  installScrollStop();
   app.reset('title');
   // Debug hooks for automated checks (no gameplay effect); set once the shell is mounted.
   (window as unknown as { __iv: unknown }).__iv = { store, app, audioState };

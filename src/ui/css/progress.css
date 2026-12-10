@@ -225,7 +225,7 @@
 
 /* Chest-only victory (Home chest pill): compress the scene first, then scroll as a fallback so Open and
    Later stay reachable at large root text sizes (layout audit --text 125, 320 and 390). */
-.victory-screen:not(.vs-grouped) { overflow-y: auto; overscroll-behavior: contain; }
+.victory-screen:not(.vs-grouped) { overflow-y: auto; overscroll-behavior: none; }
 .victory-screen:not(.vs-grouped) .vc-scene { min-height: 130px; }
 .victory-screen:not(.vs-grouped) .vc-info, .victory-screen:not(.vs-grouped) .vc-actions, .victory-screen .rw-top { flex: none; }
 .victory-screen:not(.vs-grouped) .vc-banner { font-size: clamp(1.125rem, 4.2vh, 1.375rem); padding: 7px 20px; overflow-wrap: anywhere; }

@@ -203,7 +203,7 @@ input[type=range] { height: var(--hit); }
 }
 
 /* Heroes panel never grows past the top bar; its content scrolls instead. */
-.hs-panel { max-height: calc(100% - var(--tabbar-h) - var(--safe-t) - 64px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.hs-panel { max-height: calc(100% - var(--tabbar-h) - var(--safe-t) - 64px); overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
 .heroes-screen.pushed .hs-panel { max-height: calc(100% - var(--safe-t) - 64px); }
 .hs-panel::-webkit-scrollbar { display: none; }
 
@@ -418,7 +418,7 @@ button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
 /* Flex-column modal panels never squeeze their rows (labels would spill out of their controls). */
 .modal > :not(.scroll-y):not(.carry-list) { flex-shrink: 0; }
 /* Home: with large text the action column scrolls under the top bar instead of covering it. */
-.home-body { max-height: calc(100% - var(--tabbar-h) - var(--safe-t) - 24px - 3 * var(--fs-s)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.home-body { max-height: calc(100% - var(--tabbar-h) - var(--safe-t) - 24px - 3 * var(--fs-s)); overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
 .home-body::-webkit-scrollbar { display: none; }
 /* Campaign: when the drawer would take most of the screen, its art row folds away (reward line stays). */
 .cmp-drawer.compact .dr-row { display: none; }

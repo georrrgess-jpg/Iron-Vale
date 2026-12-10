@@ -1,0 +1,90 @@
+/* Rarity system. One palette per tier, used by cards, tags, detail art, reveal cards and chest odds.
+   Tiers read by colour + glow + motion: common = quiet steel, rare = cool blue rim, epic = violet pulse,
+   legendary = molten gold with a travelling sheen. Selected stays a teal ring, so rarity never reads as "selected". */
+:root {
+  --rc-common: #b8c1cf; --rc-common-hi: #e6ebf3; --rc-common-lo: #4a4a5a; --rg-common: rgba(184,193,207,0);
+  --rc-rare: #4db3ff;   --rc-rare-hi: #bfe4ff;   --rc-rare-lo: #1d4f8c;   --rg-rare: rgba(77,179,255,.45);
+  --rc-epic: #c07cff;   --rc-epic-hi: #ecd2ff;   --rc-epic-lo: #6a2fa6;   --rg-epic: rgba(192,124,255,.55);
+  --rc-legendary: #ffc545; --rc-legendary-hi: #fff0b8; --rc-legendary-lo: #a8611a; --rg-legendary: rgba(255,189,66,.65);
+}
+.r-common    { --rc: var(--rc-common);    --rch: var(--rc-common-hi);    --rcl: var(--rc-common-lo);    --rg: var(--rg-common); }
+.r-rare      { --rc: var(--rc-rare);      --rch: var(--rc-rare-hi);      --rcl: var(--rc-rare-lo);      --rg: var(--rg-rare); }
+.r-epic      { --rc: var(--rc-epic);      --rch: var(--rc-epic-hi);      --rcl: var(--rc-epic-lo);      --rg: var(--rg-epic); }
+.r-legendary { --rc: var(--rc-legendary); --rch: var(--rc-legendary-hi); --rcl: var(--rc-legendary-lo); --rg: var(--rg-legendary); }
+
+/* ---- the rarity tag (used in detail panels, previews, reveal) ---- */
+.rarity { position: relative; overflow: hidden; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; border: 1.5px solid var(--tc, currentColor);
+  background: linear-gradient(180deg, var(--tb1, #3c3a48), var(--tb2, #2b2a36)); color: var(--tc, var(--r-common)); text-shadow: 0 1px 0 rgba(0,0,0,.5);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 10px var(--tg, transparent); }
+.rarity::before { width: 9px; height: 9px; border-radius: 2px; background: linear-gradient(135deg, #fff 0%, var(--tc, currentColor) 45%, rgba(0,0,0,.35) 100%); box-shadow: 0 0 6px var(--tg, transparent); }
+.rarity.common    { --tc: #d5dbe6; --tb1: #4a4a5c; --tb2: #34344a; --tg: transparent; }
+.rarity.rare      { --tc: #bfe4ff; --tb1: #2f74c4; --tb2: #1b4a86; --tg: rgba(77,179,255,.55); }
+.rarity.epic      { --tc: #f1deff; --tb1: #9248d8; --tb2: #582394; --tg: rgba(192,124,255,.6); }
+.rarity.legendary { --tc: #fff3c4; --tb1: #e29a22; --tb2: #94520f; --tg: rgba(255,189,66,.7); }
+.rarity.epic::after, .rarity.legendary::after { content: ''; position: absolute; inset: 0 auto 0 -60%; width: 45%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); transform: skewX(-20deg); animation: r-sweep 3.4s ease-in-out infinite; pointer-events: none; }
+.rarity.legendary::after { animation-duration: 2.6s; }
+.pv-spread .rarity { box-shadow: none; overflow: visible; border: 0; background: none; }
+.pv-spread .rarity::after { display: none; }
+
+/* ---- grid / list cards ---- */
+.card[class*='r-'] { background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--rc) 26%, #7a5a98) 0%, color-mix(in srgb, var(--rc) 12%, #4a3a5c) 62%, #34273f 100%); }
+.card.r-common { background: radial-gradient(120% 90% at 50% 30%, #7a5a98 0%, #4a3a5c 60%, #3a2c48 100%); }
+.card.r-rare, .card.r-epic, .card.r-legendary { border-color: color-mix(in srgb, var(--rc) 78%, #2a1d33);
+  box-shadow: 0 var(--edge) 0 #1f1729, inset 0 0 0 2px color-mix(in srgb, var(--rc) 28%, transparent), 0 0 12px var(--rg); }
+.card.r-legendary { background: radial-gradient(120% 90% at 50% 30%, #d49a45 0%, #8a5a3a 55%, #4a2f36 100%); border-color: var(--rc); box-shadow: 0 var(--edge) 0 #1f1729, inset 0 0 0 2px rgba(255,240,184,.35), 0 0 18px var(--rg); }
+.card.sel { border-color: #5ff0e0; box-shadow: var(--glow-sel), 0 var(--edge) 0 #1f1729; }
+.card.locked.r-rare, .card.locked.r-epic, .card.locked.r-legendary { box-shadow: 0 var(--edge) 0 #1f1729, inset 0 0 0 2px color-mix(in srgb, var(--rc) 16%, transparent); filter: saturate(.8); }
+.card .item-art::before { content: ''; position: absolute; inset: -6%; border-radius: 50%; background: radial-gradient(circle, var(--rg) 0%, transparent 68%); opacity: .9; pointer-events: none; }
+.card.r-epic .item-art::before, .card.r-legendary .item-art::before { animation: r-breathe 3.2s ease-in-out infinite; }
+.card.r-legendary .item-art::after { content: ''; position: absolute; inset: -20%; background: repeating-conic-gradient(rgba(255,226,140,.22) 0 8deg, transparent 8deg 24deg); border-radius: 50%; animation: spin 18s linear infinite; mask: radial-gradient(circle, #000 20%, transparent 70%); -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%); pointer-events: none; z-index: -1; }
+.card .item-art { isolation: isolate; }
+.card .item-art img { position: relative; z-index: 1; }
+/* shine sweep across the whole card on the top two tiers */
+.card.r-epic::after, .card.r-legendary::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.22) 48%, transparent 60%); background-size: 260% 100%; background-position: 160% 0; animation: r-shine 4.8s ease-in-out infinite; pointer-events: none; }
+.card.r-legendary::after { animation-duration: 3.6s; }
+.card.locked::after { display: none; }
+.card.locked .item-art::before, .card.locked .item-art::after { opacity: .35; animation: none; }
+
+/* rarity label under the name: gem + word in the tier colour */
+.card .name::after { display: none; }
+.card .rlabel { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 999px; font: 800 0.625rem/1.3 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--rch);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 55%, #1a1224), color-mix(in srgb, var(--rcl) 80%, #1a1224)); border: 1px solid color-mix(in srgb, var(--rc) 80%, transparent); text-shadow: 0 1px 0 rgba(0,0,0,.55); }
+.card .rlabel::before { content: ''; width: 7px; height: 7px; border-radius: 1.5px; transform: rotate(45deg); background: linear-gradient(135deg, #fff, var(--rc) 55%, var(--rcl)); }
+.card.r-common .rlabel { opacity: .8; }
+.card.locked .rlabel { opacity: .55; }
+
+/* ---- big art frames (detail panel, reveal, previews, chest odds) ---- */
+.col-art[class*='r-'], .pv-load-art[class*='r-'], .dr-loot[class*='r-'], .cat-art[class*='r-'], .ps-art[class*='r-'], .jr-goal-art[class*='r-'], .jr-trial-art[class*='r-'], .jr-pick-item[class*='r-'] { border-color: var(--rc); }
+.col-art.r-rare, .pv-load-art.r-rare, .jr-goal-art.r-rare { box-shadow: 0 0 12px var(--rg), inset 0 0 14px color-mix(in srgb, var(--rc) 30%, transparent); }
+.col-art.r-epic, .pv-load-art.r-epic, .jr-goal-art.r-epic { box-shadow: 0 0 16px var(--rg), inset 0 0 18px color-mix(in srgb, var(--rc) 38%, transparent); background: radial-gradient(circle, #a874d8, #43285f 78%); }
+.col-art.r-legendary, .pv-load-art.r-legendary, .jr-goal-art.r-legendary { box-shadow: 0 0 22px var(--rg), inset 0 0 22px rgba(255,214,120,.4); background: radial-gradient(circle, #d8a060, #5a3a22 80%); }
+.col-art.r-rare { background: radial-gradient(circle, #6f8fcc, #2b3a62 78%); }
+.rv-card { border-color: var(--rc, var(--r-common)); background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rc, #888) 34%, #6d5488), #3b2c4b 72%); }
+.rv-card.r-rare { box-shadow: 0 0 14px var(--rg), 0 6px 14px rgba(0,0,0,.4); }
+.rv-card.r-epic { box-shadow: 0 0 20px var(--rg), 0 6px 14px rgba(0,0,0,.4); }
+.rv-card.r-legendary { box-shadow: 0 0 26px var(--rg), 0 6px 14px rgba(0,0,0,.4); }
+.vc-unlock[class*='r-'], .odds-tier[class*='r-'], .vs-line[class*='r-'] { border-color: var(--rc); }
+.vc-unlock.r-epic, .vc-unlock.r-legendary { box-shadow: 0 0 14px var(--rg); }
+.odds-tier.r-rare { background: linear-gradient(rgba(77,179,255,.18), rgba(0,0,0,.25)); }
+.odds-tier.r-epic { background: linear-gradient(rgba(192,124,255,.2), rgba(0,0,0,.25)); }
+.odds-tier.r-legendary { background: linear-gradient(rgba(255,197,69,.22), rgba(0,0,0,.25)); box-shadow: 0 0 12px var(--rg); }
+
+/* ---- reveal: full-screen rarity banner colours the rays and title ---- */
+.rs-art.r-rare .rs-rays { background: repeating-conic-gradient(rgba(77,179,255,.3) 0deg 7deg, transparent 7deg 20deg); }
+.rs-art.r-epic .rs-rays { background: repeating-conic-gradient(rgba(192,124,255,.38) 0deg 7deg, transparent 7deg 20deg); }
+.rs-art.r-legendary .rs-rays { background: repeating-conic-gradient(rgba(255,205,90,.42) 0deg 7deg, transparent 7deg 20deg); }
+
+@keyframes r-sweep { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+@keyframes r-shine { 0%, 55% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+@keyframes r-breathe { 0%, 100% { opacity: .55; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+.reduced .rarity::after, .reduced .card::after, .reduced .card .item-art::before, .reduced .card .item-art::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .rarity::after, .card::after, .card .item-art::before, .card .item-art::after { animation: none !important; }
+}
+
+/* reveal: the glow behind the item and its drop shadow take the tier colour */
+.rs-art[class*='r-'] .item-art { filter: drop-shadow(0 0 22px var(--rg, rgba(255,220,160,.45))); }
+.rs-art.r-common .item-art { filter: drop-shadow(0 0 14px rgba(255,255,255,.25)); }
+.rs-art::before { content: ''; position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, var(--rg) 0%, transparent 66%); pointer-events: none; animation: r-breathe 3.4s ease-in-out infinite; }
+.reduced .rs-art::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .rs-art::before { animation: none; } }

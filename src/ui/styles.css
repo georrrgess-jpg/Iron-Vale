@@ -314,7 +314,7 @@ img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
 
 /* -------- modal -------- */
 .modal-back { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: calc(12px + var(--safe-t)) 12px calc(12px + var(--safe-b)); background: rgba(15,10,25,.62); backdrop-filter: blur(3px); animation: fade .2s both; }
-.modal { width: min(100%, 360px); max-height: 100%; overflow: auto; overscroll-behavior: contain; animation: pop var(--dur-slow) var(--ease-out) both; }
+.modal { width: min(100%, 360px); max-height: 100%; overflow: auto; overscroll-behavior: none; animation: pop var(--dur-slow) var(--ease-out) both; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(6px); } }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 12px; border-radius: 12px; background: rgba(30,20,40,.45); border: 1.5px solid #7d6290; }
@@ -346,7 +346,7 @@ input[type=range] { width: min(130px, 38vw); accent-color: var(--teal); height: 
 @keyframes spin { to { transform: rotate(360deg); } }
 .reduced .rays { animation: none; }
 
-.scroll-y { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.scroll-y { overscroll-behavior: none; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .scroll-y::-webkit-scrollbar { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .stars { display: inline-flex; gap: 2px; }

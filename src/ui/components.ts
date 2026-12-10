@@ -99,6 +99,7 @@ export function itemCard(id: string, o: { selected?: boolean; locked?: boolean; 
     card.appendChild(lt);
   }
   card.appendChild(h('span', { class: 'name' }, o.label ?? itemName(id)));
+  if (o.label !== '???') card.appendChild(h('span', { class: 'rlabel' }, r));
   if (o.isNew) card.appendChild(h('span', { class: 'new' }, 'NEW'));
   if (o.onClick) card.addEventListener('click', () => { sfx('tap'); buzz(8); o.onClick!(); });
   return card;
