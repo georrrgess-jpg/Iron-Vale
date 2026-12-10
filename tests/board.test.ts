@@ -80,8 +80,8 @@ describe('board rules', () => {
     expect(canPlace(b, [], i2h, -1)).toBe(false);
   });
 
-  it('line units: 1 per line, +1 once for 2+ lines', () => {
-    expect([0, 1, 2, 3, 4].map(lineUnits)).toEqual([0, 1, 3, 4, 5]);
+  it('line units are superlinear: 1 / 3 / 5 / 8 for 1-4 lines', () => {
+    expect([0, 1, 2, 3, 4, 5].map(lineUnits)).toEqual([0, 1, 3, 5, 8, 11]);
   });
 
   it('acceptance #2: a crossing counts as two lines, three units, shared tile removed once', () => {
@@ -96,13 +96,13 @@ describe('board rules', () => {
     expect(emptyCount(r.board)).toBe(64);
   });
 
-  it('three lines from one placement = 4 units', () => {
+  it('three lines from one placement = 5 units', () => {
     // rows 0 and 1 need cols 0, col 0 needs rows 0..1
     const b = boardOf(['.#######', '.#######', '#', '#', '#', '#', '#', '#']);
     const r = applyPlacement(b, [], getShape('I2v').cells, 0, 1);
     expect(r.rows).toEqual([0, 1]);
     expect(r.cols).toEqual([0]);
-    expect(r.units).toBe(4);
+    expect(r.units).toBe(5);
   });
 
   it('applyPlacement throws on illegal and keeps input immutable', () => {

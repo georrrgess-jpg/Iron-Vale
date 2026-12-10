@@ -13,6 +13,7 @@ import './ui/css/update_flow.css';
 import { app } from './app/app';
 import { installScrollStop } from './ui/scrollstop';
 import { store } from './app/store';
+import { SINGLE } from './game/assets';
 import { suspendAudio, resumeAudio, audioState } from './game/audio';
 import './ui/screens/title';
 import './ui/screens/home';
@@ -24,6 +25,15 @@ import './ui/screens/rewards';
 import './ui/screens/combat';
 
 store.init();
+
+// Single-file build: the app starts while the parser is still reading the remaining (inert) art blocks. Swallow
+// taps for the few hundred ms until the document is complete so no screen asks for art that has not been parsed yet.
+if (SINGLE && document.readyState === 'loading') {
+  const types = ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'mousedown', 'mouseup'];
+  const eat = (e: Event) => { e.stopPropagation(); e.preventDefault(); };
+  types.forEach((t) => window.addEventListener(t, eat, true));
+  document.addEventListener('DOMContentLoaded', () => types.forEach((t) => window.removeEventListener(t, eat, true)), { once: true });
+}
 const root = document.getElementById('app')!;
 
 /**

@@ -19,6 +19,7 @@ import {
   pause,
   phaseTime,
   restorePulseGrades,
+  sweepScale,
   resume,
   sessionGrades,
   tap,
@@ -48,7 +49,7 @@ function strikeAt(t: number, opts: WindowOpts & { latencyMs?: number } = {}): Ti
 
 describe('timing constants', () => {
   it('match the brief', () => {
-    expect(DEFAULT_TIMING).toEqual({ cueMs: 350, sweepMs: 900, goodMs: 220, perfectMs: 90 });
+    expect(DEFAULT_TIMING).toEqual({ cueMs: 350, sweepMs: 900, goodMs: 230, perfectMs: 110 });
     expect(STRIKE_MULT).toEqual({ miss: 1, good: 1.1, perfect: 1.25 });
     expect(GUARD_REDUCTION).toEqual({ miss: 0, good: 0.25, perfect: 0.5 });
     expect(GOOD_CAP_MS).toBe(450);
@@ -58,10 +59,10 @@ describe('timing constants', () => {
 
 describe('intervals (half-open, Perfect checked first)', () => {
   const cases: Array<[string, WindowOpts, [number, number], [number, number]]> = [
-    ['default', {}, [340, 560], [405, 495]],
-    ['assist ×1.3', { assist: true }, [307, 593], [391.5, 508.5]],
-    ['Kite ×1.4', { widen: 0.4 }, [296, 604], [387, 513]],
-    ['assist × Kite = ×1.82', { assist: true, widen: 0.4 }, [249.8, 650.2], [368.1, 531.9]],
+    ['default', {}, [335, 565], [395, 505]],
+    ['assist ×1.3', { assist: true }, [300.5, 599.5], [378.5, 521.5]],
+    ['Kite ×1.4', { widen: 0.4 }, [289, 611], [373, 527]],
+    ['assist × Kite = ×1.82', { assist: true, widen: 0.4 }, [240.7, 659.3], [350, 550]],
     ['caps: Good 450, Perfect 200', { assist: true, widen: 2 }, [225, 675], [350, 550]],
     ['caps with huge widen', { widen: 50 }, [225, 675], [350, 550]],
   ];
@@ -107,18 +108,42 @@ describe('intervals (half-open, Perfect checked first)', () => {
     });
   }
 
-  it('the default boundaries are exactly 340/405/495/560', () => {
+  it('the default boundaries are exactly 335/395/505/565', () => {
     const w = timingWindows();
-    expect(w.good).toEqual([340, 560]);
-    expect(w.perfect).toEqual([405, 495]);
-    expect(gradeAt(339.999, w)).toBe('miss');
-    expect(gradeAt(340, w)).toBe('good');
-    expect(gradeAt(404.999, w)).toBe('good');
-    expect(gradeAt(405, w)).toBe('perfect');
-    expect(gradeAt(494.999, w)).toBe('perfect');
-    expect(gradeAt(495, w)).toBe('good');
-    expect(gradeAt(559.999, w)).toBe('good');
-    expect(gradeAt(560, w)).toBe('miss');
+    expect(w.good).toEqual([335, 565]);
+    expect(w.perfect).toEqual([395, 505]);
+    expect(gradeAt(334.999, w)).toBe('miss');
+    expect(gradeAt(335, w)).toBe('good');
+    expect(gradeAt(394.999, w)).toBe('good');
+    expect(gradeAt(395, w)).toBe('perfect');
+    expect(gradeAt(504.999, w)).toBe('perfect');
+    expect(gradeAt(505, w)).toBe('good');
+    expect(gradeAt(564.999, w)).toBe('good');
+    expect(gradeAt(565, w)).toBe('miss');
+  });
+
+  it('tempo scales the sweep (Slow x1.15, Fast x0.8) but keeps Perfect/Good widths in ms, centred, Perfect >= 90 ms', () => {
+    expect(sweepScale(1)).toBe(1);
+    expect(sweepScale(1.4)).toBeCloseTo(1.15, 6);
+    expect(sweepScale(0.7)).toBeCloseTo(0.8, 2);
+    const fast = createDefenseSession(0, 1, { tempo: 0.7 });
+    const slow = createDefenseSession(0, 1, { tempo: 1.4 });
+    const std = createDefenseSession(0, 1);
+    expect(fast.sweepMs).toBeLessThan(std.sweepMs);
+    expect(slow.sweepMs).toBeGreaterThan(std.sweepMs);
+    for (const sess of [fast, slow, std]) {
+      expect(sess.perfect[1] - sess.perfect[0]).toBeGreaterThanOrEqual(90);
+      expect(sess.perfect[1] - sess.perfect[0]).toBeCloseTo(110, 6);
+      expect(sess.good[1] - sess.good[0]).toBeCloseTo(230, 6);
+      expect((sess.perfect[0] + sess.perfect[1]) / 2).toBeCloseTo(sess.sweepMs / 2, 6);
+    }
+    // the cursor really is faster: Fast reaches the target (half-way) earlier on the same clock
+    expect(timingView(run(fast, 0, CUE + fast.sweepMs / 2), CUE + fast.sweepMs / 2).cursor).toBeCloseTo(0.5, 6);
+    expect(timingView(run(std, 0, CUE + fast.sweepMs / 2), CUE + fast.sweepMs / 2).cursor).toBeLessThan(0.45);
+    // a tap exactly at the centre of a Fast sweep is Perfect
+    let s = run(fast, 0, CUE + fast.sweepMs / 2);
+    s = tap(s, CUE + fast.sweepMs / 2);
+    expect(sessionGrades(s)).toEqual(['perfect']);
   });
 
   it('view intervals are the scoring intervals as sweep fractions; the sweep speed never changes', () => {
@@ -136,9 +161,9 @@ describe('intervals (half-open, Perfect checked first)', () => {
   it('Early / Late hints', () => {
     const w = timingWindows();
     expect(hintAt(100, w)).toBe('early');
-    expect(hintAt(339.9, w)).toBe('early');
-    expect(hintAt(340, w)).toBe(null);
-    expect(hintAt(560, w)).toBe('late');
+    expect(hintAt(334.9, w)).toBe('early');
+    expect(hintAt(335, w)).toBe(null);
+    expect(hintAt(565, w)).toBe('late');
     expect(hintAt(null, w)).toBe('none');
     const s = strikeAt(200);
     expect(timingView(s, CUE + 200).hint).toBe('early');
@@ -415,7 +440,7 @@ describe('sequential defense prompts', () => {
       s = tap(s, p1 + CUE); // earliest tap on pulse 2
       const [a, b] = contactTimes(s);
       expect(b - a).toBeGreaterThanOrEqual(MIN_CONTACT_GAP_MS);
-      expect(s.sweepMs).toBe(900);
+      expect(s.sweepMs).toBe(Math.round(900 * sweepScale(tempo)));
     }
   });
 

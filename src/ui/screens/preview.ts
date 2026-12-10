@@ -11,6 +11,7 @@ import { ICONS } from '../icons';
 import { button, iconBtn, itemArt, enemyArtKey, rarityTag, familyLabel, FAMILY_SHORT, stage } from '../components';
 import { buildRig } from '../rig';
 import { CHAPTERS, getMission } from '../../core/content/campaign';
+import * as progression from '../../core/progression';
 import { abandonEncounter, starFlags, weaponAttack, masteryInfo, missionRewardPreview } from '../../core/progression';
 import { computeOdds, makeChest } from '../../core/chest';
 import { oddsModal, oddsPct } from './rewards';
@@ -19,6 +20,16 @@ import { getWeapon, getHero, getSkin, itemName, itemRarity } from '../../core/co
 
 export function battleBgKey(chapter: number): string {
   return img(`bg_battle_c${chapter}`) ? `bg_battle_c${chapter}` : 'bg_battle_c1';
+}
+
+/**
+ * Retry mercy (boss and elite missions): percent of enemy HP shaved off after losses. Read through the module
+ * namespace so the screen keeps working while core has no `mercyPct` yet; 0 means no hint.
+ */
+export function mercyFor(missionId: string): number {
+  const f = (progression as unknown as { mercyPct?: (save: unknown, id: string) => number }).mercyPct;
+  if (typeof f !== 'function') return 0;
+  try { const v = Number(f(store.save, missionId)); return Number.isFinite(v) && v > 0 ? v : 0; } catch { return 0; }
 }
 
 register('preview', (params) => {
@@ -40,11 +51,10 @@ register('preview', (params) => {
     // ---- arena strip: hero vs first enemy ----
     const st = stage(battleBgKey(m.chapter), 1280 / 850);
     const arena = h('div', { class: 'pv-arena' }, st.el);
+    // The mission title sits on its own strip under the arena, never across the fighters.
     top.replaceChildren(arena,
-      h('div', { class: 'pv-head' },
-        iconBtn('back', 'Back', () => app.back(), 'sm'),
-        h('div', { class: 'pv-titles' }, h('span', { class: 'subribbon small' }, `${meta.region} • ${m.chapter}-${m.index}`), h('h1', { class: 'display pv-name' }, m.name)),
-        h('span', { style: { width: '44px' } })));
+      h('div', { class: 'pv-head' }, iconBtn('back', 'Back', () => app.back(), 'sm'), h('span', { class: 'subribbon small' }, `${meta.region} • ${m.chapter}-${m.index}`), h('span')),
+      h('div', { class: 'pv-titlebar' }, h('h1', { class: 'display pv-name' }, m.name), h('span', { class: `pv-kind k-${m.kind}` }, m.kind === 'boss' ? 'Boss' : m.kind === 'challenge' ? 'Challenge' : 'Mission')));
     requestAnimationFrame(() => {
       st.layout();
       const H = arena.clientHeight;
@@ -97,9 +107,11 @@ register('preview', (params) => {
         rp.kind === 'chest' ? spread : rarityTag(rr)),
       h('div', { class: 'pv-chest-col' }, h('img', { class: 'pv-chest', src: img('chest_closed'), alt: '' }), oddsBtn));
 
+    const mercy = mercyFor(m.id);
+    const mercyHint = mercy > 0 ? h('div', { class: 'pv-mercy' }, svg(ICONS.shield, 'ico'), h('span', null, h('b', null, 'Mercy'), ` enemy HP -${Math.round(mercy)}% on your next try`)) : null;
     const sec = (title: string, ...kids: Node[]) => h('section', { class: 'pv-sec' }, h('h3', null, title), ...kids);
     body.replaceChildren(
-      sec('Enemies', encs),
+      sec('Enemies', encs, ...(mercyHint ? [mercyHint] : [])),
       sec('Stars', stars),
       sec('Loadout', h('div', { class: 'pv-loadrow' }, heroCard, wCard), ability),
       sec('Reward', reward),

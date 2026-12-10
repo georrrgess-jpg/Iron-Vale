@@ -28,6 +28,13 @@ export function iconBtn(name: IconName, label: string, onClick: () => void, cls 
   return b;
 }
 
+/** Token counts of 10,000+ shorten to "12.3k" so the currency slot keeps a fixed width. */
+export function compactNum(n: number): string {
+  if (n < 10000) return String(n);
+  const k = n / 1000;
+  return `${k >= 100 ? Math.round(k) : (Math.floor(k * 10) / 10).toString().replace(/\.0$/, '')}k`;
+}
+
 export function rarityTag(r: Rarity): HTMLElement {
   return h('span', { class: 'rarity ' + r }, r);
 }
@@ -82,27 +89,38 @@ export function itemArt(id: string, box: number, opts: { diagonal?: boolean; loc
   } else {
     Object.assign(im.style, { height: `${box * 0.98}px`, width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.45))' });
   }
-  if (opts.locked) im.style.filter = 'brightness(.25) saturate(0)';
   wrap.appendChild(im);
   return wrap;
 }
 
-export function itemCard(id: string, o: { selected?: boolean; locked?: boolean; isNew?: boolean; size?: number; label?: string; onClick?: () => void; lockText?: string }): HTMLElement {
+export function itemCard(id: string, o: { selected?: boolean; locked?: boolean; hidden?: boolean; isNew?: boolean; size?: number; label?: string; onClick?: () => void; lockText?: string }): HTMLElement {
   const r = itemRarity(id) ?? 'common';
   const size = o.size ?? 96;
-  const card = h('button', { class: `card r-${r}` + (o.selected ? ' sel' : '') + (o.locked ? ' locked' : ''), type: 'button', 'aria-pressed': o.selected ? 'true' : 'false' });
-  card.appendChild(itemArt(id, size, { locked: o.locked }));
-  if (o.lockText) {
-    const lt = h('div', { class: 'card-lock' });
-    lt.appendChild(svg(ICONS.lock, 'ico'));
-    lt.appendChild(h('span', null, o.lockText));
-    card.appendChild(lt);
-  }
+  const card = h('button', { class: `card r-${r}` + (o.selected ? ' sel' : '') + (o.locked ? ' locked' : '') + (o.hidden ? ' hidden-item' : ''), type: 'button', 'aria-pressed': o.selected ? 'true' : 'false' });
+  card.appendChild(itemArt(id, size));
+  // Locked: art stays visible but dimmed, a small padlock badge sits in the corner, and the requirement is a plaque under the name.
+  if (o.locked) card.appendChild(h('span', { class: 'lock-corner', 'aria-hidden': 'true' }, svg(ICONS.lock, 'ico')));
   card.appendChild(h('span', { class: 'name' }, o.label ?? itemName(id)));
-  if (o.label !== '???') card.appendChild(h('span', { class: 'rlabel' }, r));
+  if (o.locked && o.lockText) card.appendChild(h('span', { class: 'cap' }, o.lockText));
+  else if (o.label !== '???') card.appendChild(h('span', { class: 'rlabel' }, r));
   if (o.isNew) card.appendChild(h('span', { class: 'new' }, 'NEW'));
   if (o.onClick) card.addEventListener('click', () => { sfx('tap'); buzz(8); o.onClick!(); });
   return card;
+}
+
+/**
+ * Pause the rarity shine and glow of cards that are scrolled out of view (class `off-screen`), so a long
+ * grid costs nothing while idle. Call after (re)building the cards; the previous observer for the root is replaced.
+ */
+const shineObservers = new WeakMap<Element, IntersectionObserver>();
+export function watchShine(root: HTMLElement, cards: Iterable<Element>): void {
+  shineObservers.get(root)?.disconnect();
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) e.target.classList.toggle('off-screen', !e.isIntersecting);
+  }, { root, rootMargin: '40px' });
+  for (const c of cards) io.observe(c);
+  shineObservers.set(root, io);
 }
 
 /** Background "stage" that keeps a fixed-aspect painting covering the screen, so props can be placed in painting coordinates. */
@@ -122,15 +140,34 @@ export function stage(bgKey: string, aspect: number): { el: HTMLElement; layout:
 }
 
 // ---------------- settings ----------------
+const SG = 'fill="currentColor" stroke="#2a1630" stroke-width="2"';
+const SI = (body: string) => `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
+/** Settings-only glyphs, so every row reads differently at a glance. */
+const SET_ICONS = {
+  music: SI(`<path ${SG} d="M12 5v15.2a4.2 4.2 0 1 0 3 4V11l9-2.4v9.6a4.2 4.2 0 1 0 3 4V3.5z"/>`),
+  burst: SI(`<path ${SG} d="m16 3 2.8 7.2 7.7-.7-5 5.9 5 5.9-7.7-.7L16 28l-2.8-7.4-7.7.7 5-5.9-5-5.9 7.7.7z"/>`),
+  motion: SI(`<g stroke="currentColor" stroke-width="3"><path d="M4 11h15a4 4 0 1 0-4-4"/><path d="M4 17h21a4 4 0 1 1-4 4"/><path d="M4 23h9"/></g>`),
+  flash: SI(`<path ${SG} d="M18 2 6 18h8l-2 12 14-18h-9z"/>`),
+  shake: SI(`<g stroke="currentColor" stroke-width="3"><path d="M3 12v8M7 9v14M25 9v14M29 12v8"/></g><rect x="11" y="8" width="10" height="16" rx="2.5" ${SG}/>`),
+  glyphs: SI(`<g ${SG}><circle cx="9" cy="9" r="5"/><rect x="17" y="4" width="11" height="11" rx="1.5"/><path d="M9 18l5.5 9.5h-11z"/><path d="M22.5 17.5l5 5-5 5-5-5z"/></g>`),
+  assist: SI(`<path ${SG} d="M5 5h22v3l-8 8 8 8v3H5v-3l8-8-8-8z"/>`),
+  latency: SI(`<g stroke="currentColor" stroke-width="3"><path d="M3 16h26"/><path d="M8 11 3 16l5 5M24 11l5 5-5 5"/></g>`),
+  speaker: SI(`<path ${SG} d="M4 12h5l7-6v20l-7-6H4z"/><path d="M21 11a7 7 0 0 1 0 10M24 7a12 12 0 0 1 0 18" stroke="currentColor" stroke-width="2.6"/>`),
+};
+type SetIcon = IconName | keyof typeof SET_ICONS;
+const setIcon = (name: SetIcon): HTMLElement => {
+  const ic = svg(name in SET_ICONS ? SET_ICONS[name as keyof typeof SET_ICONS] : ICONS[name as IconName], 'set-ico');
+  return ic;
+};
+
 /**
  * A settings switch whose whole row (label + switch, at least 52 px tall) is the hit target (F-19).
- * The row is the role=switch button; the pill on the right is decoration.
+ * The row is the role=switch button; the pill on the right is decoration. `sub` is the 12 px helper line.
  */
-export function toggleRow(label: string, icon: IconName, on: boolean, set: (v: boolean) => void): HTMLElement {
+export function toggleRow(label: string, icon: SetIcon, on: boolean, set: (v: boolean) => void, sub?: string): HTMLElement {
   const knob = h('span', { class: 'toggle' + (on ? ' on' : ''), 'aria-hidden': 'true' });
-  const ic = svg(ICONS[icon]); ic.style.cssText = 'width:24px;height:24px;color:var(--gold-hi);flex:none';
   const row = h('button', { class: 'toggle-row toggle-btn', type: 'button', role: 'switch', 'aria-checked': String(on) },
-    h('span', { class: 'toggle-label' }, ic, h('span', null, label)), knob);
+    h('span', { class: 'toggle-label' }, setIcon(icon), h('span', { class: 'set-txt' }, h('b', null, label), sub ? h('small', null, sub) : null)), knob);
   row.addEventListener('click', () => {
     const v = row.getAttribute('aria-checked') !== 'true';
     row.setAttribute('aria-checked', String(v)); knob.classList.toggle('on', v);
@@ -142,32 +179,37 @@ export function toggleRow(label: string, icon: IconName, on: boolean, set: (v: b
 export function openSettings(onClose?: () => void): void {
   const s = store.save.settings;
   const toggle = toggleRow;
-  const slider = (label: string, icon: IconName, v: number, set: (v: number) => void) => {
+  const slider = (label: string, icon: SetIcon, v: number, set: (v: number) => void) => {
     const r = h('input', { type: 'range', min: '0', max: '100', value: String(Math.round(v * 100)), 'aria-label': label });
     r.addEventListener('input', () => set(+r.value / 100));
     r.addEventListener('change', () => sfx('tick'));
-    const ic = svg(ICONS[icon]); ic.style.cssText = 'width:24px;height:24px;color:var(--gold-hi)';
-    return h('div', { class: 'toggle-row' }, h('span', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, ic, label), r);
+    return h('div', { class: 'toggle-row' }, h('span', { class: 'toggle-label' }, setIcon(icon), h('span', { class: 'set-txt' }, h('b', null, label))), r);
   };
   const latency = h('span', { class: 'num' }, `${s.latencyMs} ms`);
   const adj = (d: number) => { const v = Math.max(-120, Math.min(200, store.save.settings.latencyMs + d)); store.setSettings({ latencyMs: v }); latency.textContent = `${v} ms`; };
   const minus = h('button', { class: 'chip', 'aria-label': 'Less offset', onclick: () => adj(-10) }, '−');
   const plus = h('button', { class: 'chip', 'aria-label': 'More offset', onclick: () => adj(10) }, '+');
-  const panel = h('div', { class: 'panel', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+  const sec = (title: string, ...rows: Child[]) => h('section', { class: 'set-sec' }, h('h3', null, title), ...rows);
+  const body = h('div', { class: 'set-body scroll-y' },
+    sec('Audio',
+      toggle('Sound', 'speaker', !store.muted, (v) => store.toggleMute(!v)),
+      slider('Music', 'music', s.music, (v) => store.setSettings({ music: v })),
+      slider('Effects', 'burst', s.sfx, (v) => store.setSettings({ sfx: v }))),
+    sec('Comfort',
+      toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })),
+      toggle('Reduced motion', 'motion', s.reducedMotion, (v) => { store.setFlag('motionChosen'); store.setSettings({ reducedMotion: v }); }),
+      toggle('Screen flash', 'flash', s.flash, (v) => store.setSettings({ flash: v })),
+      toggle('Screen shake', 'shake', s.shake, (v) => store.setSettings({ shake: v })),
+      toggle('Shape glyphs', 'glyphs', !!store.save.flags.glyphs, (v) => store.setFlag('glyphs', v), 'Shapes on tiles, a color-blind aid')),
+    sec('Timing',
+      toggle('Timing assist', 'assist', s.timingAssist, (v) => store.setSettings({ timingAssist: v }), 'Wider windows, same loot'),
+      h('div', { class: 'toggle-row tap-offset' }, h('span', { class: 'toggle-label' }, setIcon('latency'), h('span', { class: 'set-txt' }, h('b', null, 'Tap offset'))),
+        h('span', { class: 'set-adj' }, minus, latency, plus)),
+      button('Calibrate timing', 'plum sm wide', () => calibrate(() => openSettings(onClose)), 'hourglass')));
+  const panel = h('div', { class: 'panel set-panel' },
     ribbon('Settings', true),
-    toggle('Sound', 'sound', !store.muted, (v) => store.toggleMute(!v)),
-    slider('Music', 'sound', s.music, (v) => store.setSettings({ music: v })),
-    slider('Effects', 'sound', s.sfx, (v) => store.setSettings({ sfx: v })),
-    toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })),
-    toggle('Reduced motion', 'eye', s.reducedMotion, (v) => { store.setFlag('motionChosen'); store.setSettings({ reducedMotion: v }); }),
-    toggle('Screen flash', 'bolt', s.flash, (v) => store.setSettings({ flash: v })),
-    toggle('Screen shake', 'swords', s.shake, (v) => store.setSettings({ shake: v })),
-    toggle('Shape glyphs on tiles (color-blind aid)', 'eye', !!store.save.flags.glyphs, (v) => store.setFlag('glyphs', v)),
-    toggle('Timing assist (wider windows, same loot)', 'hourglass', s.timingAssist, (v) => store.setSettings({ timingAssist: v })),
-    h('div', { class: 'toggle-row' }, h('span', null, 'Tap latency offset'), h('span', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, minus, latency, plus)),
-    button('Calibrate timing', 'plum sm wide', () => calibrate(() => openSettings(onClose)), 'hourglass'),
-    button('Done', 'wide', () => closeModal()),
-  );
+    body,
+    button('Done', 'wide', () => closeModal()));
   openModal(panel, { onClose });
 }
 

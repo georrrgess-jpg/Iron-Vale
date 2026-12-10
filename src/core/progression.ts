@@ -15,7 +15,7 @@ import {
   CHAPTERS, MISSIONS, PRACTICE_ENCOUNTER, bossMissionId, chapterMissions, chapterOf, frontierMission, getMission, highestUnlockedChapter,
   isMissionCleared, isMissionUnlocked, nextMission,
 } from './content/campaign';
-import { awardItem, catalog, computeOdds, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_THRESHOLDS } from './chest';
+import { awardItem, catalog, computeOdds, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_MAX, MASTERY_THRESHOLDS } from './chest';
 import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS } from './balance';
 import { abandonProgressEvents, contractsForChapter, currentContractChapter, nextContract, recordProgressEvents, rewardLabel } from './contracts';
 import { CHALLENGES, IRONBOUND_SKIN, challengeLockText, challengeRecord, challengeRewardText, challengeUnlocked, setProfileCrest } from './challenges';
@@ -183,12 +183,18 @@ export interface CompletionSummary {
   nextMission: string | null;
   /** v4: tokens granted by fixed milestones on this claim (chapter bounty). */
   bountyTokens: number;
+  /** Mastery points the equipped weapon earned from this win (0 when capped or not owned). */
+  masteryGain: number;
+  /** Weapon that earned them, and whether its mastery level rose. */
+  masteryWeapon: WeaponId | null;
+  masteryLevelUp: boolean;
 }
 
 function emptySummary(over: Partial<CompletionSummary> = {}): CompletionSummary {
   return {
     ok: true, alreadyClaimed: false, firstClear: false, stars: [false, false, false], newStars: 0, chestId: null,
-    tutorialChest: false, fixedRewards: [], heroesUnlocked: [], trophies: [], nextMission: null, bountyTokens: 0, ...over,
+    tutorialChest: false, fixedRewards: [], heroesUnlocked: [], trophies: [], nextMission: null, bountyTokens: 0,
+    masteryGain: 0, masteryWeapon: null, masteryLevelUp: false, ...over,
   };
 }
 
@@ -231,6 +237,22 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
     if (flags[key]) count++;
   });
   s = { ...s, flags, progress: { ...s.progress, [missionId]: { cleared: true, stars: count } } };
+
+  // Mastery on every victory (+1, +2 for a boss), capped at MASTERY_MAX; no token overflow.
+  {
+    const wid = (result.weapon ?? s.loadout.weapon) as WeaponId;
+    if (getWeapon(wid) && s.ownedWeapons.includes(wid)) {
+      const before = s.mastery[wid] ?? 0;
+      const after = Math.min(MASTERY_MAX, before + (mission.kind === 'boss' ? WIN_MASTERY_BOSS : WIN_MASTERY));
+      if (after > before) {
+        s = { ...s, mastery: { ...s.mastery, [wid]: after } };
+        summary.masteryGain = after - before;
+        summary.masteryWeapon = wid;
+        summary.masteryLevelUp = masteryLevel(after) > masteryLevel(before);
+      }
+    }
+  }
+  if (s.mercy && s.mercy[missionId]) { const { [missionId]: _drop, ...rest } = s.mercy; s = { ...s, mercy: rest }; }
 
   // First-clear fixed rewards, hero unlocks, trophy.
   if (summary.firstClear) {
@@ -285,6 +307,37 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
   summary.nextMission = nextMission(missionId);
   s = { ...s, selectedMission: frontierMission(s) };
   return { save: s, summary };
+}
+
+/** Mastery earned per victory (any mission), and for a boss. */
+export const WIN_MASTERY = 1;
+export const WIN_MASTERY_BOSS = 2;
+/** Veteran's mercy: enemy HP reduction per consecutive loss on a boss or challenge mission, and its cap in losses. */
+export const MERCY_STEP_PCT = 5;
+export const MERCY_MAX_LOSSES = 3;
+
+/** Enemy HP reduction (percent, 0..15) the next attempt at this mission gets; 0 unless it is a boss or challenge mission. */
+export function mercyPct(save: Pick<SaveState, 'mercy'>, missionId: string): number {
+  const m = getMission(missionId);
+  if (!m || m.kind === 'standard') return 0;
+  return Math.min(MERCY_MAX_LOSSES, Math.max(0, save.mercy?.[missionId] ?? 0)) * MERCY_STEP_PCT;
+}
+
+/** The encounter with enemy HP reduced by `pct` percent (a copy; ids and patterns untouched). */
+export function withMercy(enc: EncounterDef, pct: number): EncounterDef {
+  if (!(pct > 0)) return enc;
+  return { ...enc, enemy: { ...enc.enemy, maxHp: Math.max(1, Math.round(enc.enemy.maxHp * (1 - pct / 100))) } };
+}
+
+/**
+ * Record a DEFEAT (not an abandon): fails the transaction like failMission and adds one consecutive loss on this
+ * mission for Veteran's mercy (reset by completeMission). Idempotent per txId.
+ */
+export function recordDefeat(save: SaveState, missionId: string, txId: string): SaveState {
+  if (save.claimedTx.includes(txId)) return save;
+  const s = failMission(save, missionId, txId);
+  const n = Math.min(MERCY_MAX_LOSSES, (s.mercy?.[missionId] ?? 0) + 1);
+  return { ...s, mercy: { ...(s.mercy ?? {}), [missionId]: n } };
 }
 
 /** Loss / abandon: no chest, no XP (see header). Idempotent per txId. */

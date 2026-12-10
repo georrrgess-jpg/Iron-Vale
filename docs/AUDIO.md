@@ -71,3 +71,9 @@ which also stand in for any sample that hasn't decoded yet.
 - [ ] Ticks and clears aren't fatiguing over a 10-minute session.
 - [ ] Victory, defeat and discovery stingers fit the score's key and mood.
 - [ ] No clipping or pumping when perfect hit, armour break and clear happen together.
+
+## Load-time behaviour and new SFX (load pass)
+
+- `unlockAudio()` only creates the context and buses (about 10 ms at 4x after the context exists). The noise table, room tail and the SFX sample decodes run after the tap returns; samples decode one per idle slice, hit/place/clear/combo/UI first.
+- Single-file music bytes are read lazily from the inline data block (`Uint8Array.fromBase64` where available, else `atob`) after a macrotask yield. Decoded loop buffers other than the playing and wanted cue are evicted once the crossfade ends.
+- New SFX names: `clearTier {n 1..4}`, `comboTick {n}` (pentatonic steps, capped at 8), `phaseChange` (sting only; `phase` still swaps to the boss_p2 loop), `starPop {n 1..3}`, `rarityBurst {rarity: common|rare|epic|legendary}`. Offline renders (`__renderSfx`): peaks 0.15-0.63, low-band (<250 Hz) share 0.03-0.46 (phaseChange highest), all under the limits.

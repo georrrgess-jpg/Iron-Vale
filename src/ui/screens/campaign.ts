@@ -3,7 +3,7 @@
  * collection goal, and a mission drawer (objectives, enemies, featured loot, Start).
  * The map scrolls; its scroll position and selection survive pushes (the screen DOM is kept).
  */
-import { h, svg } from '../dom';
+import { h, svg, anim } from '../dom';
 import { register, app } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
@@ -33,11 +33,14 @@ const MAP_ASPECT = 1080 / 1910;
 
 const KIND_LABEL: Record<MissionDef['kind'], string> = { standard: 'Mission', challenge: 'Challenge', boss: 'Boss' };
 
+/** Chapters whose "new region" title card already played in this app session. */
+const introShown = new Set<number>();
+
 register('campaign', () => {
   const el = h('div', { class: 'campaign-screen' });
   let chapter = getMission(store.save.selectedMission)?.chapter ?? 1;
   let selected = store.save.selectedMission || frontierMission(store.save);
-  /** Star objectives are tap-to-expand; the choice is kept while the screen lives. */
+  /** The dock's details (enemies, star objectives, next goal) are tap-to-expand; kept while the screen lives. */
   let detailOpen = false;
 
   const header = h('div', { class: 'cmp-head' });
@@ -46,44 +49,58 @@ register('campaign', () => {
   scroller.appendChild(map);
   // Nodes live in a layer sized to the painting, so NODE_POS fractions land on the painted path.
   const nodeLayer = h('div', { class: 'cmp-nodes' });
-  const goal = h('button', { class: 'goal-chip', type: 'button' });
-  const drawer = h('div', { class: 'cmp-drawer panel' });
+  const goal = h('button', { class: 'dk-goal', type: 'button' });
+  const dock = h('div', { class: 'cmp-dock' });
   const chalBtn = h('button', { class: 'bc-chip', type: 'button' });
-  el.append(scroller, header, goal, drawer);
-  // The map always scrolls far enough for its lowest node to clear the drawer and the bottom bar.
-  const fitMapEnd = () => {
-    if (!el.clientHeight) return;
-    // A drawer taller than ~half the screen (short phones, large text) folds its art row so the map keeps a window.
-    drawer.classList.remove('compact');
-    if (drawer.offsetHeight > el.clientHeight * 0.45) drawer.classList.add('compact');
-    // At minimum scroll the highest nodes clear the opaque header plate and the goal chip, so every node has an uncovered position.
-    const topEdge = Math.max(header.offsetHeight, goal.offsetHeight ? goal.offsetTop + goal.offsetHeight : 0);
-    scroller.style.paddingTop = `${Math.max(40, topEdge - 24)}px`;
-    if (!drawer.offsetTop) return;
-    // At maximum scroll the lowest node (index 1) sits just above the drawer, never under the header.
-    const imgH = (map.querySelector('.map-bg') as HTMLElement | null)?.clientHeight ?? 0;
-    const belowNode = imgH * (1 - NODE_POS[0][1]);
-    map.style.paddingBottom = `${Math.max(0, Math.round(el.clientHeight - drawer.offsetTop + 46 - belowNode))}px`;
+  el.append(scroller, header, dock);
+
+  // ---- map fit: the whole path (nodes 1..8) sits between the header and the collapsed dock ----
+  let fits = true;
+  let collapsedH = 0;
+  const layoutMap = () => {
+    const W = el.clientWidth, Hs = el.clientHeight;
+    if (!W || !Hs) return;
+    if (!detailOpen || !collapsedH) collapsedH = dock.offsetHeight;
+    const nat = W / MAP_ASPECT;
+    const winTop = header.offsetHeight + 4;
+    const dockTop = Hs - (parseFloat(getComputedStyle(dock).bottom) || 0) - collapsedH;
+    const winBot = dockTop - 6;
+    const span = NODE_POS[0][1] - NODE_POS[NODE_POS.length - 1][1];
+    const need = 76; // boss node radius above the top node, node radius + star row below the lowest
+    const q = Math.max(0.64, Math.min(1, (winBot - winTop - need) / (span * nat)));
+    const H = Math.round(nat * q);
+    fits = span * H + need <= winBot - winTop + 2;
+    const topNode = NODE_POS[NODE_POS.length - 1][1] * H;
+    map.style.setProperty('--map-h', `${H}px`);
+    map.style.marginTop = `${Math.round(winTop + 6 - (topNode - 34))}px`;
+    // When it cannot all fit, the map scrolls far enough for the lowest node to clear the dock.
+    const belowNode = H * (1 - NODE_POS[0][1]);
+    map.style.setProperty('--map-pad', fits ? '0px' : `${Math.max(0, Math.round(Hs - dockTop + 50 - belowNode))}px`);
+    scroller.style.paddingTop = '0px';
   };
-  if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => requestAnimationFrame(fitMapEnd)); ro.observe(drawer); ro.observe(header); }
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(() => requestAnimationFrame(() => { layoutMap(); }));
+    ro.observe(header); ro.observe(el);
+  }
   /** Which challenge card is expanded in the panel (kept while the screen lives). */
   let chalOpen: string | null = null;
 
   const select = (id: string, scrollTo = false) => {
     selected = id;
     if (isMissionUnlocked(store.save, id)) store.set(selectMission(store.save, id));
-    renderNodes();
-    renderDrawer();
+    renderNodes(false);
+    renderDock();
     if (scrollTo) centerOn(id);
   };
 
   const centerOn = (id: string) => {
     const m = getMission(id);
     if (!m) return;
+    if (fits) { scroller.scrollTop = 0; return; }
     const [, y] = NODE_POS[m.index - 1];
-    const H = (map.querySelector('.map-bg') as HTMLElement).clientHeight;
-    const viewTop = header.offsetHeight + goal.offsetHeight;
-    const viewBottom = drawer.offsetTop || scroller.clientHeight * 0.6;
+    const H = map.clientHeight;
+    const viewTop = header.offsetHeight;
+    const viewBottom = dock.offsetTop || scroller.clientHeight * 0.6;
     scroller.scrollTop = Math.max(0, map.offsetTop + y * H - (viewTop + viewBottom) / 2);
   };
 
@@ -95,27 +112,26 @@ register('campaign', () => {
     if (chapter <= 1) prev.classList.add('off');
     if (chapter >= maxCh) next.classList.add('off');
     const stars = chapterStars(store.save, chapter);
-    const starIco = svg(ICONS.star, 'ico'); starIco.style.cssText = 'width:18px;height:18px;color:var(--gold-hi)';
+    const starIco = svg(ICONS.star, 'ico'); starIco.style.cssText = 'width:15px;height:15px;color:var(--gold-hi)';
     header.replaceChildren(
-      h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon' }, 'Campaign')),
-      h('div', { class: 'cmp-chapter' }, prev,
-        h('div', { class: 'cmp-region' }, h('span', { class: 'subribbon' }, meta.region), h('span', { class: 'cmp-meta' }, `Chapter ${chapter}`, h('i', null, '•'), starIco, h('b', { class: 'num' }, `${stars}/24`))),
-        next),
-    );
+      prev,
+      h('div', { class: 'cmp-region' }, h('h1', { class: 'cmp-name display' }, meta.region),
+        h('span', { class: 'cmp-meta' }, `Chapter ${chapter}`, h('i', null, '•'), starIco, h('b', { class: 'num' }, `${stars}/24`))),
+      next);
   };
 
   const renderGoal = () => {
     const p = pursuitInfo(store.save);
     goal.replaceChildren(
-      h('div', { class: 'goal-art' }, itemArt(p.itemId, 40)),
-      h('div', { class: 'goal-text' }, h('small', null, p.owned ? 'Goal reached' : 'Next goal'), h('b', null, itemName(p.itemId))),
-    );
+      h('div', { class: 'goal-art' }, itemArt(p.itemId, 36)),
+      h('div', { class: 'goal-text' }, h('small', null, p.owned ? 'Goal reached' : 'Next goal'), h('b', null, itemName(p.itemId))));
     goal.setAttribute('aria-label', `Collection goal: ${itemName(p.itemId)}. ${p.source}`);
     goal.onclick = () => { sfx('tap'); buzz(8); app.reset('collection', { focus: p.itemId }); };
   };
 
-  const renderNodes = () => {
+  const renderNodes = (animate: boolean) => {
     nodeLayer.replaceChildren();
+    const front = frontierMission(store.save);
     for (const m of chapterMissions(chapter)) {
       const [x, y] = NODE_POS[m.index - 1];
       const cleared = isMissionCleared(store.save, m.id);
@@ -133,63 +149,79 @@ register('campaign', () => {
         const c = h('span', { class: 'tick' }); c.innerHTML = ICONS.check; n.appendChild(c);
         n.appendChild(starRow(stars, 12));
       }
-      if (m.id === frontierMission(store.save) && !cleared) n.appendChild(h('span', { class: 'here' }));
+      if (m.id === front && !cleared) { n.appendChild(h('span', { class: 'here' })); n.appendChild(h('span', { class: 'cmp-flag', 'aria-hidden': 'true' })); }
       n.addEventListener('click', () => { sfx('tick'); buzz(6); select(m.id); });
       nodeLayer.appendChild(n);
+      // Nodes light up along the path, lowest first (compositor-only transform + opacity).
+      if (animate && !store.reduced) anim(n, [{ opacity: 0, translate: '0 10px', scale: '.6' }, { opacity: 1, translate: '0 0', scale: '1' }],
+        { duration: 300, delay: 60 + (m.index - 1) * 55, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
     }
   };
 
-  const renderDrawer = () => {
+  /** The "new region" title card: shown once per session for a chapter the player has not started. */
+  const showIntro = () => {
+    if (store.reduced || introShown.has(chapter)) return;
+    const started = chapterMissions(chapter).some((m) => isMissionCleared(store.save, m.id));
+    introShown.add(chapter);
+    if (started) return;
+    const meta = CHAPTERS[chapter - 1];
+    const card = h('div', { class: 'cmp-intro', 'aria-hidden': 'true' },
+      h('small', null, `Chapter ${chapter}`), h('b', { class: 'display' }, meta.region), h('i', null));
+    el.append(card);
+    const a = anim(card, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)', offset: 0.18 }, { opacity: 1, transform: 'scale(1)', offset: 0.78 }, { opacity: 0, transform: 'scale(1.04)' }],
+      { duration: 1800, easing: 'ease-out' });
+    a.then(() => card.remove(), () => card.remove());
+  };
+
+  const renderDock = () => {
     const m = getMission(selected);
     if (!m) return;
     const unlocked = isMissionUnlocked(store.save, m.id);
     const cleared = isMissionCleared(store.save, m.id);
     const flags = starFlags(store.save, m.id);
-    const enemies = h('div', { class: 'dr-enemies' }, ...m.encounters.map((e) =>
-      h('div', { class: 'dr-foe' + (unlocked ? '' : ' hidden') }, h('img', { src: img(enemyArtKey(e.enemy.id)), alt: e.enemy.name }))));
     // honest reward line (F-12): guaranteed only when guaranteed, otherwise the real chance from the chest odds
     const rp = missionRewardPreview(store.save, m.id);
     const r = itemRarity(rp.itemId) ?? 'common';
-    const lootLabel = rp.kind === 'chest' ? `Chance at ${itemName(rp.itemId)} ${oddsPct(rp.chance ?? 0)}` : `${rp.kind === 'tutorial' ? 'Guaranteed' : 'First clear'}: ${itemName(rp.itemId)}`;
-    const loot = h('div', { class: `dr-loot r-${r}` }, itemArt(rp.itemId, 54), h('span', null, lootLabel));
-    const chest = h('div', { class: 'dr-chest' }, h('img', { src: img('chest_closed'), alt: '' }), h('span', null, rp.kind === 'chest' ? 'Chest' : 'New weapon'));
+    const rewardText = m.tutorialChest && !cleared ? `Guaranteed: ${itemName(m.tutorialChest)}`
+      : m.firstClearReward && !cleared ? `First clear: ${itemName(m.firstClearReward[0].id)}${m.kind === 'boss' ? ' + trophy' : ''}`
+      : rp.kind === 'chest' ? `Chest: ${itemName(rp.itemId)} ${oddsPct(rp.chance ?? 0)}`
+      : `Guaranteed: ${itemName(rp.itemId)}`;
+    const nStars = flags.filter(Boolean).length;
+    const prev = prevMission(m.id);
+    const pm = prev ? getMission(prev)! : null;
+    const lockText = pm ? `Clear ${pm.chapter}-${pm.index} ${pm.name} to unlock` : 'Locked';
+
+    const head = h('button', { class: 'dk-head', type: 'button', 'aria-expanded': String(detailOpen), 'aria-label': `${m.name}, details` },
+      h('span', { class: `dk-loot r-${r}` }, itemArt(rp.itemId, 40)),
+      h('span', { class: 'dk-text' },
+        h('b', { class: 'display dk-name' }, m.name),
+        h('small', { class: 'dk-sub' }, h('i', { class: `kind k-${m.kind}` }, `${m.chapter}-${m.index} ${KIND_LABEL[m.kind]}`), unlocked ? h('span', null, rewardText) : h('span', null, 'Locked'))),
+      h('span', { class: 'dk-more' }, starRow(nStars, 13), svg(ICONS.back, 'ico chev')));
+    head.addEventListener('click', () => {
+      detailOpen = !detailOpen; sfx('tick');
+      dock.classList.toggle('open', detailOpen); head.setAttribute('aria-expanded', String(detailOpen));
+      if (!detailOpen) requestAnimationFrame(layoutMap);
+    });
+    dock.classList.toggle('open', detailOpen);
+
+    const foes = h('div', { class: 'dk-foes' }, h('small', null, 'Enemies'), h('div', null, ...m.encounters.map((e) =>
+      h('span', { class: 'dr-foe' + (unlocked ? '' : ' hidden'), title: unlocked ? e.enemy.name : '' }, h('img', { src: img(enemyArtKey(e.enemy.id)), alt: unlocked ? e.enemy.name : '' })))));
     const obj = (on: boolean, text: string) => {
       const s = svg(ICONS.star, 'star' + (on ? ' on' : '')); s.style.cssText = 'width:16px;height:16px';
       return h('li', { class: on ? 'done' : '' }, s, h('span', null, text));
     };
-    const objectives = h('ul', { class: 'dr-obj' },
+    const objectives = h('ul', { class: 'dk-obj' },
       obj(flags[0], 'Complete the mission'),
       obj(flags[1], `Finish above ${Math.round(m.hpStarThreshold * 100)}% HP`),
       obj(flags[2], m.skill.text));
-    const prev = prevMission(m.id);
-    const pm = prev ? getMission(prev)! : null;
-    const lockText = pm ? `Clear ${pm.chapter}-${pm.index} ${pm.name} to unlock` : 'Locked';
     const action = unlocked
       ? button(cleared ? 'Replay' : 'Start', 'wide' + (cleared ? '' : ' glow'), () => app.push('preview', { missionId: m.id }))
       : h('div', { class: 'dr-locked' }, svg(ICONS.lock, 'ico'), h('span', null, lockText));
-    // Expected rewards in one line, without opening anything.
-    const rewardLine = h('div', { class: 'dr-rewards' });
-    if (m.tutorialChest && !cleared) rewardLine.append('Reward: ', h('b', null, `${itemName(m.tutorialChest)} (guaranteed)`));
-    else if (m.firstClearReward && !cleared) {
-      const hero = m.firstClearReward.find((x) => x.kind === 'hero');
-      rewardLine.append('First clear: ', h('b', null, itemName(m.firstClearReward[0].id)), ' ', rarityTag(itemRarity(m.firstClearReward[0].id)!),
-        hero ? ` + hero ${hero.id[0].toUpperCase()}${hero.id.slice(1)}` : '', m.kind === 'boss' ? ' + trophy' : '', ' + chest');
-    } else if (rp.kind === 'chest') rewardLine.append('Victory Chest • chance at ', h('b', null, `${itemName(rp.itemId)} ${oddsPct(rp.chance ?? 0)}`));
-    else rewardLine.append('Guaranteed: ', h('b', null, itemName(rp.itemId)));
-    const nStars = flags.filter(Boolean).length;
-    const more = h('button', { class: 'dr-more', type: 'button', 'aria-expanded': String(detailOpen) },
-      h('span', null, `Stars ${nStars}/3`), starRow(nStars, 14), svg(ICONS.back, 'ico chev'));
-    more.addEventListener('click', () => { detailOpen = !detailOpen; sfx('tick'); drawer.classList.toggle('open', detailOpen); more.setAttribute('aria-expanded', String(detailOpen)); });
-    drawer.classList.toggle('open', detailOpen);
-    drawer.replaceChildren(
-      h('div', { class: 'dr-title' }, h('span', { class: `kind k-${m.kind}` }, KIND_LABEL[m.kind]), h('h2', { class: 'display' }, m.name), h('span', { class: 'num dr-id' }, `${m.chapter}-${m.index}`)),
-      h('div', { class: 'dr-row' }, enemies, h('i', { class: 'dr-sep' }), loot, chest),
-      rewardLine,
-      more,
-      h('div', { class: 'dr-detail' }, objectives),
-      action,
-      // The Boss Challenge entry rides on the drawer's top edge (right side), clear of the lowest map node.
+    dock.replaceChildren(
       chalBtn,
+      head,
+      h('div', { class: 'dk-detail' }, foes, objectives, goal),
+      action,
     );
   };
 
@@ -202,16 +234,17 @@ register('campaign', () => {
     const target = getMission(store.save.selectedMission)?.chapter === c ? store.save.selectedMission
       : (inCh.find((m) => isMissionUnlocked(store.save, m.id) && !isMissionCleared(store.save, m.id)) ?? inCh[0]).id;
     renderHeader();
-    placeGoal();
-    select(target, true);
+    selected = target;
+    if (isMissionUnlocked(store.save, target)) store.set(selectMission(store.save, target));
+    renderNodes(true);
+    renderDock();
+    requestAnimationFrame(() => { layoutMap(); centerOn(target); });
+    showIntro();
   };
 
   map.appendChild(h('img', { class: 'map-bg', src: img(mapKey(chapter)), alt: '' }));
   map.appendChild(h('div', { class: 'map-fade' }));
   map.appendChild(nodeLayer);
-
-  /** Keep the goal and challenge chips just under the header, whose height varies with the region name. */
-  const placeGoal = () => { goal.style.top = `${Math.max(0, header.offsetHeight - 10)}px`; };
 
   const renderChalBtn = () => {
     const s = store.save;
@@ -255,12 +288,12 @@ register('campaign', () => {
       renderHeader();
       renderGoal();
       renderChalBtn();
-      renderNodes();
-      renderDrawer();
+      renderNodes(firstShow);
+      renderDock();
       // Layout reads wait for the frame (before paint), so a switch does not force an early synchronous layout.
-      requestAnimationFrame(() => { placeGoal(); fitMapEnd(); });
-      if (firstShow) document.fonts?.ready.then(() => { placeGoal(); fitMapEnd(); });
-      if (firstShow) { firstShow = false; requestAnimationFrame(() => centerOn(selected)); }
+      requestAnimationFrame(() => { layoutMap(); if (firstShow) centerOn(selected); });
+      if (firstShow) document.fonts?.ready.then(() => { layoutMap(); centerOn(selected); });
+      if (firstShow) { firstShow = false; showIntro(); }
     },
   };
 });

@@ -44,3 +44,10 @@ Stress checks: rapid pass; repeat-tap pass; modal (tap bar under modal) pass; mo
 
 Limitations: no physical device was measured; headless Chromium has no GPU compositor, so frame times reflect main-thread work only.
 The 4x CPU throttle approximates a low-end phone for script cost, not for raster or decode cost.
+
+## Single-file build and background work (load pass)
+
+- `scripts/build_single.py` now emits assets as inert `<script type="application/x-iv" id="iv:<key>">` data-URI blocks (no giant `window.__IV_ASSETS` literal). `assets.ts` reads a block by id on first use (`inline()`); title art (title_*, logo, bg_title, bg_hall, *_idle, wpn_*) is emitted before the app script, everything else after it. The app is a classic IIFE script (not a deferred module), so it starts while the parser is still reading the late blocks; `main.ts` swallows taps until DOMContentLoaded so no screen asks for art that is not parsed yet.
+- Full-screen portrait art wider than 828 px is downscaled in the single build only (bg_hall, bg_map_c1, bg_title). Size 15.3 MB of the 16 MiB cap.
+- Measured title-ready (`iv:title-ready`, iPhone 13 emulation, strict CSP, medians of 3, shared machine so noisy): before 1.1 s / 2.7 s / 3.5 s at 1x / 4x / 6x; after 0.67 s / 1.5-1.9 s / 2.1-3.3 s. JS heap after boot 36 MB to 5 MB. A 3 MB variant with no late blocks reaches 0.45 / 1.0 / 1.5 s, so the remaining cost is the HTML tokenizer reading the remaining 12 MB.
+- `preloadAllInBackground` decodes one image per idle slice and pauses while a pointer is down, the tab is hidden, or a combat board is on screen (`pausePreload()/resumePreload()` are exported for scripted moments).

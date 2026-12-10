@@ -11,10 +11,11 @@ export type Cells = ReadonlyArray<readonly [number, number]>;
 export const GUARD_PER_LINE = 3;
 export const GUARD_CAP = 9;
 
-/** Strike units for a single placement clearing `lines` lines: 1 per line, +1 if >= 2 lines. */
+/** Strike units per placement by lines cleared (superlinear: setup play pays). 5+ lines: 8 + 3 per extra. */
+export const LINE_UNITS: readonly number[] = [0, 1, 3, 5, 8];
 export function lineUnits(lines: number): number {
   if (lines <= 0) return 0;
-  return lines + (lines >= 2 ? 1 : 0);
+  return lines < LINE_UNITS.length ? LINE_UNITS[lines] : LINE_UNITS[LINE_UNITS.length - 1] + (lines - LINE_UNITS.length + 1) * 3;
 }
 
 export function emptyBoard(): TileColor[] {

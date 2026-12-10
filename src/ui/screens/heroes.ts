@@ -30,7 +30,10 @@ register('heroes', (params) => {
   st.el.appendChild(holder);
   const head = h('div', { class: 'hs-head' });
   const panel = h('div', { class: 'hs-panel' });
-  el.append(st.el, head, panel);
+  const tabsEl = h('div', { class: 'hs-tabs' });
+  // Stone plinth under the hero's boots (drawn in the stage so it scrolls with the painting).
+  const plinth = h('div', { class: 'hs-plinth', 'aria-hidden': 'true' }, h('i', { class: 'pl-glow' }), h('i', { class: 'pl-base' }), h('i', { class: 'pl-top' }), h('i', { class: 'pl-ring' }));
+  el.append(st.el, head, tabsEl, panel);
 
   let tab: 'heroes' | 'skins' = params?.tab === 'skins' ? 'skins' : 'heroes';
   let heroSel: HeroId = store.save.loadout.hero;
@@ -51,14 +54,16 @@ register('heroes', (params) => {
     const lo = store.save.loadout;
     const weapon = heroSel === lo.hero ? lo.weapon : (store.save.heroLoadouts[heroSel]?.weapon ?? lo.weapon);
     rig?.remove();
-    // Stand the hero between the header and the panel so the preview is never hidden on short screens.
+    // Stand the hero on a plinth between the tab switcher and the panel: boots always visible, figure as large as fits.
     const panelTop = panel.offsetTop || el.clientHeight * 0.6;
     const ribbonShown = getComputedStyle(head.querySelector('.ribbon-wrap') ?? head).visibility !== 'hidden';
-    const headBottom = ribbonShown ? head.offsetTop + head.offsetHeight : head.offsetTop + 8;
-    // Big hero: the panel's soft top fade covers the boots, so the figure can rise to just under the header.
-    const SINK = 0.12;
-    const topLimit = ribbonShown ? headBottom - 8 : headBottom;
-    const height = Math.max(70, Math.min(visH * 0.62, (panelTop - topLimit) / (1 - SINK)));
+    const headBottom = head.offsetTop + head.offsetHeight;
+    el.style.setProperty('--hs-tabs-top', `${headBottom + 2}px`);
+    const tabsBottom = headBottom + 2 + tabsEl.offsetHeight;
+    const topLimit = ribbonShown ? tabsBottom - 14 : head.offsetTop + 8;
+    const plinthH = Math.max(20, Math.min(34, (panelTop - topLimit) * 0.11));
+    const bottomGap = 6 + plinthH * 0.5;
+    const height = Math.max(70, Math.min(visH * 0.62, panelTop - topLimit - bottomGap));
     const footEl = Math.min(el.clientHeight * 0.9, topLimit + height);
     rig = buildRig({ hero: heroSel, skin: previewSkin(), weapon, family: getWeapon(weapon)?.family, pose: swing ? 'attack' : 'idle', height, breathe: !swing });
     const rw = parseFloat(rig.style.width), rh = parseFloat(rig.style.height);
@@ -67,6 +72,11 @@ register('heroes', (params) => {
     Object.assign(rig.style, { left: `${W / 2 - rw / 2 + (swing ? -rw * 0.12 : 0)}px`, top: `${foot - rh}px` });
     // Locked heroes still show their real look (dimmed), so the preview matches what unlocks.
     if (!unlocked(heroSel)) rig.style.filter = 'saturate(.4) brightness(.7)';
+    // plinth: centred under the figure, its top face at the boots
+    const pw = Math.min(W * 0.62, Math.max(rw * 0.95, 150));
+    plinth.remove();
+    Object.assign(plinth.style, { left: `${W / 2 - pw / 2}px`, width: `${pw}px`, height: `${plinthH}px`, top: `${foot - plinthH * 0.62}px` });
+    holder.appendChild(plinth);
     holder.appendChild(rig);
     anim(rig, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
   };
@@ -90,14 +100,14 @@ register('heroes', (params) => {
 
     const row = h('div', { class: 'hs-row scroll-x' });
     let info: HTMLElement;
-    let action: HTMLElement;
+    let action: HTMLElement | null;
     if (tab === 'heroes') {
       for (const hd of HEROES) {
         const open = unlocked(hd.id);
         const card = h('button', { class: 'card hs-card' + (hd.id === heroSel ? ' sel' : '') + (open ? '' : ' locked'), type: 'button', 'aria-pressed': String(hd.id === heroSel) },
           h('div', { class: 'hs-art' }, h('img', { src: img(bodyThumb(hd.id, s.heroLoadouts[hd.id]?.skin ?? defaultSkin(hd.id))), alt: '' })),
           h('span', { class: 'name' }, hd.name));
-        if (!open) card.appendChild(lockBadge(`Clear Ch. ${hd.unlockChapter}`));
+        if (!open) lockCard(card, `Clear Ch. ${hd.unlockChapter}`);
         if (hd.id === s.loadout.hero) { const c = h('span', { class: 'check' }); c.innerHTML = ICONS.check; card.appendChild(c); }
         if (s.newItems.includes(hd.id)) card.appendChild(h('span', { class: 'new' }, 'NEW'));
         card.addEventListener('click', () => { heroSel = hd.id; sfx('tick'); buzz(6); if (s.newItems.includes(hd.id)) store.set(markSeen(store.save, hd.id)); render(); drawRig(); });
@@ -106,13 +116,13 @@ register('heroes', (params) => {
       const hd = getHero(heroSel)!;
       const ico = svg(ICONS[ABILITY_ICON[hd.ability.id] ?? 'shield'], 'ico');
       info = h('div', { class: 'hs-info' },
-        h('div', { class: 'hs-name' }, h('b', { class: 'display' }, hd.name), h('span', null, hd.identity)),
+        h('div', { class: 'hs-name' }, h('b', { class: 'display' }, hd.name), h('span', null, hd.identity), heroSel === s.loadout.hero ? stateChip('Equipped') : null),
         h('div', { class: 'hs-ability' }, ico, h('div', null, h('b', null, hd.ability.name), h('span', null, hd.ability.description))));
       if (!unlocked(heroSel)) {
         const meta = CHAPTERS[hd.unlockChapter - 1];
         const done = chapterMissions(hd.unlockChapter).filter((m) => isMissionCleared(s, m.id)).length;
         action = unlockBar(`Defeat ${meta.boss} (${meta.id}-8)`, `Chapter ${meta.id} ${meta.region}: ${done}/8 missions cleared`, done / 8);
-      } else if (heroSel === s.loadout.hero) action = button('Equipped', 'wide state', () => undefined);
+      } else if (heroSel === s.loadout.hero) action = null;
       else action = button('Equip', 'big wide glow', () => {
         const r = equip(store.save, { hero: heroSel });
         if (r.ok) { store.set(r.save); sfx('equip'); buzz(20); render(); drawRig(); }
@@ -125,7 +135,7 @@ register('heroes', (params) => {
         const card = h('button', { class: `card hs-card r-${k.rarity}` + (k.id === skinSel ? ' sel' : '') + (owned ? '' : ' locked'), type: 'button', 'aria-pressed': String(k.id === skinSel) },
           h('div', { class: 'hs-art' }, h('img', { src: img(bodyThumb(k.hero, k.id)), alt: '' })),
           h('span', { class: 'name' }, k.name));
-        if (!owned) card.appendChild(lockBadge(shortUnlock(k.source, k.unlockText)));
+        if (!owned) lockCard(card, shortUnlock(k.source, k.unlockText));
         if (inUse) { const c = h('span', { class: 'check' }); c.innerHTML = ICONS.check; card.appendChild(c); }
         if (s.newItems.includes(k.id)) card.appendChild(h('span', { class: 'new' }, 'NEW'));
         card.addEventListener('click', () => {
@@ -138,7 +148,7 @@ register('heroes', (params) => {
       const k = getSkin(skinSel) ?? skins[0];
       const owned = s.ownedSkins.includes(k.id);
       info = h('div', { class: 'hs-info' },
-        h('div', { class: 'hs-name' }, h('b', { class: 'display' }, k.name), rarityTag(k.rarity)),
+        h('div', { class: 'hs-name' }, h('b', { class: 'display' }, k.name), rarityTag(k.rarity), s.loadout.skin === k.id ? stateChip('In use') : null),
         owned ? h('div', { class: 'hs-ability' }, svg(ICONS.check, 'ico'), h('div', null, h('b', null, 'Owned'), h('span', null, 'Cosmetic only: changes appearance, never stats.'))) : null);
       const entry = owned ? undefined : catalog(s).find((e) => e.id === k.id);
       if (!unlocked(heroSel)) action = unlockBar(`Unlock ${getHero(heroSel)!.name} first`, k.unlockText);
@@ -146,7 +156,7 @@ register('heroes', (params) => {
         action = h('div', { class: 'hs-buy' }, unlockBar('How to unlock', k.unlockText),
           button(`Buy • ${entry.price}`, 'gold wide', () => confirmBuy(k.id, entry.price, () => { render(); drawRig(); })));
       } else if (!owned) action = unlockBar('How to unlock', k.unlockText, ...skinProgress(k.id, k.source));
-      else if (s.loadout.skin === k.id) action = button('In use', 'wide state', () => undefined);
+      else if (s.loadout.skin === k.id) action = null;
       else action = button('Use skin', 'big wide glow', () => {
         let next = store.save;
         if (heroSel !== next.loadout.hero) { const r = equip(next, { hero: heroSel }); if (!r.ok) return; next = r.save; }
@@ -154,7 +164,8 @@ register('heroes', (params) => {
         if (r.ok) { store.set(r.save); sfx('skin'); buzz(20); render(); drawRig(); }
       });
     }
-    panel.replaceChildren(seg, row, info, action);
+    tabsEl.replaceChildren(seg);
+    panel.replaceChildren(...[row, info, action].filter((n): n is HTMLElement => !!n));
     requestAnimationFrame(() => {
       // Scroll only the card row; scrollIntoView would also shift the screen itself sideways.
       const sel = row.querySelector('.sel') as HTMLElement | null;
@@ -193,11 +204,21 @@ function defaultSkin(hero: HeroId): string {
 
 function shortUnlock(source: string, text: string): string {
   if (source === 'mastery') return 'Ch. 2 mastery';
-  if (source === 'challenge') return 'Boss challenges';
+  if (source === 'challenge') return 'Challenges';
   if (source === 'milestone' && /(\d+) stars in Chapter (\d+)/i.test(text)) return `Ch. ${/Chapter (\d+)/i.exec(text)![1]} all stars`;
   if (source === 'milestone') return text.replace(/^First clear of /, 'Clear ').replace(/\.$/, '').replace(/ Banner Walk$/, '');
-  if (source === 'chest') return 'Chests / tokens';
+  if (source === 'chest') return 'Chests';
   return 'Locked';
+}
+
+/** Locked hero/skin card: art stays visible (dimmed), a small padlock sits in the corner, the requirement is a plaque on the art. */
+function lockCard(card: HTMLElement, text: string): void {
+  card.appendChild(h('span', { class: 'lock-corner', 'aria-hidden': 'true' }, svg(ICONS.lock, 'ico')));
+  card.querySelector('.hs-art')?.appendChild(h('span', { class: 'cap' }, text));
+}
+
+function stateChip(text: string): HTMLElement {
+  return h('span', { class: 'hs-chip' }, svg(ICONS.check, 'ico'), text);
 }
 
 export function lockBadge(text: string): HTMLElement {

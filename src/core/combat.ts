@@ -69,6 +69,10 @@ export const RESERVED_CAP = 2;
 export const HAMMER_MAX_CHARGES = 1;
 export const BOW_MIN_EMPTY = 32;
 export const DAWN_HEAL = 2;
+/** Brann's Ward on an attack with no status: this share of its damage is prevented. */
+export const WARD_BLOCK = 0.25;
+/** Placement streak: finishing a tray with a clear after this many earlier clear-trays in a row adds +1 Attack. */
+export const STREAK_AFTER = 2;
 
 export interface CombatContext {
   encounter: EncounterDef;
@@ -261,6 +265,23 @@ function enterJamOrDefeat(s: CombatState, events: CombatEvent[]): void {
   }
 }
 
+/** Number of legal anchors for each tray slot (0 for placed slots and for pieces with nowhere to go). */
+export function legalPlacements(s: CombatState): number[] {
+  return s.tray.map((p) => (p === null ? 0 : validAnchors(s.board, s.reserved, p.cells).length));
+}
+
+/**
+ * Jam warning for the UI: 'high' when an unplaced piece has no legal anchor or the whole tray has <= 3 in total,
+ * 'low' when some unplaced piece has <= 3, else 'none'.
+ */
+export function jamRisk(s: CombatState): 'none' | 'low' | 'high' {
+  const open = legalPlacements(s).filter((_, i) => s.tray[i] !== null);
+  if (open.length === 0) return 'none';
+  const total = open.reduce((a, b) => a + b, 0);
+  if (open.some((n) => n === 0) || total <= 3) return 'high';
+  return open.some((n) => n <= 3) ? 'low' : 'none';
+}
+
 /** Called whenever placement could continue: switch to jam if no remaining piece fits. */
 function checkJam(s: CombatState, events: CombatEvent[]): void {
   if (s.tray.every((p) => p === null)) return;
@@ -324,6 +345,12 @@ function intentAt(enc: EncounterDef, phase: number, index: number): Intent {
   return clone(pat[index % pat.length]);
 }
 
+/** The intent that follows the current one: the queued boss phase's opener, else the next pattern step. */
+export function nextIntentFor(enc: EncounterDef, e: Pick<CombatState['enemy'], 'phase' | 'pendingPhase' | 'intentIndex'>): Intent {
+  if (e.pendingPhase !== null) return intentAt(enc, e.pendingPhase, 0);
+  return intentAt(enc, e.phase, e.intentIndex + 1);
+}
+
 // ---------------------------------------------------------------- create
 
 /** Create an encounter: start layout (authored or seeded sparse), first intent, first validated tray. */
@@ -380,6 +407,7 @@ export function createCombat(encounter: EncounterDef, opts: CreateCombatOptions)
     stats: { perfectStrikes: 0, perfectGuards: 0, maxLinesOneTray: 0, maxLinesOnePlacement: 0, damageTaken: 0, turns: 1 },
     witness: null,
   };
+  s.enemy.nextIntent = nextIntentFor(encounter, s.enemy);
   startTurn(s, encounter, []);
   return s;
 }
@@ -498,6 +526,11 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
       addPerk(s, events, 'bow', 1, 'Open field: +1 Attack');
     }
     s.bank.chain = 0;
+    if (s.bank.clears.length > 0) {
+      const prior = s.clearStreak ?? 0;
+      if (prior >= STREAK_AFTER) addPerk(s, events, 'trait', 1, `Streak ×${prior + 1}: +1 Attack`);
+      s.clearStreak = prior + 1;
+    } else s.clearStreak = 0;
     s.stats.maxLinesOneTray = Math.max(s.stats.maxLinesOneTray, trayLines(s.bank));
     events.push({ type: 'trayDone', strikeUnits: s.bank.strikeUnits });
     if (s.bank.strikeUnits > 0) s.phase = 'strikeCue';
@@ -602,8 +635,8 @@ export function useAbility(state: CombatState, ctx: CombatContext, args: Ability
       break;
     }
     case 'brann':
-      if (!s.enemy.intent.status) return reject(state, 'current intent has no status to cancel');
-      delete s.enemy.intent.status;
+      if (s.enemy.intent.status) delete s.enemy.intent.status;
+      else s.wardBlock = WARD_BLOCK;
       break;
     case 'nyx': {
       const slot = args.slot;
@@ -629,13 +662,14 @@ export function useAbility(state: CombatState, ctx: CombatContext, args: Ability
 
 // ---------------------------------------------------------------- jam / breakout
 
+/** HP the next Breakout costs: the first of a fight is free, the second costs 15% max HP. */
 export function breakoutCost(state: CombatState): number {
-  return Math.ceil(state.maxHp * BREAKOUT_HP_FRACTION);
+  return state.freeBreakoutUsed ? Math.ceil(state.maxHp * BREAKOUT_HP_FRACTION) : 0;
 }
 
 /**
- * Breakout (once per encounter, jam phase only): clear occupied cells in the 2×2 area with
- * top-left `topLeft`. Costs ceil(15% max HP) without dropping below 1 HP. Grants nothing.
+ * Breakout (jam phase only; twice per encounter: the first is free, the second costs ceil(15% max HP) without
+ * dropping below 1 HP): clear occupied cells in the 2×2 area with top-left `topLeft`. Grants nothing.
  * Areas that would not restore a legal placement are rejected (use breakoutOptions to offer them).
  */
 export function breakout(state: CombatState, ctx: CombatContext, topLeft: number): ActionResult {
@@ -651,7 +685,8 @@ export function breakout(state: CombatState, ctx: CombatContext, topLeft: number
   removeThornsAt(s, removed);
   const before = s.hp;
   s.hp = Math.max(1, s.hp - breakoutCost(s));
-  s.breakoutUsed = true;
+  if (s.freeBreakoutUsed) s.breakoutUsed = true;
+  else s.freeBreakoutUsed = true;
   s.phase = 'placement';
   return { state: s, events: [{ type: 'breakout', cells: removed, hpCost: before - s.hp }] };
 }
@@ -741,6 +776,7 @@ export function resolveStrike(state: CombatState, ctx: CombatContext, grade: Tim
     const current = e.pendingPhase ?? e.phase;
     if (target > current) {
       e.pendingPhase = target;
+      e.nextIntent = nextIntentFor(ctx.encounter, e);
       events.push({ type: 'phaseQueued', phase: target, notice: boss.phases[target].notice });
     }
   }
@@ -797,7 +833,9 @@ export function resolveDefense(state: CombatState, ctx: CombatContext, grades: r
   const events: CombatEvent[] = [];
   const intent = s.enemy.intent;
   const g: TimingGrade[] = intent.damage > 0 && !opts.covered ? Array.from({ length: intent.hits }, (_, i) => grades[i] ?? 'miss') : [];
-  const damage = computeIncoming(intent, flatGuard(s), g);
+  let damage = computeIncoming(intent, flatGuard(s), g);
+  if (s.wardBlock && damage > 0) damage = Math.max(0, Math.round(damage * (1 - s.wardBlock) + 1e-9));
+  s.wardBlock = 0;
   s.guardGrades = g;
   s.stats.perfectGuards += g.filter((x) => x === 'perfect').length;
   s.hp = Math.max(0, s.hp - damage);
@@ -914,6 +952,8 @@ export function endTurn(state: CombatState, ctx: CombatContext): ActionResult {
   s.stats.turns = s.turn;
   s.enemy.intentIndex = phaseChanged ? 0 : s.enemy.intentIndex + 1;
   s.enemy.intent = intentAt(enc, s.enemy.phase, s.enemy.intentIndex);
+  s.enemy.nextIntent = nextIntentFor(enc, s.enemy);
+  s.wardBlock = 0;
 
   startTurn(s, enc, events);
   return { state: s, events };

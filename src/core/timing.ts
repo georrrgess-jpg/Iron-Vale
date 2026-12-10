@@ -7,10 +7,9 @@
  * crosses it twice: the first tap on either pass commits the prompt. Multi-hit defense runs these prompts one after another (never overlapping).
  *
  * Intervals are half-open [start, end) in sweep milliseconds (0 = sweep start). At the default
- * settings Good = [340, 560) and Perfect = [405, 495). Grading checks Perfect first, then Good,
+ * settings Good = [335, 565) and Perfect = [395, 505). Grading checks Perfect first, then Good,
  * then Outside. Timing Assist (×1.3) and Kite's Focus (×(1 + widen)) multiply; the widths are then
- * capped (Good ≤ 450 ms, Perfect ≤ 200 ms, Perfect ≤ Good) and centred on 450 ms. The sweep speed
- * never changes. Latency calibration is subtracted from tap times for scoring, and the frozen
+ * capped (Good ≤ 450 ms, Perfect ≤ 200 ms, Perfect ≤ Good) and centred on 450 ms. Latency calibration is subtracted from tap times for scoring, and the frozen
  * cursor shows that same calibrated position.
  *
  * The session is a serialisable reducer. Callers pass a monotonic `now` (performance.now() or an
@@ -27,7 +26,7 @@
  */
 import type { TimingConfig, TimingGrade } from './types';
 
-export const DEFAULT_TIMING: TimingConfig = { cueMs: 350, sweepMs: 900, goodMs: 220, perfectMs: 90 };
+export const DEFAULT_TIMING: TimingConfig = { cueMs: 350, sweepMs: 900, goodMs: 230, perfectMs: 110 };
 /** The cursor goes right, then back left. */
 export const SWEEP_LEGS = 2;
 export const ASSIST_WIDEN = 1.3;
@@ -172,13 +171,22 @@ export interface TimingSession {
 
 export interface SessionOpts extends WindowOpts {
   latencyMs?: number;
+  /** Announced tempo (Slow > 1, Fast < 1). Scales the sweep time; windows stay in ms, centred. */
+  tempo?: number;
+}
+
+/** Sweep-time multiplier for a tempo: Slow (1.4) -> 1.15, Fast (0.7) -> 0.8, standard -> 1. */
+export function sweepScale(tempo = 1): number {
+  if (!(tempo > 0) || Math.abs(tempo - 1) < 0.05) return 1;
+  return tempo > 1 ? 1 + Math.min(0.15, (tempo - 1) * 0.375) : 1 - Math.min(0.2, (1 - tempo) * 0.667);
 }
 
 const LOG_MAX = 40;
 
 function makeSession(kind: TimingSession['kind'], now: number, pulses: number, beatMs: number, opts: SessionOpts): TimingSession {
-  const cfg = opts.config ?? DEFAULT_TIMING;
-  const w = timingWindows(opts);
+  const base = opts.config ?? DEFAULT_TIMING;
+  const cfg: TimingConfig = { ...base, sweepMs: Math.round(base.sweepMs * sweepScale(opts.tempo)) };
+  const w = timingWindows({ ...opts, config: cfg });
   return {
     kind,
     startedAt: now,
@@ -210,7 +218,7 @@ export function createStrikeSession(now: number, opts: SessionOpts = {}): Timing
 /**
  * Defense: one prompt per pulse, sequential. `tempo` sets the announced rhythm (the result beat
  * between pulses): slow > 1 lengthens it, fast < 1 shortens it, never below the minimum contact gap.
- * The sweep itself always runs at the standard speed.
+ * The sweep speed also scales with tempo (Slow x1.15, Fast x0.8); the Good/Perfect windows stay the same width in ms and centred.
  */
 export function createDefenseSession(now: number, hits: number, opts: SessionOpts & { tempo?: number } = {}): TimingSession {
   const beat = Math.round(Math.min(MAX_BEAT_MS, Math.max(MIN_BEAT_MS, RESULT_BEAT_MS * (opts.tempo ?? 1))));

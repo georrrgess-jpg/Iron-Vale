@@ -18,7 +18,7 @@
  * so muted settings never blip.
  */
 import { MUSIC_META, SFX_FILES } from './audio_meta';
-import { INLINE } from './assets';
+import { SINGLE, inline } from './assets';
 
 type Sfx =
   | 'tap' | 'back' | 'equip' | 'pick' | 'place' | 'invalid' | 'clear' | 'clear2' | 'cue' | 'strike' | 'good' | 'perfect'
@@ -27,7 +27,9 @@ type Sfx =
   // master update: sidegrade perk procs, cosmetic and mastery rewards
   | 'perk' | 'skin' | 'crest' | 'mastery'
   // timing accents (a light ping when the tap is graded; the weapon impact lands at contact)
-  | 'accentGood' | 'accentPerfect';
+  | 'accentGood' | 'accentPerfect'
+  // combat feel pass: line-clear tiers, placement streak, boss phase sting, victory stars, chest rarity landing
+  | 'clearTier' | 'comboTick' | 'phaseChange' | 'starPop' | 'rarityBurst';
 export type Weapon = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
 export type MusicCue = 'title' | 'home' | 'battle' | 'battle_action' | 'boss' | 'boss_p2';
 export type Stinger = 'victory' | 'defeat' | 'discovery' | 'logo';
@@ -57,16 +59,21 @@ let impactBus: GainNode | null = null;  // trim + fast limiter so stacked impact
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Map<string, Promise<AudioBuffer | null>>();
 
-/** Bytes of an audio file: inlined base64 in single-file builds, otherwise fetched. */
+const fromB64 = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
+
+/** Bytes of an audio file: read lazily from its inline data block in single-file builds, otherwise fetched. */
 async function audioBytes(name: string): Promise<ArrayBuffer | null> {
-  const inline = INLINE?.['audio/' + name];
-  if (inline) {
-    const bin = atob(inline.slice(inline.indexOf(',') + 1));
+  if (SINGLE) {
+    const uri = inline('audio/' + name);
+    if (!uri) return null;
+    await new Promise<void>((r) => setTimeout(r, 0));          // never decode inside the caller's task (a tap)
+    const b64 = uri.slice(uri.indexOf(',') + 1);
+    if (fromB64) return (fromB64.call(Uint8Array, b64).buffer as ArrayBuffer);
+    const bin = atob(b64);
     const out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out.buffer;
   }
-  if (INLINE) return null;
   const res = await fetch(`./assets/audio/${name}.mp3`);
   return res.ok ? res.arrayBuffer() : null;
 }
@@ -89,6 +96,19 @@ function load(file: string, dir = ''): Promise<AudioBuffer | null> {
 }
 
 // ---------------- setup ----------------
+/** Decode the SFX samples one per idle slice (the tap-critical ones first) so the first tap never pays for all of them. */
+function queueSfxDecode(): void {
+  const first = /sfx_(hit_|place|clear|combo|ui_back|invalid|equip)/;
+  const files = [...SFX_FILES].sort((a, b) => Number(first.test(b)) - Number(first.test(a)));
+  const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o: { timeout: number }) => number }).requestIdleCallback;
+  const next = () => {
+    const f = files.shift();
+    if (!f || !ctx) return;
+    void load(f, 'sfx/').then(() => { if (ric) ric(next, { timeout: 1500 }); else setTimeout(next, 60); });
+  };
+  setTimeout(next, 0);
+}
+
 export function unlockAudio(): void {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => undefined); return; }
   try {
@@ -103,11 +123,17 @@ export function unlockAudio(): void {
     stingerBus = ctx.createGain(); stingerBus.gain.value = musicVol * MUSIC_LEVEL; stingerBus.connect(comp);
     sfxBus = ctx.createGain(); sfxBus.gain.value = sfxVol; sfxBus.connect(comp);
     uiBus = ctx.createGain(); uiBus.gain.value = sfxVol * 0.85; uiBus.connect(comp);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    buildVerb(ctx, sfxBus);
-    for (const f of SFX_FILES) void load(f, 'sfx/');
+    // The noise table and the room tail are 20-30 ms of sample filling each on a phone: build them just after the tap
+    // returns (tone-only SFX such as the tap itself need neither), then queue the sample decodes.
+    const c0 = ctx;
+    setTimeout(() => {
+      if (ctx !== c0) return;
+      const nb = c0.createBuffer(1, Math.floor(c0.sampleRate * 0.5), c0.sampleRate);
+      fillNoise(nb.getChannelData(0));
+      noiseBuf = nb;
+      setTimeout(() => { if (ctx === c0 && sfxBus) buildVerb(c0, sfxBus); }, 0);
+    }, 0);
+    queueSfxDecode();
     if (wanted) requestCue(wanted, true);
   } catch { ctx = null; }
 }
@@ -194,6 +220,17 @@ async function startLoop(file: string): Promise<void> {
   }
   // startedAt is the ctx time at which musical beat 0 (loopStart) plays
   current = { file, src, gain, startedAt: at };
+  trimMusic(at - ctx.currentTime + XFADE + 0.2);
+}
+
+const LOOP_FILES = new Set(Object.values(CUE_FILE));
+/** Keep decoded loops for the playing cue and the one wanted next only (each is tens of MB decoded); the rest reload on demand. */
+function trimMusic(afterSec: number): void {
+  window.setTimeout(() => {
+    for (const f of [...buffers.keys()]) {
+      if (LOOP_FILES.has(f) && f !== current?.file && f !== wanted) { buffers.delete(f); loading.delete(f); }
+    }
+  }, Math.max(0, afterSec) * 1000);
 }
 
 /** Equal-power fade curve. */
@@ -328,12 +365,19 @@ const GRIT = (() => {
   return c;
 })();
 
+/** White noise from a xorshift generator (several times faster than Math.random on phones). */
+function fillNoise(d: Float32Array): void {
+  let x = (Math.random() * 0xffffffff) | 1;
+  for (let i = 0; i < d.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; d[i] = (x | 0) / 2147483648; }
+}
+
 function buildVerb(c: BaseAudioContext, bus: AudioNode): GainNode {
   const len = Math.floor(c.sampleRate * 0.42);
   const ir = c.createBuffer(2, len, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
+    fillNoise(d);
+    for (let i = 0; i < len; i++) { const k = 1 - i / len; d[i] *= k * k * k; }
   }
   const conv = c.createConvolver(); conv.buffer = ir;
   const send = c.createGain(); send.gain.value = 0.7;
@@ -514,8 +558,85 @@ function guardHit(perfect: boolean): void {
 const jitter = (f: number, amt = 0.04) => f * (1 + (Math.random() * 2 - 1) * amt);
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
 
+/** Oscillator voice routed through the impact bus (limiter + short room tail). */
+function pv(freq: number, dur: number, type: OscillatorType, vol: number, at = 0, glideTo?: number, wet = 0.2, attack = 0.006): void {
+  if (!ctx || !sfxBus) return;
+  const t = ctx.currentTime + at;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); toBus(g, wet);
+  o.start(t); o.stop(t + dur + 0.03);
+}
+const semis = (f: number, n: number) => f * Math.pow(2, n / 12);
+const MAJ = [0, 2, 4, 7, 9, 12, 14, 16];
+
+/** Lines cleared at once (1..4): a rising sweep and chime stack that gets brighter and heavier per line. */
+function clearTier(n: number): void {
+  const k = Math.min(4, Math.max(1, Math.round(n)));
+  const root = [523.25, 587.33, 659.25, 783.99][k - 1];
+  pv(root, 0.14 + 0.05 * k, k === 1 ? 'sine' : 'triangle', 0.09 + 0.02 * k, 0, root * 2, 0.15);
+  for (let i = 0; i <= k; i++) pv(root * [1, 1.5, 2, 3, 4][i], 0.28 + 0.09 * k, 'sine', 0.075 - i * 0.006, 0.03 + i * 0.045, undefined, 0.25);
+  if (k >= 2) burst(0.02, 0.16 + 0.04 * k, 0.04 + 0.02 * k, 'highpass', 3000, 6500, 1, false, 0.25);
+  if (k >= 3) for (let i = 0; i < 5; i++) pv(semis(2093, MAJ[(i * 2) % 8]), 0.22, 'sine', 0.04, 0.12 + i * 0.05, undefined, 0.35);   // sparkle
+  if (k === 4) {
+    burst(0.1, 0.6, 0.1, 'highpass', 4500, 9500, 1.2, false, 0.4);                                   // shimmer
+    pv(1046.5, 0.9, 'sine', 0.07, 0.1, undefined, 0.4); pv(1568, 0.9, 'sine', 0.05, 0.12, undefined, 0.4);
+    thump(0, 110, 0.4, 0.45, 0.4);                                                                   // low thump (carried by its upper harmonic on phones)
+  }
+  if (k >= 3) duck(0.3, -4);
+}
+
+/** Placement streak step: a short pluck that climbs a major pentatonic, capped at 8 steps. */
+function comboTick(n: number): void {
+  const step = Math.min(8, Math.max(1, Math.round(n)));
+  const f = semis(587.33, MAJ[step - 1]);
+  pv(f, 0.14, 'triangle', 0.5, 0, f * 0.985, 0.12, 0.008);
+  pv(f * 2, 0.09, 'sine', 0.2, 0, undefined, 0.12, 0.008);
+  burst(0, 0.03, 0.08, 'highpass', 3500, 3500, 1, false, 0);
+}
+
+/** Boss phase change sting: a low swell with a falling dissonant bell and a rising noise sweep. */
+function phaseSting(): void {
+  pv(110, 0.9, 'sawtooth', 0.07, 0, 55, 0.2, 0.02);
+  pv(311, 0.7, 'triangle', 0.1, 0, 233, 0.2, 0.02);
+  thump(0, 100, 0.5, 0.5, 0.4);
+  burst(0, 0.7, 0.16, 'bandpass', 300, 2600, 0.9, false, 0.3);
+  ring(0.04, 330, 0.12, 0.9, [1, 1.414, 2.2, 3.7]);
+  pv(1175, 0.5, 'sine', 0.06, 0.35, 880, 0.3);
+  duck(0.8, -10);
+}
+
+/** Victory stars 1..3: a rising bell chime, each brighter. */
+function starPop(n: number): void {
+  const k = Math.min(3, Math.max(1, Math.round(n)));
+  const f = [784, 987.77, 1318.5][k - 1];
+  pv(f, 0.5, 'sine', 0.13, 0, undefined, 0.3, 0.004);
+  pv(f * 2, 0.35, 'triangle', 0.05, 0, undefined, 0.3, 0.004);
+  pv(f * 3, 0.22, 'sine', 0.03, 0.02, undefined, 0.3, 0.004);
+  ring(0, f * 0.5, 0.05 + 0.02 * k, 0.5, [1, 2.76]);
+  if (k === 3) { burst(0.03, 0.45, 0.07, 'highpass', 5000, 9000, 1.2, false, 0.4); pv(2093, 0.6, 'sine', 0.05, 0.08, undefined, 0.4); }
+}
+
+/** Chest landing by rarity: soft puff, bright chime, big bloom, huge reveal. */
+function rarityBurst(rarity: string): void {
+  const r = ['common', 'rare', 'epic', 'legendary'].indexOf(rarity.toLowerCase());
+  const tier = r < 0 ? 0 : r;
+  if (tier === 0) { pv(660, 0.22, 'sine', 0.08, 0, 760, 0.15); burst(0, 0.12, 0.05, 'bandpass', 900, 1800, 1, false, 0.1); return; }
+  const roots = [0, 659.25, 587.33, 523.25][tier];
+  const notes = tier === 1 ? [0, 4, 7] : tier === 2 ? [0, 4, 7, 12] : [0, 4, 7, 12, 16];
+  notes.forEach((s, i) => pv(semis(roots, s), 0.5 + tier * 0.15, i % 2 ? 'sine' : 'triangle', 0.1 - i * 0.008, i * 0.06, undefined, 0.3));
+  ring(0, roots * 2, 0.06 + 0.03 * tier, 0.6 + tier * 0.3, [1, 2.76, 5.4]);
+  burst(0.02, 0.3 + tier * 0.15, 0.06 + 0.02 * tier, 'highpass', 4000, 9500, 1.2, false, 0.4);
+  if (tier >= 2) { thump(0, 120, 0.4, 0.4 + 0.1 * tier, 0.4); duck(0.5 + 0.3 * tier, -6); }
+  if (tier === 3) { thump(0.01, 70, 0.7, 0.5, 0.6); pv(semis(roots, 24), 1.1, 'sine', 0.05, 0.3, undefined, 0.45); ring(0.02, 261.6, 0.1, 1.4, [1, 2, 3, 4.2]); }
+}
+
 let clearStep = 0;
-export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string } = {}): void {
+export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string; rarity?: string } = {}): void {
   if (!ctx) return;
   switch (name) {
     // UI bus
@@ -579,6 +700,11 @@ export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string } = {
     // a boss crest: struck bell (partials) with a long tail
     case 'crest': duck(1.2, -8); [[392, 0.16], [784, 0.08], [1175, 0.05], [1568, 0.03]].forEach(([f, v]) => tone(f, 1.4, 'sine', v)); noise(0.05, 0.18, 4000, 2); break;
     // mastery goal met in a challenge: rising fifths into the discovery stinger
+    case 'clearTier': clearTier(opt.n ?? 1); break;
+    case 'comboTick': comboTick(opt.n ?? 1); break;
+    case 'phaseChange': phaseSting(); break;
+    case 'starPop': starPop(opt.n ?? 1); break;
+    case 'rarityBurst': rarityBurst(opt.rarity ?? 'common'); break;
     case 'mastery': [392, 587.33, 783.99, 1174.66].forEach((f, i) => tone(f, 0.28, 'triangle', 0.12, i * 0.08)); setTimeout(() => stinger('discovery'), 340); break;
   }
 }
@@ -597,15 +723,14 @@ export function buzz(ms: number | number[]): void {
 
 // ---------------- dev: offline render (measures a sound without playing it) ----------------
 if (import.meta.env.DEV) {
-  (window as unknown as { __renderSfx: unknown }).__renderSfx = async (name: Sfx, opt: { n?: number; weapon?: string } = {}, seconds = 1.2, raw = false) => {
+  (window as unknown as { __renderSfx: unknown }).__renderSfx = async (name: Sfx, opt: { n?: number; weapon?: string; rarity?: string } = {}, seconds = 1.2, raw = false) => {
     const sr = 44100;
     const off = new OfflineAudioContext(1, Math.floor(sr * seconds), sr);
     const keep = { ctx, sfxBus, uiBus, noiseBuf, verbSend, impactBus, musicDuck };
     const bus = off.createGain(); bus.connect(off.destination);
     ctx = off as unknown as AudioContext; sfxBus = bus; uiBus = bus; musicDuck = null;
     noiseBuf = off.createBuffer(1, sr, sr);
-    const nd = noiseBuf.getChannelData(0);
-    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    fillNoise(noiseBuf.getChannelData(0));
     buildVerb(off, bus);
     try { sfx(name, opt); } finally { ({ ctx, sfxBus, uiBus, noiseBuf, verbSend, impactBus, musicDuck } = keep); }
     const d = (await off.startRendering()).getChannelData(0);

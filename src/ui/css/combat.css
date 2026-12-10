@@ -15,25 +15,6 @@
 .reduced .foe-img { animation: none; }
 .cb-foe.elite .foe-img { filter: drop-shadow(0 0 6px rgba(255,90,90,.8)) drop-shadow(0 6px 6px rgba(0,0,0,.45)) saturate(1.2); }
 .cb-foe.phase2 .foe-img { filter: drop-shadow(0 0 10px rgba(255,120,60,.9)) hue-rotate(-12deg) saturate(1.3); }
-.cb-plates { position: absolute; inset: 6px 6px auto; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
-.plate { display: grid; gap: 3px; align-content: start; }
-.plate.foe { justify-items: end; }
-.pname { font-family: var(--font-display); font-weight: 900; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: .04em; color: var(--gold-hi); text-shadow: 0 1px 2px #000; padding: 1px 10px; border-radius: 8px; background: rgba(40,28,55,.85); border: 1.5px solid var(--gold-lo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.plate .bar { width: 100%; height: 18px; } .plate .bar > span { font-size: 0.8125rem; }
-.plate .tags { display: flex; gap: 4px; flex-wrap: wrap; }
-.plate.foe .tags { justify-content: flex-end; }
-.armor-row { display: flex; align-items: center; gap: 4px; width: 100%; font-size: 0.75rem; font-weight: 800; color: #dfe7f2; }
-.armor-row .ico { width: 14px; height: 14px; color: #c7d3e3; flex: none; } .armor-row .bar { flex: 1; }
-.armor-row.broken { color: #ffb36b; justify-content: flex-end; }
-.tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; letter-spacing: .02em; background: rgba(30,20,40,.82); border: 1px solid #8c6a9f; color: var(--ivory); white-space: nowrap; }
-.tag .ico { width: 12px; height: 12px; }
-.tag.int { border-color: #f1b84f; color: #ffe3a1; } .tag.st-burn { border-color: #ef8479; color: #ffb3a8; } .tag.st-weaken { border-color: #a67ae2; color: #dcc6ff; } .tag.st-seal { border-color: #7fd6f0; color: #c6efff; }
-.tag.shield { border-color: #a9b4c6; } .tag.stance { border-color: var(--teal-hi); color: #aef4ec; }
-.pips { display: inline-flex; gap: 3px; align-items: center; } .pips i { width: 9px; height: 9px; border-radius: 50%; background: #3b2d48; border: 1.5px solid var(--gold-lo); } .pips i.on { background: var(--gold-hi); }
-.intent { grid-column: 2; justify-self: end; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 100%; padding: 3px 10px; border-radius: 12px; font-size: 0.8125rem; line-height: 1.2;
-  background: rgba(60,25,40,.86); border: 1.5px solid #e2797a; color: var(--ivory); }
-.intent > .ico { width: 16px; height: 16px; color: #ff9a8a; flex: none; }
-.intent.interruptible { border-color: #f1b84f; }
 .cb-bank { flex: none; display: flex; justify-content: center; gap: 8px; padding: 6px 8px; height: 46px; }
 .pill { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 999px; background: linear-gradient(#4f3d63, #3a2b48); border: 2px solid var(--gold); font-size: 1rem; box-shadow: 0 2px 0 #1d1526; }
 .pill .ico { width: 20px; height: 20px; color: var(--gold-hi); }
@@ -71,7 +52,7 @@
 .perk-hint { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); z-index: 5; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; pointer-events: none; }
 .perk-hint.show { opacity: 1; } .perk-hint span { padding: 3px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 800; background: #1e8f88; border: 1.5px solid #9ff6ec; white-space: nowrap; }
 /* Dimming is one fading overlay (compositor-only). A CSS filter on the board re-rasterised it exactly when the timing prompt appears. */
-.cb-lower::before { content: ''; position: absolute; inset: 0; z-index: 7; background: rgba(14,9,24,.64); opacity: 0; transition: opacity .16s linear; pointer-events: none; }
+.cb-lower::before { content: ''; position: absolute; inset: 0; z-index: 7; background: rgba(14,9,24,.4); opacity: 0; transition: opacity .16s linear; pointer-events: none; }
 .cb-lower.dim::before { opacity: 1; }
 .cb-lower.dim .board, .cb-lower.dim .cb-tray, .cb-lower.dim .cb-foot { pointer-events: none; }
 .fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
@@ -88,11 +69,6 @@
 .pause-sep { height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); margin: 4px 0; }
 
 /* the intent row spans both plate columns so max-width is a share of the arena, not of one column */
-.intent { grid-column: 1 / -1; max-width: 62%; }
-.intent .dmg { min-width: 22px; padding: 0 6px; border-radius: 99px; background: #c8423f; color: #fff; font-weight: 800; text-align: center; }
-.intent .muted { color: var(--ivory-dim); font-size: 0.75rem; }
-.intent .rhythm { display: inline-flex; gap: 3px; align-items: center; }
-.intent .rhythm i { width: 7px; height: 7px; border-radius: 50%; background: #ff9a8a; box-shadow: 0 0 0 1px #3a1420; }
 
 /* ---------- block material (one renderer: tray, drag ghost, placed tile, clear sweep, tutorial strip) ----------
    Saturated enamel face, a narrow lighter upper edge, a subtle lower bevel, a dark separation ring and a
@@ -159,13 +135,8 @@
 .slot .piece { transition: opacity 80ms; }
 
 /* ---------- coach / tutorial hint ---------- */
-.coach { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 6; width: min(94%, 360px); padding: 7px 12px; border-radius: 12px; font-size: 0.9375rem; line-height: 1.25; text-align: center;
-  background: linear-gradient(#fff3d9, #f0dcb4); color: #3a2440; border: 2px solid var(--gold); box-shadow: 0 6px 14px rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .25s; }
-.coach.show { opacity: 1; }
 
 /* ---------- timing: green success scale ---------- */
-.timing-panel { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; padding: 8px 14px calc(10px + var(--safe-b));
-  background: linear-gradient(rgba(24,19,34,.55), rgba(24,19,34,.86) 18%, rgba(24,19,34,.9)); border-radius: 18px 18px 0 0; }
 .timing-panel.hidden { display: none; }
 .timing-panel.enter { animation: tpin 240ms var(--ease-out); }
 @keyframes tpin { from { opacity: 0; transform: translateY(14px); } }
@@ -177,7 +148,6 @@
 .tpulses i { width: 12px; height: 12px; border-radius: 50%; background: #3b2d48; border: 1.5px solid #8c6a9f; }
 .tpulses i.now { background: #ff9a8a; border-color: #ffd0c8; }
 .tpulses i.g-perfect { background: #a6ec5e; border-color: #e5ffc4; } .tpulses i.g-good { background: #22a874; border-color: #9ff2cc; } .tpulses i.g-miss { background: #6a5878; }
-.tcoach { font-size: 0.875rem; text-align: center; padding: 6px 10px; border-radius: 10px; background: rgba(255,243,217,.94); color: #3a2440; border: 2px solid var(--gold); max-width: 340px; margin-top: 4px; }
 
 .tscale { position: relative; width: 100%; padding: 22px 10px 0; margin-top: 4px; }
 .ttrack { position: relative; height: 34px; border-radius: 10px; overflow: hidden;
@@ -208,7 +178,6 @@
   font: 800 0.9375rem/1.2 var(--font-ui); color: var(--gold-hi); display: none; white-space: nowrap; }
 .thold.show { display: block; }
 .tresult { min-height: 38px; display: grid; place-items: center; margin-top: 2px; }
-.tresult .chip { display: inline-flex; align-items: baseline; gap: 8px; padding: 4px 14px; border-radius: 999px; font: 900 1.25rem/1.1 var(--font-display); background: rgba(22,16,32,.85); border: 2px solid #6a5878; color: var(--ivory-dim); }
 .tresult .chip small { font: 800 0.8125rem/1 var(--font-ui); color: var(--ivory-dim); letter-spacing: .04em; }
 .tresult .chip.g-perfect { color: #d4ff9a; border-color: #a6ec5e; box-shadow: 0 0 14px rgba(166,236,94,.45); }
 .tresult .chip.g-good { color: #9ff2cc; border-color: #2fbf7f; }
@@ -249,15 +218,8 @@
 
 .countdown { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font-size: 4rem; color: var(--gold-hi); z-index: 10; }
 
-.phase-banner { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); z-index: 40; display: grid; gap: 6px; justify-items: center; text-align: center; width: 86%; padding: 16px 18px; border-radius: 18px;
-  background: linear-gradient(#5b4370, #3d2b4e); border: 3px solid var(--gold); box-shadow: 0 10px 30px rgba(0,0,0,.5); pointer-events: auto; }
-.phase-banner b { font-size: 1.75rem; color: var(--gold-hi); } .phase-banner span { font-size: 1rem; } .phase-banner em { font-style: normal; font-weight: 800; color: #c7d3e3; }
-.phase-banner small { font-size: 0.75rem; color: var(--ivory-dim); }
 
 @media (max-height: 760px) {
-  .coach { font-size: 0.875rem; padding: 5px 10px; }
-  .intent { font-size: 0.75rem; padding: 2px 8px; }
-  .intent .muted { display: none; }
   .tlabel { font-size: 1.5rem; }
   .tbtn { min-height: 68px; font-size: 2rem; }
   .tscale { padding-top: 20px; }
@@ -267,16 +229,9 @@
 .fxs.screen-flash.hurt { background: radial-gradient(circle, rgba(255,60,60,0) 40%, rgba(255,60,60,.9)); }
 
 /* ---------- intent chip (F-07): damage and pulse count first, the attack name wraps instead of truncating ---------- */
-.intent b { white-space: normal; overflow-wrap: anywhere; text-align: right; }
-.intent .tag { flex: none; }
 
 /* ---------- narrow screens (< 380 px wide): compact plates, coach on the hero side ---------- */
-.combat-screen .cb-plates { gap: 3px 6px; }
-.combat-screen .pname { font-size: 0.75rem; letter-spacing: 0; padding: 1px 6px; }
-.combat-screen .intent { max-width: 52%; font-size: 0.75rem; line-height: 1.15; padding: 2px 8px; }
 /* the coach takes the hero (left) side so the enemy intent on the right stays visible */
-.combat-screen.narrow .coach { left: 6px; transform: none; width: 60%; text-align: left; }
-.combat-screen.narrow .tag { padding: 1px 5px; font-size: 0.75rem; }
 
 /* ---------- short screens (< 680 px tall): compact fixed rows so the board, tray and footer fit (F-02) ---------- */
 .combat-screen.short .cb-top { padding: calc(3px + var(--safe-t)) 8px 2px; gap: 4px; }
@@ -290,8 +245,6 @@
 .combat-screen.short .cb-foot { padding: 4px 12px calc(6px + var(--safe-b)); }
 .combat-screen.short .btn.ability { min-height: 46px; font-size: 1.0625rem; }
 .combat-screen.short .select-bar { inset: 4px 12px calc(6px + var(--safe-b)); } .combat-screen.short .select-bar .btn { min-height: 46px; }
-.combat-screen.short .coach { font-size: 0.8125rem; line-height: 1.2; padding: 4px 8px; bottom: 4px; }
-.combat-screen.short .timing-panel { padding: 4px 12px calc(6px + var(--safe-b)); }
 .combat-screen.short .tp-top { gap: 2px; padding-top: 0; }
 .combat-screen.short .tlabel { font-size: 1.3125rem; } .combat-screen.short .tlabel .ico { width: 21px; height: 21px; }
 .combat-screen.short .tsub { font-size: 0.8125rem; }
@@ -301,7 +254,6 @@
 .combat-screen.short .tlabels { height: 30px; margin-top: 6px; }
 .combat-screen.short .tresult { min-height: 30px; }
 .combat-screen.short .tresult .chip { font-size: 1.0625rem; padding: 3px 12px; }
-.combat-screen.short .tcoach { font-size: 0.8125rem; padding: 4px 8px; margin-top: 2px; }
 .combat-screen.short .tbtn { min-height: 58px; font-size: 1.75rem; } .combat-screen.short .tbtn .ico { width: 28px; height: 28px; }
 
 /* ---------- trial goal chip (F-14); named trial-goal because .goal-chip belongs to the campaign screen ---------- */
@@ -361,8 +313,6 @@
 .chal-actions.two { grid-template-columns: 1fr 1fr; gap: 10px; }
 /* the lifted piece turns about 50% translucent over an invalid spot so the blocked cells under it stay visible (no cross of its own) */
 .piece.floating.invalid { opacity: .5; }
-.coach-example { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-size: 0.75rem; font-weight: 800; color: #6a4a2a; }
-.combat-screen.narrow .coach-example { justify-content: flex-start; }
 .chal-actions.three { grid-template-columns: 1fr 1fr; gap: 8px 10px; }
 .chal-actions.three > .vs-equip { grid-column: 1 / -1; width: 100%; }
 @media (max-height: 700px) {
@@ -378,9 +328,6 @@
 }
 
 /* coach fit pass (combat.ts fitCoach): long tips on small arenas must not cover the hero name or HP plate */
-.coach.tight { font-size: 0.75rem; line-height: 1.15; padding: 3px 8px; }
-.coach.clip { overflow-y: auto; overscroll-behavior: none; pointer-events: auto; touch-action: pan-y; scrollbar-width: thin;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,.35)); mask-image: linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,.35)); }
 
 /* perk chips are buttons: tap for a one-line explainer toast */
 button.pill.mini { font-family: var(--font-ui); font-weight: 800; color: var(--ivory); cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -397,18 +344,7 @@ button.pill.mini:active { transform: scale(.96); }
 /* M-13 / N-2 / N-4: on narrow screens the intent sits between the two plates (hero | intent | enemy) so it never
    covers the enemy. Line 1: damage, hits and the interruptible bolt; line 2: the attack name (ellipsis if long,
    full name in the aria-label and on the guard prompt). Plate names wrap to two lines instead of truncating. */
-.combat-screen .cb-plates { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 4px; }
-.combat-screen .plate.hero { grid-column: 1; grid-row: 1; }
-.combat-screen .plate.foe { grid-column: 3; grid-row: 1; }
-.combat-screen .intent { grid-column: 2; grid-row: 1; align-self: start; justify-self: center; max-width: 31vw; flex-wrap: wrap; justify-content: center;
-  gap: 1px 3px; padding: 2px 6px 3px; line-height: 1.1; text-align: center; }
-.combat-screen .intent > b { order: 9; flex: 1 0 100%; min-width: 0; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.combat-screen .intent > .tag:not(.int):not(.hits):not([class*="st-"]) { display: none; }
-.combat-screen .intent .tag.int { font-size: 0; gap: 0; padding: 1px 4px; } .combat-screen .intent .tag.int .ico { width: 12px; height: 12px; }
-.combat-screen .intent > .ico { width: 14px; height: 14px; }
-.combat-screen .pname { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.05; font-size: 0.75rem; letter-spacing: 0; padding: 1px 5px; }
 /* name/HP bars scale with the root text size so the numbers are never clipped at 125% */
-.plate .bar { height: 1.15rem; }
 /* counters never squash: the perk chips drop their word labels when the row is crowded */
 .cb-bank > .pill { flex: none; }
 .cb-bank:has(> :nth-child(4)) .pill.mini .lbl { display: none; }

@@ -11,7 +11,7 @@
  * previous mission, and the next chapter's first mission unlocks after the boss. Replays are always
  * allowed for unlocked missions. Progression requires completion only; stars never gate.
  */
-import type { EncounterDef, MissionDef, SaveState, TileColor, WeaponFamily } from '../types';
+import type { EncounterDef, EnemyDef, MissionDef, SaveState, TileColor, WeaponFamily } from '../types';
 import { C1_NOVICE_CULTIST, PRACTICE_DUMMY, ROSTER, elite } from './enemies';
 import type { HeroId } from '../types';
 
@@ -139,6 +139,21 @@ function featuredFor(ch: number, idx: number): string {
   return idx === 1 || idx === 3 ? a : idx === 2 || idx === 6 ? b : sig;
 }
 
+/** Same enemy (same id, art, stats) with its intent loop starting `k` steps in; deterministic per mission. */
+function rotated(e: EnemyDef, k: number): EnemyDef {
+  const n = e.pattern.length;
+  const r = n > 0 ? ((k % n) + n) % n : 0;
+  if (r === 0) return e;
+  return { ...e, pattern: [...e.pattern.slice(r), ...e.pattern.slice(0, r)] };
+}
+
+/** Elite variant: mission 6 starts a 3+ move loop one step in (2-move loops keep their order), mission 7 runs it in reverse (a distinct read of the same moves). */
+function eliteVariant(e: EnemyDef, idx: number): EnemyDef {
+  const el = elite(e);
+  if (idx === 7 && el.pattern.length > 1) return { ...el, pattern: el.pattern.slice().reverse() };
+  return el.pattern.length > 2 ? rotated(el, 1) : el;
+}
+
 function buildMission(ch: number, idx: number): MissionDef {
   const roster = ROSTER[ch - 1];
   const [A, B] = roster.regulars;
@@ -146,9 +161,13 @@ function buildMission(ch: number, idx: number): MissionDef {
   let encounters: EncounterDef[];
   if (kind === 'boss') encounters = [{ enemy: roster.boss, startCells: [] }];
   else if (kind === 'challenge') encounters = idx === 6
-    ? [{ enemy: elite(A), startCells: [] }, { enemy: elite(B), startCells: [] }]
-    : [{ enemy: elite(B), startCells: [] }, { enemy: elite(A), startCells: [] }];
-  else encounters = idx % 2 === 1 ? [{ enemy: A, startCells: [] }, { enemy: B, startCells: [] }] : [{ enemy: B, startCells: [] }, { enemy: A, startCells: [] }];
+    ? [{ enemy: eliteVariant(A, idx), startCells: [] }, { enemy: eliteVariant(B, idx), startCells: [] }]
+    : [{ enemy: eliteVariant(B, idx), startCells: [] }, { enemy: eliteVariant(A, idx), startCells: [] }];
+  else {
+    // missions 1-2 keep the authored loops (tutorial flow); later ones start the loops at different steps
+    const a = idx <= 2 ? A : rotated(A, ch + idx), b = idx <= 2 ? B : rotated(B, ch + idx + 1);
+    encounters = idx % 2 === 1 ? [{ enemy: a, startCells: [] }, { enemy: b, startCells: [] }] : [{ enemy: b, startCells: [] }, { enemy: a, startCells: [] }];
+  }
 
   const m: MissionDef = {
     id: `c${ch}m${idx}`,

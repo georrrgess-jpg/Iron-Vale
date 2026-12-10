@@ -16,7 +16,7 @@ import { register, app } from '../../app/app';
 import { store } from '../../app/store';
 import { sfx, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
-import { button, iconBtn, itemArt, rarityTag, familyLabel, FAMILY_SHORT } from '../components';
+import { button, iconBtn, itemArt, rarityTag, familyLabel, FAMILY_SHORT, compactNum } from '../components';
 import { buildRig } from '../rig';
 import { CHAPTERS } from '../../core/content/campaign';
 import { getSkin, getWeapon, getHero, itemName, itemRarity } from '../../core/content/items';
@@ -35,6 +35,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'pursuit', label: 'Pursuit' }, { id: 'contracts', label: 'Contracts' }, { id: 'trials', label: 'Trials' }, { id: 'crests', label: 'Crests' },
 ];
 const TAB_IDS = TABS.map((t) => t.id);
+const TIER_ICON: Record<string, keyof typeof ICONS> = { Next: 'swords', 'This chapter': 'campaign', Collection: 'collection' };
 
 /** Crest art; renders nothing until the art is processed. */
 export function crestArt(id: string, size: number, locked = false): HTMLElement {
@@ -58,7 +59,7 @@ register('journal', (params) => {
   const el = h('div', { class: 'journal-screen' });
   /** Root (bottom-bar tab) or pushed over another screen (shows Back, no bar). */
   const isPushed = () => app.stack.length > 1 && app.stack[0]?.screen.el !== el;
-  const head = h('div', { class: 'jr-head' });
+  const head = h('div', { class: 'jr-head page-head' });
   const tabs = h('div', { class: 'jr-tabs', role: 'tablist' });
   const body = h('div', { class: 'jr-body scroll-y', role: 'tabpanel' });
   el.append(head, tabs, body);
@@ -69,9 +70,9 @@ register('journal', (params) => {
   const renderHead = () => {
     el.classList.toggle('is-root', !isPushed());
     head.replaceChildren(
-      isPushed() ? iconBtn('back', 'Back', () => app.back(), 'sm') : h('span', { style: { width: '48px' } }),
-      h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon small' }, 'Journal')),
-      h('div', { class: 'token-pill', 'aria-label': `${store.save.tokens} tokens` }, h('span', { class: 'coin' }), h('b', { class: 'num' }, String(store.save.tokens))));
+      h('div', { class: 'ph-slot ph-l' }, isPushed() ? iconBtn('back', 'Back', () => app.back(), 'sm') : null),
+      h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon' }, 'Journal')),
+      h('div', { class: 'ph-slot ph-r' }, h('div', { class: 'token-pill', 'aria-label': `${store.save.tokens} tokens` }, h('span', { class: 'coin' }), h('b', { class: 'num' }, compactNum(store.save.tokens)))));
   };
 
   const renderTabs = () => {
@@ -181,6 +182,7 @@ register('journal', (params) => {
       const [n, of] = g.progress;
       const act = g.action;
       return h('div', { class: 'jt-row' },
+        h('span', { class: 'jt-ico', 'aria-hidden': 'true' }, svg(ICONS[TIER_ICON[label] ?? 'star'], 'ico')),
         h('div', { class: 'jt-txt' }, h('small', null, g.tier ?? label), h('b', null, g.title), h('span', null, g.detail),
           g.reward ? h('span', { class: 'jt-reward' }, h('i', { 'aria-hidden': 'true' }, '\u2192 '), g.reward) : null),
         h('div', { class: 'jt-prog' }, bar(n, of, `${g.title} progress`), h('span', { class: 'num' }, `${n} / ${of}${g.unit ? ` ${g.unit}` : ''}`)),
@@ -229,6 +231,7 @@ register('journal', (params) => {
     const shown = Math.max(v.progress, v.def.mode === 'single' ? v.runBest : 0);
     const row = h('article', { class: `panel thin jr-contract st-${v.status}` },
       h('div', { class: 'jr-c-top' },
+        h('span', { class: 'jt-ico sm', 'aria-hidden': 'true' }, svg(ICONS[v.status === 'claimed' ? 'check' : v.status === 'locked' ? 'lock' : v.def.reward.kind === 'chest' ? 'chest' : 'star'], 'ico')),
         h('b', null, v.def.title),
         h('span', { class: 'jr-mode' + (v.def.mode === 'single' ? ' single' : '') }, v.def.mode === 'single' ? 'One fight' : 'Across missions')),
       h('p', null, v.def.text),

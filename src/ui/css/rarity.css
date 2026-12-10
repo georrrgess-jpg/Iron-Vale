@@ -21,8 +21,8 @@
 .rarity.rare      { --tc: #bfe4ff; --tb1: #2f74c4; --tb2: #1b4a86; --tg: rgba(77,179,255,.55); }
 .rarity.epic      { --tc: #f1deff; --tb1: #9248d8; --tb2: #582394; --tg: rgba(192,124,255,.6); }
 .rarity.legendary { --tc: #fff3c4; --tb1: #e29a22; --tb2: #94520f; --tg: rgba(255,189,66,.7); }
-.rarity.epic::after, .rarity.legendary::after { content: ''; position: absolute; inset: 0 auto 0 -60%; width: 45%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); transform: skewX(-20deg); animation: r-sweep 3.4s ease-in-out infinite; pointer-events: none; }
-.rarity.legendary::after { animation-duration: 2.6s; }
+.rarity.epic::after, .rarity.legendary::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); transform: translateX(-140%) skewX(-20deg); animation: r-sweep 7s ease-in-out infinite; pointer-events: none; will-change: transform; }
+.rarity.legendary::after { animation-duration: 5.5s; }
 .pv-spread .rarity { box-shadow: none; overflow: visible; border: 0; background: none; }
 .pv-spread .rarity::after { display: none; }
 
@@ -35,13 +35,19 @@
 .card.sel { border-color: #5ff0e0; box-shadow: var(--glow-sel), 0 var(--edge) 0 #1f1729; }
 .card.locked.r-rare, .card.locked.r-epic, .card.locked.r-legendary { box-shadow: 0 var(--edge) 0 #1f1729, inset 0 0 0 2px color-mix(in srgb, var(--rc) 16%, transparent); filter: saturate(.8); }
 .card .item-art::before { content: ''; position: absolute; inset: -6%; border-radius: 50%; background: radial-gradient(circle, var(--rg) 0%, transparent 68%); opacity: .9; pointer-events: none; }
-.card.r-epic .item-art::before, .card.r-legendary .item-art::before { animation: r-breathe 3.2s ease-in-out infinite; }
+.card.r-epic .item-art::before, .card.r-legendary .item-art::before { animation: r-breathe 4.2s ease-in-out infinite; will-change: transform, opacity; }
 .card.r-legendary .item-art::after { content: ''; position: absolute; inset: -20%; background: repeating-conic-gradient(rgba(255,226,140,.22) 0 8deg, transparent 8deg 24deg); border-radius: 50%; animation: spin 18s linear infinite; mask: radial-gradient(circle, #000 20%, transparent 70%); -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%); pointer-events: none; z-index: -1; }
 .card .item-art { isolation: isolate; }
 .card .item-art img { position: relative; z-index: 1; }
-/* shine sweep across the whole card on the top two tiers */
-.card.r-epic::after, .card.r-legendary::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.22) 48%, transparent 60%); background-size: 260% 100%; background-position: 160% 0; animation: r-shine 4.8s ease-in-out infinite; pointer-events: none; }
-.card.r-legendary::after { animation-duration: 3.6s; }
+/* shine: a clipped transform-only streak that plays once in a while (compositor only, no repaint) */
+.card.r-epic, .card.r-legendary { overflow: clip; }
+.card.r-epic::after, .card.r-legendary::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 42%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.26), transparent);
+  transform: translateX(-150%) skewX(-18deg); animation: r-shine 9s ease-in-out infinite; pointer-events: none; will-change: transform; }
+.card.r-legendary::after { animation-duration: 7s; }
+.card.r-epic:nth-child(even)::after { animation-delay: -4s; }
+.card.r-legendary:nth-child(even)::after { animation-delay: -3s; }
+/* off-screen cards (marked by watchShine) stop all their motion */
+.card.off-screen::after, .card.off-screen .item-art::before, .card.off-screen .item-art::after { animation-play-state: paused !important; }
 .card.locked::after { display: none; }
 .card.locked .item-art::before, .card.locked .item-art::after { opacity: .35; animation: none; }
 
@@ -74,8 +80,8 @@
 .rs-art.r-epic .rs-rays { background: repeating-conic-gradient(rgba(192,124,255,.38) 0deg 7deg, transparent 7deg 20deg); }
 .rs-art.r-legendary .rs-rays { background: repeating-conic-gradient(rgba(255,205,90,.42) 0deg 7deg, transparent 7deg 20deg); }
 
-@keyframes r-sweep { 0%, 55% { left: -60%; } 100% { left: 130%; } }
-@keyframes r-shine { 0%, 55% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+@keyframes r-sweep { 0%, 60% { transform: translateX(-140%) skewX(-20deg); } 100% { transform: translateX(420%) skewX(-20deg); } }
+@keyframes r-shine { 0%, 70% { transform: translateX(-150%) skewX(-18deg); } 100% { transform: translateX(420%) skewX(-18deg); } }
 @keyframes r-breathe { 0%, 100% { opacity: .55; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
 .reduced .rarity::after, .reduced .card::after, .reduced .card .item-art::before, .reduced .card .item-art::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {

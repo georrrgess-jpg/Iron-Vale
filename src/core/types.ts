@@ -240,6 +240,8 @@ export interface CombatState {
     pendingPhase: number | null;
     intent: Intent;
     intentIndex: number;
+    /** Preview of the intent that follows this one (lookahead for the UI; optional for old saves). */
+    nextIntent?: Intent;
     shielded: boolean;
     stance: 'rows' | 'cols' | null;
   };
@@ -247,7 +249,14 @@ export interface CombatState {
   hammerCharges: number;
   abilityCooldown: number; // 0 = ready
   statuses: Array<{ id: StatusId; turns: number }>;
+  /** true once no more Breakouts are available (the paid one has been used). */
   breakoutUsed: boolean;
+  /** the first Breakout of a fight is free; true once it has been taken (optional for old saves). */
+  freeBreakoutUsed?: boolean;
+  /** consecutive finished trays with at least one clear (placement-streak bonus; optional for old saves). */
+  clearStreak?: number;
+  /** Brann's Ward with no status to cancel: fraction of the next enemy attack's damage prevented (optional). */
+  wardBlock?: number;
   /** committed timing results this turn (never replayed). */
   strikeGrade: TimingGrade | null;
   guardGrades: TimingGrade[];
@@ -420,6 +429,8 @@ export interface SaveState {
   profileCrest?: string;
   settings: Settings;
   flags: Record<string, boolean>;
+  /** consecutive lost attempts per mission id (Veteran's mercy). Optional: absent = none. */
+  mercy?: Record<string, number>;
   rngSeed: number;
 }
 

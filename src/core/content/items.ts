@@ -186,7 +186,7 @@ export const HEROES: readonly HeroDef[] = [
   },
   {
     id: 'brann', name: 'Brann', identity: 'Boar guard with a chipped shield', unlockChapter: 6, maxHp: 120,
-    ability: { id: 'ward', name: 'Ward', description: 'Cancel this attack\'s status effect; its damage remains. 4-turn cooldown.' },
+    ability: { id: 'ward', name: 'Ward', description: 'Cancel this attack\'s status effect; if it has none, take 25% less damage from it. 4-turn cooldown.' },
   },
   {
     id: 'nyx', name: 'Nyx', identity: 'Snow leopard exile', unlockChapter: 8, maxHp: 120,

@@ -280,7 +280,7 @@ describe('placement, orientation, preview', () => {
     const { state, ctx } = setup({ board: ['#######.', '#######.', '#######.', '#######.'], tray: ['I4v', 'M1', 'M1'] });
     const r = ok(place(state, ctx, 0, idx(0, 7)));
     expect(r.state.bank.guard).toBe(9);
-    expect(r.state.bank.strikeUnits).toBe(5); // 4 lines + 1
+    expect(r.state.bank.strikeUnits).toBe(8); // 4 lines = 8 units
     expect(r.state.stats.maxLinesOnePlacement).toBe(4);
   });
 });
@@ -557,7 +557,18 @@ describe('hero abilities', () => {
     expect(s.statuses).toEqual([]);
     expect(s.hp).toBe(96);
     const br2 = setup({ hero: 'brann' });
-    expect(useAbility(br2.state, br2.ctx).error).toBeDefined(); // nothing to cancel: not wasted
+    // nothing to cancel: Ward still helps (25% off the next attack)
+    const hit: Intent = { name: 'Smash', damage: 20, hits: 1 };
+    const br3 = setup({ hero: 'brann', enemy: enemy({ pattern: [hit] }), board: [], tray: ['M1', 'M1', 'M1'] });
+    expect(abilityReady(br3.state)).toBe(true);
+    let w = ok(useAbility(br3.state, br3.ctx)).state;
+    expect(w.wardBlock).toBe(0.25);
+    expect(w.abilityCooldown).toBeGreaterThan(0);
+    w = placeAll(w, br3.ctx, [[0, 0], [1, 9], [2, 18]]).state;
+    w = ok(resolveDefense(w, br3.ctx, ['miss'])).state;
+    expect(w.hp).toBe(100 - 15);
+    expect(w.wardBlock).toBe(0);
+    expect(br2.state.wardBlock).toBeUndefined();
 
     const n = setup({ hero: 'nyx', board: [], tray: ['O9', 'L5a', 'M1'] });
     expect(useAbility(n.state, n.ctx, {}).error).toBeDefined();
@@ -666,8 +677,26 @@ describe('jam and breakout', () => {
   // no I5h fits, and no single 2×2 removal can open a 5-run
   const HOPELESS = ['.#.#.#..', '..#.#.#.', '.#.#.#..', '..#.#.#.', '.#.#.#..', '..#.#.#.', '.#.#.#..', '..#.#.#.'];
 
-  it('jam -> Breakout (once): clears a 2×2, costs ceil(15% max HP), grants nothing, play continues', () => {
+  it('the first Breakout of a fight is free; the second costs ceil(15% max HP); a third jam is a defeat', () => {
     const { state, ctx } = setup({ board: JAM, tray: ['M1', 'I5h', null] });
+    const j = ok(place(state, ctx, 0, idx(7, 7)));
+    expect(breakoutCost(j.state)).toBe(0);
+    const b = ok(breakout(j.state, ctx, idx(0, 1)));
+    expect(b.state.hp).toBe(100);
+    expect(b.state.freeBreakoutUsed).toBe(true);
+    expect(b.state.breakoutUsed).toBe(false);
+    expect(b.events).toEqual([{ type: 'breakout', cells: [idx(0, 1), idx(1, 2)], hpCost: 0 }]);
+    expect(breakoutCost(b.state)).toBe(15);
+    // jam again: the second Breakout is available but paid
+    const again = { ...b.state, phase: 'jam' as const };
+    const b2 = ok(breakout(again, ctx, breakoutOptions(again)[0]));
+    expect(b2.state.hp).toBe(85);
+    expect(b2.state.breakoutUsed).toBe(true);
+  });
+
+  it('jam -> paid Breakout: clears a 2×2, costs ceil(15% max HP), grants nothing, play continues', () => {
+    const { state, ctx } = setup({ board: JAM, tray: ['M1', 'I5h', null] });
+    state.freeBreakoutUsed = true;
     const j = ok(place(state, ctx, 0, idx(7, 7)));
     expect(j.state.phase).toBe('jam');
     expect(j.events.map((e) => e.type)).toEqual(['placed', 'jam']);
@@ -687,6 +716,7 @@ describe('jam and breakout', () => {
 
   it('breakout never drops HP below 1', () => {
     const { state, ctx } = setup({ board: JAM, tray: ['M1', 'I5h', null], hp: 10 });
+    state.freeBreakoutUsed = true;
     const j = ok(place(state, ctx, 0, idx(7, 7))).state;
     const b = ok(breakout(j, ctx, idx(0, 1)));
     expect(b.state.hp).toBe(1);

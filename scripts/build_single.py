@@ -8,7 +8,7 @@ recompressed for this build (the multi-file build keeps the originals).
 
 Run after `npx vite build`:  python3 -I scripts/build_single.py
 """
-import base64, glob, io, json, os, re, subprocess, sys, tempfile
+import base64, glob, io, os, re, subprocess, sys, tempfile
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,6 +18,9 @@ LIMIT = 16 * 1024 * 1024
 
 BG_Q, SPRITE_Q, ALPHA_Q = 62, 72, 75     # WebP qualities
 MUSIC_KBPS = 48                          # mono MP3 for music; SFX are kept as they are
+MAX_PORTRAIT_W = 828                     # full-screen portrait art (bg_hall, bg_title, bg_map_c1): 2.1x a 390 px phone
+# Art the title / first screens can touch before the page has finished parsing: emitted ahead of the app script.
+CRITICAL = re.compile(r'img/(title_|logo$|bg_title$|bg_hall$|.*_idle$|wpn_)')
 
 
 def b64(data: bytes, mime: str) -> str:
@@ -27,11 +30,13 @@ def b64(data: bytes, mime: str) -> str:
 def webp(path: str) -> bytes:
     name = os.path.basename(path)
     im = Image.open(path)
+    if im.height > im.width and im.width > MAX_PORTRAIT_W:
+        im = im.resize((MAX_PORTRAIT_W, round(im.height * MAX_PORTRAIT_W / im.width)), Image.LANCZOS)
     q = BG_Q if name.startswith(('bg_', 'title_')) else SPRITE_Q
     buf = io.BytesIO()
     im.save(buf, 'WEBP', quality=q, method=6, alpha_quality=ALPHA_Q)
     orig = open(path, 'rb').read()
-    return buf.getvalue() if buf.tell() < len(orig) else orig
+    return buf.getvalue() if (buf.tell() < len(orig) or im.width != Image.open(path).width) else orig
 
 
 def music(path: str) -> bytes:
@@ -78,9 +83,20 @@ def main() -> None:
     html = html.replace(css_href.group(0), '')
     html = html.replace(js_src.group(0), '')
 
-    asset_js = 'window.__IV_ASSETS=' + json.dumps(assets, separators=(',', ':')) + ';'
+    # Assets live in inert data blocks (never parsed as JS) that assets.ts reads lazily by id on first use.
+    def block(k: str, v: str) -> str:
+        return f'<script type="application/x-iv" id="iv:{k}">{v}</script>\n'
+    early = ''.join(block(k, v) for k, v in assets.items() if CRITICAL.match(k))
+    late = ''.join(block(k, v) for k, v in assets.items() if not CRITICAL.match(k))
+    # The app is a classic IIFE (the bundle has no import/export) so it runs while the parser is still
+    # reading the large late blocks, instead of waiting for the whole 15 MB document like a module would.
+    app = f'<script>window.__IV_SINGLE=1;</script>\n{early}<script>(function(){{"use strict";{js}}})();</script>\n'
     html = html.replace('</head>', f'<style>{css}</style>\n</head>', 1)
-    html = html.replace('</body>', f'<script>{asset_js}</script>\n<script type="module">{js}</script>\n</body>', 1)
+    # keep the original position of the module tag (after #stage); the boot-fail script follows it
+    html = html.replace('</body>', f'{late}</body>', 1)
+    html = html.replace('<script>\n  // If the game code fails', app + '<script>\n  // If the game code fails', 1)
+    if app not in html:
+        sys.exit('could not place the app script')
 
     os.makedirs(OUT_DIR, exist_ok=True)
     out = os.path.join(OUT_DIR, 'index.html')

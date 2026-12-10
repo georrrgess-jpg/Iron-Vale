@@ -488,6 +488,7 @@ Status column: **ok** = reviewed, no change; **edited** = changed in this pass (
 | Remove {n} | `src/ui/screens/combat.ts:1199` | owner |
 | Swap | `src/ui/screens/combat.ts:1199` | owner |
 | No status to cancel this turn | `src/ui/screens/combat.ts:1229` | owner |
+| Cancel this attack's status effect; if it has none, take 25% less damage from it. 4-turn cooldown. | `src/core/content/items.ts` (Brann Ward) | ok |
 | Ability not available | `src/ui/screens/combat.ts:1229` | owner |
 | Practice done | `src/ui/screens/combat.ts:1276` | owner |
 | {name}: {description} | `src/ui/screens/combat.ts:1276` | owner |
