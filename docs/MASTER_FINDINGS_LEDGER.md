@@ -106,3 +106,52 @@ The skin and crest silhouette reveal looks good: Ironbound resolves from silhoue
 - The skin preview in Heroes shows the actual rig, the exact unlock text and a progress bar ("16/24 stars", "0/3 challenges cleared").
 - The nav shell stays mounted, the selected state doesn't rely on colour, nav hides in combat and rewards, and warm switches are fast.
 - The balance report is honest: sample sizes, seeds and caveats are documented, and it flags its own weaknesses (Warden's dormant trait, Keystone being an upgrade over Cindermaul).
+
+
+## Re-verification by the critic (against commit 25cabff)
+
+I re-checked all 29 findings against commit 25cabff. **17 are fixed, 12 are partly fixed, none are unfixed**, and the fixes introduced 5 new problems (2 Major). Two of the fixes caused the Major ones:
+- The challenge-result Equip chooser now strands the player on a finished battle (N-1).
+- At 320 px the enemy's attack name is no longer shown (N-2).
+
+Every capture and script is in `/tmp/claude-0/s/019174727432/scratchpad/critic/verify/` (written as `verify/` below). I ran Playwright live at 320×568 and 390×844, DPR 1, at 100% and 125% text, plus a real touch drag. I didn't edit any repository files.
+
+| ID | Final status | Verification note (one sentence with an evidence path) |
+|---|---|---|
+| M-01 | Partially fixed | Keystone Maul no longer has the charge (attack 10, `src/core/combat.ts:420` skips the hammer perk for it), but Addendum 3 still puts it far above Cindermaul on c3m6: +18 with mostly-Good timing (88 vs 70) and +32 with mixed timing (55 vs 23), outside the ±15 band (`docs/balance_report.md` Addendum 3). |
+| M-02 | Fixed | Bastion Lance has lost the copied row-and-column perk (`src/core/content/items.ts:76-78`), and at attack 11 it sits within ±7 of Bellbreaker in every region-2 cell (c2m8: 63 vs 60) (`docs/balance_report.md` Addendum 3). |
+| M-03 | Fixed | The chapter tier now offers only the challenge of the current contract chapter or the latest defeated boss (`src/core/progression.ts`, the `frontier` set in `pursuitTiers`). |
+| M-04 | Fixed | Tapping a perk chip on touch shows its full explanation, e.g. "Hammer charge 1 of 1: a placement that clears nothing charges it…" (`verify/320_chip_tap.png`). |
+| M-05 | Fixed | `combat.css` now has 0 px font sizes; the intent text measures 12→15 px at 320 and 13→16.25 px at 390 when text goes to 125% (`verify/battle.cjs` output, `verify/320_125_board.png`). |
+| M-06 | Fixed | All 7 skin names render at 12 px with none clipped, at both widths (`verify/320_skins.png`, `verify/shell.cjs` output). |
+| M-07 | Partially fixed | No more mid-word breaks: the tiers stack with units and rewards. But at 320 with 125% text the hero is now pushed entirely out of view and the Collection tier falls below the fold (`verify/320_home_125.png`). |
+| M-08 | Fixed | The smallest victory text is now 12 px and scales to 15 px at 125%, and short screens show a "Missed: Make 1 Perfect guard" line (`verify/320_victory.png`). |
+| M-09 | Fixed | The challenge result now has an "Equip new…" button that offers both Warden's Edge and Ironbound (`verify/320_anchor_result.png`). It causes the new problem N-1. |
+| M-10 | Fixed | The ribbon wraps to two lines and isn't clipped (it spans 54–266 px on a 320 px screen); the body scrolls (473/329 px) with Equip, Retry and Exit pinned (`verify/320_anchor_result.png`). |
+| M-11 | Fixed | Browser back on Armory returns Home and keeps the app alive; back after a pushed screen pops it (stack length back to 1) (`verify/shell.cjs` output). |
+| M-12 | Fixed | Armory scroll stays at 250 → 250 even when the save changes between visits, at both widths (`verify/shell.cjs` output). |
+| M-13 | Fixed | At 320 the intent moved into the name/HP row, so the enemy sprite has 0 px of overlap (`verify/320_board.png`). It causes the new problems N-2 and N-4. |
+| M-14 | Fixed | On an invalid touch drag the lifted piece is 50% transparent and has no ✕ of its own; the dashed ghost shows a single ✕ on the blocking tile (`verify/390_touch_invalid2.png`). |
+| M-15 | Partially fixed | At 390 the perk label stays in the arena (y 255–277, counters start at 287). At 320 "Edge clear: +2 armor break" wraps to two lines and spills down to y=171, over the counters, which start at 158 (`verify/320_lance_label.png`). |
+| M-16 | Fixed | The guard Perfect pop is drawn on a solid plate and stays inside the arena below the HP plates (320: pop at 12,105–171,147 inside an arena of 8,49–312,154). This is from measured positions; I didn't catch the frame in a screenshot (`verify/guard.cjs` output). |
+| M-17 | Fixed | With guard above the attack's damage, no Guard prompt appears and a "Fully guarded" beat plays instead, at both widths (`verify/320_fully_guarded.png`). It causes the new problem N-3. |
+| M-18 | Fixed | Warden's Edge is now earned from Double Tide, has a one-line description, and showed up as a "New weapon" on a live Double Tide win (`src/core/challenges.ts:190`, `verify/390_anchor_result.png`). |
+| M-19 | Fixed | The strike prompt says "N Attack ready", hammers "store" a charge, and "banked" now appears only in Warden's Edge copy (`src/ui/screens/combat.ts:737`, `src/core/content/items.ts`). |
+| M-20 | Fixed | The Home and Journal tiers now show units and rewards ("0/4 done → Victory Chest", "0/3 challenges → Ironbound armor") and both say "This chapter" (`verify/320_home_125.png`). |
+| M-21 | Fixed | The Armory dot clears when the tab is visited, Campaign gets a dot when a challenge unlocks, and both stay cleared after a reload (`verify/shell.cjs` output). |
+| M-22 | Fixed | A pressed tab now shows a plaque outline, a notch and a gold label (`verify/z_nav_cmp.png`). |
+| M-23 | Fixed | Nav labels are 13 px (14 px at 125%), and the Home icon is now a bold castle that reads at 28 px (`verify/z_nav_cmp.png`). |
+| M-24 | Partially fixed | The sheet now follows the filter (Hammer shows Cindermaul), but it still covers about 36–38% of the screen (207/568 px and 317/844 px) (`verify/320_armory_hammer.png`). |
+| M-25 | Fixed | The Journal buttons now sit under full-width text at 320 with 125% text (`verify/320_journal_125.png`). |
+| M-26 | Partially fixed | "Equip new…" opens a chooser and the next goal can be reached by scrolling, but at 320 with 125% text the Twin Fangs loot chip is cut off at the card edge with no scroll cue ("New wea / Twin Far"), and four actions still compete (`verify/320_125_victory.png`). |
+| M-27 | Fixed | A skin now takes the big reveal over a crest (`src/ui/screens/combat.ts:1387`); Ironbound took the reveal on a live win (`verify/320_anchor_result.png`). |
+| M-28 | Partially fixed | Skip is now a pill in a clear corner, but the flourish is still the generic star shield and at 390 it sits over the knight's helmet and arm (`verify/390_victory_early.png`). |
+| M-29 | Partially fixed | The badge avoids horizontal clearing lines (0 cells covered), but on a single vertical-line clear it still covers 1 clearing cell at both widths (`verify/390_badge_col4.png`; I forced the boards through `__cb`, so the rendered tiles don't match the logical board). |
+
+**New problems introduced by the fixes**
+
+- **N-1 (Major).** The challenge-result "Equip new…" chooser replaces the result dialog instead of opening on top of it, because `openModal` removes the current modal (`src/app/app.ts:354`, `src/ui/screens/rewards.ts:278-281`). After the player picks an item, taps "Not now" or taps the backdrop, the result card is gone. They are left on a finished battle (empty tray, Brace disabled) with no Retry or Exit, only the pause menu. Only one of the two new items can be equipped. Evidence: `verify/320_anchor_after_equip_3s.png`.
+- **N-2 (Major).** At 320 the intent chip hides the attack name and the interruptible label (`combat.css:399-400`), so it shows only "⚔ 8". In Iron Peal at 320 you can't tell a Great Toll turn from a Bell Clap, and the rule card depends on that ("Break armor on a Great Toll turn"). Evidence: `verify/320_board.png`.
+- **N-3 (Minor).** A fully-guarded skip records Good guards with no tap (`combat.ts:960-964`). Those count toward goals that are meant to teach timing: the Double Tide crest ("15 Good or Perfect guards"), the Good-guard contract (`contracts.ts:282`) and the 3-Good-guard trial (`trials.ts:144`). A player can meet them by over-guarding.
+- **N-4 (Minor).** Moving the intent into the name row squeezes enemy names at 320: "WARD CULTI…" when HP has three digits, "WARD CUL…" at 125%, "ANCHORJ…". Evidence: `verify/320_guard_perfect.png`, `verify/320_125_board.png`, `verify/320_anchor_after_equip.png`.
+- **N-5 (Polish).** The perk-chip explainer toast is translucent and covers the HP plates; at 320 the floating "Hammer charge" text shows through it (`verify/320_chip_tap.png`).
