@@ -161,6 +161,12 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
       let clicked = false;
       for (const re of PRIMARY_ORDER) { if (await clickText(page, re)) { clicked = true; break; } }
       if (!clicked) {
+        // reveals animate in: give the item card time to show its buttons, and prefer keeping the current loadout
+        await page.waitForTimeout(2600);
+        for (const re of PRIMARY_ORDER) { if (await clickText(page, re)) { clicked = true; break; } }
+        if (!clicked && k > 0) { await shot(page, `after_${fights}_${k + 1}_reveal`); clicked = await clickText(page, /^Keep current\b/i); }
+      }
+      if (!clicked) {
         // a tap-to-open chest: tap the largest image near the middle of the screen, then let the reveal play out
         const c = await page.evaluate(() => { const im = [...document.querySelectorAll('img, .chest, [class*=chest]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 80 && r.top < innerHeight * 0.7).sort((a, b) => b.width * b.height - a.width * a.height)[0]; return im ? { x: im.left + im.width / 2, y: im.top + im.height / 2 } : null; });
         await page.mouse.click(c ? c.x : VP.width / 2, c ? c.y : VP.height * 0.35);
