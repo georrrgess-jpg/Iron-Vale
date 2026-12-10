@@ -90,13 +90,13 @@ describe('mastery on every win', () => {
 });
 
 describe('placement streak', () => {
-  it('every 3rd consecutive tray with a clear adds +1 Attack', () => {
+  it('every 4th consecutive tray with a clear adds +1 Attack', () => {
     const { state, ctx } = setup({ board: ['#######.'], tray: ['M1', null, null] });
-    state.clearStreak = 2;
+    state.clearStreak = 3;
     const r = place(state, ctx, 0, idx(0, 7));
     // the single piece placed was the only one left? tray had 1 piece: tray ends
     expect(r.error).toBeUndefined();
-    expect(r.state.clearStreak).toBe(3);
+    expect(r.state.clearStreak).toBe(4);
     expect(r.state.bank.strikeUnits).toBe(2); // 1 line + streak
     expect(r.events.some((e) => e.type === 'perk')).toBe(true);
   });

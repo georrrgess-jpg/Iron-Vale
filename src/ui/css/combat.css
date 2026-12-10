@@ -234,27 +234,19 @@
 /* the coach takes the hero (left) side so the enemy intent on the right stays visible */
 
 /* ---------- short screens (< 680 px tall): compact fixed rows so the board, tray and footer fit (F-02) ---------- */
-.combat-screen.short .cb-top { padding: calc(3px + var(--safe-t)) 8px 2px; gap: 4px; }
+.combat-screen.short .cb-top { grid-template-columns: 40px 1fr 40px; padding: calc(2px + var(--safe-t)) 8px 1px; gap: 4px; }
+.combat-screen.short .cb-top .icon-btn { width: 40px; height: 40px; }
 .combat-screen.short .cb-title { gap: 1px; }
-.combat-screen.short .cb-title .ribbon { font-size: 0.9375rem; padding: 3px 22px 4px; }
+.combat-screen.short .cb-title .ribbon { font-size: 0.875rem; padding: 2px 20px 3px; }
 .combat-screen.short .cb-title small { font-size: 0.75rem; }
-.combat-screen.short .cb-bank { height: 40px; padding: 4px 8px; gap: 6px; }
+.combat-screen.short .cb-bank { height: 36px; padding: 3px 8px; gap: 6px; }
 .combat-screen.short .pill { padding: 0 10px; font-size: 0.875rem; gap: 4px; }
 .combat-screen.short .pill b { font-size: 1.0625rem; } .combat-screen.short .pill .ico { width: 17px; height: 17px; }
 .combat-screen.short .pill.mini { padding: 0 8px; font-size: 0.75rem; } .combat-screen.short .pill.mini b { font-size: 0.875rem; }
-.combat-screen.short .cb-foot { padding: 4px 12px calc(6px + var(--safe-b)); }
-.combat-screen.short .btn.ability { min-height: 46px; font-size: 1.0625rem; }
-.combat-screen.short .select-bar { inset: 4px 12px calc(6px + var(--safe-b)); } .combat-screen.short .select-bar .btn { min-height: 46px; }
-.combat-screen.short .tp-top { gap: 2px; padding-top: 0; }
-.combat-screen.short .tlabel { font-size: 1.3125rem; } .combat-screen.short .tlabel .ico { width: 21px; height: 21px; }
-.combat-screen.short .tsub { font-size: 0.8125rem; }
-.combat-screen.short .tscale { padding-top: 18px; margin-top: 2px; }
-.combat-screen.short .ttrack { height: 30px; }
-.combat-screen.short .tcursor { height: 58px; } .combat-screen.short .tcursor .stem { height: 34px; }
-.combat-screen.short .tlabels { height: 30px; margin-top: 6px; }
-.combat-screen.short .tresult { min-height: 30px; }
+.combat-screen.short .cb-foot { padding: 3px 12px calc(4px + var(--safe-b)); }
+.combat-screen.short .btn.ability { min-height: 44px; font-size: 1.0625rem; }
+.combat-screen.short .select-bar { inset: 3px 12px calc(4px + var(--safe-b)); } .combat-screen.short .select-bar .btn { min-height: 44px; }
 .combat-screen.short .tresult .chip { font-size: 1.0625rem; padding: 3px 12px; }
-.combat-screen.short .tbtn { min-height: 58px; font-size: 1.75rem; } .combat-screen.short .tbtn .ico { width: 28px; height: 28px; }
 
 /* ---------- trial goal chip (F-14); named trial-goal because .goal-chip belongs to the campaign screen ---------- */
 .trial-goal { display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 999px; font-weight: 800; color: #ffe3a1; background: rgba(30,20,40,.85); border: 1.5px solid var(--gold); }
