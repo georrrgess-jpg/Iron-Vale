@@ -31,8 +31,8 @@ export class BoardView {
   private linePool: HTMLDivElement[] = [];
   private fxPool: HTMLDivElement[] = [];
   private badge: HTMLDivElement;
-  /** small cross at the centre of an invalid footprint (shape cue, not colour alone) */
-  private cross: HTMLDivElement;
+  /** small crosses on the cells that block an invalid footprint (shape cue, not colour alone) */
+  private crossPool: HTMLDivElement[] = [];
   private willClear: number[] = [];
   private ghostKey = '';
   cell = 40;
@@ -52,9 +52,6 @@ export class BoardView {
     this.fxLayer = h('div', { class: 'board-fx' });
     this.badge = h('div', { class: 'gain-badge', 'aria-live': 'polite' });
     this.badge.style.display = 'none';
-    this.cross = h('div', { class: 'ghost-x', 'aria-hidden': 'true' });
-    this.cross.style.display = 'none';
-    this.ghostLayer.appendChild(this.cross);
     this.el.append(this.lineLayer, this.ghostLayer, this.fxLayer, this.badge);
   }
 
@@ -129,7 +126,7 @@ export class BoardView {
     if (this.ghostKey === '') return;
     this.ghostKey = '';
     for (const g of this.ghostPool) g.style.display = 'none';
-    this.cross.style.display = 'none';
+    for (const x of this.crossPool) x.style.display = 'none';
     for (const l of this.linePool) l.style.display = 'none';
     for (const i of this.willClear) this.cells[i].classList.remove('willclear');
     this.willClear = [];
@@ -153,12 +150,18 @@ export class BoardView {
     const pool = this.poolGet(this.ghostPool, this.ghostLayer, cells.length, 'ghost');
     cells.forEach((i, k) => { const d = pool[k]; d.className = `ghost ${valid ? 'ok' : 'bad'} c${color}`; this.placeCell(d, i); });
     if (!valid) {
-      // broken outline per cell (CSS) plus one small cross at the footprint centre
+      // broken outline per cell (CSS) plus a small cross on each occupied cell that blocks the drop;
+      // a footprint that only hangs off the edge marks the cells nearest that edge instead
       if (!cells.length) return;
-      const rs = cells.map((i) => Math.floor(i / 8)), cs = cells.map((i) => i % 8);
-      const cy = this.pad + ((Math.min(...rs) + Math.max(...rs) + 1) / 2) * this.pitch - this.gap / 2;
-      const cx = this.pad + ((Math.min(...cs) + Math.max(...cs) + 1) / 2) * this.pitch - this.gap / 2;
-      Object.assign(this.cross.style, { display: '', left: `${cx}px`, top: `${cy}px` });
+      let blocked = cells.filter((i) => this.cells[i].classList.contains('tile'));
+      if (!blocked.length) blocked = cells.filter((i) => { const r = Math.floor(i / 8), c = i % 8; return r === 0 || c === 0 || r === 7 || c === 7; }).slice(0, 2);
+      if (!blocked.length) blocked = [cells[0]];
+      const xs = this.poolGet(this.crossPool, this.ghostLayer, blocked.length, 'ghost-x');
+      blocked.forEach((i, k) => {
+        const x = xs[k]; x.setAttribute('aria-hidden', 'true');
+        const r = Math.floor(i / 8), c = i % 8;
+        Object.assign(x.style, { display: '', left: `${this.pad + c * this.pitch + this.cell / 2}px`, top: `${this.pad + r * this.pitch + this.cell / 2}px` });
+      });
       return;
     }
     for (const i of clearCells) this.cells[i].classList.add('willclear');
@@ -181,18 +184,34 @@ export class BoardView {
       if (gain.strike > 0) parts.push(h('span', null, h('b', null, `+${gain.strike}`), ' Attack'));
       if (gain.guard > 0) parts.push(h('span', { class: 'g' }, h('b', null, `+${gain.guard}`), ' Guard'));
       this.badge.replaceChildren(...parts);
-      // above the ghost, clamped inside the board; below it when the ghost touches the top row
+      // beside the ghost, never on the lines it previews: try above, below, left and right of the footprint
+      // (clamped inside the board) and keep the spot that covers the least of the clearing lines and the ghost
       const rs = cells.map((i) => Math.floor(i / 8)), cs = cells.map((i) => i % 8);
-      const top = Math.min(...rs), bottom = Math.max(...rs);
-      const cx = this.pad + ((Math.min(...cs) + Math.max(...cs) + 1) / 2) * this.pitch - this.gap / 2;
-      const below = top === 0;
-      const y = below ? this.pad + (bottom + 1) * this.pitch + 2 : this.pad + top * this.pitch - 4;
-      this.badge.classList.toggle('below', below);
+      const P = this.pitch, pad = this.pad;
+      const gT = pad + Math.min(...rs) * P, gB = pad + Math.max(...rs) * P + this.cell;
+      const gL = pad + Math.min(...cs) * P, gR = pad + Math.max(...cs) * P + this.cell;
+      this.badge.classList.remove('below');
+      this.badge.style.transform = 'none';
       this.badge.style.display = '';
-      const w = this.badge.offsetWidth || 120;
-      const x = Math.min(this.size - w / 2 - 2, Math.max(w / 2 + 2, cx));
-      this.badge.style.left = `${x}px`;
-      this.badge.style.top = `${y}px`;
+      const w = this.badge.offsetWidth || 120, bh = this.badge.offsetHeight || 22;
+      const clampX = (x: number) => Math.min(this.size - w - 2, Math.max(2, x));
+      const clampY = (y: number) => Math.min(this.size - bh - 2, Math.max(2, y));
+      const midX = (gL + gR) / 2, midY = (gT + gB) / 2;
+      const spots = [
+        { x: clampX(midX - w / 2), y: clampY(gT - 4 - bh) }, { x: clampX(midX - w / 2), y: clampY(gB + 4) },
+        { x: clampX(gL - 4 - w), y: clampY(midY - bh / 2) }, { x: clampX(gR + 4), y: clampY(midY - bh / 2) },
+      ];
+      const ov = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => Math.max(0, Math.min(x + w, x1) - Math.max(x, x0)) * Math.max(0, Math.min(y + bh, y1) - Math.max(y, y0));
+      const cost = (p: { x: number; y: number }) => {
+        let c = 0;
+        for (const r of rows) c += ov(p.x, p.y, 0, pad + r * P, this.size, pad + r * P + this.cell);
+        for (const col of cols) c += ov(p.x, p.y, pad + col * P, 0, pad + col * P + this.cell, this.size);
+        return c + 2 * ov(p.x, p.y, gL, gT, gR, gB);
+      };
+      let best = spots[0], bestCost = cost(best);
+      for (const p of spots.slice(1)) { const c = cost(p); if (c < bestCost - 1) { best = p; bestCost = c; } }
+      this.badge.style.left = `${best.x}px`;
+      this.badge.style.top = `${best.y}px`;
     }
   }
 
