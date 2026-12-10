@@ -16,7 +16,7 @@
 .rail-btn .rb-n { position: absolute; right: -5px; bottom: -3px; width: 22px; text-align: center; font: 900 .6875rem/22px var(--font-ui); color: #3a1f2c; z-index: 1; text-shadow: 0 1px 0 rgba(255, 244, 214, .7); }
 .rb-dot { position: absolute; top: -1px; right: -1px; z-index: 2; width: 14px; height: 14px; border-radius: 50%; background: var(--new); border: 2px solid var(--ivory); box-shadow: 0 1px 2px rgba(0, 0, 0, .5); animation: rb-dot 1.4s ease-in-out infinite; }
 .rail-btn.ready { border-color: #fff0c4; background: linear-gradient(#7a6194, #4a3a5c); }
-.rb-count { position: absolute; top: -4px; right: -4px; z-index: 2; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font: 900 .8125rem/1 var(--font-ui); font-style: normal; color: #fff; background: var(--new); border: 2px solid var(--ivory); box-shadow: 0 1px 3px rgba(0, 0, 0, .55); animation: rb-dot 1.4s ease-in-out infinite; }
+.rb-count { position: absolute; top: -3px; right: -3px; z-index: 2; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font: 900 13px/1 var(--font-ui); font-style: normal; color: #fff; background: var(--new); border: 2px solid var(--ivory); box-shadow: 0 1px 3px rgba(0, 0, 0, .55); animation: rb-dot 1.4s ease-in-out infinite; }
 .rb-count[hidden], .rail-btn .rb-flame[hidden], .rail-btn .rb-n[hidden] { display: none; }
 .reduced .rb-count { animation: none; }
 .rail-btn.ready::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(255, 214, 120, .85); animation: rb-ring 1.7s ease-out infinite; pointer-events: none; }

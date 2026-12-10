@@ -35,7 +35,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'A clean steel greatsword. Clear two or more lines with one piece to double its armor break.',
   },
   {
-    id: 'twin_fangs', name: 'Wolffangs', family: 'twin', rarity: 'rare', baseAttack: 9, region: 1,
+    id: 'twin_fangs', name: 'Wolffangs', family: 'twin', rarity: 'rare', baseAttack: 10, region: 1,
     description: 'Hooked copper daggers. Clear on back-to-back placements: the 2nd and 3rd clears add +1 Attack each.',
   },
   {

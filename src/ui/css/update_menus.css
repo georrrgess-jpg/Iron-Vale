@@ -256,3 +256,8 @@
   .col-detail:not(.expanded) .cm-act .btn.state span:not(.ico), .col-detail:not(.expanded) .cm-act .btn.goal-btn span:not(.ico) { display: none; }
   .col-detail:not(.expanded) .cm-act .btn.state .ico, .col-detail:not(.expanded) .cm-act .btn.goal-btn .ico { display: inline-grid; }
 }
+
+/* footer bar adapts to text size: when the name would be squeezed, the actions drop to their own row */
+.col-detail .col-mini { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.col-detail .col-mini > .col-bar-main { flex: 1 1 8.5rem; min-width: 0; }
+.col-detail .col-mini > .cm-act { flex: 0 1 auto; margin-left: auto; }
