@@ -182,6 +182,20 @@ function pageAudit(allow) {
   }
 
   // ---- text runs
+  /** The part of a glyph box left visible by its scroll / overflow ancestors (null when fully clipped).
+   *  Overlap checks use it: text scrolled out of a list's box cannot collide with anything drawn outside it. */
+  const clipToAncestors = (owner, r) => {
+    let l = r.left, t = r.top, rt = r.right, b = r.bottom;
+    for (let p = owner.parentElement; p && p !== app.parentElement; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const pr = p.getBoundingClientRect();
+      const cl = pr.left + p.clientLeft, ct = pr.top + p.clientTop;
+      if (cs.overflowX !== 'visible') { l = Math.max(l, cl); rt = Math.min(rt, cl + p.clientWidth); }
+      if (cs.overflowY !== 'visible') { t = Math.max(t, ct); b = Math.min(b, ct + p.clientHeight); }
+    }
+    return rt - l > 1 && b - t > 1 ? DOMRect.fromRect({ x: l, y: t, width: rt - l, height: b - t }) : null;
+  };
   const texts = [];
   const range = document.createRange();
   for (const root of scopes) for (let walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -196,7 +210,7 @@ function pageAudit(allow) {
     const own = ocs.overflowX !== 'visible' && ocs.textOverflow === 'ellipsis';
     for (const r0 of range.getClientRects()) {
       const r = own ? DOMRect.fromRect({ x: Math.max(r0.left, ob.left), y: r0.top, width: Math.min(r0.right, ob.right) - Math.max(r0.left, ob.left), height: r0.height }) : r0;
-      if (r.width > 1 && r.height > 1) texts.push({ owner, r, text: n.nodeValue.trim().slice(0, 24) });
+      if (r.width > 1 && r.height > 1) texts.push({ owner, r, vr: clipToAncestors(owner, r), text: n.nodeValue.trim().slice(0, 24) });
     }
   }
   for (const t of texts) {
@@ -235,12 +249,12 @@ function pageAudit(allow) {
     if (cs.webkitLineClamp && cs.webkitLineClamp !== 'none' && owner.scrollHeight > owner.clientHeight + 2) add('truncated', owner, null, 'line clamp', 'warn');
   }
   // visible = its centre is not hidden under another layer
-  const tv = texts.filter((t) => hitOk(t.owner, t.r.left + t.r.width / 2, t.r.top + t.r.height / 2));
+  const tv = texts.filter((t) => t.vr && hitOk(t.owner, t.vr.left + t.vr.width / 2, t.vr.top + t.vr.height / 2));
   for (let i = 0; i < tv.length; i++) {
     for (let j = i + 1; j < tv.length; j++) {
       const a = tv[i], b = tv[j];
       if (a.owner === b.owner) continue;
-      const o = inter(a.r, b.r);
+      const o = inter(a.vr, b.vr);
       if (o.w > 3 && o.h > 0.38 * Math.min(a.r.height, b.r.height)) add('text-overlap', a.owner, b.owner, `"${a.text}" / "${b.text}" ${Math.round(o.w)}x${Math.round(o.h)}`);
     }
   }
@@ -248,7 +262,7 @@ function pageAudit(allow) {
   for (const t of tv) {
     for (const c of cv) {
       if (c.contains(t.owner) || t.owner.contains(c)) continue;
-      const o = ov(t.r, c.getBoundingClientRect());
+      const o = ov(t.vr, c.getBoundingClientRect());
       if (o.w > 4 && o.h > 4 && !layered(t.owner, c, o)) add('text-over-control', t.owner, c, `"${t.text}" ${Math.round(o.w)}x${Math.round(o.h)}`);
     }
   }

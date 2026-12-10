@@ -407,6 +407,9 @@ button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
 .cmp-region .subribbon { font-size: clamp(14px, 1.0625rem, 18px); }
 .cmp-meta { font-size: clamp(12px, .875rem, 15px); }
 .cmp-head .ribbon { font-size: clamp(20px, 1.625rem, 26px); }
+.goal-chip b { font-size: clamp(12px, .875rem, 15px); }
+/* The campaign header is an opaque plate down to its meta line, so map nodes scrolled beneath it never show through its text. */
+.cmp-head { background: linear-gradient(rgba(38,30,52,.94) calc(100% - 18px), rgba(38,30,52,0)); pointer-events: auto; }
 .nav-label { font-size: clamp(12px, var(--t-label-size), 14px); }
 @media (max-width: 340px) { .nav-label { font-size: clamp(11.5px, .75rem, 12.5px); } }
 .journal-screen .jr-tab { font-size: clamp(13px, .9375rem, 16px); padding: 0 2px; }
@@ -415,7 +418,7 @@ button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
 /* Flex-column modal panels never squeeze their rows (labels would spill out of their controls). */
 .modal > :not(.scroll-y):not(.carry-list) { flex-shrink: 0; }
 /* Home: with large text the action column scrolls under the top bar instead of covering it. */
-.home-body { max-height: calc(100% - var(--tabbar-h) - var(--safe-t) - 64px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.home-body { max-height: calc(100% - var(--tabbar-h) - var(--safe-t) - 24px - 3 * var(--fs-s)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .home-body::-webkit-scrollbar { display: none; }
 /* Campaign: when the drawer would take most of the screen, its art row folds away (reward line stays). */
 .cmp-drawer.compact .dr-row { display: none; }
