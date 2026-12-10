@@ -355,3 +355,50 @@ Without the charge, 7–8 attack is far too weak (0–30% in the region 3 fights
 It is within ±10 of Gatekeeper in every cell (+5 / +3 on c4m6, −7 / −10 on c4m8) and well below Rosethorn Pike, so attack stays at 9 and no re-run was needed. The lead accepted Maul's c3m6 mixed +32 as a known residual.
 
 Checks: `npx tsc --noEmit -p .` clean; `npx vitest run` 262/262.
+
+## Gameplay depth pass (Dec 10): tempo, mercy, free Breakout, streak, mastery on win
+
+Critic findings G-04, G-05, G-07, G-08, G-09, G-13, G-14, G-15, G-17. Every row compares the same seeds (24 runs per cell, base seed 20261209, Garrick, mastery 0, `planned`/`greedy`, mostlyGood/mixed) before and after. `scripts/sim_combat.ts` grew two tuning probes (`--units a,b,c,d`, `--streak every:bonus`).
+
+### What changed (rules)
+
+| Change | Before | After |
+| --- | --- | --- |
+| Tempo (`timing.ts`) | Sweep always 900 ms; tempo only changed the gap between pulses | Sweep time x1.15 for Slow (tempo 1.4), x0.8 for Fast (0.7); Good/Perfect stay fixed-width in ms and centred, so a Fast sweep never shrinks Perfect (still 110 ms) |
+| Default windows | Perfect 90 ms, Good 220 ms | Perfect 110 ms, Good 230 ms (Assist, Kite caps unchanged) |
+| Veteran's mercy | none | -5% enemy HP per consecutive loss on a boss or challenge mission, max 3 (-15%), reset on win; `save.mercy` (optional, no migration) |
+| Breakout | once per fight, 15% HP | first is free, a second costs 15% HP, a third jam is a defeat |
+| Line units | 1 / 3 / 4 / 5 for 1-4 lines | 1 / 3 / 5 / 8 (5+ lines: +3 each) |
+| Placement streak | none | every 4th consecutive tray finished with a clear: +1 Attack |
+| Mastery on win | duplicates and trials only | +1 per win, +2 per boss win (cap 30, no token overflow) |
+| Brann Ward | needs a status | with no status: 25% less damage from the next attack |
+| Enemy variety | every mission started loops at move 1 | missions 3-5 start loops at rotated steps; elites 6 and 7 use different orderings; `state.enemy.nextIntent` previews the next move |
+| `BOSS_HP_FACTOR` | 0.9 | 1.0 (offsets the streak so skilled boss win rates stay in band) |
+
+### Results (win %, before -> after)
+
+The timing profiles draw grades from fixed probabilities, so the wider Perfect window (G-09) does not move these numbers; it only helps real touch input.
+
+| Group | Policy / timing | Before | After |
+| --- | --- | --- | --- |
+| 1-1, 1-3, 1-5 (standard) | greedy mixed / good | 42-88 / 54-88 | 88-96 / 88-96 |
+| 1-6 elites, Wolffangs | greedy mixed / good | 17 / 25 | 42 / 67 |
+| 1-6 elites, Wolffangs | planned mixed / good | 92 / 100 | 96 / 100 |
+| 1-8 boss, Wolffangs | planned mixed / good | 38 / 79 | 38 / 79 |
+| 1-8 boss, Wolffangs | greedy mixed / good | 0 / 13 | 0 / 21 |
+| 2-8 boss, Deathknell | planned mixed / good | 25 / 46 | 33 / 75 |
+| 3-8 boss, Thorn | planned mixed / good | 88 / 96 | 92 / 96 |
+| 3-8 boss, Thorn | greedy mixed / good | 13 / 33 | 25 / 58 |
+| 5-8 boss, Beacon | planned mixed / good | 17 / 42 | 17 / 46 |
+| 7-8 boss, Kingsforge | planned mixed / good | 71 / 88 | 67 / 83 |
+| 7-8 boss, Mirrorbrand | planned mixed / good | 4 / 33 | 17 / 46 |
+| 10-8 boss, Queen's Kiss | planned mixed / good | 33 / 67 | 25 / 58 |
+
+Skilled boss play stays inside the earlier band (most cells within about 10 points); casual play gains most in standard and elite fights, where the free Breakout and streak matter. Greedy boss win rates remain near zero on later chapters; mercy is the intended answer (up to -15% enemy HP after three losses, not simulated here).
+
+### Tuning notes
+
+- First attempt (streak every 2nd-3rd tray, `BOSS_HP_FACTOR` 0.9) pushed `planned` boss wins to 90-100%. The streak is a very sensitive lever (+1 Attack per tray is about +15 points on 1-8); every 4th tray with a 1.0 boss HP factor restored the band.
+- The 3- and 4-line unit values (5, 8) are almost never reached by the sim policies, so they do not move the table; they reward real setup play.
+- Breakout alone (free first, no other change) moved win rates by under 5 points, mostly lowering jam losses (1-3 greedy 5 -> 2 of 24, 1-5 4-5 -> 1-2).
+- Economy: mastery on win adds no tokens, but weapons reach the 30-point cap sooner, so duplicate overflow pays the 2:1 token rate earlier. `simulate_economy.ts` does not model replays; no re-run needed for chest odds.

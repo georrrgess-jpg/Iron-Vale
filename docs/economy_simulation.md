@@ -11,8 +11,8 @@ No players were tested; timing, preference and retention claims require playtest
 - Chapter pools are cumulative (chapter n contains regions 1..n); boss signature weapons join after their boss.
 - Duplicates (current rule, tuning v2): mastery 1/2/4/8 by rarity AND the same number of tokens; past the 30-point cap they convert at 2 tokens per point (overflow included).
   Player-facing text: "Duplicates grant mastery points and the same number of tokens. Mastered duplicates convert at 2 tokens per mastery point."
-- Previous rule ("before" column): tokens only past the 30-point cap, at 1 token per point. Prices unchanged: 20/30/60/120; Wayfarer 30, Duskguard 60.
-- One Victory Chest per completed mission; the 1-1 first clear is the tutorial chest (Twin Fangs, excluded from pity stats).
+- Previous rule ("before" column): tokens only past the 30-point cap, at 1 token per point. Prices unchanged: 20/30/60/120; Wayfarer 30, Moonsworn 60.
+- One Victory Chest per completed mission; the 1-1 first clear is the tutorial chest (Wolffangs, excluded from pity stats).
 - Playtime estimate: 4 minutes per replayed standard mission (brief target 3-5 min).
 - Experiments B/C: clear chapter 1 once, then replay missions 1-1..1-7 (chapter-1 pool chests).
 - Runs are capped at 3000 openings.
@@ -21,64 +21,64 @@ No players were tested; timing, preference and retention claims require playtest
 
 | Metric | Before (tokens only after mastery, 1:1) | After (tokens on every duplicate; 2x once mastered) |
 | --- | --- | --- |
-| Openings until tokens cover the cheapest unlocked unowned catalog item (first-clear campaign) | median never, p90 never (0.1% of accounts within 80 clears) | median 19, p90 24 (100.0% of accounts within 80 clears) |
-| Tokens after 80 first clears, if never spent (mean / median / p90) | 0.3 / 0 / 0 | 116.8 / 116 / 131 |
-| Unlucky account (Dawnspike never drops): chapter-1 openings to 120 tokens (median / p90) | 165 / 174 (~11 h) | 72 / 76 (~5 h) |
+| Openings until tokens cover the cheapest unlocked unowned catalog item (first-clear campaign) | median never, p90 never (0.3% of accounts within 80 clears) | median 8, p90 10 (100.0% of accounts within 80 clears) |
+| Tokens after 80 first clears, if never spent (mean / median / p90) | 0.8 / 0 / 2 | 430.7 / 429 / 446 |
+| Unlucky account (Sunspear never drops): chapter-1 openings to 120 tokens (median / p90) | 104 / 110 (~7 h) | 44 / 47 (~3 h) |
 
 The "before" column replays the same seeded chest sequences and recomputes tokens under the old rule; mastery, odds and
 ownership are identical under both rules, so the comparison is exact for experiments without purchases.
 
 ## A. First Epic-or-higher from normal chests (first-clear campaign)
 
-- Mean opening of first Epic+: **5.36** (brief's independent check: 5.34). Median 5, p90 10, max 10.
+- Mean opening of first Epic+: **2.95** (brief's independent check: 5.34). Median 2, p90 6, max 10.
 - Longest low-tier streak seen in any account over 79 normal openings: 9 (guarantee holds: never 10).
 
 | Opening # | Share of accounts whose first Epic+ is here |
 | --- | --- |
-| 1 | 15.2% |
-| 2 | 12.7% |
-| 3 | 10.4% |
-| 4 | 9.5% |
-| 5 | 7.5% |
-| 6 | 6.4% |
-| 7 | 5.9% |
-| 8 | 4.9% |
-| 9 | 4.0% |
-| 10 | 23.4% |
+| 1 | 33.6% |
+| 2 | 22.1% |
+| 3 | 14.2% |
+| 4 | 10.1% |
+| 5 | 6.5% |
+| 6 | 4.5% |
+| 7 | 3.1% |
+| 8 | 2.0% |
+| 9 | 1.3% |
+| 10 | 2.6% |
 
 ## A. Duplicates and tokens per chapter (first clears only, 8 chests per chapter)
 
 | Chapter | Duplicate share | Mean mastery pts gained | Mean tokens gained | Mean token balance at chapter end | Mean items owned (weapons+skins) |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 68.4% | 7.4 | 7.45 | 7.65 | 8.4 |
-| 2 | 77.7% | 10.2 | 10.19 | 17.84 | 12.2 |
-| 3 | 73.3% | 10.8 | 10.79 | 28.63 | 15.3 |
-| 4 | 79.7% | 12.3 | 12.31 | 40.94 | 19.0 |
-| 5 | 83.2% | 12.6 | 12.62 | 53.56 | 21.3 |
-| 6 | 85.1% | 12.3 | 12.31 | 65.87 | 24.5 |
-| 7 | 85.2% | 12.2 | 12.27 | 78.14 | 26.7 |
-| 8 | 86.3% | 12.7 | 12.78 | 90.92 | 29.8 |
-| 9 | 78.9% | 12.3 | 12.38 | 103.31 | 32.5 |
-| 10 | 87.2% | 13.3 | 13.45 | 116.75 | 34.5 |
+| 1 | 53.0% | 10.0 | 10.05 | 30.50 | 9.5 |
+| 2 | 70.6% | 16.5 | 16.51 | 67.01 | 14.9 |
+| 3 | 79.8% | 12.2 | 12.19 | 104.20 | 18.5 |
+| 4 | 83.4% | 13.4 | 13.48 | 142.68 | 21.8 |
+| 5 | 86.5% | 13.2 | 13.41 | 186.09 | 23.9 |
+| 6 | 86.8% | 12.6 | 12.75 | 228.84 | 27.0 |
+| 7 | 86.1% | 12.4 | 12.58 | 276.42 | 29.1 |
+| 8 | 87.0% | 12.8 | 13.06 | 324.48 | 32.1 |
+| 9 | 78.0% | 12.2 | 12.50 | 376.98 | 34.9 |
+| 10 | 88.3% | 13.4 | 13.73 | 430.70 | 36.8 |
 
-Tokens at campaign end (80 first clears): mean 116.75, p90 131, max 218.
+Tokens at campaign end (80 first clears): mean 430.70, p90 446, max 531.
 
 ## B. Chests to own every chapter-1 pool item
 
-Target: gatekeeper, twin_fangs, cindermaul, riftbreaker, bellbreaker, dawnspike, garrick_wayfarer, garrick_duskguard (Cindermaul and Bellbreaker also arrive as fixed rewards).
+Target: gatekeeper, twin_fangs, cindermaul, riftbreaker, bellbreaker, dawnspike, garrick_wayfarer, garrick_duskguard (Cindermaul and Deathknell also arrive as fixed rewards).
 
-- Normal openings needed: median **33**, p90 66, p99 86, max 176.
-- ~2 h of replays at the median, ~4 h at p90.
-- Duplicates absorbed on the way: median 29, p90 62; token balance when complete: median 43.
+- Normal openings needed: median **17**, p90 37, p99 46, max 115.
+- ~1 h of replays at the median, ~2 h at p90.
+- Duplicates absorbed on the way: median 12, p90 33; token balance when complete: median 48.
 
-## C. Time to a desired Legendary (Dawnspike), drops or 120-token purchase
+## C. Time to a desired Legendary (Sunspear), drops or 120-token purchase
 
-- Openings until owned: median **19**, p90 59, p99 70, max 72.
-- Accounts that bought it with tokens: 6.80% (at opening median 68).
-- Unlucky accounts that never drop it (2000 simulated): tokens first reach 120 after median **72** normal openings (p90 76; ~5 h at the median).
-- Token balance after 25 openings (accounts still farming): median 36.
-- Token balance after 50 openings (accounts still farming): median 81.
-- Token balance after 100 openings (accounts still farming): median 214.
+- Openings until owned: median **10**, p90 33, p99 43, max 43.
+- Accounts that bought it with tokens: 5.30% (at opening median 41).
+- Unlucky accounts that never drop it (2000 simulated): tokens first reach 120 after median **44** normal openings (p90 47; ~3 h at the median).
+- Token balance after 25 openings (accounts still farming): median 76.
+- Token balance after 50 openings (accounts still farming): median 162.
+- Token balance after 100 openings (accounts still farming): median 474.
 
 ## Reading the numbers
 

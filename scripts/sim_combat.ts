@@ -348,7 +348,7 @@ if (isMain) {
   const seedBase = args.includes('--seed') ? Number(args[args.indexOf('--seed') + 1]) : 20261209;
   // tuning probe: --attack id:n[,id:n] overrides base Attack for this run only (content objects are mutated in memory)
   // tuning probe: --units 1,3,5,8 overrides strike units for 1-4 lines; --streak every:bonus (bonus 0 = off)
-  if (args.includes('--units')) args[args.indexOf('--units') + 1].split(',').forEach((v, i) => { LINE_UNITS[i + 1] = Number(v); });
+  if (args.includes('--units')) args[args.indexOf('--units') + 1].split(',').forEach((v, i) => { (LINE_UNITS as number[])[i + 1] = Number(v); });
   if (args.includes('--streak')) { const [a, b] = args[args.indexOf('--streak') + 1].split(':').map(Number); STREAK.every = a; STREAK.bonus = b; }
   if (args.includes('--attack')) {
     for (const kv of args[args.indexOf('--attack') + 1].split(',')) {
