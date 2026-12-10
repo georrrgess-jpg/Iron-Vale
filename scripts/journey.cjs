@@ -138,6 +138,7 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
       await page.waitForTimeout(300);
     }
   };
+  const PRIMARY_ORDER = [/^(Open( chest)?|Tap to open|Reveal|Claim|Collect|Take)\b/i, /^(Continue|Next( fight)?|Done|Back to (map|camp|campaign)|Return|Keep going|Onward|Fight on)\b/i];
   const PRIMARY = /^(Continue|Claim|Collect|Open( chest)?|Tap to open|Reveal|Next( fight)?|Take|Done|Back to (map|camp|campaign)|Return|Keep going|Onward|Fight on)\b/i;
   const missionActive = () => page.evaluate((m) => { const e = window.__iv.store.save.activeEncounter; return !!(e && (e.missionId === m || JSON.stringify(e).includes(m))); }, MISSION);
 
@@ -156,7 +157,9 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
       if (st.cb) { again = true; break; }
       if (st.tabs && k > 0) break;
       const before = await page.evaluate(() => document.body.innerText.length + '|' + document.body.innerText.slice(0, 400));
-      const clicked = await clickText(page, PRIMARY);
+      // rewards first: open/claim beats continue when a screen offers both
+      let clicked = false;
+      for (const re of PRIMARY_ORDER) { if (await clickText(page, re)) { clicked = true; break; } }
       if (!clicked) await page.mouse.click(VP.width / 2, VP.height * 0.55);
       await page.waitForTimeout(1700);
       // a screen that ignores the tap would repeat the same still: try the secondary link once, then stop
