@@ -1,0 +1,78 @@
+{
+ "base": "http://127.0.0.1:5180/",
+ "mission": "c1m1",
+ "moves": 48,
+ "errors": [],
+ "steps": [
+  {
+   "step": 1,
+   "name": "home",
+   "t": 1.919
+  },
+  {
+   "step": 2,
+   "name": "bottom_bar",
+   "t": 1.963
+  },
+  {
+   "step": 3,
+   "name": "campaign",
+   "t": 3.329
+  },
+  {
+   "step": 4,
+   "name": "battle_board",
+   "t": 4.68
+  },
+  {
+   "step": 5,
+   "name": "timing_scale",
+   "t": 6.937
+  },
+  {
+   "step": 6,
+   "name": "victory_1",
+   "t": 306.618
+  },
+  {
+   "step": 7,
+   "name": "victory_1_settled",
+   "t": 308.504
+  },
+  {
+   "step": 8,
+   "name": "after_1_1",
+   "t": 310.589
+  },
+  {
+   "step": 9,
+   "name": "after_1_2_reveal",
+   "t": 313.448
+  },
+  {
+   "step": 10,
+   "name": "after_1_2",
+   "t": 315.313
+  },
+  {
+   "step": 11,
+   "name": "armory",
+   "t": 316.676
+  },
+  {
+   "step": 12,
+   "name": "item_detail",
+   "t": 317.711
+  },
+  {
+   "step": 13,
+   "name": "equipped",
+   "t": 318.942
+  },
+  {
+   "step": 14,
+   "name": "next_goal",
+   "t": 321.097
+  }
+ ]
+}

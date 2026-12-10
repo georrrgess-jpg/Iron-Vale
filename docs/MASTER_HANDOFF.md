@@ -138,6 +138,11 @@ while other jobs loaded the container; the 1× run had none.
 The journey script plays the real UI with an autoplayer: the best clearing move, and Perfect timing taps. The fight is
 therefore the autoplayer's pace, not a human's.
 
+Both runs complete the whole path (launch, campaign, battle, victory, chest, Twin Fangs reveal, Armory equip, next goal)
+with 0 page errors. The "before" run is commit `50ed734` served from a separate worktree. Both used the same script, so
+their battles differ only where the builds differ. On a static frame the board material change is subtle: the new tile
+bevels and ghost states show best in motion and in the effects map in `docs/OVERHAUL_PLAN.md`.
+
 ## Independent critic
 
 - **Findings:** the critic was an agent that built none of the work. It reviewed navigation, readability, block feel,
