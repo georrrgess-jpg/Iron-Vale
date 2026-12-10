@@ -434,14 +434,18 @@ button.toggle-row.toggle-btn:active { background: rgba(60,40,80,.6); }
 .tier-reward, .jt-reward { font: var(--t-label); font-weight: 700; color: var(--gold-hi); overflow-wrap: normal; hyphens: auto; }
 .tier-reward i, .jt-reward i { font-style: normal; }
 .home-body { container-type: inline-size; container-name: homebody; }
-/* Large text on a narrow phone: one tile per row (label + title on the left, count on the right, bar under). */
+/* Large text on a narrow phone (M-07): a compact list, one line per tier (label, title, count), so all three
+   fit without scrolling and the hero keeps his place. The reward is in the strip's spoken label and the Journal. */
 @container homebody (max-width: 16.5rem) {
-  .tiers-strip { display: flex; flex-direction: column; gap: 8px; padding: 8px 6px; }
-  .tier { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "lab num" "ttl ttl" "rew rew" "bar bar"; gap: 2px 8px; padding: 0 6px; }
-  .tier + .tier { border-left: 0; border-top: 1px solid rgba(255,255,255,.12); padding-top: 8px; }
-  .tier small { grid-area: lab; } .tier b { grid-area: ttl; } .tier-reward { grid-area: rew; }
-  .tier-bar { grid-area: bar; } .tier-num { grid-area: num; }
+  .tiers-strip { display: flex; flex-direction: column; gap: 0; padding: 4px 8px; }
+  .tier { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 8px; padding: 5px 2px; }
+  .tier + .tier { border-left: 0; border-top: 1px solid rgba(255,255,255,.12); }
+  .tier small { white-space: nowrap; }
+  .tier b { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tier-reward, .tier-bar { display: none; }
+  .tier-num { white-space: nowrap; }
 }
+
 .jr-tiers { container-type: inline-size; }
 /* Narrow or large-text Journal: the action sits under the text instead of squeezing it. */
 @container (max-width: 20rem) {
