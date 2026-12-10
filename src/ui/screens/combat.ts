@@ -131,6 +131,9 @@ register('combat', (params) => {
   let txId = '';
   let hpCarry = 0;
   let prior: Stats = { ...ZERO };
+  // personal-best tracking for the result screens (peak clear streak, biggest strike)
+  let peakStreak = 0, bestStrike = 0;
+  const fightStats = (won: boolean) => ({ hero: heroId, streak: peakStreak, damage: bestStrike, perfects: mergeStats(prior, state.stats).perfectStrikes, won });
   let state: CombatState;
   let tally: ProgressTally = freshTally(0);
   /** Grades already committed in the open timing prompt; saved immediately so a reload never replays them. */
@@ -799,6 +802,7 @@ register('combat', (params) => {
     const res = place(state, ctx, slot, index);
     if (res.error) { committing = false; sfx('invalid'); renderTray(); return; }
     state = res.state;
+    peakStreak = Math.max(peakStreak, state.clearStreak ?? 0);
     track(res.events);
     const placed = res.events.find((e) => e.type === 'placed') as Extract<CombatEvent, { type: 'placed' }> | undefined;
     const clears = res.events.filter((e) => e.type === 'cleared') as Array<Extract<CombatEvent, { type: 'cleared' }>>;
@@ -1141,6 +1145,7 @@ register('combat', (params) => {
 
   const animateStrike = async (events: CombatEvent[], before: CombatState, grade: TimingGrade) => {
     const s = events.find((e) => e.type === 'strike') as Extract<CombatEvent, { type: 'strike' }> | undefined;
+    if (s) bestStrike = Math.max(bestStrike, s.damage);
     const m = MOTION[weapon.family] ?? MOTION.greatsword;
     const W = arena.clientWidth;
     const red = reduced();
@@ -1629,7 +1634,7 @@ register('combat', (params) => {
     store.set(r.save);
     await wait(reduced() ? 80 : 350);
     exiting = true;
-    app.replace('victory', { missionId: mission.id, summary: r.summary, hp: state.hp, maxHp: state.maxHp, weapon: weapon.id, contractsBefore });
+    app.replace('victory', { missionId: mission.id, summary: r.summary, hp: state.hp, maxHp: state.maxHp, weapon: weapon.id, contractsBefore, fightStats: fightStats(true) });
   };
 
   /** The trial goal can no longer be met: offer Retry right away (the fight may continue as practice). */
@@ -1741,7 +1746,7 @@ register('combat', (params) => {
     // the actual cause: the killing attack, a burn tick or a thorn burst
     const cause = reason === 'jam' ? 'jam' : lastHit?.name ?? encounter.enemy.name;
     exiting = true;
-    app.replace('defeat', { missionId: mission!.id, reason, enemy: encounter.enemy.name, cause, causeKind: reason === 'jam' ? 'jam' : lastHit?.kind ?? 'attack' });
+    app.replace('defeat', { missionId: mission!.id, reason, enemy: encounter.enemy.name, cause, causeKind: reason === 'jam' ? 'jam' : lastHit?.kind ?? 'attack', fightStats: fightStats(false) });
   };
 
   // ---------------------------------------------------------------- pause

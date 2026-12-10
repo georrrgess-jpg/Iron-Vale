@@ -180,6 +180,8 @@ const bounds = (page) => page.evaluate(() => {
         for (let r = 0; r + rows <= 8; r++) for (let c = 0; c + cols <= 8; c++) {
           const i = r * 8 + c;
           if (ok.has(i) || !pc.cells.some(([dr, dc]) => s.board[(r + dr) * 8 + c + dc])) continue;
+          // the drag magnet snaps to a legal anchor within ~1 cell: pick a spot with none nearby so the invalid ghost really shows
+          if ([...ok].some((a) => Math.abs(Math.floor(a / 8) - r) <= 1 && Math.abs((a % 8) - c) <= 1)) continue;
           const sr = document.querySelector(`.slot[data-slot="${slot}"] .piece`).getBoundingClientRect();
           const cr = document.querySelectorAll('.board .cell')[i].getBoundingClientRect();
           return { from: [sr.left + sr.width / (2 * cols), sr.top + sr.height / (2 * rows)], to: [cr.left + cr.width / 2, cr.top + cr.height / 2] };
