@@ -32,13 +32,13 @@ Latency = pointerdown event timestamp to the first animation frame in which the 
 
 | Case | Switches | p50 (ms) | p95 (ms) | max (ms) | Long tasks | Frame p50 / p95 / max (ms) | Frames > 33 ms |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Warm switch, 1x CPU | 36 | 25.4 | 46.8 | 49.9 | 0 (max 0 ms) | 16.7 / 16.8 / 66.7 | 5 |
-| Warm switch, 4x CPU | 36 | 33.2 | 59.5 | 87.7 | 36 (max 215 ms) | 16.7 / 50.1 / 383.3 | 70 |
-| Cold (first visit of each tab), 1x CPU | 5 | 30.9 | 229.4 | 229.4 | — | — | — |
-| Cold, slow network (400 ms RTT, 400 kbit/s, no cache) | 5 | 44.3 | 61.1 | 61.1 | — | — | — |
+| Warm switch, 1x CPU | 36 | 28.4 | 45.6 | 46.6 | 0 (max 0 ms) | 16.7 / 16.7 / 33.2 | 0 |
+| Warm switch, 4x CPU | 36 | 27.4 | 32.9 | 38.2 | 7 (max 68 ms) | 16.7 / 33.3 / 83.3 | 31 |
+| Cold (first visit of each tab), 1x CPU | 5 | 24.9 | 66.9 | 66.9 | — | — | — |
+| Cold, slow network (400 ms RTT, 400 kbit/s, no cache) | 5 | 52.5 | 61.9 | 61.9 | — | — | — |
 
 Targets (§7): visible feedback within 50 ms, warm destination interactive within 150 ms, ~60 fps, no main-thread task above 50 ms during warm transitions.
-Slow-network boot to a routable app: 11120 ms (fonts wait at most 1.5 s, then metric-matched fallbacks).
+Slow-network boot to a routable app: 11077 ms (fonts wait at most 1.5 s, then metric-matched fallbacks).
 
 Stress checks: rapid pass; repeat-tap pass; modal (tap bar under modal) pass; modal (Escape closes challenge panel) pass; back pass; history pass; alias pass; battle pass; listeners pass; audio pass; slow pass; page errors pass.
 
