@@ -160,7 +160,12 @@ const tapPerfect = (page) => page.evaluate(() => new Promise((res) => {
       // rewards first: open/claim beats continue when a screen offers both
       let clicked = false;
       for (const re of PRIMARY_ORDER) { if (await clickText(page, re)) { clicked = true; break; } }
-      if (!clicked) await page.mouse.click(VP.width / 2, VP.height * 0.55);
+      if (!clicked) {
+        // a tap-to-open chest: tap the largest image near the middle of the screen, then let the reveal play out
+        const c = await page.evaluate(() => { const im = [...document.querySelectorAll('img, .chest, [class*=chest]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 80 && r.top < innerHeight * 0.7).sort((a, b) => b.width * b.height - a.width * a.height)[0]; return im ? { x: im.left + im.width / 2, y: im.top + im.height / 2 } : null; });
+        await page.mouse.click(c ? c.x : VP.width / 2, c ? c.y : VP.height * 0.35);
+        await page.waitForTimeout(1500);
+      }
       await page.waitForTimeout(1700);
       // a screen that ignores the tap would repeat the same still: try the secondary link once, then stop
       if ((await page.evaluate(() => document.body.innerText.length + '|' + document.body.innerText.slice(0, 400))) === before && k > 0) {
