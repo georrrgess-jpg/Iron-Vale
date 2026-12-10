@@ -377,7 +377,7 @@ register('combat', (params) => {
     const kids: Node[] = [atk, grd];
     // Perk chips: tap (or click) for a one-line explainer; a short visible word where space allows (hidden when narrow)
     const chip = (cls: string, explain: string, ...body: (Node | null)[]) => h('button', { class: `pill mini ${cls}`, type: 'button', 'aria-label': explain,
-      onclick: (ev: Event) => { ev.stopPropagation(); sfx('tap'); toast(explain); } }, ...body);
+      onclick: (ev: Event) => { ev.stopPropagation(); sfx('tap'); chipTip(explain); } }, ...body);
     const lbl = (t: string) => h('span', { class: 'lbl' }, t);
     // Keystone Maul: a separate bonus-guard chip (steel and gold, dashed), never merged into the Guard counter
     const bonusChip = bonus > 0 ? chip('bonus-guard', `Bonus guard +${bonus}: above the guard cap, expires after this enemy response.`,
@@ -1553,6 +1553,19 @@ register('combat', (params) => {
     void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
   };
 
+  /** Perk chip explainer: a solid plate inside the arena just above its floor (clear of the HP plates), ~3 s. */
+  let tipEl: HTMLElement | null = null, tipTimer = 0;
+  const chipTip = (text: string) => {
+    tipEl?.remove(); clearTimeout(tipTimer);
+    const lane = arenaLane();
+    const t = h('div', { class: 'chip-tip', role: 'status' }, text);
+    t.style.maxWidth = `${lane.right - lane.left}px`;
+    fx.appendChild(t);
+    const hh = t.offsetHeight;
+    Object.assign(t.style, { left: `${(lane.left + lane.right) / 2}px`, top: `${Math.max(lane.top, lane.bottom - hh)}px` });
+    tipEl = t;
+    tipTimer = window.setTimeout(() => { t.remove(); if (tipEl === t) tipEl = null; }, 3200);
+  };
   /** Perk labels stack in the arena lane so two at once never overlap. */
   let perkStack = { n: 0, at: 0 };
   const floatText = (text: string, anchor: HTMLElement, cls: string) => {
@@ -1563,11 +1576,17 @@ register('combat', (params) => {
       // perk and counter labels: inside the arena, just above its floor, never over the counters or HP bars
       const lane = arenaLane(), now = performance.now();
       perkStack = now - perkStack.at < 700 ? { n: perkStack.n + 1, at: now } : { n: 0, at: now };
+      f.classList.add('lane');
+      // one line inside the arena: shrink the type (down to 12 px) rather than wrap
+      const room = lane.right - lane.left;
+      if (f.offsetWidth > room) {
+        const px = parseFloat(getComputedStyle(f).fontSize) || 15;
+        f.style.fontSize = `${Math.max(12, Math.floor(px * room / f.offsetWidth))}px`;
+      }
       const w = f.offsetWidth, hh = f.offsetHeight;
       const b = localRect(bank);
       x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, b.left + b.width / 2));
       y = Math.max(lane.top, lane.bottom - hh - perkStack.n * (hh + 4));
-      f.classList.add('lane');
     } else {
       // hero/enemy labels: over their sprite, clamped inside the arena and below the HP plates
       const r = localRect(anchor), lane = arenaLane();

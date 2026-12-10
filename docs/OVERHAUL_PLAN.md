@@ -169,7 +169,7 @@ Pure rules: `src/ui/battle_fx.ts`, tested in `tests/battle_fx.test.ts`.
 | --- | --- | --- | --- |
 | Pickup | The piece lifts (75 ms) with a teal focus ring. The source slot dims. | `pick` | Pointer-down on a slot; only one drag can be active. |
 | Valid hover | The ghost shows the exact footprint as a translucent fill with a border. The lines that will clear are marked, with a gain badge. | `tick` (once per new anchor) | The ghost key is cached, so it redraws only when the anchor changes. |
-| Invalid hover | Dashed (broken) footprint outline plus a small cross. The lifted piece desaturates and carries the cross too. | — | Same ghost cache. |
+| Invalid hover | Dashed (broken) footprint outline, and a small cross on each occupied cell that blocks the drop. The lifted piece desaturates and turns about 50% translucent (no cross of its own). | — | Same ghost cache. |
 | Invalid release / cancel | Returns to the slot (130 / 110 ms); the slot pulses once (`recover`, 140 ms). | `invalid` (release only) | `finish()` runs once per drag; cancel paths consume nothing. |
 | `placed` | The placed cells snap (`settle`, 90 ms). | `place` | Fired in `commitPlace`, which is guarded by `committing`. |
 | `cleared`, 1 line | Directional sweep (170 ms). Up to 4 fragments fly into Attack, and up to 3 into Guard when guard was added. Each counter bumps once (220 ms). | `clear` | Per `cleared` event in `commitPlace`. A counter bumps only when its committed value rises. |
@@ -180,6 +180,7 @@ Pure rules: `src/ui/battle_fx.ts`, tested in `tests/battle_fx.test.ts`.
 | Good guard | Shield contact with a teal ripple. | `guard` | `onPulse`, once per scored pulse (sequential timeline). |
 | Perfect guard | Shield contact with a compact expanding lime crest. | `guardPerfect` | As above. |
 | Guard miss / hit | A hit flash on the hero and a "Hit" pop. | `hurt` | As above. |
+| Fully guarded (covered) | No guard prompt: the enemy lunges, a shield ripple and a "Fully guarded" label. Core resolves it with `resolveDefense(..., [], { covered: true })`: 0 damage, no grades recorded, so timed-guard goals, contracts and trials do not move. Warden's Edge (no pending bank) keeps the prompt, labelled "Perfect guard banks Attack". | `guard` | `runDefense` runs once per response; the beat replaces the prompt. |
 | Armor break | Crack stages resolve into the shatter sprite, plus 7 shards that fall away. The core glow shows the exposed state, and the plate reads "Armor broken". | `armorBreak` | The `strike` event with `armorBroken && !before.armorBroken`, so the break state and the damage arrive in one event. |
 | Boss phase (`phaseStart`) | A pose change (the boss rears up and settles), an ember arena accent, and a persistent ember rim in later phases. Banner with the next notice (skippable once seen). | `phase` | In the `runEndTurn` event loop. The banner is skippable only after the phase has been seen once (a `seen:phase` flag). |
 | Lance edge break (`perk`, Bastion Lance) | Break fragments jump from the cleared cells to the armor bar, which flashes. The perk label rises from the counters. | none (uses `clear`) | `perk` event in `commitPlace`. The core grants it once per tray. |
@@ -194,7 +195,7 @@ Safeguards:
 - Reduced motion turns off sweeps, fragments, shards, slashes, ripples, accents and the shake, and gives instant results.
 - Reduced flash (`settings.flash` off) skips the screen flashes and softens actor hit flashes.
 - Shake moves only the arena background and actors, and only when `settings.shake` is on.
-- No label, number, particle or lifted piece covers the active timing target: perk labels rise from the counters, not the board. `scripts/combat_audit.cjs` checks this (`fx-cover`).
+- No label, number, particle or lifted piece covers the active timing target: perk labels sit on one line inside the arena, above its floor, not over the board, counters or HP plates. `scripts/combat_audit.cjs` checks this (`fx-cover`).
 - Pause and backgrounding freeze the timing clock, and no committed effect replays on resume.
 - After a reload, effects are not replayed. Resume continues from the committed state (`pendingTiming` keeps resolved pulses).
 

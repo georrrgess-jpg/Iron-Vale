@@ -386,20 +386,29 @@ button.pill.mini:active { transform: scale(.96); }
 .combat-screen.narrow .pill.mini .lbl { display: none; }
 
 /* floaters inside the arena (M-15/M-16): perk labels in the arena lane, grade result on a solid plate */
-.ftext.lane { z-index: 8; max-width: calc(100vw - 32px); white-space: normal; text-align: center; line-height: 1.2; background: #22182f; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+.ftext.lane { z-index: 8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100vw - 28px); text-align: center; line-height: 1.2; background: #22182f; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
 .grade-pop { padding: 4px 14px 5px; border-radius: 999px; background: #1d1528; border: 2px solid currentColor; box-shadow: 0 4px 12px rgba(0,0,0,.55); }
 .grade-pop.g-perfect { border-color: #a6ec5e; } .grade-pop.g-good { border-color: #5fe0b0; } .grade-pop.g-miss { border-color: #8c6a9f; }
 
-/* M-13: on narrow screens the intent joins the name/HP row (hero | intent | enemy) so it never covers the enemy;
-   the attack name and modifier words stay in its aria-label and on the guard prompt */
+/* M-13 / N-2 / N-4: on narrow screens the intent sits between the two plates (hero | intent | enemy) so it never
+   covers the enemy. Line 1: damage, hits and the interruptible bolt; line 2: the attack name (ellipsis if long,
+   full name in the aria-label and on the guard prompt). Plate names wrap to two lines instead of truncating. */
 .combat-screen.narrow .cb-plates { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 4px; }
 .combat-screen.narrow .plate.hero { grid-column: 1; grid-row: 1; }
 .combat-screen.narrow .plate.foe { grid-column: 3; grid-row: 1; }
-.combat-screen.narrow .intent { grid-column: 2; grid-row: 1; align-self: end; justify-self: center; max-width: none; flex-wrap: nowrap; gap: 3px; padding: 2px 6px; }
-.combat-screen.narrow .intent > b, .combat-screen.narrow .intent > .tag:not(.int):not(.hits):not([class*="st-"]) { display: none; }
+.combat-screen.narrow .intent { grid-column: 2; grid-row: 1; align-self: start; justify-self: center; max-width: 31vw; flex-wrap: wrap; justify-content: center;
+  gap: 1px 3px; padding: 2px 6px 3px; line-height: 1.1; text-align: center; }
+.combat-screen.narrow .intent > b { order: 9; flex: 1 0 100%; min-width: 0; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combat-screen.narrow .intent > .tag:not(.int):not(.hits):not([class*="st-"]) { display: none; }
 .combat-screen.narrow .intent .tag.int { font-size: 0; gap: 0; padding: 1px 4px; } .combat-screen.narrow .intent .tag.int .ico { width: 12px; height: 12px; }
+.combat-screen.narrow .intent > .ico { width: 14px; height: 14px; }
+.combat-screen.narrow .pname { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.05; font-size: 0.75rem; letter-spacing: 0; padding: 1px 5px; }
 /* name/HP bars scale with the root text size so the numbers are never clipped at 125% */
 .plate .bar { height: 1.15rem; }
 /* counters never squash: the perk chips drop their word labels when the row is crowded */
 .cb-bank > .pill { flex: none; }
 .cb-bank:has(> :nth-child(4)) .pill.mini .lbl { display: none; }
+/* preview badge stacked onto short lines when a full line leaves no room beside it (M-29) */
+.gain-badge.stack { flex-wrap: wrap; justify-content: center; max-width: 6.5em; row-gap: 0; border-radius: 10px; padding: 2px 7px; text-align: center; }
+.chip-tip { position: absolute; z-index: 12; transform: translateX(-50%); padding: 6px 12px; border-radius: 12px; background: #22182f; border: 1.5px solid var(--gold);
+  color: var(--ivory); font: 700 0.875rem/1.25 var(--font-ui); text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,.55); pointer-events: none; width: max-content; }

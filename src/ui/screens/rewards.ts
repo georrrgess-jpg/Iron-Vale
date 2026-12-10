@@ -245,7 +245,7 @@ register('victory', (params) => {
 });
 
 /** Equip the first new weapon or skin from a first clear (stays on the summary, then reads "Equipped"). */
-function equipButton(summary: CompletionSummary | undefined): HTMLButtonElement | null {
+function equipButton(summary: CompletionSummary | undefined): HTMLElement | null {
   const items = (summary?.fixedRewards ?? []).filter((x) => (x.kind === 'weapon' || x.kind === 'skin') && !x.duplicate && x.id)
     .map((x) => ({ kind: x.kind as 'weapon' | 'skin', id: x.id as string }));
   return equipChoice(items);
@@ -253,9 +253,10 @@ function equipButton(summary: CompletionSummary | undefined): HTMLButtonElement 
 
 /**
  * Equip for newly earned weapons or skins (victory summary, challenge result). One item: "Equip <name>".
- * Two or more: "Equip new…" opens a small chooser with one row per item.
+ * Two or more: "Equip new…" expands an inline list inside the same card (never a second modal, so the result
+ * stays on screen), one row per item; each row equips on its own, so a weapon and a skin can both be worn.
  */
-export function equipChoice(all: readonly { kind: 'weapon' | 'skin'; id: string }[]): HTMLButtonElement | null {
+export function equipChoice(all: readonly { kind: 'weapon' | 'skin'; id: string }[]): HTMLElement | null {
   const lo = store.save.loadout;
   const items = all.filter((r) => !((r.kind === 'weapon' && lo.weapon === r.id) || (r.kind === 'skin' && lo.skin === r.id)));
   if (!items.length) return null;
@@ -267,20 +268,40 @@ export function equipChoice(all: readonly { kind: 'weapon' | 'skin'; id: string 
     sfx('equip'); buzz(15);
     return true;
   };
-  const markDone = (id: string) => {
-    b.replaceChildren(h('span', null, `${itemName(id)} equipped`));
-    b.classList.add('done');
-    b.setAttribute('aria-disabled', 'true');
+  const done = (el: HTMLElement, text: string) => {
+    el.replaceChildren(h('span', null, text));
+    el.classList.add('done');
+    el.setAttribute('aria-disabled', 'true');
   };
-  const one = items.length === 1;
-  const b: HTMLButtonElement = button(one ? `Equip ${itemName(items[0].id)}` : 'Equip new…', 'plum sm vs-equip', () => {
-    if (one) { if (doEquip(items[0])) markDone(items[0].id); return; }
-    const rows = items.map((r) => h('button', { class: 'vs-pick', type: 'button', onclick: () => { if (doEquip(r)) { closeModal(); markDone(r.id); } } },
-      itemArt(r.id, 40), h('span', null, h('small', null, r.kind === 'weapon' ? 'New weapon' : 'New skin'), h('b', null, itemName(r.id))), h('em', null, 'Equip')));
-    openModal(h('div', { class: 'panel vs-chooser', role: 'dialog', 'aria-label': 'Choose what to equip' },
-      ribbon('Equip which?', true), ...rows, button('Not now', 'plum wide', () => closeModal())));
+  if (items.length === 1) {
+    const r = items[0];
+    const b: HTMLButtonElement = button(`Equip ${itemName(r.id)}`, 'plum sm vs-equip', () => { if (doEquip(r)) done(b, `${itemName(r.id)} equipped`); }, r.kind === 'weapon' ? 'swords' : 'heroes');
+    return b;
+  }
+  const wrap = h('div', { class: 'vs-equip vs-equip-group' });
+  const list = h('div', { class: 'vs-pick-list', role: 'group', 'aria-label': 'Choose what to equip' });
+  list.hidden = true;
+  let left = items.length;
+  for (const r of items) {
+    const row = h('button', { class: 'vs-pick', type: 'button' },
+      itemArt(r.id, 36), h('span', null, h('small', null, r.kind === 'weapon' ? 'New weapon' : 'New skin'), h('b', null, itemName(r.id))), h('em', null, 'Equip'));
+    row.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (row.classList.contains('done') || !doEquip(r)) return;
+      row.classList.add('done'); row.setAttribute('aria-disabled', 'true');
+      row.querySelector('em')!.textContent = 'Equipped';
+      if (--left === 0) { list.hidden = true; done(toggle, 'All equipped'); }
+    });
+    list.append(row);
+  }
+  const toggle: HTMLButtonElement = button('Equip new…', 'plum sm vs-equip', () => {
+    if (toggle.classList.contains('done')) return;
+    list.hidden = !list.hidden;
+    toggle.setAttribute('aria-expanded', String(!list.hidden));
   }, items.every((r) => r.kind === 'skin') ? 'heroes' : 'swords');
-  return b;
+  toggle.setAttribute('aria-expanded', 'false');
+  wrap.append(list, toggle);
+  return wrap;
 }
 
 /** The single grouped summary card: loot, stars, mastery, contracts and the next goal. */

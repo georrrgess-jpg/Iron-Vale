@@ -190,26 +190,34 @@ export class BoardView {
       const P = this.pitch, pad = this.pad;
       const gT = pad + Math.min(...rs) * P, gB = pad + Math.max(...rs) * P + this.cell;
       const gL = pad + Math.min(...cs) * P, gR = pad + Math.max(...cs) * P + this.cell;
-      this.badge.classList.remove('below');
+      this.badge.classList.remove('below', 'stack');
       this.badge.style.transform = 'none';
       this.badge.style.display = '';
-      const w = this.badge.offsetWidth || 120, bh = this.badge.offsetHeight || 22;
-      const clampX = (x: number) => Math.min(this.size - w - 2, Math.max(2, x));
-      const clampY = (y: number) => Math.min(this.size - bh - 2, Math.max(2, y));
       const midX = (gL + gR) / 2, midY = (gT + gB) / 2;
-      const spots = [
-        { x: clampX(midX - w / 2), y: clampY(gT - 4 - bh) }, { x: clampX(midX - w / 2), y: clampY(gB + 4) },
-        { x: clampX(gL - 4 - w), y: clampY(midY - bh / 2) }, { x: clampX(gR + 4), y: clampY(midY - bh / 2) },
-      ];
-      const ov = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => Math.max(0, Math.min(x + w, x1) - Math.max(x, x0)) * Math.max(0, Math.min(y + bh, y1) - Math.max(y, y0));
-      const cost = (p: { x: number; y: number }) => {
-        let c = 0;
-        for (const r of rows) c += ov(p.x, p.y, 0, pad + r * P, this.size, pad + r * P + this.cell);
-        for (const col of cols) c += ov(p.x, p.y, pad + col * P, 0, pad + col * P + this.cell, this.size);
-        return c + 2 * ov(p.x, p.y, gL, gT, gR, gB);
+      const ov = (x: number, y: number, w: number, bh: number, x0: number, y0: number, x1: number, y1: number) => Math.max(0, Math.min(x + w, x1) - Math.max(x, x0)) * Math.max(0, Math.min(y + bh, y1) - Math.max(y, y0));
+      const place = () => {
+        const w = this.badge.offsetWidth || 120, bh = this.badge.offsetHeight || 22;
+        const clampX = (x: number) => Math.min(this.size - w - 2, Math.max(2, x));
+        const clampY = (y: number) => Math.min(this.size - bh - 2, Math.max(2, y));
+        const xs = [midX - w / 2, gL - 4 - w, gR + 4, 2, this.size - w - 2].map(clampX);
+        const ys = [gT - 4 - bh, gB + 4, midY - bh / 2, ...Array.from({ length: 8 }, (_, r) => pad + r * P + (this.cell - bh) / 2)].map(clampY);
+        const cost = (x: number, y: number) => {
+          let c = 0;
+          for (const r of rows) c += ov(x, y, w, bh, 0, pad + r * P, this.size, pad + r * P + this.cell);
+          for (const col of cols) c += ov(x, y, w, bh, pad + col * P, 0, pad + col * P + this.cell, this.size);
+          return c + 2 * ov(x, y, w, bh, gL, gT, gR, gB);
+        };
+        let best = { x: xs[0], y: ys[0], score: Infinity, c: Infinity };
+        for (const y of ys) for (const x of xs) {
+          const c = cost(x, y);
+          const score = c * 1000 + Math.hypot(x + w / 2 - midX, y + bh / 2 - midY);
+          if (score < best.score) best = { x, y, score, c };
+        }
+        return best;
       };
-      let best = spots[0], bestCost = cost(best);
-      for (const p of spots.slice(1)) { const c = cost(p); if (c < bestCost - 1) { best = p; bestCost = c; } }
+      let best = place();
+      // too wide to clear a full line on either side: stack the badge onto two short lines and try again
+      if (best.c > 0) { this.badge.classList.add('stack'); const b2 = place(); if (b2.c < best.c) best = b2; else this.badge.classList.remove('stack'); }
       this.badge.style.left = `${best.x}px`;
       this.badge.style.top = `${best.y}px`;
     }

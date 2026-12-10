@@ -257,3 +257,17 @@
 .vs-grouped .vc-actions .btn.big { white-space: nowrap; font-size: min(var(--fs-2xl), 7.5vw); }
 .vs-crest { left: 46%; }
 @media (max-height: 640px) { .vs-crest { left: 43%; top: 34%; } }
+/* inline equip chooser (two or more new items): expands inside the same card, never a second modal */
+.vs-equip-group { display: grid; gap: 6px; justify-items: stretch; min-height: 0; }
+.vs-equip-group > .btn { width: 100%; }
+.vs-pick-list { display: grid; gap: 6px; }
+.vs-pick-list[hidden] { display: none; }
+.vs-pick { min-height: var(--hit); padding: 4px 12px 4px 4px; }
+.vs-pick > img { width: 36px; height: 36px; }
+.vs-pick.done { border-color: var(--teal-hi); filter: saturate(.7); cursor: default; }
+.vs-pick.done em { color: var(--ivory-dim); }
+.vs-sub-actions .vs-equip-group { flex: 1 1 auto; }
+/* loot chips wrap onto a second line instead of running off the card edge */
+.vs-loot.scroll-x { flex-wrap: wrap; overflow-x: visible; }
+.vs-loot .vs-line { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.vs-loot .vs-line b { white-space: normal; overflow-wrap: anywhere; }
