@@ -55,8 +55,11 @@ register('heroes', (params) => {
     const panelTop = panel.offsetTop || el.clientHeight * 0.6;
     const ribbonShown = getComputedStyle(head.querySelector('.ribbon-wrap') ?? head).visibility !== 'hidden';
     const headBottom = ribbonShown ? head.offsetTop + head.offsetHeight : head.offsetTop + 8;
-    const footEl = Math.min(el.clientHeight * 0.47, panelTop - 4);
-    const height = Math.max(70, Math.min(visH * 0.34, footEl - headBottom + 8));
+    // Big hero: the panel's soft top fade covers the boots, so the figure can rise to just under the header.
+    const SINK = 0.12;
+    const topLimit = ribbonShown ? headBottom - 8 : headBottom;
+    const height = Math.max(70, Math.min(visH * 0.62, (panelTop - topLimit) / (1 - SINK)));
+    const footEl = Math.min(el.clientHeight * 0.9, topLimit + height);
     rig = buildRig({ hero: heroSel, skin: previewSkin(), weapon, family: getWeapon(weapon)?.family, pose: swing ? 'attack' : 'idle', height, breathe: !swing });
     const rw = parseFloat(rig.style.width), rh = parseFloat(rig.style.height);
     const top = (H - el.clientHeight) / 2;
