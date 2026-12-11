@@ -11,6 +11,7 @@ import './ui/css/update_combat.css';
 import './ui/css/update_menus.css';
 import './ui/css/update_flow.css';
 import './ui/css/update_title.css';
+import './ui/css/sweep.css';
 import { app } from './app/app';
 import { installScrollStop } from './ui/scrollstop';
 import { store } from './app/store';

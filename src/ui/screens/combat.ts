@@ -14,12 +14,14 @@
  */
 import '../css/combat.css';
 import { h, svg, anim, wait, toast } from '../dom';
+import { FxLanes, type LaneName } from './combat_lanes';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { sfx, sfxHit, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, stage, openSettings, ribbon, enemyArtKey } from '../components';
+import { buildSweepScale, type SweepScale } from '../sweep_scale';
 import { buildRig, type Pose } from '../rig';
 import { BoardView, pieceEl, pieceDims } from '../board';
 import { perkFx } from '../battle_fx';
@@ -211,6 +213,12 @@ register('combat', (params) => {
   const timingPanel = h('div', { class: 'timing-panel hidden' });
   lower.appendChild(timingPanel);
   const fx = h('div', { class: 'fx-layer' });
+  /** Battle notices (toasts) share the title-row strip with the phase banner: one at a time, never over the Pause button. */
+  const note = (msg: string) => {
+    lanes.push('banner', { pri: 10, hold: Math.round(Math.min(5000, Math.max(2700, 1200 + msg.length * 45))), maxWait: 3500, key: 'note', run: () => { toast(msg); const t = document.querySelector('#app > .toast') as HTMLElement | null; t?.classList.add('in-battle'); return t ?? undefined; } });
+  };
+  /** The one popup coordinator: at most one transient popup per lane is visible (see combat_lanes.ts). */
+  const lanes = new FxLanes(() => reduced());
   /** Arena-only FX (damage numbers, grade stamps, K.O., contact sprites): same coordinates as `fx`, clipped to the arena at layout(). */
   const fxa = h('div', { class: 'fx-layer fx-arena' });
   el.append(fx, fxa);
@@ -233,7 +241,11 @@ register('combat', (params) => {
   const pendEl = h('div', { class: 'pend', 'aria-live': 'polite' });
   const pendNum = h('b', { class: 'num' }, '0');
   pendEl.append(svg(ICONS.swords, 'ico'), pendNum, h('small', null, 'dmg'));
-  arena.append(heroBox, foeBox, plates, intentEl, floorTags, pendEl, coach);
+  /** One slim strip under the HP plates: the foe's intent chip and the persistent foe/hero modifiers. It is part of the HUD height, so sprites stand below it. */
+  const strip = h('div', { class: 'cb-strip' }, intentEl, floorTags, pendEl);
+  /** The HUD stack at the arena's top edge: HP plates, the intent strip and (tutorial only) the coach line. Its height is where the sprites' room starts. */
+  const hud = h('div', { class: 'cb-hud' }, plates, strip, coach);
+  arena.append(heroBox, foeBox, hud);
 
   let busy = false;
   let committing = false;
@@ -264,6 +276,15 @@ register('combat', (params) => {
   let trayBox = { w: 0, h: 0 };
   let laneBox = { left: 0, right: 0, top: 0, bottom: 0, bankMid: 0 };
 
+  /** HUD height = HP plates + intent strip (+ the tutorial coach row while it shows). Sprites and FX lanes start below it. */
+  const applyHud = (redraw: boolean) => {
+    const next = hud.offsetHeight + hud.offsetTop + 2;
+    if (next === hudH) return;
+    hudH = next;
+    arena.style.setProperty('--hud', `${hudH}px`);
+    if (redraw) { const ar = localRect(arena); laneBox.top = ar.top + Math.min(ar.height - 30, hudH + 4); drawActors(); }
+  };
+
   // ---------------------------------------------------------------- layout
   /**
    * Fit everything to the available height: top bar, arena, bank, board, tray and footer. The fixed
@@ -280,8 +301,12 @@ register('combat', (params) => {
     const minArena = H < 760 ? 140 : 156;
     const trayFor = (b: number) => Math.max(H < 620 ? 58 : 80, Math.round(b * (H < 620 ? 0.24 : 0.27)));
     const room = H - fixed - midPad; // for arena + board + tray
-    let boardPx = Math.min(W - 40, 430);
-    while (boardPx > 180 && boardPx + trayFor(boardPx) + minArena > room) boardPx -= 2;
+    const boardMax = Math.min(W - 40, 430);
+    const fitBoard = (arenaMin: number, floor: number) => { let b = boardMax; while (b > floor && b + trayFor(b) + arenaMin > room) b -= 2; return b; };
+    let boardPx = fitBoard(minArena, 180);
+    // the arena wants ~30% of the height (characters, intent strip and effects need room); the board gives up a little, never below ~88% of its size (min 250 px)
+    const wantArena = Math.min(300, Math.max(minArena, Math.round(H * 0.3)));
+    boardPx = Math.min(boardPx, fitBoard(wantArena, Math.max(250, Math.round(boardMax * 0.88))));
     let trayH = trayFor(boardPx);
     let arenaPx = Math.min(330, Math.max(80, room - boardPx - trayH));
     const apply = () => {
@@ -303,8 +328,7 @@ register('combat', (params) => {
     }
     // one measuring pass for everything the commit path would otherwise read: HUD row, lane, tray slots
     renderPlates();
-    hudH = plates.offsetHeight + plates.offsetTop;
-    arena.style.setProperty('--hud', `${hudH}px`);
+    applyHud(false);
     trayBox = { w: trayEl.clientWidth, h: trayEl.clientHeight };
     // the Strike / Guard button fills exactly the space below the tray (44..76 px), so it never sits over the tray slots
     const padB = parseFloat(getComputedStyle(timingPanel).paddingBottom) || 8;
@@ -318,6 +342,7 @@ register('combat', (params) => {
     drawActors();
     board.render(state, glyphs());
     if (!drag) renderTray();
+    updateCoach(); // 'short' may have just changed: the coach line moves in or out of the HUD
   };
 
   // ---------------------------------------------------------------- actors
@@ -678,8 +703,12 @@ register('combat', (params) => {
   let coachText = '';
   const updateCoach = () => {
     const m = coachMsg();
-    if (m !== coachText) { coachText = m; coach.textContent = m; }
-    coach.classList.toggle('show', !!m);
+    // a very small screen with larger text has no room for a HUD line without covering the characters: the lesson is a notice instead
+    const cramped = el.classList.contains('short') && parseFloat(getComputedStyle(document.documentElement).fontSize) > 17;
+    if (m !== coachText) { coachText = m; coach.textContent = m; if (cramped && m) note(m); }
+    const was = coach.classList.contains('show');
+    coach.classList.toggle('show', !!m && !cramped);
+    if (was !== (!!m && !cramped) && hudH > 0) { applyHud(true); }
   };
 
   // ---------------------------------------------------------------- drag & drop
@@ -907,6 +936,11 @@ register('combat', (params) => {
 
   /** 'DOUBLE' / 'TRIPLE' / 'QUAD': Cinzel gold, bigger per tier. Over the board, or in the arena lane when the timing panel is about to take the board. */
   const callout = (lines: number, cells: number[], bd: Rect) => {
+    if (!CALLOUT[Math.min(4, lines)]) return;
+    // over the board while placing; in the arena-wide lane once the timing panel is about to take the board
+    lanes.push(state.phase !== 'placement' ? 'centre' : 'board', { pri: 40 + lines, hold: 640 + lines * 60, maxWait: 500, key: 'callout', waitFor: state.phase !== 'placement' ? ['foe', 'hero'] : [], run: () => showCallout(lines, cells, bd) });
+  };
+  const showCallout = (lines: number, cells: number[], bd: Rect): HTMLElement | void => {
     const txt = CALLOUT[Math.min(4, lines)];
     if (!txt) return;
     let x = 0, y = 0;
@@ -917,8 +951,15 @@ register('combat', (params) => {
     if (final) { x = (laneBox.left + laneBox.right) / 2; y = laneBox.top + (laneBox.bottom - laneBox.top) * 0.35; }
     const f = h('div', { class: `callout t${Math.min(4, lines)}`, 'aria-hidden': 'true', style: { left: `${x}px`, top: `${y}px` } }, txt);
     (final ? fxa : fx).appendChild(f);
+    // a clear on the top rows must not rise over the counters above the board: keep the whole word on the board
+    if (!final) {
+      f.style.top = `${Math.max(y, bd.top + board.borderTop + f.offsetHeight * 0.8)}px`;
+      const half = f.offsetWidth * 1.3 / 2 + 4; // the pop scales up to 1.3
+      f.style.left = `${Math.min(el.clientWidth - half, Math.max(half, x))}px`;
+    }
     void anim(f, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-62%) scale(1.3)', opacity: 1, offset: 0.2 },
       { transform: 'translate(-50%,-70%) scale(1)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%,-110%) scale(1)', opacity: 0 }], { duration: 860 + lines * 60, easing: 'ease-out' }).then(() => f.remove());
+    return f;
   };
 
   /** Phase runner: runs each non-placement phase once, in order; re-entrant calls are ignored. */
@@ -950,34 +991,19 @@ register('combat', (params) => {
   };
 
   // ---------------------------------------------------------------- timing: green success scale
-  interface TimingEls { btn: HTMLButtonElement; scale: HTMLElement; track: HTMLElement; cursor: HTMLElement; hold: HTMLElement; wait: HTMLElement; result: HTMLElement; pulses: HTMLElement; trackX: number; trackW: number }
+  interface TimingEls { btn: HTMLButtonElement; scale: HTMLElement; track: HTMLElement; cursor: HTMLElement; hold: HTMLElement; wait: HTMLElement; result: HTMLElement; pulses: HTMLElement; sw: SweepScale; holdText: string; idle: boolean }
   let timingEls: TimingEls | null = null;
-  const CHEVRON = '<svg viewBox="0 0 24 22"><path d="M2 2 H22 L12 20 Z" fill="#3d4553" stroke="#f1b84f" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 4.5 H18" stroke="#6b7586" stroke-width="1.4"/></svg>';
 
   const buildTimingPanel = (kind: 'strike' | 'defense', sess: TimingSession): TimingEls => {
     const v = timingView(sess, performance.now());
-    const pct = (x: number) => `${x * 100}%`;
-    const track = h('div', { class: 'ttrack', 'aria-hidden': 'true' },
-      h('i', { class: 'tband good', style: { left: pct(v.good[0]), width: pct(v.good[1] - v.good[0]) } }),
-      h('i', { class: 'tband perfect', style: { left: pct(v.perfect[0]), width: pct(v.perfect[1] - v.perfect[0]) } }));
-    const ticks = [0.25, 0.5, 0.75].map((x) => h('i', { class: 'ttick', style: { left: pct(x) } }));
-    for (const x of [v.good[0], v.good[1], v.perfect[0], v.perfect[1]]) ticks.push(h('i', { class: 'ttick edge', style: { left: pct(x) } }));
-    const tickRow = h('div', { style: { position: 'relative', height: '0' } }, ...ticks);
-    const labels = h('div', { class: 'tlabels', 'aria-hidden': 'true' },
-      h('div', { class: 'tbracket perfect', style: { left: pct(v.perfect[0]), width: pct(v.perfect[1] - v.perfect[0]) } }, h('span', null, 'Perfect')),
-      h('div', { class: 'tbracket good', style: { left: pct(v.good[0]), width: pct(v.good[1] - v.good[0]) } }, h('span', null, 'Good')));
-    const cursor = h('div', { class: 'tcursor cue' }, h('i', { class: 'stem' }));
-    cursor.insertAdjacentHTML('afterbegin', CHEVRON);
-    const hold = h('div', { class: 'thold', role: 'status' });
-    const waitEl = h('div', { class: 'twait', 'aria-hidden': 'true' }, 'Wait for the sweep');
-    const scale = h('div', { class: 'tscale', role: 'img', 'aria-label': 'Timing scale: tap when the cursor is in the green' }, track, tickRow, labels, cursor, hold, waitEl);
+    const sw = buildSweepScale({ good: v.good, perfect: v.perfect, label: 'Timing scale: tap when the cursor is over the bright bands. The cursor sweeps right, then back left.' });
+    const { root: scale, track, cursor, hold, wait: waitEl, result } = sw;
     const intent = state.enemy.intent;
     const label = h('div', { class: 'tlabel display' }, svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), kind === 'strike' ? 'Strike!' : intent.hits > 1 ? 'Guard each hit!' : 'Guard!');
     const sub = kind === 'strike' ? h('div', { class: 'tsub' }, `${pendingDamage() || state.bank.strikeUnits} ${pendingDamage() ? 'damage' : 'Attack'} ready`)
       : h('div', { class: 'tsub' }, wardenGuardOnly() ? `${intent.name}: fully guarded. Perfect guard banks Attack`
         : `${intent.name}: ${intent.damage} damage, Guard ${baseGuard(state)}${bonusGuardOf(state) ? ` + ${bonusGuardOf(state)} bonus` : ''}`);
     const pulses = h('div', { class: 'tpulses', 'aria-live': 'polite' });
-    const result = h('div', { class: 'tresult', 'aria-live': 'assertive' });
     const btn = h('button', { class: `btn big wide tbtn ${kind === 'strike' ? 'gold' : 'guard'}`, type: 'button', 'aria-label': kind === 'strike' ? 'Strike' : 'Guard' },
       svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), h('span', null, kind === 'strike' ? 'Strike' : 'Guard'));
     btn.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) onTimingTap(ev); } });
@@ -986,16 +1012,12 @@ register('combat', (params) => {
     const hint = h('div', { class: 'thint' + (firstUse ? ' first' : '') }, firstUse
       ? (kind === 'strike' ? 'The cursor sweeps right, then back. Tap STRIKE over the green; the bright centre is Perfect.' : 'The cursor sweeps right, then back. Tap GUARD over the green: Good blocks 25%, Perfect 50%.')
       : 'Tap in the green. Centre is Perfect.');
-    timingPanel.replaceChildren(h('div', { class: 'tp-card' }, h('div', { class: 'tp-head' }, label, sub), pulses, scale, result, hint), h('div', { class: 'tp-fill' }), btn);
+    timingPanel.replaceChildren(h('div', { class: 'tp-card' }, h('div', { class: 'tp-head' }, label, sub), pulses, scale, hint), h('div', { class: 'tp-fill' }), btn);
     timingPanel.classList.remove('hidden');
     if (!reduced()) { timingPanel.classList.remove('enter'); void timingPanel.offsetWidth; timingPanel.classList.add('enter'); }
-    const els: TimingEls = { btn, scale, track, cursor, hold, wait: waitEl, result, pulses, trackX: 0, trackW: 0 };
-    measureTrack(els);
+    const els: TimingEls = { btn, scale, track, cursor, hold, wait: waitEl, result, pulses, sw, holdText: '', idle: false };
+    sw.measure(); sw.place(v.cursor);
     return els;
-  };
-  const measureTrack = (els: TimingEls) => {
-    els.trackX = els.track.offsetLeft + els.track.clientLeft;
-    els.trackW = els.track.clientWidth;
   };
 
   /**
@@ -1008,29 +1030,28 @@ register('combat', (params) => {
    */
   const LEAD_MIN = 8, LEAD_MAX = 34, LEAD_SAMPLES = 8;
   let lastLead = 17;
-  const placeCursor = (els: TimingEls, frac: number) => { els.cursor.style.transform = `translate3d(${els.trackX + frac * els.trackW}px,0,0)`; };
+  const placeCursor = (els: TimingEls, frac: number) => els.sw.place(frac);
   let lastShown = { pulse: -1, stage: '' };
-  const resultText = (kind: 'strike' | 'defense', g: TimingGrade, hint: TimingHint): [string, string] => {
-    if (g === 'perfect') return ['Perfect', kind === 'strike' ? '+25% damage' : 'blocks 50%'];
-    if (g === 'good') return ['Good', kind === 'strike' ? '+10% damage' : 'blocks 25%'];
-    const head = hint === 'early' ? 'Early' : hint === 'late' ? 'Late' : kind === 'strike' ? 'No timing bonus' : 'Hit';
-    return [head, kind === 'strike' ? 'base damage' : 'no extra block'];
+  const resultText = (kind: 'strike' | 'defense', g: TimingGrade, hint: TimingHint): string => {
+    if (g === 'perfect') return kind === 'strike' ? '+25% damage' : 'blocks 50%';
+    if (g === 'good') return kind === 'strike' ? '+10% damage' : 'blocks 25%';
+    return hint === 'early' ? 'too early' : hint === 'late' ? 'too late' : kind === 'strike' ? 'no bonus' : 'no block';
   };
   const drawTiming = (now: number) => {
     if (!timing || !timingEls) return;
     // One view, one clock: the lead only applies while the prompt is unresolved; a resolved prompt draws tapT exactly.
     const v: TimingView = timingView(timing.sess, now, timing.lead);
     const els = timingEls;
-    if (!els.trackW) measureTrack(els);
-    placeCursor(els, v.cursor);
+    // per frame: one cursor + trail transform write, and only when the position changed (no layout reads, no text or class churn)
+    els.sw.place(v.cursor);
     if (import.meta.env.DEV) (window as unknown as { __cbDraw?: (t: number, frac: number, lead: number, stage: string) => void }).__cbDraw?.(now, v.cursor, timing.lead, v.stage);
-    els.cursor.classList.toggle('cue', v.stage === 'cue');
-    els.cursor.classList.toggle('frozen', v.stage === 'result' || v.stage === 'done');
-    els.btn.classList.toggle('idle-btn', v.stage !== 'sweep' || v.hold !== null);
+    els.sw.setStage(v.stage);
+    els.sw.setPass(v.leg);
+    const idle = v.stage !== 'sweep' || v.hold !== null;
+    if (idle !== els.idle) { els.idle = idle; els.btn.classList.toggle('idle-btn', idle); }
     // holds: resume countdown and frame-gap recovery (explicit pause shows the pause menu instead)
     const holdText = v.hold === 'countdown' ? `Resume in ${Math.max(1, Math.ceil(v.holdLeft / 300))}` : v.hold === 'recovery' ? 'Steady…' : '';
-    els.hold.textContent = holdText;
-    els.hold.classList.toggle('show', !!holdText);
+    if (holdText !== els.holdText) { els.holdText = holdText; els.hold.textContent = holdText; els.hold.classList.toggle('show', !!holdText); }
     // pulse pips (defense)
     if (v.pulses > 1) {
       const key = `${v.pulse}|${v.grades.join(',')}`;
@@ -1042,17 +1063,12 @@ register('combat', (params) => {
     }
     // a new prompt began: clear the previous result
     if (v.stage === 'cue' && (lastShown.pulse !== v.pulse || lastShown.stage !== 'cue')) {
-      els.result.replaceChildren();
-      els.scale.classList.remove('res-perfect', 'res-good');
+      els.sw.reset();
     }
     // a pulse resolved: show its result once, fire its contact callback once
     if ((v.stage === 'result' || v.stage === 'done') && v.grade && !timing.seen.has(v.pulse)) {
       timing.seen.add(v.pulse);
-      const [head, small] = resultText(timing.kind, v.grade, v.hint);
-      const chip = h('span', { class: `chip pop g-${v.grade}` }, head, h('small', null, small));
-      els.result.replaceChildren(chip);
-      els.scale.classList.toggle('res-perfect', v.grade === 'perfect');
-      els.scale.classList.toggle('res-good', v.grade === 'good');
+      els.sw.showResult(v.grade, resultText(timing.kind, v.grade, v.hint));
       timing.onPulse?.(v.pulse, v.grade);
     }
     lastShown = { pulse: v.pulse, stage: v.stage };
@@ -1104,7 +1120,7 @@ register('combat', (params) => {
     timing = { sess, raf: 0, shownAt: now, kind, seen, onPulse, lastT: now, dts: [], lead: lastLead, locked: false, started: false };
     lastShown = { pulse: -1, stage: '' };
     timingEls = buildTimingPanel(kind, sess);
-    lower.classList.add('dim');
+    lower.classList.add('dim'); el.classList.add('timing-live');
     sfx('cue'); buzz(12);
     const loop = (ts: number) => {
       if (!timing) return;
@@ -1201,7 +1217,7 @@ register('combat', (params) => {
   const onPointerUp = (ev: PointerEvent) => { downPointers.delete(ev.pointerId); };
   timingPanel.addEventListener('pointerdown', onTimingPointer, { capture: true });
 
-  const hideTiming = () => { timingPanel.classList.add('hidden'); lower.classList.remove('dim'); timingEls = null; };
+  const hideTiming = () => { timingPanel.classList.add('hidden'); lower.classList.remove('dim'); el.classList.remove('timing-live'); timingEls?.sw.destroy(); timingEls = null; };
 
   // ---------------------------------------------------------------- strike
   const runStrike = async () => {
@@ -1298,7 +1314,7 @@ register('combat', (params) => {
     }
     for (const e of events) {
       if (e.type === 'heal') floatNumber(`+${e.amount}`, heroBox, 'heal');
-      if (e.type === 'phaseQueued') toast(e.notice);
+      if (e.type === 'phaseQueued') note(e.notice);
     }
     renderPlates();
     if (s && state.enemy.hp <= 0) await koFlourish();
@@ -1467,9 +1483,12 @@ register('combat', (params) => {
       sfx('whoosh');
       yourMove(false);
       if (!reduced()) trayEl.querySelectorAll('.slot').forEach((s, i) => void anim(s, [{ transform: 'translateY(26px) scale(.85)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: i * 40, easing: 'cubic-bezier(.34,1.56,.64,1)' }));
-      if (stanceForTurn(encounter, state.turn) && stanceForTurn(encounter, state.turn) !== stanceForTurn(encounter, state.turn - 1)) toast(`Stance: clearing ${state.enemy.stance} adds +1 Attack`);
-      if (state.enemy.shielded && !prev.enemy.shielded) toast('Shielded turn: damage halved. Save big clears!');
-      if (state.reserved.length) toast('Marked sockets are reserved this tray');
+      // one notice for everything this turn announces (never three toasts stacked on each other)
+      const notices: string[] = [];
+      if (stanceForTurn(encounter, state.turn) && stanceForTurn(encounter, state.turn) !== stanceForTurn(encounter, state.turn - 1)) notices.push(`Stance: clearing ${state.enemy.stance} adds +1 Attack`);
+      if (state.enemy.shielded && !prev.enemy.shielded) notices.push('Shielded turn: damage halved. Save big clears!');
+      if (state.reserved.length) notices.push('Marked sockets are reserved this tray');
+      if (notices.length) note(notices.join(' · '));
     }
     busy = false;
   };
@@ -1492,6 +1511,7 @@ register('combat', (params) => {
       await hitStop(110);
       arena.classList.remove('hitstop');
     }
+    await lanes.acquire('banner', 90, 3000); // the strip over the title row is ours: a notice on show gives way
     el.appendChild(b);
     // silhouette / core change happens under the banner
     drawFoe();
@@ -1507,6 +1527,7 @@ register('combat', (params) => {
     if (skippable) b.addEventListener('pointerdown', () => a.finish(), { once: true });
     await a.finished.catch(() => undefined);
     b.remove();
+    lanes.release('banner');
     if (!skippable) store.setFlag(flag);
   };
 
@@ -1546,7 +1567,7 @@ register('combat', (params) => {
     sfx('invalid'); buzz(30);
     const ab = HERO_ABILITY[heroId];
     if (abilityReady(state) && (ab.id === 'lantern' || ab.id === 'swap')) {
-      toast(`No piece fits — use ${ab.label} first`);
+      note(`No piece fits — use ${ab.label} first`);
       renderFoot();
       return;
     }
@@ -1589,7 +1610,7 @@ register('combat', (params) => {
   const confirmBreakout = async (topLeft: number) => {
     const prevBoard = state.board.slice();
     const res = breakout(state, ctx, topLeft);
-    if (res.error) { toast('That area cannot restore a move'); return; }
+    if (res.error) { note('That area cannot restore a move'); return; }
     selectMode = null;
     board.cells.forEach((c) => c.classList.remove('opt'));
     const ev = res.events.find((e) => e.type === 'breakout') as Extract<CombatEvent, { type: 'breakout' }> | undefined;
@@ -1641,7 +1662,7 @@ register('combat', (params) => {
 
   const doAbility = async (args: { cells?: number[]; slot?: number }) => {
     const res = useAbility(state, ctx, args);
-    if (res.error) { toast(res.error.includes('status') ? 'No status to cancel this turn' : 'Ability not available'); return; }
+    if (res.error) { note(res.error.includes('status') ? 'No status to cancel this turn' : 'Ability not available'); return; }
     state = res.state;
     track(res.events);
     tally.abilities++;
@@ -1717,7 +1738,7 @@ register('combat', (params) => {
       foeBox.getAnimations().forEach((a) => a.cancel());
       drawActors();
       renderAll();
-      toast(`Fight ${encIndex + 1}: ${encounter.enemy.name}`);
+      note(`Fight ${encIndex + 1}: ${encounter.enemy.name}`);
       playMusic(musicCue());
       await anim(foeBox, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
       busy = false;
@@ -2014,6 +2035,9 @@ register('combat', (params) => {
   const arenaLane = () => laneBox;
   /** Big grade call-out on a solid plate near the actor it concerns ('PERFECT +25%' over the foe at contact). */
   const popGrade = (text: string, g: TimingGrade, anchor: HTMLElement, sub = '') => {
+    lanes.push(laneOf(anchor), { pri: 60, hold: g === 'perfect' ? 760 : 560, maxWait: 2200, waitFor: ['centre'], run: () => showGrade(text, g, anchor, sub) });
+  };
+  const showGrade = (text: string, g: TimingGrade, anchor: HTMLElement, sub: string): HTMLElement => {
     const e = fxEl('grade-pop');
     e.className = `fxs grade-pop g-${g}`;
     e.style.backgroundImage = '';
@@ -2032,24 +2056,35 @@ register('combat', (params) => {
       : [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(${g === 'perfect' ? 1.1 : 1.05})`, offset: 0.18 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-70%) scale(1)' }];
     const a = e.animate(frames, { duration: g === 'perfect' ? 1000 : 700, easing: 'ease-out' });
     void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
+    return e;
   };
 
   /** Perk chip explainer: a solid plate inside the arena just above its floor (clear of the HP plates), ~3 s. */
   let tipEl: HTMLElement | null = null, tipTimer = 0;
   const chipTip = (text: string) => {
+    lanes.push('centre', { pri: 80, hold: 3200, maxWait: 0, key: 'tip', waitFor: ['foe', 'hero'], run: () => showChipTip(text) });
+  };
+  const showChipTip = (text: string): HTMLElement => {
     tipEl?.remove(); clearTimeout(tipTimer);
     const lane = arenaLane();
     const t = h('div', { class: 'chip-tip', role: 'status' }, text);
     t.style.maxWidth = `${lane.right - lane.left}px`;
     fx.appendChild(t);
-    const hh = t.offsetHeight;
-    Object.assign(t.style, { left: `${(lane.left + lane.right) / 2}px`, top: `${Math.max(lane.top, lane.bottom - hh)}px` });
+    Object.assign(t.style, { left: `${(lane.left + lane.right) / 2}px`, top: `${localRect(strip).top}px` });
     tipEl = t;
+    holdStrip(3200); // the tip sits on the HUD strip; the chips under it step aside
     tipTimer = window.setTimeout(() => { t.remove(); if (tipEl === t) tipEl = null; }, 3200);
+    return t;
+  };
+  /** The HUD strip lends itself to one popup at a time (perk label, tip): its own chips fade while it does. */
+  let stripBusy = 0;
+  const holdStrip = (ms: number) => {
+    stripBusy++; arena.classList.add('strip-busy');
+    window.setTimeout(() => { if (--stripBusy <= 0) { stripBusy = 0; arena.classList.remove('strip-busy'); } }, ms);
   };
   /** Perk labels stack in the arena lane so two at once never overlap. */
   let perkStack = { n: 0, at: 0 };
-  const floatText = (text: string, anchor: HTMLElement, cls: string) => {
+  const showFloatText = (text: string, anchor: HTMLElement, cls: string): HTMLElement => {
     const f = h('div', { class: `ftext ${cls}` }, text);
     (anchor === bank ? fx : fxa).appendChild(f);
     let x: number, y: number;
@@ -2066,9 +2101,10 @@ register('combat', (params) => {
       }
       const w = f.offsetWidth, hh = f.offsetHeight;
       x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, lane.bankMid));
-      // the pending-damage readout owns the arena floor's centre while it is up: labels stack above it
-      const floorUsed = pendEl.classList.contains('on') ? 32 : 0;
-      y = Math.max(lane.top, lane.bottom - hh - floorUsed - perkStack.n * (hh + 4));
+      // on the HUD strip (the intent chip steps aside for the moment): the arena floor and the sprites stay clear
+      const sr = localRect(strip);
+      y = sr.top + (sr.height - hh) / 2;
+      holdStrip(reduced() ? 700 : 1300);
     } else {
       // hero/enemy labels: over their sprite, clamped inside the arena and below the HP plates
       const r = localRect(anchor), lane = arenaLane();
@@ -2082,9 +2118,16 @@ register('combat', (params) => {
     const rise = anchor === bank ? [{ transform: 'translate(-50%, 6px) scale(.85)', opacity: 0 }, { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: 0.15 }, { transform: 'translate(-50%, 0)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%, -8px)', opacity: 0 }]
       : [{ transform: 'translate(-50%, 0) scale(.8)', opacity: 0 }, { transform: 'translate(-50%, -8px) scale(1)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -20px)', opacity: 0 }];
     void anim(f, rise, { duration: anchor === bank ? 1300 : 1000, easing: 'ease-out' }).then(() => f.remove());
+    return f;
+  };
+  /** The lane a popup anchored to `anchor` runs in: the foe's, the hero's, or the arena-wide one (counters / perks). */
+  const laneOf = (anchor: HTMLElement): LaneName => (anchor === foeBox ? 'foe' : anchor === heroBox ? 'hero' : 'centre');
+  const floatText = (text: string, anchor: HTMLElement, cls: string) => {
+    const centre = anchor === bank;
+    lanes.push(laneOf(anchor), { pri: centre ? 20 : 30, hold: centre ? 1000 : 760, maxWait: centre ? 1800 : 2200, waitFor: centre ? ['foe', 'hero'] : ['centre'], run: () => showFloatText(text, anchor, cls) });
   };
   /** Damage numbers: big, outlined, coloured per type; strike hits rise from the foe, hurt numbers from the hero. */
-  const floatNumber = (text: string, anchor: HTMLElement, cls: string, frac = 0) => {
+  const showFloatNumber = (text: string, anchor: HTMLElement, cls: string, frac = 0): HTMLElement => {
     const r = localRect(anchor), lane = arenaLane();
     const crit = cls.includes('crit');
     // bigger numbers for bigger bites of the foe's health; crits are larger again
@@ -2094,12 +2137,14 @@ register('combat', (params) => {
     // keep the slam's peak inside the arena: cap its size to half the lane and clamp where it sits
     const w0 = Math.max(1, f.offsetWidth);
     k *= Math.min(1, ((lane.right - lane.left) * 0.5) / (w0 * 1.5 * k));
+    // small arenas: the slam (scale 1.5 plus its 30 px hop) must fit between the HUD strip and the arena floor
+    k *= Math.min(1, Math.max(0.4, (lane.bottom + 22 - lane.top - 34) / (Math.max(1, f.offsetHeight) * 1.5 * k)));
     const half = (w0 * 1.5 * k) / 2;
     f.style.left = `${Math.min(lane.right - half, Math.max(lane.left + half, r.left + r.width / 2))}px`;
     const halfH = (Math.max(1, f.offsetHeight) * 1.5 * k) / 2;
-    f.style.top = `${Math.min(lane.bottom + 22 - halfH, Math.max(lane.top + 34, r.top + r.height * (crit ? 0.62 : 0.55)))}px`;
+    f.style.top = `${Math.min(lane.bottom + 22 - halfH, Math.max(lane.top + halfH + 26, r.top + r.height * (crit ? 0.62 : 0.55)))}px`;
     markFx(crit ? 700 : 600);
-    if (reduced()) { window.setTimeout(() => f.remove(), 700); return; }
+    if (reduced()) { window.setTimeout(() => f.remove(), 700); return f; }
     // slam up, drop, bounce twice (diminishing), hold, then drift away
     void anim(f, [
       { transform: 'translate(-50%, 6px) scale(.35)', opacity: 0 },
@@ -2109,6 +2154,11 @@ register('combat', (params) => {
       { transform: `translate(-50%, -16px) scale(${1 * k})`, opacity: 1, offset: 0.55 },
       { transform: `translate(-50%, -20px) scale(${1 * k})`, opacity: 1, offset: 0.7 },
       { transform: `translate(-50%, -54px) scale(${0.95 * k})`, opacity: 0 }], { duration: crit ? 1100 : 1000, easing: 'ease-out' }).then(() => f.remove());
+    return f;
+  };
+  /** Damage numbers are never dropped (they are information): they wait their turn in the anchor's lane. */
+  const floatNumber = (text: string, anchor: HTMLElement, cls: string, frac = 0) => {
+    lanes.push(laneOf(anchor), { pri: 50, hold: cls.includes('crit') ? 770 : 700, maxWait: Infinity, waitFor: ['centre'], run: () => showFloatNumber(text, anchor, cls, frac) });
   };
   /** Live decorative flying bits (arcs, shards): capped so effects never pile up. */
   let liveParticles = 0;
@@ -2289,16 +2339,21 @@ register('combat', (params) => {
   };
   /** Big stamped word over the foe ('K.O.'): slams in huge, settles with a tiny wobble, holds, fades. */
   const stampWord = (text: string, cls: string, hold = 700) => {
+    lanes.push('foe', { pri: 100, hold: hold + 250, maxWait: Infinity, waitFor: ['centre'], run: () => showStamp(text, cls, hold) });
+  };
+  const showStamp = (text: string, cls: string, hold: number): HTMLElement => {
     const lane = arenaLane();
     const w = h('div', { class: `stamp display ${cls}`, 'aria-hidden': 'true' }, text);
     fxa.appendChild(w);
     markFx(hold + 250); momentFx(hold + 150);
     const hw = w.offsetWidth, hh = w.offsetHeight;
-    // left of centre and low, so it never stacks on the grade call-out and the damage number (both ride the foe)
-    const cx = lane.left + (lane.right - lane.left) * 0.3, cy = lane.top + (lane.bottom - lane.top) * 0.7;
+    // on the foe that fell, in the foe's lane: it replaces the damage number / grade stamp on show (they have had their beat) so it never stacks on them
+    const fr = localRect(foeBox);
+    const cx = fr.left + fr.width / 2, cy = fr.top + fr.height * 0.5;
     Object.assign(w.style, { left: `${Math.min(lane.right - hw / 2, Math.max(lane.left + hw / 2, cx))}px`, top: `${Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, cy))}px` });
-    if (reduced()) { window.setTimeout(() => w.remove(), 500); return; }
+    if (reduced()) { window.setTimeout(() => w.remove(), 500); return w; }
     void anim(w, [{ transform: 'translate(-50%,-50%) scale(2.6) rotate(-9deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.92) rotate(-5deg)', opacity: 1, offset: 0.16 }, { transform: 'translate(-50%,-50%) scale(1.06) rotate(-6deg)', offset: 0.26 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-6deg)', opacity: 1, offset: 0.34 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-6deg)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%,-62%) scale(1.04) rotate(-6deg)', opacity: 0 }], { duration: hold + 300, easing: 'ease-out' }).then(() => w.remove());
+    return w;
   };
   /** Foe recoil: knockback and a small twist, scaled by how much of its health the hit took. */
   const recoil = (frac: number, slow = 1) => {
@@ -2337,20 +2392,25 @@ register('combat', (params) => {
     showMoveBanner(first);
   };
   const showMoveBanner = (first: boolean) => {
+    lanes.push('board', { pri: 30, hold: 800, maxWait: 900, key: 'turn', run: () => drawMoveBanner(first) });
+  };
+  const drawMoveBanner = (first: boolean): HTMLElement => {
     turnBannerEl?.remove();
-    const ar = localRect(arena);
-    const b = h('div', { class: 'turn-banner display', 'aria-hidden': 'true', style: { top: `${Math.min(ar.top + ar.height - (first ? 38 : 50), ar.top + Math.max(hudH + 44, ar.height * 0.55))}px` } }, first ? 'Your move' : `Turn ${state.turn}`, ...(first ? [] : [h('small', null, 'Your move')]));
+    // across the middle of the board (the empty tray's worth of space), never over the arena's characters
+    const br = localRect(board.el);
+    const b = h('div', { class: 'turn-banner display', 'aria-hidden': 'true', style: { top: `${br.top + br.height / 2 - (first ? 20 : 30)}px` } }, first ? 'Your move' : `Turn ${state.turn}`, ...(first ? [] : [h('small', null, 'Your move')]));
     if (!first) b.classList.add('again');
-    fxa.appendChild(b);
+    fx.appendChild(b);
     turnBannerEl = b;
     momentFx(780);
     void anim(b, [{ transform: 'translate(-130%, 0) skewX(-12deg)', opacity: 0 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.7 }, { transform: 'translate(40%, 0) skewX(-12deg)', opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.2,.8,.3,1)' }).then(() => { b.remove(); if (turnBannerEl === b) turnBannerEl = null; });
+    return b;
   };
 
   // ---------------------------------------------------------------- lifecycle
   const onBackground = () => { cancelDrag(); if (!paused && !app.modalLayer) openPause(); };
   const onBlur = () => cancelDrag();
-  const onResize = () => { cancelDrag(); layout(); if (timingEls) measureTrack(timingEls); };
+  const onResize = () => { cancelDrag(); layout(); if (timingEls) timingEls.sw.measure(); };
   /** The 'rotate to portrait' overlay covers the game in short landscape: treat it as backgrounding (opens Pause, clocks freeze). */
   const landscapeMq = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
   const onLandscape = () => { if (landscapeMq.matches) window.dispatchEvent(new Event('iv:background')); };
@@ -2383,6 +2443,14 @@ register('combat', (params) => {
       get resumeGate() { return resumeGate; },
       /** test hook: play the phase-change banner */
       devPhase: (n = 1, notice = 'The foe shifts its rhythm', armor = true) => phaseBeat(n, notice, armor),
+      /** test hooks (popup audit): a notice, a foe at 1 HP, and every popup kind fired in the same tick */
+      devNote: (msg = 'Shielded turn: damage halved. Save big clears!') => note(msg),
+      devFoeHp: (hp: number) => { state = { ...state, enemy: { ...state.enemy, hp, armor: 0, armorBroken: true } }; renderAll(); },
+      devFx: () => {
+        floatNumber('−12', foeBox, 'dmg crit', 0.1); popGrade('PERFECT', 'perfect', foeBox, '+25%'); floatText('Armor broken!', foeBox, 'armor');
+        floatNumber('−9', heroBox, 'dmg hurt'); floatText('Fully guarded', heroBox, 'gain'); floatText('Hammer charge 2', bank, 'perk');
+        callout(3, [0, 1, 2, 3], localRect(board.el)); stampWord('K.O.', 'ko', 900); note('A notice that wants the title row'); showMoveBanner(false);
+      },
     };
   }
   return {
@@ -2406,13 +2474,13 @@ register('combat', (params) => {
           if (challenge) ruleCard();
           else if (state.phase !== 'placement') void afterAction();
           else if (mission?.kind === 'boss' && state.turn === 1 && !params?.resume) void bossIntro();
-          else if (encounter.enemy.mechanics?.length && state.turn === 1) toast(mechanicNotice(encounter));
+          else if (encounter.enemy.mechanics?.length && state.turn === 1) note(mechanicNotice(encounter));
           if (state.phase === 'placement' && state.turn === 1 && !params?.resume && !coachMsg()) window.setTimeout(() => { if (!exiting && state.phase === 'placement' && !drag) yourMove(true); }, mission?.kind === 'boss' ? 2100 : 350);
         }
       });
     },
     onHide: () => { cancelDrag(); downPointers.clear(); window.removeEventListener('pointerup', onPointerUp, true); window.removeEventListener('pointercancel', onPointerUp, true); window.removeEventListener('iv:background', onBackground); window.removeEventListener('blur', onBlur); window.removeEventListener('resize', onResize); landscapeMq.removeEventListener('change', onLandscape); },
-    onDestroy: () => { exiting = true; stopDirector(); cancelAnimationFrame(mon.raf); if (timing) cancelAnimationFrame(timing.raf); timing = null; },
+    onDestroy: () => { exiting = true; stopDirector(); lanes.clear(); cancelAnimationFrame(mon.raf); if (timing) cancelAnimationFrame(timing.raf); timing = null; },
     onBack: () => { if (exiting) return false; if (!paused) openPause(); return true; },
   };
 });

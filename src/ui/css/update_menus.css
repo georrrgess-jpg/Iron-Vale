@@ -230,8 +230,6 @@
 
 /* ============================================================ FIXMENUS: calibration modal reuses the combat timing scale */
 .cal-panel { gap: 10px; }
-.cal-panel .cal-scale { padding: 22px 6px 0; margin-top: 0; }
-.cal-panel .cal-scale .tcursor { height: 72px; }
 .cal-dots { display: flex; gap: 8px; margin-top: 4px; }
 .cal-dot { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, .14); border: 1.5px solid rgba(255, 238, 200, .35); }
 .cal-dot.ok { background: var(--teal-hi); border-color: #c6fff7; }
