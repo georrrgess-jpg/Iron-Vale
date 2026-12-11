@@ -45,5 +45,5 @@ export function guardTip(hero: HeroId): string {
   const extra = a?.id === 'brace' ? ` ${a.name} adds ${BRACE_GUARD} guard.`
     : a?.id === 'shell' ? ` ${a.name} adds ${SHELL_GUARD} guard.`
       : '';
-  return `Tip: tap Guard while the cursor is in the green: Good blocks ${pct(GUARD_REDUCTION.good)}, Perfect ${pct(GUARD_REDUCTION.perfect)}.${extra} Watch the enemy intent.`;
+  return `Tip: tap Guard while the cursor is in the lit band: Good blocks ${pct(GUARD_REDUCTION.good)}, Perfect ${pct(GUARD_REDUCTION.perfect)}.${extra} Watch the enemy intent.`;
 }

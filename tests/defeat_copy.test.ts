@@ -16,7 +16,7 @@ function dead(damage: number, hits: number, grades: TimingGrade[], guard = 0): C
 describe('defeat copy (F-05)', () => {
   it('the tip states the real guard reductions and Brace value', () => {
     expect(GUARD_REDUCTION).toMatchObject({ good: 0.25, perfect: 0.5 });
-    expect(guardTip('garrick')).toBe(`Tip: tap Guard while the cursor is in the green: Good blocks 25%, Perfect 50%. Brace adds ${BRACE_GUARD} guard. Watch the enemy intent.`);
+    expect(guardTip('garrick')).toBe(`Tip: tap Guard while the cursor is in the lit band: Good blocks 25%, Perfect 50%. Brace adds ${BRACE_GUARD} guard. Watch the enemy intent.`);
     expect(guardTip('garrick')).not.toMatch(/shield zone|nearly everything/i);
   });
 

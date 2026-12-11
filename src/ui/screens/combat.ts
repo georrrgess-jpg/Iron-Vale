@@ -1010,8 +1010,8 @@ register('combat', (params) => {
     // first time: a short two-line lesson in the game's own colours; every time after: one quiet line
     const firstUse = kind === 'strike' ? !store.save.flags['tut:strike'] : !store.save.flags['tut:defense'];
     const hint = h('div', { class: 'thint' + (firstUse ? ' first' : '') }, firstUse
-      ? (kind === 'strike' ? 'The cursor sweeps right, then back. Tap STRIKE over the green; the bright centre is Perfect.' : 'The cursor sweeps right, then back. Tap GUARD over the green: Good blocks 25%, Perfect 50%.')
-      : 'Tap in the green. Centre is Perfect.');
+      ? (kind === 'strike' ? 'The cursor sweeps right, then back. Tap STRIKE over the lit band; the golden centre is Perfect.' : 'The cursor sweeps right, then back. Tap GUARD over the lit band: Good blocks 25%, Perfect 50%.')
+      : 'Tap in the lit band. Centre is Perfect.');
     timingPanel.replaceChildren(h('div', { class: 'tp-card' }, h('div', { class: 'tp-head' }, label, sub), pulses, scale, hint), h('div', { class: 'tp-fill' }), btn);
     timingPanel.classList.remove('hidden');
     if (!reduced()) { timingPanel.classList.remove('enter'); void timingPanel.offsetWidth; timingPanel.classList.add('enter'); }
