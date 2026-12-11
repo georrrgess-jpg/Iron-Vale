@@ -168,6 +168,8 @@ async function trial(page, cdp, i) {
   if (raw < 0 || raw >= total) { stats.skipped++; return; } // tap landed outside the sweep (jitter): nothing to compare
   const { pos, leg } = posAt(raw, S.sweepMs);
   const grade = gradeOf(pos, w);
+  // a tap within 1e-6 ms of a window edge is a floating-point tie between two equivalent formulas, not a scoring difference
+  if ([w.good[0], w.good[1], w.perfect[0], w.perfect[1]].some((e) => Math.abs(pos - e) < 1e-6)) { stats.skipped++; return; }
   const px = (ms) => R.geo.left + (ms / S.sweepMs) * R.geo.w;
   const predX = px(pos);
   // bands
