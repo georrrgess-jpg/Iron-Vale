@@ -244,7 +244,7 @@ register('combat', (params) => {
   /** One slim strip under the HP plates: the foe's intent chip and the persistent foe/hero modifiers. It is part of the HUD height, so sprites stand below it. */
   const strip = h('div', { class: 'cb-strip' }, intentEl, floorTags, pendEl);
   /** The HUD stack at the arena's top edge: HP plates, the intent strip and (tutorial only) the coach line. Its height is where the sprites' room starts. */
-  const hud = h('div', { class: 'cb-hud' }, plates, strip, coach);
+  const hud = h('div', { class: 'cb-hud' }, plates, strip);
   arena.append(heroBox, foeBox, hud);
 
   let busy = false;
@@ -305,8 +305,8 @@ register('combat', (params) => {
     const fitBoard = (arenaMin: number, floor: number) => { let b = boardMax; while (b > floor && b + trayFor(b) + arenaMin > room) b -= 2; return b; };
     let boardPx = fitBoard(minArena, 180);
     // the arena wants ~30% of the height (characters, intent strip and effects need room); the board gives up a little, never below ~88% of its size (min 250 px)
-    const wantArena = Math.min(300, Math.max(minArena, Math.round(H * 0.3)));
-    boardPx = Math.min(boardPx, fitBoard(wantArena, Math.max(250, Math.round(boardMax * 0.88))));
+    const wantArena = Math.min(320, Math.max(minArena, Math.round(H * 0.34)));
+    boardPx = Math.min(boardPx, fitBoard(wantArena, Math.max(228, Math.round(boardMax * 0.76))));
     let trayH = trayFor(boardPx);
     let arenaPx = Math.min(330, Math.max(80, room - boardPx - trayH));
     const apply = () => {
@@ -637,7 +637,7 @@ register('combat', (params) => {
       : cgoal
         ? h('small', { class: 'cb-sub' }, `Turn ${state.turn} `, h('span', { class: 'trial-goal' + (cgoal.done ? ' met' : ''), role: 'status', 'aria-label': `Mastery goal: ${challenge!.def.masteryGoal.text} ${cgoal.label}` }, cgoal.label))
         : h('small', { class: 'cb-sub' }, title, ' • ', sub);
-    top.replaceChildren(h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, h('div', { class: 'ribbon small' }, 'Battle'), line), pauseBtn);
+    top.replaceChildren(h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, line, coach), pauseBtn);
   };
 
   // ---------------------------------------------------------------- Perfect chain (feedback only: no damage bonus, balance unchanged)
@@ -704,11 +704,11 @@ register('combat', (params) => {
   const updateCoach = () => {
     const m = coachMsg();
     // a very small screen with larger text has no room for a HUD line without covering the characters: the lesson is a notice instead
-    const cramped = el.classList.contains('short') && parseFloat(getComputedStyle(document.documentElement).fontSize) > 17;
+    const cramped = false;
     if (m !== coachText) { coachText = m; coach.textContent = m; if (cramped && m) note(m); }
     const was = coach.classList.contains('show');
     coach.classList.toggle('show', !!m && !cramped);
-    if (was !== (!!m && !cramped) && hudH > 0) { applyHud(true); }
+    if (was !== (!!m && !cramped)) { layout(); }
   };
 
   // ---------------------------------------------------------------- drag & drop

@@ -332,3 +332,21 @@
 .combat-screen.narrow .cb-strip:has(.pend.on) .inext { display: none; }
 .combat-screen .cb-arena.strip-busy .cb-strip > * { opacity: 0; transition: opacity .12s; }
 .combat-screen .chip-tip { font-size: 0.75rem; line-height: 1.2; padding: 3px 10px 4px; }
+
+/* ================= v3: nothing text-like sits on the fighters. The coach lives in the title row, the intent is a light line. ================= */
+.combat-screen .cb-title .ribbon { display: none; }
+.combat-screen .cb-top { padding-bottom: 2px; min-height: 48px; }
+.combat-screen .cb-title { gap: 3px; align-content: center; min-width: 0; }
+.combat-screen .cb-title small { font-size: .8125rem; }
+.combat-screen .cb-title .coach { position: relative; display: block; max-width: 100%; margin: 0 auto; padding: 3px 9px 4px; border-radius: 10px; font: 700 .75rem/1.2 var(--font-ui); color: #ffe9b0; text-align: center;
+  background: rgba(40,26,60,.92); border: 1px solid rgba(240,200,120,.6); box-shadow: none; z-index: 1; pointer-events: none; opacity: 1; -webkit-line-clamp: 2; line-clamp: 2; }
+.combat-screen .cb-title .coach:not(.show) { display: none; }
+.combat-screen .cb-bank { height: 42px; padding: 4px 8px; }
+.combat-screen .cb-strip { height: 20px; }
+.combat-screen .intent { height: 20px; border-radius: 10px; padding: 0 8px 0 5px; background: rgba(26,15,38,.62) !important; border-width: 1px; backdrop-filter: none; }
+.combat-screen .intent.heavy { background: rgba(90,24,40,.72) !important; }
+.combat-screen .intent .dmg { font-size: 1rem; }
+.combat-screen .cb-arena::after { height: calc(var(--hud, 44px) + 6px); background: linear-gradient(rgba(22,13,34,.6), rgba(22,13,34,.28) 70%, transparent); }
+.combat-screen .phase-banner { top: calc(var(--safe-t, 0px) + 2px); min-height: 40px; max-height: 50px; padding-top: 3px; padding-bottom: 4px; }
+.combat-screen .phase-banner b { font-size: clamp(1.125rem, 5.4vw, 1.5rem); }
+.combat-screen.short .phase-banner { max-height: 40px; }
