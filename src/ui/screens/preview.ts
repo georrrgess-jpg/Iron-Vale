@@ -78,12 +78,29 @@ register('preview', (params) => {
     // ---- loadout ----
     const skin = getSkin(lo.skin);
     const mi = masteryInfo(s, w.id);
-    const heroCard = h('button', { class: 'pv-load', type: 'button', onclick: () => app.push('heroes', { pushed: true }) },
-      h('div', { class: 'pv-load-art hero' }, h('img', { src: img(bodyThumb(lo.hero, lo.skin)), alt: '' })),
-      h('div', { class: 'pv-load-text' }, h('small', null, 'Hero'), h('b', null, hero.name), h('span', null, skin ? skin.name : ''), h('em', null, 'Change')));
-    const wCard = h('button', { class: 'pv-load', type: 'button', onclick: () => app.push('collection', { pushed: true }) },
-      h('div', { class: `pv-load-art r-${w.rarity}` }, itemArt(w.id, 56)),
-      h('div', { class: 'pv-load-text' }, h('small', null, `${familyLabel(w.family)} • ATK ${weaponAttack(s, w.id).toFixed(1).replace(/\.0$/, '')}${mi.level ? ` • M${mi.level}` : ''}`), h('b', null, w.name), h('span', null, FAMILY_SHORT[w.family]), h('em', null, 'Change')));
+    // The hero stands full-length on a rune circle under a spotlight; the weapon floats beside him as a relic.
+    const wTag = h('button', { class: `pv-relic r-${w.rarity}`, type: 'button', 'aria-label': `Change weapon: ${w.name}`, onclick: () => app.push('collection', { pushed: true }) },
+      h('span', { class: 'pv-relic-glow', 'aria-hidden': 'true' }),
+      h('span', { class: 'pv-relic-art' }, itemArt(w.id, 56)),
+      h('small', null, `ATK ${weaponAttack(s, w.id).toFixed(1).replace(/\.0$/, '')}${mi.level ? ` • M${mi.level}` : ''}`),
+      h('b', null, w.name),
+      h('em', null, 'Change'));
+    const figure = h('div', { class: 'pv-fig', 'aria-hidden': 'true' });
+    const heroStage = h('div', { class: 'pv-hero-stage' },
+      h('div', { class: 'pv-hs-arch', 'aria-hidden': 'true' }),
+      h('div', { class: 'pv-hs-beam', 'aria-hidden': 'true' }),
+      h('div', { class: 'pv-hs-motes', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i')),
+      h('div', { class: 'pv-hs-ring', 'aria-hidden': 'true' }, h('i', { class: 'r1' }), h('i', { class: 'r2' }), h('i', { class: 'r3' })),
+      figure,
+      h('button', { class: 'pv-hero-plate', type: 'button', onclick: () => app.push('heroes', { pushed: true }), 'aria-label': `Change hero: ${hero.name}` },
+        h('small', null, 'Hero'), h('b', { class: 'display' }, hero.name), h('span', null, skin ? skin.name : ''), h('em', null, 'Change')),
+      wTag);
+    const heroCard = heroStage;
+    requestAnimationFrame(() => {
+      const hh = Math.max(150, Math.min(heroStage.clientWidth < 330 ? 200 : 240, heroStage.clientHeight - 56));
+      const r = buildRig({ hero: lo.hero, skin: lo.skin, weapon: lo.weapon, family: w.family, pose: 'idle', height: hh, breathe: true });
+      figure.appendChild(r);
+    });
     const ability = h('div', { class: 'pv-ability' }, svg(ICONS.shield, 'ico'), h('span', null, h('b', null, hero.ability.name), ' — ', hero.ability.description));
 
     // ---- reward: guaranteed items only when guaranteed; chest items with their real chance (F-12) ----
@@ -108,7 +125,7 @@ register('preview', (params) => {
     body.replaceChildren(
       sec('Enemies', encs, ...(mercyHint ? [mercyHint] : [])),
       sec('Stars', stars),
-      sec('Loadout', h('div', { class: 'pv-loadrow' }, heroCard, wCard), ability),
+      sec('Loadout', heroCard, ability),
       sec('Reward', reward),
     );
     const resuming = s.activeEncounter?.missionId === m.id && !s.activeEncounter.practice;

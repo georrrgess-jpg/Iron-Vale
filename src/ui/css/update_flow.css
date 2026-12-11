@@ -342,3 +342,59 @@
 /* reveal: the VICTORY CHEST ribbon and its laurels fit the screen width */
 .reveal-screen .rw-top .ribbon { font-size: clamp(19px, 5.6vw, 26px); padding-inline: clamp(16px, 5vw, 26px); }
 .reveal-screen .rw-top .ribbon-wrap { max-width: 100%; }
+
+/* ============================================================ Mission preview: hero stage (full-length hero on a rune circle) */
+.pv-hero-stage { position: relative; height: 292px; border-radius: 18px; overflow: hidden; isolation: isolate;
+  border: 2px solid var(--gold, #c99a4a); box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 10px 26px rgba(8,4,16,.55), inset 0 0 40px rgba(0,0,0,.45);
+  background: radial-gradient(120% 90% at 50% 100%, #4a2f72 0%, #2b1c46 48%, #181027 100%); }
+.pv-hs-arch { position: absolute; left: 50%; bottom: 0; width: 78%; height: 94%; transform: translateX(-50%); z-index: 0;
+  border-radius: 999px 999px 0 0; border: 2px solid rgba(240,200,120,.38); border-bottom: 0;
+  background: radial-gradient(70% 60% at 50% 38%, rgba(190,140,255,.38), rgba(190,140,255,0) 72%), linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0) 60%);
+  box-shadow: inset 0 0 0 7px rgba(24,14,40,.6), inset 0 0 0 8px rgba(240,200,120,.22), 0 0 30px rgba(160,110,230,.28); }
+.pv-hs-beam { position: absolute; left: 50%; top: -6%; width: 62%; height: 92%; transform: translateX(-50%); z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,236,190,.34), rgba(255,236,190,0) 85%); clip-path: polygon(34% 0, 66% 0, 100% 100%, 0 100%); filter: blur(2px); opacity: .75; }
+.pv-hs-ring { position: absolute; left: 50%; bottom: 26px; width: 74%; height: 54px; transform: translateX(-50%); z-index: 1; pointer-events: none; }
+.pv-hs-ring i { position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
+.pv-hs-ring .r1 { width: 100%; height: 100%; border: 2px solid rgba(255,214,130,.8); box-shadow: 0 0 18px rgba(255,200,110,.55), inset 0 0 14px rgba(255,200,110,.35);
+  background: radial-gradient(closest-side, rgba(255,226,160,.35), rgba(255,226,160,0) 72%); }
+.pv-hs-ring .r2 { width: 76%; height: 74%; border: 1.5px dashed rgba(255,222,160,.65); animation: pvspin 18s linear infinite; }
+.pv-hs-ring .r3 { width: 48%; height: 46%; border: 1.5px solid rgba(180,140,255,.7); box-shadow: 0 0 10px rgba(170,120,255,.55); }
+@keyframes pvspin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.pv-hs-motes { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.pv-hs-motes i { position: absolute; bottom: 18%; width: 4px; height: 4px; border-radius: 50%; background: #ffe3a0; box-shadow: 0 0 8px #ffd27a; opacity: 0; animation: pvmote 5.5s ease-in infinite; }
+.pv-hs-motes i:nth-child(1) { left: 30%; animation-delay: 0s; } .pv-hs-motes i:nth-child(2) { left: 42%; animation-delay: 1.2s; }
+.pv-hs-motes i:nth-child(3) { left: 55%; animation-delay: 2.4s; } .pv-hs-motes i:nth-child(4) { left: 64%; animation-delay: .6s; }
+.pv-hs-motes i:nth-child(5) { left: 36%; animation-delay: 3.4s; } .pv-hs-motes i:nth-child(6) { left: 50%; animation-delay: 4.4s; }
+@keyframes pvmote { 0% { transform: translateY(0) scale(.6); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-150px) scale(1); opacity: 0; } }
+.pv-fig { position: absolute; left: 50%; bottom: 38px; transform: translateX(-50%); z-index: 2; display: flex; align-items: flex-end; justify-content: center; filter: drop-shadow(0 8px 10px rgba(0,0,0,.5)); }
+.pv-fig .rig { position: relative; }
+.pv-hero-plate { position: absolute; left: 10px; top: 10px; z-index: 4; display: grid; gap: 1px; text-align: left; min-width: 0; max-width: 38%; padding: 7px 12px 8px;
+  border-radius: 12px; border: 1.5px solid rgba(240,200,120,.7); background: linear-gradient(180deg, rgba(40,26,64,.92), rgba(22,14,38,.92)); box-shadow: 0 4px 12px rgba(0,0,0,.45); color: var(--ivory, #f4ecd8); }
+.pv-hero-plate small { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ivory-dim, #b9aed0); }
+.pv-hero-plate b { font-size: 1.375rem; line-height: 1.05; color: var(--gold-hi, #f5d58c); text-shadow: 0 2px 0 #3a1f2c; overflow-wrap: anywhere; }
+.pv-hero-plate span { font-size: .875rem; color: var(--ivory-dim, #b9aed0); }
+.pv-hero-plate em, .pv-relic em { font-style: normal; font-size: .875rem; font-weight: 700; color: #53d8cf; text-decoration: underline; text-underline-offset: 3px; margin-top: 2px; }
+.pv-relic { position: absolute; right: 10px; top: 10px; z-index: 4; display: grid; justify-items: center; gap: 2px; width: 40%; max-width: 168px; padding: 8px 8px 9px; text-align: center; color: var(--ivory, #f4ecd8);
+  border-radius: 14px; border: 1.5px solid var(--rc, #c99a4a); background: linear-gradient(180deg, rgba(40,26,64,.92), rgba(22,14,38,.92)); box-shadow: 0 4px 12px rgba(0,0,0,.45), 0 0 14px var(--rg, rgba(255,200,110,.25)); }
+.pv-relic-glow { position: absolute; left: 50%; top: 6px; width: 84px; height: 84px; transform: translateX(-50%); border-radius: 50%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--rc, #c99a4a) 55%, transparent), transparent 75%); animation: pvglow 3.2s ease-in-out infinite; }
+@keyframes pvglow { 50% { opacity: .55; transform: translateX(-50%) scale(1.12); } }
+.pv-relic-art { display: grid; place-items: center; animation: pvbob 3.6s ease-in-out infinite; }
+@keyframes pvbob { 50% { transform: translateY(-4px) rotate(-3deg); } }
+.pv-relic small { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-dim, #b9aed0); line-height: 1.15; }
+.pv-relic b { font-family: var(--font-display, inherit); font-size: 1rem; line-height: 1.1; color: var(--gold-hi, #f5d58c); }
+@media (max-width: 360px) { .pv-hero-stage { height: 268px; } .pv-hero-plate b { font-size: 1.125rem; } .pv-relic-art svg, .pv-relic-art img { transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .pv-hs-ring .r2, .pv-hs-motes i, .pv-relic-art, .pv-relic-glow { animation: none; } }
+/* hero stage v2: slim side plaques flank the hero so nothing covers the figure */
+.pv-hero-stage { height: 318px; }
+.pv-hero-plate { max-width: none; width: 29%; left: 8px; top: 10px; padding: 6px 8px 7px; }
+.pv-hero-plate b { font-size: 1.125rem; }
+.pv-hero-plate small, .pv-relic small { font-size: .75rem; letter-spacing: .06em; }
+.pv-relic { width: 29%; max-width: none; right: 8px; top: 10px; padding: 6px 6px 7px; }
+.pv-relic b { font-size: .9375rem; overflow-wrap: anywhere; }
+.pv-relic-glow { width: 64px; height: 64px; }
+.pv-fig { bottom: 40px; }
+@media (max-width: 360px) { .pv-hero-stage { height: 292px; } .pv-hero-plate b { font-size: 1rem; } .pv-relic b { font-size: .875rem; } }
+.pv-hero-plate, .pv-relic { width: 31%; }
+.pv-relic b, .pv-hero-plate b { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+.pv-relic b { font-size: .8125rem; letter-spacing: 0; }
+@media (max-width: 360px) { .pv-hero-plate b { font-size: .9375rem; } .pv-relic b { font-size: .75rem; } }
