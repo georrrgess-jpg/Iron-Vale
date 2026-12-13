@@ -90,7 +90,7 @@ register('campaign', () => {
     map.style.marginTop = `${Math.round(winTop + 6 - (topNode - 46))}px`;
     // Scroll room: enough for the lowest node (and its stars) to clear the covered band, whichever way the dock is.
     const belowNode = H * (1 - NODE_POS[0][1]);
-    const pad = Math.max(0, Math.round(occNow + 56 - belowNode));
+    const pad = Math.max(0, Math.round(occNow + 70 - belowNode));
     map.style.setProperty('--map-pad', fits && !detailOpen ? '0px' : `${pad}px`);
     scroller.style.paddingTop = '0px';
     drawTrail();
@@ -232,10 +232,12 @@ register('campaign', () => {
   const flagSide = (idx: number): 'l' | 'r' | 'b' => {
     const W = mapW || el.clientWidth || 390, H = mapH || 600;
     const [x, y] = [NODE_POS[idx][0] * W, NODE_POS[idx][1] * H];
+    // lowest map y that stays above the dock and the Challenges chip (collapsed band)
+    const limitB = (el.clientHeight || 700) - collapsedOcc - (parseFloat(map.style.marginTop) || 0) - 8;
     const cost = (dir: number) => {
       const w = dir === 0 ? 170 : 150;
       const [x0, x1, y0, y1] = dir === 0 ? [x - w / 2, x + w / 2, y + 44, y + 92] : dir > 0 ? [x + 30, x + 30 + w, y - 24, y + 24] : [x - 30 - w, x - 30, y - 24, y + 24];
-      let c = dir === 0 ? (y1 > H - 4 ? 400 : 0) : x0 < 4 || x1 > W - 4 ? 400 : 0;
+      let c = dir === 0 ? (y1 > limitB ? 400 : 0) : x0 < 4 || x1 > W - 4 ? 400 : 0;
       NODE_POS.forEach(([nx, ny], j) => { if (j === idx) return; const px = nx * W, py = ny * H; if (px + 30 > x0 && px - 30 < x1 && py + 30 > y0 && py - 30 < y1) c += 100; });
       return c + (dir === 0 ? 0 : 1);
     };

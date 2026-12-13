@@ -136,7 +136,7 @@
 @media (prefers-reduced-motion: reduce) { .cmp-fx { display: none; } }
 
 /* ---------------------------------------------------------------- header: tappable region title, chapter pips */
-.cmp-region { appearance: none; background: none; border: 0; color: inherit; font: inherit; padding: 0 4px; min-height: 44px; width: 100%; cursor: pointer; align-content: center; gap: 2px; }
+.cmp-region { appearance: none; background: none; border: 0; color: inherit; font: inherit; padding: 3px 4px; min-height: 50px; width: 100%; cursor: pointer; align-content: center; gap: 2px; box-sizing: border-box; }
 .cmp-region:active .cmp-name { filter: brightness(1.2); }
 .cmp-meta .cmp-caret { width: 0; height: 0; margin-left: 2px; border: 4px solid transparent; border-top: 5px solid var(--gold); border-bottom: 0; }
 .cmp-meta { display: inline-flex; align-items: center; gap: 5px; }
