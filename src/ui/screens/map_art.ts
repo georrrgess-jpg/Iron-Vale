@@ -66,7 +66,11 @@ export function frameFor(kind: MissionDef['kind'], locked: boolean): string {
 }
 
 /** Crossed swords glyph for challenge faces. */
-export const SWORDS_GLYPH = `<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="url(#nd-steel)" stroke="#2a1630" stroke-width="1.6" stroke-linejoin="round"><path d="M5 5l13 13-2 2L3 7V5z"/><path d="M27 5 14 18l2 2L29 7V5z"/></g><g fill="#e9b445" stroke="#2a1630" stroke-width="1.6" stroke-linejoin="round"><path d="M8 21l3 3-3 3-3-3z"/><path d="M24 21l-3 3 3 3 3-3z"/></g></svg>`;
+export const SWORDS_GLYPH = (() => {
+  const one = (m: boolean) => { const X = (x: number) => (m ? 32 - x : x); const L = (x1: number, y1: number, x2: number, y2: number, w: number, c: string) => `<path d="M${X(x1)} ${y1}L${X(x2)} ${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+    return L(6, 5, 21, 20, 5.4, '#2a1630') + L(18, 24, 26, 16, 5.4, '#2a1630') + L(6, 5, 21, 20, 2.6, '#f1eefa') + L(18, 24, 26, 16, 2.8, '#f0b53a') + `<circle cx="${X(26.5)}" cy="${26.5}" r="2.6" fill="#f0b53a" stroke="#2a1630" stroke-width="1.4"/>`; };
+  return `<svg viewBox="0 0 32 32" aria-hidden="true">${one(false)}${one(true)}</svg>`;
+})();
 
 /** A wreath of leaves hugging the lower rim of a cleared marker. */
 export function laurel(): string {

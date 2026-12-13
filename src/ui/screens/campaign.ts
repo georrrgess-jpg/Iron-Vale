@@ -94,6 +94,7 @@ register('campaign', () => {
     map.style.setProperty('--map-pad', fits && !detailOpen ? '0px' : `${pad}px`);
     scroller.style.paddingTop = '0px';
     drawTrail();
+    placeFlag();
   };
   if ('ResizeObserver' in window) {
     const ro = new ResizeObserver(() => requestAnimationFrame(() => { layoutMap(); }));
@@ -235,7 +236,7 @@ register('campaign', () => {
     // lowest map y that stays above the dock and the Challenges chip (collapsed band)
     const limitB = (el.clientHeight || 700) - collapsedOcc - (parseFloat(map.style.marginTop) || 0) - 8;
     const cost = (dir: number) => {
-      const w = dir === 0 ? 170 : 150;
+      const w = dir === 0 ? 200 : 150;
       const [x0, x1, y0, y1] = dir === 0 ? [x - w / 2, x + w / 2, y + 44, y + 92] : dir > 0 ? [x + 30, x + 30 + w, y - 24, y + 24] : [x - 30 - w, x - 30, y - 24, y + 24];
       let c = dir === 0 ? (y1 > limitB ? 400 : 0) : x0 < 4 || x1 > W - 4 ? 400 : 0;
       NODE_POS.forEach(([nx, ny], j) => { if (j === idx) return; const px = nx * W, py = ny * H; if (px + 30 > x0 && px - 30 < x1 && py + 30 > y0 && py - 30 < y1) c += 100; });
@@ -249,8 +250,19 @@ register('campaign', () => {
   /** Horizontal nudge keeping a flag that opens under its node inside the map. */
   const flagShift = (idx: number, side: string): number => {
     if (side !== 'b') return 0;
-    const W = mapW || el.clientWidth || 390, x = NODE_POS[idx][0] * W, half = 88;
+    const W = mapW || el.clientWidth || 390, x = NODE_POS[idx][0] * W, half = 100;
     return Math.round(Math.max(6 - (x - half), Math.min(0, W - 6 - (x + half))));
+  };
+
+  /** Re-pick the flag's side once the real layout is known (dock height, map offset). */
+  const placeFlag = () => {
+    const f = nodeLayer.querySelector<HTMLElement>('.nd-flag');
+    const idx = Number(f?.dataset.idx);
+    if (!f || !idx) return;
+    const side = flagSide(idx - 1);
+    f.classList.remove('l', 'r', 'b');
+    f.classList.add(side);
+    f.style.setProperty('--sx', `${flagShift(idx - 1, side)}px`);
   };
 
   const startMission = (id: string) => { sfx('tap'); buzz(10); app.push('preview', { missionId: id }); };
@@ -315,8 +327,8 @@ register('campaign', () => {
         const body = [h('span', { class: 'nf-txt' }, h('small', null, sub), open ? h('b', null, m.name) : null),
           open ? h('span', { class: 'nf-go', 'aria-hidden': 'true' }, unlocked ? h('i', null) : svg(ICONS.lock, 'ico')) : null];
         const f = open && unlocked
-          ? h('button', { class: `nd-flag ${side}${big} open`, type: 'button', 'aria-label': `${cleared ? 'Replay' : 'Play'} ${m.name}`, style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px` }, ...body)
-          : h('span', { class: `nd-flag ${side}${big}${open ? ' open locked' : ' tag'}`, style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px` }, ...body);
+          ? h('button', { class: `nd-flag ${side}${big} open`, type: 'button', 'aria-label': `${cleared ? 'Replay' : 'Play'} ${m.name}`, style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px`, 'data-idx': m.index }, ...body)
+          : h('span', { class: `nd-flag ${side}${big}${open ? ' open locked' : ' tag'}`, style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px`, 'data-idx': m.index }, ...body);
         if (f instanceof HTMLButtonElement) f.addEventListener('click', () => startMission(m.id));
         if (open || !flag) flag = f;
       }
