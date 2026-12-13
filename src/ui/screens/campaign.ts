@@ -230,26 +230,26 @@ register('campaign', () => {
   };
 
   /** Where the name flag opens: beside the node or under it, whichever has the fewest neighbouring nodes and stays on screen. */
-  const flagSide = (idx: number): 'l' | 'r' | 'b' => {
+  const flagSide = (idx: number): 'l' | 'r' | 'b' | 'a' | null => {
     const W = mapW || el.clientWidth || 390, H = mapH || 600;
     const [x, y] = [NODE_POS[idx][0] * W, NODE_POS[idx][1] * H];
-    // lowest map y that stays above the dock and the Challenges chip (collapsed band)
+    // map-y range that stays between the header and the dock/chip band (collapsed layout)
+    const top = (map.style.marginTop ? -parseFloat(map.style.marginTop) : 0) + header.offsetHeight + 4;
     const limitB = (el.clientHeight || 700) - collapsedOcc - (parseFloat(map.style.marginTop) || 0) - 8;
-    const cost = (dir: number) => {
-      const w = dir === 0 ? 200 : 150;
-      const [x0, x1, y0, y1] = dir === 0 ? [x - w / 2, x + w / 2, y + 44, y + 92] : dir > 0 ? [x + 30, x + 30 + w, y - 24, y + 24] : [x - 30 - w, x - 30, y - 24, y + 24];
-      let c = dir === 0 ? (y1 > limitB ? 400 : 0) : x0 < 4 || x1 > W - 4 ? 400 : 0;
+    const cost = (dir: 'l' | 'r' | 'b' | 'a') => {
+      const w = dir === 'b' || dir === 'a' ? 200 : 150;
+      const [x0, x1, y0, y1] = dir === 'b' ? [x - w / 2, x + w / 2, y + 44, y + 92] : dir === 'a' ? [x - w / 2, x + w / 2, y - 112, y - 60] : dir === 'r' ? [x + 30, x + 30 + w, y - 24, y + 24] : [x - 30 - w, x - 30, y - 24, y + 24];
+      let c = (dir === 'l' || dir === 'r') ? (x0 < 4 || x1 > W - 4 ? 400 : y1 > limitB - 14 ? 150 : 0) : y1 > limitB || y0 < top ? 400 : 0;
       NODE_POS.forEach(([nx, ny], j) => { if (j === idx) return; const px = nx * W, py = ny * H; if (px + 30 > x0 && px - 30 < x1 && py + 30 > y0 && py - 30 < y1) c += 100; });
-      return c + (dir === 0 ? 0 : 1);
+      return c + (dir === 'b' ? 0 : dir === 'a' ? 3 : 1);
     };
-    const opts: Array<['l' | 'r' | 'b', number]> = [['b', cost(0)], ['r', cost(1)], ['l', cost(-1)]];
-    opts.sort((p, q) => p[1] - q[1]);
-    return opts[0][0];
+    const opts = (['b', 'r', 'l', 'a'] as const).map((d) => [d, cost(d)] as const).sort((p, q) => p[1] - q[1]);
+    return opts[0][1] >= 100 ? null : opts[0][0]; // no clean spot: skip the callout (the dock still has Start)
   };
 
   /** Horizontal nudge keeping a flag that opens under its node inside the map. */
-  const flagShift = (idx: number, side: string): number => {
-    if (side !== 'b') return 0;
+  const flagShift = (idx: number, side: string | null): number => {
+    if (side !== 'b' && side !== 'a') return 0;
     const W = mapW || el.clientWidth || 390, x = NODE_POS[idx][0] * W, half = 100;
     return Math.round(Math.max(6 - (x - half), Math.min(0, W - 6 - (x + half))));
   };
@@ -260,7 +260,9 @@ register('campaign', () => {
     const idx = Number(f?.dataset.idx);
     if (!f || !idx) return;
     const side = flagSide(idx - 1);
-    f.classList.remove('l', 'r', 'b');
+    f.hidden = !side;
+    if (!side) return;
+    f.classList.remove('l', 'r', 'b', 'a');
     f.classList.add(side);
     f.style.setProperty('--sx', `${flagShift(idx - 1, side)}px`);
   };
@@ -320,7 +322,7 @@ register('campaign', () => {
         { duration: 300, delay: 60 + (m.index - 1) * 55, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
       // Anchored callout: the selected node opens a compact "play" flag; the current node says where the hero stands.
       if (m.id === selected || isCur) {
-        const side = flagSide(m.index - 1);
+        const side = flagSide(m.index - 1) ?? 'r';
         const big = m.kind === 'boss' ? ' boss' : '';
         const open = m.id === selected;
         const sub = !unlocked ? 'Locked' : isCur ? 'You are here' : KIND_LABEL[m.kind];

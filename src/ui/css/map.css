@@ -92,6 +92,7 @@
   background: linear-gradient(#41305c, #251a3a); box-shadow: 0 4px 8px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .2); font: inherit; text-align: left; cursor: pointer; animation: nf-in .28s var(--ease-back, ease-out) backwards; }
 .nd-flag.r { translate: 33px -50%; } .nd-flag.l { translate: calc(-100% - 33px) -50%; flex-direction: row-reverse; text-align: right; padding: 5px 12px 5px 7px; }
 .nd-flag.b { translate: calc(-50% + var(--sx, 0px)) 42px; padding: 5px 7px 5px 12px; } .nd-flag.boss.b { translate: calc(-50% + var(--sx, 0px)) 54px; }
+.nd-flag.a { translate: calc(-50% + var(--sx, 0px)) calc(-100% - 60px); } .nd-flag.boss.a { translate: calc(-50% + var(--sx, 0px)) calc(-100% - 68px); }
 .nd-flag.boss.r { translate: 41px -50%; } .nd-flag.boss.l { translate: calc(-100% - 41px) -50%; }
 .nd-flag.open { min-height: 48px; }
 .nd-flag.tag { padding: 2px 9px; min-height: 0; border-radius: 9px; pointer-events: none; background: linear-gradient(#ffeaa8, #e2a533); border-color: #7a4a14; color: #3a1f2c; box-shadow: 0 2px 3px rgba(0, 0, 0, .45); }
@@ -161,3 +162,5 @@
 .cp-txt small { font-size: .6875rem; color: var(--ivory-dim); }
 .cp-ok, .cp-lk { width: 16px; height: 16px; flex: none; }
 .cp-ok { color: #8ef0a8; } .cp-lk { color: var(--ivory-dim); }
+
+.nd-flag[hidden] { display: none; }
