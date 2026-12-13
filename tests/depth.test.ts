@@ -90,15 +90,16 @@ describe('mastery on every win', () => {
     expect(b.save.mastery[w]).toBe(before + WIN_MASTERY_BOSS);
   });
 
-  it('is capped at the maximum and flags level-ups', () => {
+  it('legacy points cap at 30 (the rest feeds the rank ladder) and flags rank-ups', () => {
     let s = createNewSave(1000, 1);
     const w = s.loadout.weapon;
     s = { ...s, mastery: { [w]: 4 } };
     const a = win(s, 'c1m1');
     expect(a.summary.masteryLevelUp).toBe(true);
     const capped = win({ ...a.save, mastery: { [w]: 30 } }, 'c1m1');
-    expect(capped.summary.masteryGain).toBe(0);
     expect(capped.save.mastery[w]).toBe(30);
+    expect(capped.summary.masteryGain).toBe(WIN_MASTERY);
+    expect(capped.save.masteryExtra?.[w]).toBe(WIN_MASTERY);
   });
 });
 

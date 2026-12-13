@@ -5,7 +5,7 @@
  *
  * States per tab:
  *  - default   icon + label
- *  - selected  raised plaque behind the icon, lifted 5 px, gold top notch, aria-current=page (not colour only)
+ *  - selected  one gliding gem behind a lifted, filled icon, gold label, aria-current=page (not colour only)
  *  - pressed   short compression (:active)
  *  - focus     explicit gold ring (:focus-visible)
  *  - notify    a static dot, only for actionable unclaimed items, cleared when resolved
@@ -80,14 +80,16 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
   el.insertAdjacentHTML('afterbegin', NAV_DEFS);
   const list = h('div', { class: 'nav-row' });
   el.appendChild(list);
+  // One indicator element glides between tabs (transform only); icons and labels are never rebuilt.
+  const gem = h('span', { class: 'nav-gem snap', 'aria-hidden': 'true' });
+  list.appendChild(gem);
   let active: Tab | null = null;
   const btns = new Map<Tab, { b: HTMLButtonElement; dot: HTMLElement }>();
   for (const t of TABS) {
     const ico = h('span', { class: 'nav-ico', 'aria-hidden': 'true' });
     ico.innerHTML = NAV_ICONS[t.icon];
     const dot = h('i', { class: 'nav-dot', hidden: true });
-    const b = h('button', { class: 'nav-tab', type: 'button', 'data-tab': t.id },
-      h('span', { class: 'nav-plaque', 'aria-hidden': 'true' }), ico, dot, h('span', { class: 'nav-label' }, t.label));
+    const b = h('button', { class: 'nav-tab', type: 'button', 'data-tab': t.id }, ico, dot, h('span', { class: 'nav-label' }, t.label));
     b.addEventListener('click', () => {
       // Repeated taps on the active tab do nothing: no rebuild, no reload, no music restart.
       if (t.id === active) return;
@@ -122,15 +124,16 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
       el.classList.toggle('hidden', !tab);
       el.inert = !tab;
       if (tab) el.removeAttribute('aria-hidden'); else el.setAttribute('aria-hidden', 'true');
+      if (tab) {
+        // Glide only between two visible tabs; appearing from hidden snaps into place.
+        gem.classList.toggle('snap', !was);
+        el.style.setProperty('--nav-i', String(TABS.findIndex((t) => t.id === tab)));
+      }
       for (const t of TABS) {
         const { b } = btns.get(t.id)!;
         const on = t.id === tab;
         b.classList.toggle('on', on);
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-        // The 120-180 ms selection accent plays only on a real change of tab.
-        // (restarted without a forced reflow: the class is re-added on the next frame)
-        if (on && was && was !== tab) { b.classList.remove('accent'); requestAnimationFrame(() => b.classList.add('accent')); }
-        else if (!on) b.classList.remove('accent');
       }
       // Viewing a tab clears its own dot for what is new right now (per-item NEW badges stay).
       if (tab === 'armory' && markSeen('armory', newWeaponIds(store.save))) dots = null;

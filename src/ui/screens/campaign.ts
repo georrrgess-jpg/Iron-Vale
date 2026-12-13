@@ -24,12 +24,16 @@ import { getHero, getSkin, getWeapon, itemKind } from '../../core/content/items'
 import { turnsText } from '../../core/challenges';
 import { crestArt, crestName } from './journal';
 import { bodyThumb } from './preview';
+import { MAP_DEFS, frameFor, laurel, legPath, SWORDS_GLYPH, REGION_FX, type Pt } from './map_art';
 
 /** Node positions along the painted path, in painting fractions (shared map composition). */
 export const NODE_POS: Array<[number, number]> = [
   [0.44, 0.895], [0.22, 0.715], [0.40, 0.605], [0.74, 0.525], [0.50, 0.455], [0.29, 0.395], [0.60, 0.305], [0.80, 0.232],
 ];
 const MAP_ASPECT = 1080 / 1910;
+
+/** Stars already shown per mission this session, so a newly earned star pops once (undefined = first sight, no pop). */
+const shownStars = new Map<string, number>();
 
 const KIND_LABEL: Record<MissionDef['kind'], string> = { standard: 'Mission', challenge: 'Challenge', boss: 'Boss' };
 
@@ -75,7 +79,7 @@ register('campaign', () => {
     const winTop = header.offsetHeight + 4;
     const winBot = Hs - collapsedOcc;
     const span = NODE_POS[0][1] - NODE_POS[NODE_POS.length - 1][1];
-    const need = 76; // boss node radius above the top node, node radius + star row below the lowest
+    const need = 88; // boss node radius above the top node, node radius + star row below the lowest
     const q = Math.max(0.78, Math.min(1, (winBot - winTop - need) / (span * nat)));
     const H = Math.round(nat * q);
     fits = span * H + need <= winBot - winTop + 2;
@@ -83,12 +87,13 @@ register('campaign', () => {
     map.style.setProperty('--map-h', `${H}px`);
     // A compressed map gets tighter node decorations (smaller star rows and ticks) so neighbouring nodes never touch.
     map.classList.toggle('compact', q < 0.9);
-    map.style.marginTop = `${Math.round(winTop + 6 - (topNode - 34))}px`;
+    map.style.marginTop = `${Math.round(winTop + 6 - (topNode - 46))}px`;
     // Scroll room: enough for the lowest node (and its stars) to clear the covered band, whichever way the dock is.
     const belowNode = H * (1 - NODE_POS[0][1]);
     const pad = Math.max(0, Math.round(occNow + 56 - belowNode));
     map.style.setProperty('--map-pad', fits && !detailOpen ? '0px' : `${pad}px`);
     scroller.style.paddingTop = '0px';
+    drawTrail();
   };
   if ('ResizeObserver' in window) {
     const ro = new ResizeObserver(() => requestAnimationFrame(() => { layoutMap(); }));
@@ -122,6 +127,27 @@ register('campaign', () => {
     to(nodeY - (viewTop + viewBottom) / 2 - (sr.top - er.top));
   };
 
+  /** Chapter picker: every region as a big card (stars, state); locked regions stay dim. */
+  const openPicker = () => {
+    sfx('tap');
+    const maxCh = highestUnlockedChapter(store.save);
+    const cards = CHAPTERS.map((c) => {
+      const open = c.id <= maxCh;
+      const done = isMissionCleared(store.save, `c${c.id}m8`);
+      const st = chapterStars(store.save, c.id);
+      const b = h('button', { class: 'cp-card' + (c.id === chapter ? ' cur' : '') + (open ? '' : ' locked') + (done ? ' done' : ''), type: 'button', disabled: !open,
+        style: `--p:${c.theme.primary};--a:${c.theme.accent}`, 'aria-label': `Chapter ${c.id} ${c.region}${open ? `, ${st} of 24 stars` : ', locked'}` },
+        h('i', { class: 'num' }, String(c.id)),
+        h('span', { class: 'cp-txt' }, h('b', { class: 'display' }, c.region), h('small', null, open ? `${st}/24 stars` : 'Locked')),
+        done ? svg(ICONS.check, 'ico cp-ok') : !open ? svg(ICONS.lock, 'ico cp-lk') : null);
+      b.addEventListener('click', () => { closeModal(); if (c.id !== chapter) setChapter(c.id); });
+      return b;
+    });
+    openModal(h('div', { class: 'panel cp-panel' },
+      h('div', { class: 'bc-top' }, h('div', { class: 'ribbon-wrap' }, h('h2', { class: 'ribbon small' }, 'World map')), iconBtn('close', 'Close', () => closeModal(), 'sm')),
+      h('div', { class: 'cp-grid' }, ...cards)));
+  };
+
   const renderHeader = () => {
     const meta = CHAPTERS[chapter - 1];
     const maxCh = highestUnlockedChapter(store.save);
@@ -131,11 +157,14 @@ register('campaign', () => {
     if (chapter >= maxCh) next.classList.add('off');
     const stars = chapterStars(store.save, chapter);
     const starIco = svg(ICONS.star, 'ico'); starIco.style.cssText = 'width:15px;height:15px;color:var(--gold-hi)';
-    header.replaceChildren(
-      prev,
-      h('div', { class: 'cmp-region' }, h('h1', { class: 'cmp-name display' }, meta.region),
-        h('span', { class: 'cmp-meta' }, `Chapter ${chapter}`, h('i', null, '•'), starIco, h('b', { class: 'num' }, `${stars}/24`))),
-      next);
+    const pips = h('span', { class: 'cmp-pips', 'aria-hidden': 'true' }, ...CHAPTERS.map((c) =>
+      h('i', { class: (c.id === chapter ? 'cur ' : '') + (isMissionCleared(store.save, `c${c.id}m8`) ? 'done' : c.id <= maxCh ? 'open' : '') })));
+    const region = h('button', { class: 'cmp-region', type: 'button', 'aria-label': `${meta.region}, chapter ${chapter} of 10. Open the world map` },
+      h('h1', { class: 'cmp-name display' }, meta.region),
+      h('span', { class: 'cmp-meta' }, `Chapter ${chapter}/10`, h('i', null, '•'), starIco, h('b', { class: 'num' }, `${stars}/24`), h('s', { class: 'cmp-caret' })),
+      pips);
+    region.addEventListener('click', openPicker);
+    header.replaceChildren(prev, region, next);
   };
 
   const renderGoal = () => {
@@ -147,33 +176,179 @@ register('campaign', () => {
     goal.onclick = () => { sfx('tap'); buzz(8); app.reset('collection', { focus: p.itemId }); };
   };
 
+  // ---- map layers: shared defs, ambient region fx, the trail between nodes, then the nodes ----
+  const defs = h('div', { class: 'cmp-defs', html: MAP_DEFS });
+  const fx = h('div', { class: 'cmp-fx', 'aria-hidden': 'true' });
+  const trail = svg('', 'cmp-trail');
+  trail.setAttribute('aria-hidden', 'true');
+  const trailSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  trailSvg.setAttribute('preserveAspectRatio', 'none');
+  trail.replaceChildren(trailSvg);
+  let mapW = 0, mapH = 0;
+
+  /** Ambient particles for the region (CSS transform/opacity only; paused off-screen and with reduced motion). */
+  const renderFx = () => {
+    const f = REGION_FX[chapter - 1];
+    fx.className = `cmp-fx fx-${f.kind}`;
+    fx.style.setProperty('--fx', f.color);
+    const bits: HTMLElement[] = [];
+    const n = f.kind === 'fog' ? 3 : 11;
+    for (let i = 0; i < n; i++) {
+      const r = (k: number) => { const v = Math.sin((i + 1) * 12.9898 + chapter * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+      bits.push(h('i', { style: { left: `${Math.round(r(1) * 96)}%`, top: `${Math.round(r(4) * 80)}%`, animationDuration: `${(f.kind === 'fog' ? 26 : 7 + r(2) * 8).toFixed(1)}s`,
+        animationDelay: `${(-r(3) * 14).toFixed(1)}s`, scale: String(0.6 + r(5) * 0.9) } }));
+    }
+    if (f.birds) for (let i = 0; i < 2; i++) bits.push(h('b', { style: { top: `${14 + i * 17}%`, animationDelay: `${-i * 9}s`, animationDuration: `${24 + i * 8}s` } }));
+    fx.replaceChildren(...bits);
+  };
+
+  /** The trail: dotted for legs already walked, a glowing dashed leg into the node to play, faded for the rest. */
+  const drawTrail = (revealIdx = 0) => {
+    const W = nodeLayer.clientWidth, H = nodeLayer.clientHeight;
+    if (!W || !H) return;
+    mapW = W; mapH = H;
+    trailSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const pts: Pt[] = NODE_POS.map(([x, y]) => [x * W, y * H]);
+    const ms = chapterMissions(chapter);
+    const front = frontierMission(store.save);
+    const paths: SVGElement[] = [];
+    const mk = (d: string, cls: string) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('pathLength', '100'); return p; };
+    for (let i = 0; i < pts.length - 1; i++) {
+      const d = legPath(pts[Math.max(0, i - 1)], pts[i], pts[i + 1], pts[Math.min(pts.length - 1, i + 2)]);
+      const from = ms[i], to = ms[i + 1];
+      const walked = isMissionCleared(store.save, from.id);
+      const active = walked && to.id === front && !isMissionCleared(store.save, to.id);
+      const st = active ? 'active' : walked ? 'done' : 'ahead';
+      if (st !== 'ahead') paths.push(mk(d, `tr-under ${st}`));
+      if (active) paths.push(mk(d, 'tr-glow'));
+      const line = mk(d, `tr-line ${st}`);
+      if (active && revealIdx === i + 2) line.classList.add('draw');
+      paths.push(line);
+    }
+    trailSvg.replaceChildren(...paths);
+  };
+
+  /** Where the name flag opens: beside the node or under it, whichever has the fewest neighbouring nodes and stays on screen. */
+  const flagSide = (idx: number): 'l' | 'r' | 'b' => {
+    const W = mapW || el.clientWidth || 390, H = mapH || 600;
+    const [x, y] = [NODE_POS[idx][0] * W, NODE_POS[idx][1] * H];
+    const cost = (dir: number) => {
+      const w = dir === 0 ? 170 : 150;
+      const [x0, x1, y0, y1] = dir === 0 ? [x - w / 2, x + w / 2, y + 44, y + 92] : dir > 0 ? [x + 30, x + 30 + w, y - 24, y + 24] : [x - 30 - w, x - 30, y - 24, y + 24];
+      let c = dir === 0 ? (y1 > H - 4 ? 400 : 0) : x0 < 4 || x1 > W - 4 ? 400 : 0;
+      NODE_POS.forEach(([nx, ny], j) => { if (j === idx) return; const px = nx * W, py = ny * H; if (px + 30 > x0 && px - 30 < x1 && py + 30 > y0 && py - 30 < y1) c += 100; });
+      return c + (dir === 0 ? 0 : 1);
+    };
+    const opts: Array<['l' | 'r' | 'b', number]> = [['b', cost(0)], ['r', cost(1)], ['l', cost(-1)]];
+    opts.sort((p, q) => p[1] - q[1]);
+    return opts[0][0];
+  };
+
+  /** Horizontal nudge keeping a flag that opens under its node inside the map. */
+  const flagShift = (idx: number, side: string): number => {
+    if (side !== 'b') return 0;
+    const W = mapW || el.clientWidth || 390, x = NODE_POS[idx][0] * W, half = 88;
+    return Math.round(Math.max(6 - (x - half), Math.min(0, W - 6 - (x + half))));
+  };
+
+  const startMission = (id: string) => { sfx('tap'); buzz(10); app.push('preview', { missionId: id }); };
+
   const renderNodes = (animate: boolean) => {
     nodeLayer.replaceChildren();
     const front = frontierMission(store.save);
+    const lo = store.save.loadout;
+    let flag: HTMLElement | null = null;
     for (const m of chapterMissions(chapter)) {
       const [x, y] = NODE_POS[m.index - 1];
       const cleared = isMissionCleared(store.save, m.id);
       const unlocked = isMissionUnlocked(store.save, m.id);
       const stars = store.save.progress[m.id]?.stars ?? 0;
+      const isCur = m.id === front && !cleared;
       const n = h('button', {
-        class: `node k-${m.kind}` + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked') + (m.id === selected ? ' sel' : ''),
-        type: 'button', 'data-id': m.id, style: { left: `${x * 100}%`, top: `${y * 100}%` },
-        'aria-label': `${m.chapter}-${m.index} ${m.name}${cleared ? `, cleared, ${stars} stars` : unlocked ? '' : ', locked'}`,
+        class: `node k-${m.kind}` + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked') + (m.id === selected ? ' sel' : '') + (isCur ? ' cur' : ''),
+        type: 'button', 'data-id': m.id, style: `left:${x * 100}%;top:${y * 100}%;--i:${m.index}`,
+        'aria-label': `${m.chapter}-${m.index} ${m.name}, ${KIND_LABEL[m.kind]}${cleared ? `, cleared, ${stars} stars` : unlocked ? (isCur ? ', current, tap to select' : '') : ', locked'}`,
       });
-      if (!unlocked) { n.appendChild(svg(ICONS.lock, 'ico')); }
-      else if (m.kind === 'boss') { const sk = svg(ICONS.skull, 'ico'); n.appendChild(sk); }
-      else n.appendChild(h('span', { class: 'num' }, String(m.index)));
+      n.appendChild(h('span', { class: 'nd-shadow' }));
+      if (m.kind === 'boss' && unlocked) n.appendChild(h('span', { class: 'nd-aura' }));
+      if (isCur) n.appendChild(h('span', { class: 'nd-ring' }));
+      const fl = h('span', { class: 'nd-float' });
+      fl.innerHTML = frameFor(m.kind, !unlocked);
+      const face = h('span', { class: 'nd-face' });
+      if (!unlocked) face.appendChild(svg(ICONS.lock, 'ico'));
+      else if (m.kind === 'boss') face.appendChild(svg(ICONS.skull, 'ico'));
+      else if (m.kind === 'challenge') face.innerHTML = SWORDS_GLYPH;
+      else face.appendChild(h('span', { class: 'num' }, String(m.index)));
+      fl.appendChild(face);
       if (cleared) {
-        const c = h('span', { class: 'tick' }); c.innerHTML = ICONS.check; n.appendChild(c);
-        n.appendChild(starRow(stars, 12));
+        fl.insertAdjacentHTML('beforeend', laurel());
+        const c = h('span', { class: 'tick' }); c.innerHTML = ICONS.check; fl.appendChild(c);
       }
-      if (m.id === front && !cleared) { n.appendChild(h('span', { class: 'here' })); n.appendChild(h('span', { class: 'cmp-flag', 'aria-hidden': 'true' })); }
-      n.addEventListener('click', () => { sfx('tick'); buzz(6); select(m.id); });
+      if (isCur) {
+        const hero = h('span', { class: 'nd-hero' }, h('img', { src: img(bodyThumb(lo.hero, lo.skin)), alt: '' }));
+        fl.appendChild(hero);
+      }
+      n.appendChild(fl);
+      if (cleared || isCur) {
+        const row = starRow(stars, 12);
+        const prevShown = shownStars.get(m.id);
+        row.querySelectorAll('.star.on').forEach((s, i) => { if (prevShown !== undefined ? i >= prevShown : animate) (s as HTMLElement).classList.add('pop'); });
+        shownStars.set(m.id, stars);
+        n.appendChild(row);
+      }
+      n.addEventListener('click', () => {
+        if (m.id === selected && unlocked) { startMission(m.id); return; }
+        sfx('tick'); buzz(6); select(m.id);
+      });
       nodeLayer.appendChild(n);
       // Nodes light up along the path, lowest first (compositor-only transform + opacity).
       if (animate && !store.reduced) anim(n, [{ opacity: 0, translate: '0 10px', scale: '.6' }, { opacity: 1, translate: '0 0', scale: '1' }],
         { duration: 300, delay: 60 + (m.index - 1) * 55, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
+      // Anchored callout: the selected node opens a compact "play" flag; the current node says where the hero stands.
+      if (m.id === selected || isCur) {
+        const side = flagSide(m.index - 1);
+        const big = m.kind === 'boss' ? ' boss' : '';
+        const open = m.id === selected;
+        const sub = !unlocked ? 'Locked' : isCur ? 'You are here' : KIND_LABEL[m.kind];
+        const body = [h('span', { class: 'nf-txt' }, h('small', null, sub), open ? h('b', null, m.name) : null),
+          open ? h('span', { class: 'nf-go', 'aria-hidden': 'true' }, unlocked ? h('i', null) : svg(ICONS.lock, 'ico')) : null];
+        const f = open && unlocked
+          ? h('button', { class: `nd-flag ${side}${big} open`, type: 'button', 'aria-label': `${cleared ? 'Replay' : 'Play'} ${m.name}`, style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px` }, ...body)
+          : h('span', { class: `nd-flag ${side}${big}${open ? ' open locked' : ' tag'}`, style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px` }, ...body);
+        if (f instanceof HTMLButtonElement) f.addEventListener('click', () => startMission(m.id));
+        if (open || !flag) flag = f;
+      }
     }
+    if (flag) nodeLayer.appendChild(flag);
+    drawTrail();
+  };
+
+  /** One-time unlock moment: the seal on a newly reachable node breaks, its trail leg draws in and the node pops. */
+  const playUnlocks = () => {
+    const key = (id: string) => `seenUnlock:${id}`;
+    const flags = store.save.flags;
+    const ids = chapterMissions(chapter).filter((m) => isMissionUnlocked(store.save, m.id)).map((m) => m.id);
+    const fresh = ids.filter((id) => !flags[key(id)]);
+    if (!fresh.length) return;
+    const patch: Record<string, boolean> = {};
+    for (const id of ids) patch[key(id)] = true;
+    // Older saves (no marker yet) and a brand-new game just record what is already open; only later unlocks play.
+    const quiet = !flags['seenUnlock:init'] || fresh.every((id) => id === 'c1m1');
+    patch['seenUnlock:init'] = true;
+    store.set({ ...store.save, flags: { ...store.save.flags, ...patch } });
+    if (quiet || store.reduced) return;
+    const id = fresh[fresh.length - 1];
+    const m = getMission(id);
+    const node = m && nodeLayer.querySelector<HTMLElement>(`.node[data-id="${id}"]`);
+    if (!m || !node) return;
+    drawTrail(m.index);
+    const seal = h('span', { class: 'nd-seal', 'aria-hidden': 'true' });
+    seal.innerHTML = frameFor(m.kind, true);
+    for (let i = 0; i < 6; i++) seal.appendChild(h('i', { style: `--a:${i * 60 + 20}deg` }));
+    node.appendChild(seal);
+    node.classList.add('unlocking');
+    window.setTimeout(() => sfx('latch'), 380);
+    window.setTimeout(() => { seal.remove(); node.classList.remove('unlocking'); }, 1500);
   };
 
   /** The "new region" title card: shown once per session for a chapter the player has not started. */
@@ -255,15 +430,16 @@ register('campaign', () => {
     renderHeader();
     selected = target;
     if (isMissionUnlocked(store.save, target)) store.set(selectMission(store.save, target));
+    renderFx();
     renderNodes(true);
     renderDock();
-    requestAnimationFrame(() => { layoutMap(); centerOn(target); });
+    requestAnimationFrame(() => { layoutMap(); centerOn(target); window.setTimeout(playUnlocks, 700); });
     showIntro();
   };
 
   map.appendChild(h('img', { class: 'map-bg', src: img(mapKey(chapter)), alt: '' }));
   map.appendChild(h('div', { class: 'map-fade' }));
-  map.appendChild(nodeLayer);
+  map.append(defs, fx, trail, nodeLayer);
 
   const renderChalBtn = () => {
     const s = store.save;
@@ -307,11 +483,13 @@ register('campaign', () => {
       renderHeader();
       renderGoal();
       renderChalBtn();
+      renderFx();
       renderNodes(firstShow);
       renderDock();
       // Layout reads wait for the frame (before paint), so a switch does not force an early synchronous layout.
       requestAnimationFrame(() => { layoutMap(); if (firstShow) centerOn(selected); });
       if (firstShow) document.fonts?.ready.then(() => { layoutMap(); centerOn(selected); });
+      window.setTimeout(playUnlocks, firstShow ? 800 : 350);
       if (firstShow) { firstShow = false; showIntro(); }
     },
   };

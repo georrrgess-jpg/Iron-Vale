@@ -61,12 +61,12 @@ const ALLOW = [
 const STATES = {
   fresh: [
     'title', 'home', 'campaign-c1', 'campaign-locked', 'collection', 'collection-locked', 'collection-catalog',
-    'heroes', 'heroes-locked', 'skins', 'preview', 'settings', 'pause', 'armory', 'journal-tab', 'journal-crests',
+    'heroes', 'heroes-locked', 'skins', 'preview', 'settings', 'pause', 'armory', 'journal-tab', 'journal-crests', 'mastery',
   ],
   stress: [
     'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail',
     'collection-catalog', 'heroes', 'skins', 'skins-locked', 'preview-boss', 'settings', 'pause', 'journal', 'victory',
-    'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end',
+    'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end', 'mastery', 'mastery-rankup', 'victory-mastery',
   ],
 };
 /** Screens owned by other workstreams: findings are reported for their owners, not fixed here. */
@@ -387,6 +387,13 @@ async function gotoState(page, name) {
     case 'pause': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('combat', { practice: 'gatekeeper' })); await settle(page, 1200);
       await click('button[aria-label=Pause]'); return settle(page);
     case 'armory': await reset('armory'); return settle(page, 500);
+    case 'mastery': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('mastery', { weapon: 'gatekeeper' })); return settle(page, 700);
+    case 'mastery-rankup': await reset('home'); await settle(page, 300);
+      await ev(async () => { const { store } = window.__iv; store.set({ ...store.save, mastery: { ...store.save.mastery, gatekeeper: 30 } }); const m = await import('/src/ui/mastery.ts'); m.rankUpMoment('gatekeeper', 3, 6); }); return settle(page, 1400);
+    case 'victory-mastery': await reset('home'); await settle(page, 300);
+      await ev(async () => { const { store, app } = window.__iv; const p = await import('/src/core/progression.ts'); const t = p.allocateTx(store.save);
+        const r = p.completeMission(t.save, 'c1m1', { txId: t.txId, hpFraction: 0.9, stats: { perfectStrikes: 3, perfectGuards: 2, maxLinesOneTray: 3, maxLinesOnePlacement: 2, damageTaken: 5, turns: 6 }, weapon: 'gatekeeper', nowMs: Date.now() });
+        store.set(r.save); app.push('victory', { missionId: 'c1m1', summary: r.summary, hp: 80, maxHp: 100, weapon: 'gatekeeper', contractsBefore: {}, fightStats: null }); }); return settle(page, 5200);
     case 'journal-tab': await reset('journal'); return settle(page, 600);
     case 'journal-contracts': await reset('journal', { tab: 'contracts' }); return settle(page, 600);
     case 'journal-crests': await reset('journal', { tab: 'crests' }); return settle(page, 600);

@@ -23,7 +23,7 @@ import { bossMissionId, highestUnlockedChapter, isMissionCleared } from './conte
 import { createPrng, mixSeed } from './prng';
 import {
   NORMAL_WEIGHTS, PITY_WEIGHTS, PITY_LIMIT, MASTERY_POINTS, MASTERY_THRESHOLDS, MASTERY_MULTIPLIERS, MASTERY_MAX,
-  DUPLICATE_TOKEN_RATE, MASTERED_TOKEN_RATE,
+  DUPLICATE_TOKEN_RATE, MASTERED_TOKEN_RATE, MASTERY_XP_CAP,
 } from './balance';
 
 export const RARITIES: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary'];
@@ -123,8 +123,8 @@ export interface ChestOdds {
   items: Array<{ id: string; kind: 'weapon' | 'skin'; rarity: Rarity; chance: number }>;
 }
 
-function effectiveRarityWeights(save: Pick<SaveState, 'pity'>, t: Record<Rarity, string[]>): Record<Rarity, number> {
-  const base = save.pity >= PITY_LIMIT - 1 ? PITY_WEIGHTS : NORMAL_WEIGHTS;
+function effectiveRarityWeights(save: Pick<SaveState, 'pity'>, t: Record<Rarity, string[]>, force = false): Record<Rarity, number> {
+  const base = force || save.pity >= PITY_LIMIT - 1 ? PITY_WEIGHTS : NORMAL_WEIGHTS;
   let total = 0;
   for (const r of RARITIES) if (t[r].length) total += base[r];
   const out = { common: 0, rare: 0, epic: 0, legendary: 0 } as Record<Rarity, number>;
@@ -148,10 +148,10 @@ export function computeOdds(save: SaveState, chest: ChestEntry): ChestOdds {
     return { tutorial: true, guaranteedDraw: true, pity: save.pity, pityLimit: PITY_LIMIT, rarity: r, items: [{ id, kind: 'weapon', rarity, chance: 1 }] };
   }
   const t = tiers(eligibleItems(save, chest.pool));
-  const rw = effectiveRarityWeights(save, t);
+  const rw = effectiveRarityWeights(save, t, !!chest.epicPlus);
   const items: ChestOdds['items'] = [];
   for (const r of RARITIES) for (const id of t[r]) items.push({ id, kind: itemKind(id)!, rarity: r, chance: rw[r] / t[r].length });
-  return { tutorial: false, guaranteedDraw: save.pity >= PITY_LIMIT - 1, pity: save.pity, pityLimit: PITY_LIMIT, rarity: rw, items };
+  return { tutorial: false, guaranteedDraw: !!chest.epicPlus || save.pity >= PITY_LIMIT - 1, pity: save.pity, pityLimit: PITY_LIMIT, rarity: rw, items };
 }
 
 // ---------------- Awarding ----------------
@@ -190,7 +190,7 @@ export function awardItem(save: SaveState, itemId: string): AwardResult {
   const masteryGain = Math.max(0, after - before);
   const tokenGain = masteryGain * DUPLICATE_TOKEN_RATE + (gain - masteryGain) * MASTERED_TOKEN_RATE;
   return {
-    save: { ...save, mastery: { ...save.mastery, [itemId]: Math.max(before, after) }, tokens: save.tokens + tokenGain },
+    save: withOverflowXp({ ...save, mastery: { ...save.mastery, [itemId]: Math.max(before, after) }, tokens: save.tokens + tokenGain }, itemId, gain - masteryGain),
     duplicate: true, masteryGain, tokenGain,
   };
 }
@@ -205,7 +205,15 @@ export function addMastery(save: SaveState, weaponId: string, points: number): {
   const after = Math.min(MASTERY_MAX, before + points);
   const masteryGain = Math.max(0, after - before);
   const tokenGain = (points - masteryGain) * MASTERED_TOKEN_RATE;
-  return { save: { ...save, mastery: { ...save.mastery, [weaponId]: Math.max(before, after) }, tokens: save.tokens + tokenGain }, masteryGain, tokenGain };
+  return { save: withOverflowXp({ ...save, mastery: { ...save.mastery, [weaponId]: Math.max(before, after) }, tokens: save.tokens + tokenGain }, weaponId, points - masteryGain), masteryGain, tokenGain };
+}
+
+/** Points past the legacy cap (30) still feed the Mastery rank ladder (masteryExtra), on top of the token conversion. */
+function withOverflowXp(save: SaveState, weaponId: string, overflow: number): SaveState {
+  if (overflow <= 0) return save;
+  const cur = save.masteryExtra?.[weaponId] ?? 0;
+  const next = Math.min(MASTERY_XP_CAP - MASTERY_MAX, cur + overflow);
+  return next > cur ? { ...save, masteryExtra: { ...(save.masteryExtra ?? {}), [weaponId]: next } } : save;
 }
 
 function addUnique(list: readonly string[], id: string): string[] {
@@ -246,7 +254,7 @@ export function openChest(save: SaveState, chestId: string, seed: number = chest
     guaranteed = true;
   } else {
     const t = tiers(eligibleItems(save, chest.pool));
-    const rw = effectiveRarityWeights(save, t);
+    const rw = effectiveRarityWeights(save, t, !!chest.epicPlus);
     const rng = createPrng(seed);
     const roll = rng.next();
     let acc = 0;
@@ -259,8 +267,9 @@ export function openChest(save: SaveState, chestId: string, seed: number = chest
     }
     const tier = t[rarity];
     itemId = tier[rng.int(tier.length)];
-    guaranteed = save.pity >= PITY_LIMIT - 1;
-    pityAfter = isHigh(rarity) ? 0 : save.pity + 1;
+    guaranteed = !!chest.epicPlus || save.pity >= PITY_LIMIT - 1;
+    // a Mastery Epic+ chest is a gift: it never moves (or resets) the pity counter
+    pityAfter = chest.epicPlus ? save.pity : isHigh(rarity) ? 0 : save.pity + 1;
   }
 
   const consumed: SaveState = { ...save, chests: save.chests.filter((c) => c !== chest), nextTx: save.nextTx + 1, pity: pityAfter };

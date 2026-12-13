@@ -89,6 +89,9 @@ export interface CreateCombatOptions {
   /** carried HP (defaults to maxHp) */
   hp?: number;
   seed: number;
+  /** Mastery opening perks (campaign fights only): bonus guard and banked Attack on turn 1 */
+  openingGuard?: number;
+  openingUnits?: number;
 }
 
 export interface ActionResult {
@@ -420,6 +423,9 @@ export function createCombat(encounter: EncounterDef, opts: CreateCombatOptions)
   };
   s.enemy.nextIntent = nextIntentFor(encounter, s.enemy);
   startTurn(s, encounter, []);
+  // Mastery opening perks: first turn only (the bank is rebuilt every turn)
+  if ((opts.openingGuard ?? 0) > 0) s.bank.bonusGuard = Math.max(s.bank.bonusGuard ?? 0, opts.openingGuard!);
+  if ((opts.openingUnits ?? 0) > 0) { addUnits(s, opts.openingUnits!); }
   return s;
 }
 

@@ -14,6 +14,9 @@ import { app, openModal, closeModal } from '../app/app';
 import { button, ribbon, compactNum } from './components';
 import { countUp, flyTo, rewardBurst, confetti, checkBadge, squash, fillBar, bump, gainTokens } from './juice';
 import type { SaveState } from '../core/types';
+import { claimableCount, masteryStatus } from '../core/mastery';
+import { getWeapon } from '../core/content/items';
+import { rankCrest, openMastery } from './mastery';
 import { recordBest, dailyStatus, claimDaily, freeChestStatus, claimFreeChest, pendingMilestones, claimMilestone, nextUnlockHint as nextHint, type DailyReward, type DailyStatus } from '../core/daily';
 
 // ---------------------------------------------------------------- core (src/core/daily.ts)
@@ -48,6 +51,8 @@ export function homeClaimText(s: SaveState): string | null {
   if (f?.ready && f.locked !== true) parts.push('free chest ready');
   const m = safe(() => core.pendingMilestones(s));
   if (m && m.length) parts.push(`${m.length} milestone reward${m.length > 1 ? 's' : ''}`);
+  const mc = safe(() => claimableCount(s));
+  if (mc) parts.push(`${mc} mastery reward${mc > 1 ? 's' : ''}`);
   return parts.length ? parts.join(', ') : null;
 }
 
@@ -70,7 +75,7 @@ const freeLocked = (f: { locked?: boolean } | null) => !!f && f.locked === true;
 /** How many things wait in the Rewards hub: the daily gift, a ready free chest, and each claimable milestone. */
 export function rewardsCount(): number {
   const d = dailyNow(), f = freeNow();
-  return (d?.canClaim ? 1 : 0) + (f && !freeLocked(f) && f.ready ? 1 : 0) + milestonesNow().length;
+  return (d?.canClaim ? 1 : 0) + (f && !freeLocked(f) && f.ready ? 1 : 0) + milestonesNow().length + (safe(() => claimableCount(store.save)) ?? 0);
 }
 
 /** Claim the ready free chest and play the normal reveal (shared by the Rewards hub). */
@@ -153,6 +158,7 @@ export function openRewards(onChange?: () => void): void {
     freeRow = row('free', ring.el, 'Free chest', () => { const was = !!freeNow()?.ready; claimFreeAndOpen(ring.el); if (was) closeModal(); });
     freeRow.ring = ring;
   }
+  row('mastery', rankCrest(masteryStatus(store.save, store.save.loadout.weapon).rank, { size: 40 }), 'Mastery', () => { closeModal(); openMastery(store.save.loadout.weapon); });
   if (milestonesNow().length) row('ms', h('span', { class: 'rwh-ico', html: TROPHY }), 'Milestones', () => openMilestones());
 
   const paint = () => {
@@ -166,6 +172,11 @@ export function openRewards(onChange?: () => void): void {
         ready = f.ready; chip = ready ? 'Open' : 'Soon';
         sub = ready ? 'Ready to open' : `Ready in ${clock(f.msLeft)}`;
         r.ring?.set(f.progress, f.ready);
+      } else if (r.id === 'mastery') {
+        const n = safe(() => claimableCount(store.save)) ?? 0;
+        const st = masteryStatus(store.save, store.save.loadout.weapon);
+        ready = n > 0; chip = ready ? 'Claim' : 'View';
+        sub = ready ? `${n} reward${n > 1 ? 's' : ''} ready` : `${getWeapon(store.save.loadout.weapon)?.name ?? ''}: ${st.name}${st.next !== null ? `, ${st.next - st.xp} XP to rank ${st.rank + 1}` : ''}`;
       } else if (r.id === 'ms') {
         ready = ms.length > 0; chip = 'Claim'; sub = `${ms.length} ready`;
       }
@@ -180,6 +191,21 @@ export function openRewards(onChange?: () => void): void {
   if (!rows.length) list.append(h('p', { class: 'ms-empty' }, 'Nothing to claim right now.'));
   timer = window.setInterval(paint, 1000);
   openModal(panel, { onClose: () => { window.clearInterval(timer); onChange?.(); } });
+}
+
+/** Pill under Play: the equipped weapon's Mastery rank and XP; glows with a dot when a reward is ready to claim. */
+export function masteryPill(): HTMLButtonElement {
+  const wid = store.save.loadout.weapon;
+  const st = masteryStatus(store.save, wid);
+  const n = safe(() => claimableCount(store.save)) ?? 0;
+  const el = h('button', { class: 'pill-btn mastery-pill' + (n > 0 ? ' ready' : ''), type: 'button',
+    'aria-label': n > 0 ? `Mastery: ${n} reward${n > 1 ? 's' : ''} ready. Open` : `Mastery: ${getWeapon(wid)?.name ?? ''} ${st.name}. Open` },
+    rankCrest(st.rank, { size: 36, progress: st.progress }),
+    h('span', { class: 'pb-txt' }, h('b', null, n > 0 ? `${n} reward${n > 1 ? 's' : ''} ready` : st.name),
+      h('small', null, n > 0 ? 'Mastery' : st.next !== null ? `${st.next - st.xp} XP to rank ${st.rank + 1}` : 'Max rank')),
+    n > 0 ? h('i', { class: 'rb-dot' }) : null);
+  el.addEventListener('click', () => openMastery(wid));
+  return el;
 }
 
 /** Pill under Play: the Victory Chests waiting to be opened (hidden when there are none). */

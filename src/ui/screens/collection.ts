@@ -15,6 +15,8 @@ import { CHAPTERS, highestUnlockedChapter, MISSIONS } from '../../core/content/c
 import { equip, markSeen, masteryInfo, weaponAttack, setPursuit, pursuitInfo } from '../../core/progression';
 import { catalog, buy, TOKEN_RATE_TEXT, MASTERY_THRESHOLDS } from '../../core/chest';
 import type { WeaponFamily } from '../../core/types';
+import { masteryStatus, rewardText, nextReward } from '../../core/mastery';
+import { rankBadge, rankCrest, openMastery, applyAura } from '../mastery';
 import { CHALLENGE_LIST } from '../core_adapters';
 
 const FAMILIES: Array<WeaponFamily | 'all'> = ['all', 'greatsword', 'twin', 'hammer', 'spear', 'bow'];
@@ -108,6 +110,7 @@ register('armory', (params) => {
         label: hidden ? '???' : w.name,
         onClick: () => { sel = w.id; if (store.save.newItems.includes(w.id)) store.set(markSeen(store.save, w.id)); renderGrid(); renderDetail(); },
       });
+      if (have && !hidden) { const rb = rankBadge(w.id); if (rb) card.appendChild(rb); applyAura(card, w.id); }
       // Equipped is its own tag, distinct from the selection ring and from NEW.
       card.querySelector('.check')?.remove();
       if (w.id === s.loadout.weapon) { card.classList.add('equipped'); card.appendChild(h('span', { class: 'eq' }, 'Equipped')); }
@@ -222,10 +225,15 @@ register('armory', (params) => {
     const famCell = h('div', { class: 'cmp-cell' }, h('small', null, familyLabel(w.family)),
       h('span', null, hidden ? '—' : FAMILY_SHORT[w.family]),
       !isEq && !hidden ? h('span', { class: 'same' }, sameFam ? 'Same ability as equipped' : `Equipped: ${FAMILY_SHORT[eq.family]}`) : null);
-    const mastery = h('div', { class: 'col-mastery' },
-      h('span', null, mi.mastered ? 'Mastered' : `Mastery ${mi.level}`),
-      h('div', { class: 'bar thin' }, h('i', { style: { width: `${pct}%` } })),
-      h('span', { class: 'num' }, mi.mastered ? `×${mi.multiplier.toFixed(2)}` : `${mi.points}/${next}`));
+    const mst = masteryStatus(s, w.id);
+    const nxt = nextReward(mst);
+    const mastery = h('button', { class: 'col-mastery-btn' + (mst.claimable.length ? ' ready' : ''), type: 'button',
+      'aria-label': `${w.name} mastery: rank ${mst.rank} ${mst.name}${mst.claimable.length ? `, ${mst.claimable.length} reward ready` : ''}. Open Mastery` },
+      rankCrest(mst.rank, { size: 44, progress: mst.progress }),
+      h('span', { class: 'cmb-txt' }, h('b', null, mst.title ?? mst.name),
+        h('small', null, mst.maxed ? `${mst.xp} XP · Max rank` : `${mst.xp - mst.floor} / ${mst.next! - mst.floor} XP${nxt ? ` · Next: ${rewardText(nxt.reward)}` : ''}`)),
+      mst.claimable.length ? h('i', { class: 'mst-dot', 'aria-hidden': 'true' }) : h('span', { class: 'cmb-go' }, 'Mastery'));
+    mastery.addEventListener('click', () => openMastery(w.id));
     const perk = h('div', { class: 'col-perk' }, svg(ICONS.bolt, 'ico'), h('span', null, hidden ? 'Discover its region to reveal this weapon.' : `${w.description} ${FAMILY_PERK[w.family]}`));
     const collapse = h('button', { class: 'icon-btn col-collapse', type: 'button', 'aria-expanded': 'true', 'aria-label': 'Collapse details' });
     collapse.appendChild(svg(ICONS.back, 'ico chev'));

@@ -520,3 +520,43 @@ Honest reading: offered setups are about 2.5 times as frequent and jam risk is u
 - **Free chest locked until the tutorial chest is opened (G-13)**: `freeChestStatus().locked`.
 - **Corrupt or newer saves (G-10)**: a save with `version` > `SAVE_VERSION` is never overwritten (the session plays from `ironvale.save.session`); damaged saves keep their raw text under `ironvale.save.corrupt` (the previous one under `.corrupt.prev`); `consumeSaveNotice()` returns a one-time notice.
 - **Free chest cadence documentation (G-12)**: see C3 above (8 h, 21 a week worst case).
+
+## Part E: Mastery ranks and Hero Mastery (Dec 13)
+
+Weapon Mastery is now a 10-rank ladder (Novice, Initiate, Adept, Veteran, Expert, Master, Champion, Grandmaster, Paragon, Legend).
+All numbers are in `src/core/balance.ts` (`MASTERY_*`, `HERO_*`); logic in `src/core/mastery.ts`; sim: `npx tsx scripts/sim_mastery.ts [winsPerDay] [seeds]`.
+
+**Compatibility.** Ranks 2/3/4 sit on the legacy thresholds 5/15/30, so old M1/M2/M3 saves map to ranks 2/3/4 with no loss. The attack
+multiplier is unchanged (1 / 1.03 / 1.06 / 1.10 at ranks 1-4, flat 1.10 above): ranks 5-10 add no Attack multiplier. Legacy `mastery[w]` still
+caps at 30; further XP lives in the optional `masteryExtra[w]` (total cap 300). New optional save fields: `masteryExtra`, `masteryClaims`,
+`heroWins`, `heroClaims`, `masteryDay`; the save version stays 5. Ranks an old save already reached back-pay their token rewards once, on claim.
+
+**XP per campaign win** (previously +1, +2 boss): Victory +1 / Boss +2, Perfect strikes (2+) +1, Perfect guards (2+) +1, Multi-line (2 lines in a
+placement) +1 or Triple (3) +2, first win of the UTC day +2. A duplicate weapon past 30 points still converts to tokens at 2 per point and now also feeds the ladder.
+
+**Rewards (claimed by the player, never lost, idempotent via per-rank bitmasks):**
+
+| Rank | XP | Claim | Applied at the rank (no claim) |
+|---|---|---|---|
+| 2 Initiate | 5 | 10 tokens | |
+| 3 Adept | 15 | 15 tokens | bronze aura |
+| 4 Veteran | 30 | 20 tokens | (x1.10 Attack, legacy M3) |
+| 5 Expert | 50 | Victory Chest (current chapter) | silver aura |
+| 6 Master | 80 | 25 tokens | title "<Weapon> Master", perk Opening Guard +1 |
+| 7 Champion | 120 | 30 tokens | gold aura |
+| 8 Grandmaster | 170 | Epic+ Chest | perk Opening Edge +1 Attack |
+| 9 Paragon | 230 | 40 tokens | title |
+| 10 Legend | 300 | 60 tokens + Epic+ Chest | prismatic aura, title "<Weapon> Legend" |
+
+An Epic+ Chest is a normal chest whose rarity roll uses the guaranteed weights (Epic 80 / Legendary 20); like boss gifts it never moves the
+pity counter. Perks are first-turn only: Opening Guard adds +1 flat guard on turn 1 of each campaign fight, Opening Edge banks +1 Attack on turn 1
+(about one extra unit once per fight, roughly +3-5% of a short fight's damage). They never apply in practice, trials or Boss Challenges, and no
+later turn is touched, so bosses are not trivialised.
+
+**Economy (sim, 4 wins/day, 200 seeds):** rank 5 at about 15 wins, rank 8 at about 51, rank 10 at about 90 on one weapon (about 63 at one win a day, because
+of the daily bonus). The full ladder pays 200 tokens and 3 chests (2 Epic+) per weapon, i.e. about 2 tokens per win spread over the climb;
+a player mastering four weapons earns about 800 tokens over roughly 360 wins, against about 430 tokens from the campaign's first clears and a
+Victory Chest on every win. Chests from mastery are about 1 per 30 wins, far below the free chest (every 8 h) and the per-win chest.
+
+**Hero Mastery** (fights won with a hero): ranks Recruit, Sentry, Captain, Marshal, Warlord at 0/4/12/28/55 wins; rewards 10, 15 and 25 tokens, then 30 tokens + a
+Victory Chest. Tokens only, no stat boost.

@@ -17,6 +17,8 @@ import { battleBgKey, mercyFor } from './preview';
 import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
 import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
 import { computeOdds, openChest, acknowledgeReveal, makeChest, revealStrip, MASTERY_THRESHOLDS, type ChestOdds } from '../../core/chest';
+import { victoryMasteryBlock, rankUpMoment } from '../mastery';
+import { masteryStatus } from '../../core/mastery';
 import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, homeMission, type CompletionSummary } from '../../core/progression';
 import { contractsForChapter, claimContract, rewardLabel } from '../../core/contracts';
 import { pursuitTiers } from '../core_adapters';
@@ -283,6 +285,11 @@ register('victory', (params) => {
     card.querySelectorAll<HTMLElement>('.vs-row.contract .ps-bar i:not(.gain)').forEach((g, i) => { const w = parseFloat(g.style.width) || 0; fillBar(g, 0, w, 650, 1000 + i * 120); });
     const lvl = card.querySelector<HTMLElement>('.vs-mastery[data-levelup]');
     if (lvl) timers.push(window.setTimeout(() => banner('Mastery up!', lvl.dataset.levelup, { tone: 'epic' }), 1500));
+    (card as HTMLElement & { mstPlay?: (t: number[]) => void }).mstPlay?.(timers);
+    if (card.dataset.rankup) {
+      const wid = card.dataset.rankup, from = Number(card.dataset.rankFrom), to = Number(card.dataset.rankTo);
+      timers.push(window.setTimeout(() => rankUpMoment(wid, from, to), store.reduced ? 700 : 2900));
+    }
     if (chest) anim(chestImg, [{ transform: 'translateY(-30px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 420, delay: 380, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
     timers.push(window.setTimeout(() => skipBtn.remove(), 1300));
   };
@@ -401,7 +408,14 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   // Weapon mastery of the weapon that won (+ any duplicate mastery from this clear)
   const wid = String(params.weapon ?? s.loadout.weapon);
   const w = getWeapon(wid);
-  if (w) {
+  const aw = summary.mastery && summary.mastery.weaponId === wid && s.ownedWeapons.includes(wid) ? summary.mastery : null;
+  if (w && aw) {
+    // Mastery ranks: crest, XP bar with count-up, bonus lines and the rank-up moment (see ui/mastery.ts)
+    const blockM = victoryMasteryBlock(aw, masteryStatus(s, wid));
+    card.append(blockM.el);
+    if (aw.rankAfter > aw.rankBefore) { card.dataset.rankup = wid; card.dataset.rankFrom = String(aw.rankBefore); card.dataset.rankTo = String(aw.rankAfter); }
+    (card as HTMLElement & { mstPlay?: (t: number[]) => void }).mstPlay = blockM.play;
+  } else if (w) {
     const mi = masteryInfo(s, wid);
     const max = MASTERY_THRESHOLDS[MASTERY_THRESHOLDS.length - 1];
     const dupGain = fixed.filter((r) => r.id === wid).reduce((n, r) => n + r.masteryGain, 0);

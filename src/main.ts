@@ -12,6 +12,9 @@ import './ui/css/update_menus.css';
 import './ui/css/update_flow.css';
 import './ui/css/update_title.css';
 import './ui/css/sweep.css';
+import './ui/css/navbar.css';
+import './ui/css/map.css';
+import './ui/css/mastery.css';
 import { app } from './app/app';
 import { installScrollStop } from './ui/scrollstop';
 import { store } from './app/store';
@@ -25,6 +28,7 @@ import './ui/screens/collection';
 import './ui/screens/preview';
 import './ui/screens/rewards';
 import './ui/screens/combat';
+import './ui/screens/mastery';
 
 store.init();
 

@@ -391,7 +391,7 @@ export interface SaveState {
   mastery: Record<string, number>; // weapon id -> cumulative points
   tokens: number;
   pity: number; // consecutive normal openings without epic+
-  chests: Array<{ id: string; chapter: number; pool: string[]; tutorial?: WeaponId; source: string }>;
+  chests: Array<{ id: string; chapter: number; pool: string[]; tutorial?: WeaponId; source: string; /** guaranteed Epic or better (Mastery reward); never moves the pity counter */ epicPlus?: boolean }>;
   /** committed but not yet fully revealed outcome */
   pendingReveal: ChestOutcome | null;
   /** mission completion tx ids already claimed (idempotency) */
@@ -431,6 +431,15 @@ export interface SaveState {
   flags: Record<string, boolean>;
   /** consecutive lost attempts per mission id (Veteran's mercy). Optional: absent = none. */
   mercy?: Record<string, number>;
+  /** Mastery ranks (optional, additive): XP beyond the legacy 30 points, per weapon */
+  masteryExtra?: Record<string, number>;
+  /** claimed rank bitmask per weapon (bit n = rank n+1 claimed) */
+  masteryClaims?: Record<string, number>;
+  /** Hero Mastery: fights won per hero, and claimed rank bitmask per hero */
+  heroWins?: Record<string, number>;
+  heroClaims?: Record<string, number>;
+  /** UTC day index of the last first-win-of-the-day mastery bonus */
+  masteryDay?: number;
   rngSeed: number;
 }
 

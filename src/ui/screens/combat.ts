@@ -41,6 +41,8 @@ import { contractsForChapter } from '../../core/contracts';
 import { revealBlock, rewardLine, equipChoice } from './rewards';
 import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
 import { getWeapon, getHero } from '../../core/content/items';
+import { auraClass } from '../mastery';
+import { masteryStatus, perksForRank } from '../../core/mastery';
 import { allocateTx, completeMission, startPractice, masteryInfo, mercyPct, withMercy, MERCY_MAX_LOSSES } from '../../core/progression';
 import type { CombatEvent, CombatState, EncounterDef, MissionDef, TimingGrade, StatusId, HeroId, SaveState, WeaponFamily } from '../../core/types';
 
@@ -148,6 +150,8 @@ register('combat', (params) => {
   const heroId: HeroId = resumeAe ? resumeAe.combat.hero : lo.hero;
   const heroDef = getHero(heroId)!;
   const skin = challenge ? challenge.sess.loadout.skin : heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
+  /** Mastery opening perks (campaign fights only; never practice, trials or Boss Challenges) */
+  const mpOpening = () => { const p = perksForRank(masteryStatus(store.save, weapon.id).rank); return { openingGuard: p.guard, openingUnits: p.units }; };
   const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier });
 
   if (practice) {
@@ -166,7 +170,7 @@ register('combat', (params) => {
     encounter = withMercy(mission.encounters[encIndex], mercyPct(store.save, mission.id));
     const saved = ae.progressTally && ae.progressTally.enc === encIndex ? ae.progressTally : null;
     if (params?.retry) {
-      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: ae.combat.seed });
+      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: ae.combat.seed, ...mpOpening() });
       tally = freshTally(encIndex, (saved?.attempt ?? 0) + 1);
     } else {
       state = ae.combat;
@@ -180,7 +184,7 @@ register('combat', (params) => {
     store.set(a.save);
     hpCarry = heroDef.maxHp;
     encounter = withMercy(mission.encounters[0], mercyPct(store.save, mission.id));
-    state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, seed: seedFor(store.save.rngSeed, txId, 0) });
+    state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, seed: seedFor(store.save.rngSeed, txId, 0), ...mpOpening() });
   }
   let ctx = ctxFor(encounter);
   /** Contract progress when this fight screen opened, so the victory summary can show what this mission added. */
@@ -196,7 +200,7 @@ register('combat', (params) => {
   persist();
 
   // ---------------------------------------------------------------- DOM
-  const el = h('div', { class: 'combat-screen' });
+  const el = h('div', { class: 'combat-screen ' + (sandbox ? '' : auraClass(weapon.id)) });
   const top = h('div', { class: 'cb-top' });
   const arena = h('div', { class: 'cb-arena' });
   const bank = h('div', { class: 'cb-bank' });
@@ -1728,7 +1732,7 @@ register('combat', (params) => {
       encIndex += 1;
       encounter = withMercy(mission.encounters[encIndex], mercyPct(store.save, mission.id));
       ctx = ctxFor(encounter);
-      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex) });
+      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex), ...mpOpening() });
       tally = freshTally(encIndex);
       pendingTiming = null;
       perfectChain = 0; paintChain(); // the chain lives within one fight
@@ -1746,7 +1750,7 @@ register('combat', (params) => {
     }
     if (!mission) return;
     const stats = mergeStats(prior, state.stats);
-    const r = completeMission(store.save, mission.id, { txId, hpFraction: state.hp / state.maxHp, stats, weapon: weapon.id });
+    const r = completeMission(store.save, mission.id, { txId, hpFraction: state.hp / state.maxHp, stats, weapon: weapon.id, nowMs: Date.now() });
     store.set(r.save);
     await wait(reduced() ? 80 : 350);
     exiting = true;

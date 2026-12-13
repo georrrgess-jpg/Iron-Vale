@@ -9,7 +9,7 @@ import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { button, iconBtn, itemArt, openSettings, rarityTag, ribbon, compactNum, countUp, flyTo, stagger } from '../components';
-import { rewardsButton, chestPill } from '../retention';
+import { rewardsButton, chestPill, masteryPill } from '../retention';
 import { vista } from './title';
 import { bodyThumb } from './preview';
 import { pursuitTiers, type Goal } from '../core_adapters';
@@ -111,7 +111,7 @@ register('home', () => {
     const kids: Node[] = [card, play];
     // One pill at most under Play: Victory Chests waiting. Everything else claimable sits behind the Rewards button.
     const chest = chestPill();
-    if (chest) kids.push(h('div', { class: 'home-pills', 'data-n': '1' }, chest));
+    kids.push(h('div', { class: 'home-pills', 'data-n': chest ? '2' : '1' }, chest, masteryPill()));
     // One quiet goal line (the next goal only); the three-tier detail lives in the Journal.
     try { kids.push(goalRow(pursuitTiers(s).short)); } catch { /* a missing goal never blocks Home */ }
     body.replaceChildren(...kids);

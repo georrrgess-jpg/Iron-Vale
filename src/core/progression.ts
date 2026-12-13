@@ -15,6 +15,7 @@ import {
   CHAPTERS, MISSIONS, PRACTICE_ENCOUNTER, bossMissionId, chapterMissions, chapterOf, frontierMission, getMission, highestUnlockedChapter,
   isMissionCleared, isMissionUnlocked, nextMission,
 } from './content/campaign';
+import { applyWinMastery, type MasteryAward } from './mastery';
 import { awardItem, catalog, computeOdds, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_MAX, MASTERY_THRESHOLDS } from './chest';
 import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS } from './balance';
 import { abandonProgressEvents, contractsForChapter, currentContractChapter, nextContract, recordProgressEvents, rewardLabel } from './contracts';
@@ -53,6 +54,8 @@ export interface MissionResult {
   stats: MissionStats;
   /** weapon used; defaults to save.loadout.weapon. */
   weapon?: WeaponId;
+  /** clock for the first-win-of-the-day Mastery bonus (omitted = no daily bonus) */
+  nowMs?: number;
 }
 
 /**
@@ -188,6 +191,8 @@ export interface CompletionSummary {
   /** Weapon that earned them, and whether its mastery level rose. */
   masteryWeapon: WeaponId | null;
   masteryLevelUp: boolean;
+  /** full Mastery breakdown of this win (XP lines, ranks, hero rank); optional for old callers */
+  mastery?: MasteryAward;
 }
 
 function emptySummary(over: Partial<CompletionSummary> = {}): CompletionSummary {
@@ -238,17 +243,18 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
   });
   s = { ...s, flags, progress: { ...s.progress, [missionId]: { cleared: true, stars: count } } };
 
-  // Mastery on every victory (+1, +2 for a boss), capped at MASTERY_MAX; no token overflow.
+  // Mastery on every victory: base +1 (+2 boss) plus bonus lines (perfect strikes/guards, multi-line, first win of the
+  // day), see mastery.ts. Legacy points fill to 30 first, the rest goes to masteryExtra. The hero also gains a win.
   {
     const wid = (result.weapon ?? s.loadout.weapon) as WeaponId;
-    if (getWeapon(wid) && s.ownedWeapons.includes(wid)) {
-      const before = s.mastery[wid] ?? 0;
-      const after = Math.min(MASTERY_MAX, before + (mission.kind === 'boss' ? WIN_MASTERY_BOSS : WIN_MASTERY));
-      if (after > before) {
-        s = { ...s, mastery: { ...s.mastery, [wid]: after } };
-        summary.masteryGain = after - before;
+    const w = applyWinMastery(s, wid, s.loadout.hero, mission.kind === 'boss', result.stats, result.nowMs);
+    s = w.save;
+    if (w.award) {
+      summary.mastery = w.award;
+      if (w.award.total > 0) {
+        summary.masteryGain = w.award.total;
         summary.masteryWeapon = wid;
-        summary.masteryLevelUp = masteryLevel(after) > masteryLevel(before);
+        summary.masteryLevelUp = w.award.rankAfter > w.award.rankBefore;
       }
     }
   }

@@ -210,3 +210,56 @@ export const RECORD_MILESTONES: readonly RecordMilestoneDef[] = [
   { id: 'wins_100', track: 'wins', target: 100, tokens: 50, label: 'Win 100 fights' },
   { id: 'perfects_250', track: 'perfects', target: 250, tokens: 40, label: 'Land 250 Perfect strikes' },
 ];
+
+// ---------------------------------------------------------------- Mastery ranks (weapon) and Hero Mastery
+
+/**
+ * Weapon Mastery ladder: cumulative mastery points (XP) to reach rank 1..10. Ranks 2/3/4 sit exactly on the
+ * legacy thresholds 5/15/30, so old M1/M2/M3 saves map to ranks 2/3/4 with no loss.
+ */
+export const MASTERY_RANK_XP: readonly number[] = [0, 5, 15, 30, 50, 80, 120, 170, 230, 300];
+export const MASTERY_RANK_NAMES: readonly string[] = ['Novice', 'Initiate', 'Adept', 'Veteran', 'Expert', 'Master', 'Champion', 'Grandmaster', 'Paragon', 'Legend'];
+export const MASTERY_MAX_RANK = 10;
+/** Total XP a weapon can hold (rank 10 threshold); gains past it are dropped. */
+export const MASTERY_XP_CAP = 300;
+/** XP bonus lines paid on a campaign win (the base Victory +1 / Boss +2 stays WIN_MASTERY*). */
+export const MASTERY_BONUS = { perfectStrikes: { need: 2, xp: 1 }, perfectGuards: { need: 2, xp: 1 }, multiLine: { need: 2, xp: 1 }, tripleLine: { need: 3, xp: 2 }, firstOfDay: 2 } as const;
+
+/** Cosmetic weapon aura by rank (tint classes in mastery.css). */
+export type MasteryTrim = 'bronze' | 'silver' | 'gold' | 'prismatic';
+/** Permanent perks (small, opening-turn only, see docs/balance_report.md). */
+export interface MasteryRewardDef {
+  tokens?: number;
+  /** a Victory Chest of the player's current chapter pool; 'epic' = guaranteed Epic or better (pity untouched) */
+  chest?: 'normal' | 'epic';
+  trim?: MasteryTrim;
+  perk?: 'opening_guard' | 'opening_edge';
+  /** the rank unlocks the weapon title "<Weapon> <Rank>" */
+  title?: boolean;
+}
+/** Reward per rank 2..10 (index = rank - 2). Tokens and chests are claimed; trim, perk and title apply at the rank. */
+export const MASTERY_REWARDS: readonly MasteryRewardDef[] = [
+  { tokens: 10 },
+  { tokens: 15, trim: 'bronze' },
+  { tokens: 20 },
+  { chest: 'normal', trim: 'silver' },
+  { tokens: 25, perk: 'opening_guard', title: true },
+  { tokens: 30, trim: 'gold' },
+  { chest: 'epic', perk: 'opening_edge' },
+  { tokens: 40, title: true },
+  { tokens: 60, chest: 'epic', trim: 'prismatic', title: true },
+];
+/** Opening perks: +guard on the first turn of each fight, +Attack banked on the first turn. */
+export const MASTERY_OPENING_GUARD = 1;
+export const MASTERY_OPENING_UNITS = 1;
+
+/** Hero Mastery: fights won with a hero -> rank 1..5. */
+export const HERO_RANK_WINS: readonly number[] = [0, 4, 12, 28, 55];
+export const HERO_RANK_NAMES: readonly string[] = ['Recruit', 'Sentry', 'Captain', 'Marshal', 'Warlord'];
+/** Reward per hero rank 2..5 (index = rank - 2). */
+export const HERO_REWARDS: readonly MasteryRewardDef[] = [
+  { tokens: 10 },
+  { tokens: 15 },
+  { tokens: 25 },
+  { tokens: 30, chest: 'normal' },
+];

@@ -11,6 +11,8 @@ import { ICONS } from '../icons';
 import { button, iconBtn, itemArt, enemyArtKey, rarityTag, familyLabel, FAMILY_SHORT, stage } from '../components';
 import { buildRig } from '../rig';
 import { CHAPTERS, getMission } from '../../core/content/campaign';
+import { masteryStatus } from '../../core/mastery';
+import { rankBadge, auraClass } from '../mastery';
 import { mercyPct, abandonEncounter, starFlags, weaponAttack, masteryInfo, missionRewardPreview } from '../../core/progression';
 import { computeOdds, makeChest } from '../../core/chest';
 import { oddsModal, oddsPct } from './rewards';
@@ -81,11 +83,11 @@ register('preview', (params) => {
     // The hero stands full-length on a rune circle under a spotlight; the weapon floats beside him as a relic.
     const wTag = h('button', { class: `pv-relic r-${w.rarity}`, type: 'button', 'aria-label': `Change weapon: ${w.name}`, onclick: () => app.push('collection', { pushed: true }) },
       h('span', { class: 'pv-relic-glow', 'aria-hidden': 'true' }),
-      h('span', { class: 'pv-relic-art' }, itemArt(w.id, 56)),
-      h('small', null, `ATK ${weaponAttack(s, w.id).toFixed(1).replace(/\.0$/, '')}${mi.level ? ` • M${mi.level}` : ''}`),
+      h('span', { class: 'pv-relic-art' }, itemArt(w.id, 56), rankBadge(w.id)),
+      h('small', null, `ATK ${weaponAttack(s, w.id).toFixed(1).replace(/\.0$/, '')}${masteryStatus(s, w.id).rank > 1 ? ` • ${masteryStatus(s, w.id).name}` : ''}`),
       h('b', null, w.name),
       h('em', null, 'Change'));
-    const figure = h('div', { class: 'pv-fig', 'aria-hidden': 'true' });
+    const figure = h('div', { class: 'pv-fig ' + auraClass(w.id), 'aria-hidden': 'true' });
     const heroStage = h('div', { class: 'pv-hero-stage' },
       h('div', { class: 'pv-hs-arch', 'aria-hidden': 'true' }),
       h('div', { class: 'pv-hs-beam', 'aria-hidden': 'true' }),
