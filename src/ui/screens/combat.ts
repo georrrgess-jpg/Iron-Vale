@@ -24,7 +24,9 @@ import { button, iconBtn, stage, openSettings, ribbon, enemyArtKey } from '../co
 import { buildSweepScale, type SweepScale } from '../sweep_scale';
 import { buildRig, type Pose } from '../rig';
 import { BoardView, pieceEl, pieceDims } from '../board';
+import { isBoardEmpty } from '../../core/board';
 import { perkFx } from '../battle_fx';
+import { PlateHud } from '../battle_hud';
 import { battleBgKey } from './preview';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
@@ -235,8 +237,13 @@ register('combat', (params) => {
   const crack = h('div', { class: 'armor-crack', 'data-stage': '0' });
   crack.innerHTML = CRACK_SVG;
   const coreGlow = h('div', { class: 'core-glow' });
-  foeBox.append(foeImg, coreGlow, crack);
-  const plates = h('div', { class: 'cb-plates' });
+  const foeShadow = h('i', { class: 'gshadow', 'aria-hidden': 'true' });
+  const heroShadow = h('i', { class: 'gshadow', 'aria-hidden': 'true' });
+  const heroAura = h('i', { class: 'haura', 'aria-hidden': 'true' });
+  foeBox.append(foeShadow, foeImg, coreGlow, crack);
+  const chainEl = h('span', { class: 'chain' });
+  const plateHud = new PlateHud(chainEl, () => reduced());
+  const plates = plateHud.el;
   /** Enemy intent: its own chip below the HUD row (never inside it, never over the HP bars). */
   const intentEl = h('div', { class: 'intent' });
   /** Persistent foe modifiers (shield / stance) and hero statuses live on the arena floor, off the sprites' faces. */
@@ -246,10 +253,15 @@ register('combat', (params) => {
   const pendNum = h('b', { class: 'num' }, '0');
   pendEl.append(svg(ICONS.swords, 'ico'), pendNum, h('small', null, 'dmg'));
   /** One slim strip under the HP plates: the foe's intent chip and the persistent foe/hero modifiers. It is part of the HUD height, so sprites stand below it. */
-  const strip = h('div', { class: 'cb-strip' }, intentEl, floorTags, pendEl);
+  const strip = h('div', { class: 'cb-strip' }, intentEl, floorTags);
   /** The HUD stack at the arena's top edge: HP plates, the intent strip and (tutorial only) the coach line. Its height is where the sprites' room starts. */
   const hud = h('div', { class: 'cb-hud' }, plates, strip);
-  arena.append(heroBox, foeBox, hud);
+  /** Arena atmosphere: a rim-light vignette that pulses on impacts, and a few drifting light motes (CSS only, paused while a prompt is live). */
+  const vig = h('div', { class: 'cb-vig', 'aria-hidden': 'true' });
+  const motes = h('div', { class: 'cb-motes', 'aria-hidden': 'true' }, ...Array.from({ length: 6 }, (_, i) => h('i', { style: { left: `${8 + i * 16}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${9 + (i % 3) * 3}s` } })));
+  const CH_TINT = ['#c98aff', '#7fd0a0', '#ffb36b', '#7fc6ff', '#ff8f7e', '#e6d27a', '#a6e3ff', '#ff9ad0'];
+  arena.style.setProperty('--rim', CH_TINT[((mission?.chapter ?? 1) - 1 + CH_TINT.length) % CH_TINT.length]);
+  arena.append(motes, heroBox, foeBox, vig, hud);
 
   let busy = false;
   let committing = false;
@@ -286,7 +298,7 @@ register('combat', (params) => {
     if (next === hudH) return;
     hudH = next;
     arena.style.setProperty('--hud', `${hudH}px`);
-    if (redraw) { const ar = localRect(arena); laneBox.top = ar.top + Math.min(ar.height - 30, hudH + 4); drawActors(); }
+    if (redraw) { const ar = localRect(arena); laneBox.top = ar.top + Math.min(ar.height - 30, hudH + 8); drawActors(); }
   };
 
   // ---------------------------------------------------------------- layout
@@ -338,7 +350,7 @@ register('combat', (params) => {
     const padB = parseFloat(getComputedStyle(timingPanel).paddingBottom) || 8;
     timingPanel.style.setProperty('--tbtn-h', `${Math.max(44, Math.min(76, Math.floor(lower.clientHeight - (trayEl.offsetTop + trayEl.offsetHeight) - padB)))}px`);
     const [ar, bk] = localRects([arena, bank]);
-    laneBox = { left: ar.left + 6, right: ar.left + ar.width - 6, top: Math.min(ar.top + ar.height - 30, ar.top + hudH + 4), bottom: ar.top + ar.height - 6, bankMid: bk.left + bk.width / 2 };
+    laneBox = { left: ar.left + 6, right: ar.left + ar.width - 6, top: Math.min(ar.top + ar.height - 30, ar.top + hudH + 8), bottom: ar.top + ar.height - 6, bankMid: bk.left + bk.width / 2 };
     // the arena FX layer shows only what is inside the arena's rounded frame (nothing bleeds onto the counters or the board)
     fxa.style.clipPath = `inset(${ar.top.toFixed(1)}px ${(W - ar.left - ar.width).toFixed(1)}px ${(H - ar.top - ar.height).toFixed(1)}px ${ar.left.toFixed(1)}px round 16px)`;
     board.invalidate();
@@ -356,7 +368,7 @@ register('combat', (params) => {
   const drawHero = (pose: Pose = heroPose) => {
     heroPose = pose;
     const rig = buildRig({ hero: heroId, skin, weapon: weapon.id, family: weapon.family, pose, height: Math.min(arenaH * 0.62, spriteRoom()), breathe: pose === 'battle' });
-    heroBox.replaceChildren(rig);
+    heroBox.replaceChildren(heroShadow, heroAura, rig);
     Object.assign(rig.style, { left: '0', bottom: '0', top: 'auto' });
     heroBox.style.width = rig.style.width;
     heroBox.style.height = rig.style.height;
@@ -393,11 +405,6 @@ register('combat', (params) => {
     foeBox.classList.toggle('exposed', (e.maxArmor > 0 && e.armorBroken) || (!!encounter.enemy.boss && e.phase > 0));
   };
 
-  /** One HP bar: the name sits inside it on one line (ellipsis), the numbers stay readable on the right. */
-  const hpBar = (name: string, cur: number, max: number, cls: string, label: string, extra?: Node | null) =>
-    h('div', { class: `bar hp ${cls}`, role: 'meter', 'aria-valuenow': String(cur), 'aria-valuemax': String(max), 'aria-label': `${label}: ${name}` },
-      h('i', { style: { transform: `scaleX(${Math.max(0, Math.min(1, cur / max))})` } }), h('span', { class: 'nm' }, name), extra ?? null, h('span', { class: 'num' }, `${cur}/${max}`));
-
   /** The attack that is coming, as the loudest thing on screen: big damage number, hit rhythm, interrupt bolt. */
   const renderIntent = () => {
     const it = state.enemy.intent;
@@ -408,14 +415,17 @@ register('combat', (params) => {
     if (it.status) tags.push(h('span', { class: `tag st-${it.status}` }, STATUS_LABEL[it.status]));
     if ((it.tempo ?? 1) > 1.05) tags.push(h('span', { class: 'tag' }, 'Slow'));
     if ((it.tempo ?? 1) < 0.95) tags.push(h('span', { class: 'tag' }, 'Fast'));
-    intentEl.className = 'intent' + (it.damage <= 0 ? ' calm' : '') + (heavy ? ' heavy' : '') + (it.interruptible ? ' interruptible' : '') + (state.enemy.hp <= 0 ? ' gone' : '');
+    // icon language: sword = a plain hit, claw = a flurry, skull = a crushing or cursing blow, shield = a guarded stance, hourglass = it only charges
+    const danger = it.damage > 0 && (it.damage >= state.maxHp * 0.3 || it.damage >= state.hp);
+    const kind = it.damage <= 0 ? (it.status ? 'skull' : (it.name.toLowerCase().match(/guard|brace|shield|ward/) ? 'ward' : 'charge')) : danger ? 'skull' : it.hits > 1 ? 'claw' : 'sword';
+    intentEl.className = (danger ? 'danger ' : '') + 'intent' + (it.damage <= 0 ? ' calm' : '') + (heavy ? ' heavy' : '') + (it.interruptible ? ' interruptible' : '') + (state.enemy.hp <= 0 ? ' gone' : '');
     intentEl.setAttribute('aria-label', `Enemy intent: ${it.name}, ${intentText}${it.interruptible ? ', interruptible' : ''}`);
     // 'Next:' what the foe will do after this attack (core provides it); a short tick when it changes
     const nx = state.enemy.nextIntent;
     const nextText = nx ? `Next: ${nx.name}${nx.damage > 0 ? ` ${nx.damage}${nx.hits > 1 ? `×${nx.hits}` : ''}` : ''}` : '';
     const nextChip = nx ? h('div', { class: 'inext', 'aria-label': `Next intent: ${nx.name}${nx.damage > 0 ? `, ${nx.damage} damage` : ''}` }, nextText) : null;
     intentEl.replaceChildren(
-      h('div', { class: 'ihead' }, svg(ICONS.swords, 'ico'), it.damage > 0 ? h('b', { class: 'dmg num' }, String(it.damage)) : h('span', { class: 'muted' }, 'No attack'), rhythm,
+      h('div', { class: 'ihead' }, h('i', { class: `igem k-${kind}`, 'aria-hidden': 'true' }, svg(ICONS[kind === 'claw' ? 'thorn' : kind === 'skull' ? 'skull' : kind === 'ward' ? 'shield' : kind === 'charge' ? 'hourglass' : 'swords'], 'ico')), it.damage > 0 ? h('b', { class: 'dmg num' }, String(it.damage)) : h('span', { class: 'muted' }, 'No attack'), rhythm,
         it.interruptible ? h('span', { class: 'int', title: 'Interruptible: breaking armor cancels it' }, svg(ICONS.bolt, 'ico')) : null),
       h('div', { class: 'iname' }, it.name), ...(tags.length ? [h('div', { class: 'itags' }, ...tags)] : []), ...(nextChip ? [nextChip] : []));
     if (nextChip && nextText !== shownNext && shownNext !== '' && !reduced()) { sfx('nextChip'); void anim(nextChip, [{ transform: 'translateY(4px) scale(.85)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); }
@@ -426,15 +436,12 @@ register('combat', (params) => {
   const renderPlates = () => {
     const e = state.enemy;
     const boss = encounter.enemy.boss;
-    const pips = boss ? h('span', { class: 'pips', 'aria-label': `Phase ${e.phase + 1} of ${boss.phases.length}` }, ...Array.from({ length: boss.phases.length }, (_, i) => h('i', { class: i <= e.phase ? 'on' : '' }))) : null;
-    // second row under each bar: the foe's armor meter (number inside its bar), your status effects on the hero side
-    const armor = e.maxArmor > 0 ? h('div', { class: 'prow armor-row' + (e.armorBroken ? ' broken' : ''), 'aria-label': e.armorBroken ? 'Armor broken' : `Armor ${e.armor} of ${e.maxArmor}` }, svg(ICONS.shield, 'ico'),
-      e.armorBroken ? h('span', { class: 'abroken' }, 'Armor broken') : h('div', { class: 'bar armor' }, h('i', { style: { transform: `scaleX(${Math.max(0, e.armor / e.maxArmor)})` } }), h('b', { style: { left: '33.3%' } }), h('b', { style: { left: '66.6%' } })),
-      e.armorBroken ? null : h('span', { class: 'num' }, `${e.armor}`)) : h('div', { class: 'prow' });
-    const statuses = state.statuses.map((s) => h('span', { class: `tag st-${s.id}`, title: STATUS_TEXT[s.id] }, `${STATUS_LABEL[s.id]} ${s.turns}`));
-    plates.replaceChildren(
-      h('div', { class: 'plate hero' }, hpBar(heroDef.name, state.hp, state.maxHp, 'hero', 'Your HP'), h('div', { class: 'prow tags' }, chainEl, ...statuses)),
-      h('div', { class: 'plate foe' }, hpBar(encounter.enemy.name, e.hp, e.maxHp, 'enemy', 'Enemy HP', pips), armor));
+    const foeKey = state.enemy.id === 'c1_bell_tyrant' && state.enemy.phase > 0 && img('enemy_c1_bell_tyrant_p2') ? 'enemy_c1_bell_tyrant_p2' : enemyArtKey(state.enemy.id);
+    plateHud.update({
+      hero: { name: heroDef.name, art: img(`${heroId}_idle`), hp: state.hp, maxHp: state.maxHp, guard: flatGuard(state), incoming: state.phase === 'placement' || state.phase === 'strikeCue' || state.phase === 'strike' ? state.enemy.intent.damage : 0 },
+      foe: { name: encounter.enemy.name, art: img(foeKey), hp: e.hp, maxHp: e.maxHp, boss: !!boss, elite: e.id.endsWith('_elite'), thresholds: boss?.thresholds ?? [], phase: e.phase, phases: boss?.phases.length ?? 1, armor: e.armor, maxArmor: e.maxArmor, armorBroken: e.armorBroken },
+      statuses: state.statuses.map((x) => ({ id: x.id, label: STATUS_LABEL[x.id], turns: x.turns, text: STATUS_TEXT[x.id] })),
+    });
     const extras: Node[] = [];
     if (e.shielded) extras.push(h('span', { class: 'tag shield' }, svg(ICONS.shield, 'ico'), 'Shielded −50%'));
     if (e.stance) extras.push(h('span', { class: 'tag stance' }, `Favors ${e.stance}`));
@@ -456,10 +463,12 @@ register('combat', (params) => {
   const mkPill = (icon: keyof typeof ICONS, label: string, cls: string) => {
     const b = h('b', { class: 'num' }, '0');
     const em = h('em', { class: 'num' });
-    const node = h('div', { class: `pill ${cls}` }, svg(ICONS[icon], 'ico'), h('span', null, label), b, em);
-    return { node, b, em, v: -1, add: -1 };
+    const ring = svg('<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg"><circle class="rt" cx="18" cy="18" r="16" pathLength="100"/><circle class="rf" cx="18" cy="18" r="16" pathLength="100"/></svg>', 'ring');
+    const node = h('div', { class: `pill ${cls}` }, h('i', { class: 'pgem' }, ring, svg(ICONS[icon], 'ico')), h('span', null, label), b, em);
+    return { node, b, em, v: -1, add: -1, rf: ring.querySelector('.rf') as SVGElement, timer: 0, rv: -1 };
   };
   const atkP = mkPill('swords', 'Attack', 'atk');
+  atkP.node.append(pendEl);
   const grdP = mkPill('shield', 'Guard', 'grd');
   let chipKey = '\u0000';
   /** Placement streak: consecutive placements that each cleared at least one line (resets on a miss and every tray). */
@@ -474,8 +483,27 @@ register('combat', (params) => {
     }
   };
   const syncPill = (p: ReturnType<typeof mkPill>, v: number, add: number) => {
-    if (p.v !== v) { p.b.textContent = String(v); p.v = v; }
+    if (p.v !== v) {
+      window.clearTimeout(p.timer);
+      const from = p.v;
+      p.v = v;
+      if (from >= 0 && v > from && v - from <= 12 && !reduced()) {
+        // count up to the new value (a few quick steps), the pill's own bump lands with it
+        let i = from;
+        const step = () => { i++; p.b.textContent = String(i); if (i < v) p.timer = window.setTimeout(step, 55); };
+        step();
+      } else p.b.textContent = String(v);
+      p.node.classList.toggle('armed', v >= 1);
+    }
     if (p.add !== add) { p.em.textContent = add ? `+${add}` : ''; p.node.classList.toggle('adding', add > 0); p.add = add; }
+  };
+  /** Meter ring around a counter's gem: Attack = share of the foe's HP the banked damage would take, Guard = share of the announced hit it stops. */
+  const setRing = (p: ReturnType<typeof mkPill>, f: number) => {
+    const q = Math.round(Math.max(0, Math.min(1, f)) * 50) / 50;
+    if (q === p.rv) return;
+    p.rv = q;
+    p.rf.style.strokeDashoffset = String(100 - q * 100);
+    p.node.classList.toggle('full', q >= 1);
   };
   const renderBank = () => {
     const b = state.bank;
@@ -484,6 +512,7 @@ register('combat', (params) => {
     const ward = wardenOf(state);
     syncPill(atkP, b.strikeUnits, pending?.strike ?? 0);
     syncPill(grdP, guard, pending?.guard ?? 0);
+    setRing(grdP, state.enemy.intent.damage > 0 ? flatGuard(state) / state.enemy.intent.damage : 0);
     // Perk chips: tap (or click) for a one-line explainer; rebuilt only when their content changes
     const key = [bonus, ward ? `${ward.units}:${ward.turn === state.turn}` : '', weapon.family, state.hammerCharges, b.hammerReleased, b.chain, b.spearAwarded, b.spearRow, b.spearCol, streak].join('|');
     let bonusChip: HTMLElement | null = null;
@@ -541,7 +570,7 @@ register('combat', (params) => {
     try { return previewStrike(st, ctx, 'miss').damage; } catch { return 0; }
   };
   const pendingDamage = () => damageOf(state);
-  const setPendText = (n: number) => { pendNum.textContent = String(n); };
+  const setPendText = (n: number) => { pendNum.textContent = String(n); setRing(atkP, n / Math.max(1, state.enemy.hp)); };
   /** `delay` lets the number land when the arcs from the board arrive. */
   const updatePending = (delay = 0) => {
     const target = pendingDamage();
@@ -559,7 +588,7 @@ register('combat', (params) => {
     if (delay > 0) pendTimer = window.setTimeout(run, delay); else run();
   };
   /** The strike lands: the readout empties into the hit. */
-  const spendPending = () => { window.clearTimeout(pendTimer); pendShown = 0; pendEl.classList.remove('on', 'tick'); };
+  const spendPending = () => { window.clearTimeout(pendTimer); pendShown = 0; pendEl.classList.remove('on', 'tick'); setRing(atkP, 0); };
 
   const renderTray = () => {
     const slotW = ((trayBox.w || trayEl.clientWidth) - 16) / 3;
@@ -652,7 +681,6 @@ register('combat', (params) => {
    */
   let perfectChain = 0;
   let chainTimer = 0;
-  const chainEl = h('span', { class: 'chain' });
   const chainTier = (n: number) => (n >= 8 ? 4 : n >= 5 ? 3 : n >= 3 ? 2 : n >= 2 ? 1 : 0);
   const paintChain = () => {
     const n = perfectChain;
@@ -741,7 +769,7 @@ register('combat', (params) => {
     const lift = e.pointerType === 'mouse' ? 0 : Math.round(Math.max(board.cell * 1.2, 46));
     fx.appendChild(float);
     src.style.opacity = '0.25';
-    sfx('pick'); buzz(8);
+    sfx('blockLift'); buzz(8);
     mid.classList.add('dragging');
     const anchorList = anchorsForSlot(state, slot);
     const previews = new Map<number, PlacementPreview>();
@@ -752,7 +780,18 @@ register('combat', (params) => {
     const srcL = localRect(src);
     const startScale = srcL.width / fw;
     let pos = { x: 0, y: 0 };
-    const placeFloat = (x: number, y: number) => { pos = { x, y }; float.style.transform = `translate(${x}px, ${y}px)`; };
+    // the piece leans with its horizontal velocity (individual `rotate` property: compositor only, eases back when the finger pauses)
+    let tiltSeen = false, tiltT = 0;
+    const placeFloat = (x: number, y: number) => {
+      const dx = x - pos.x;
+      pos = { x, y };
+      float.style.transform = `translate(${x}px, ${y}px)`;
+      if (reduced()) return;
+      if (tiltSeen) float.style.rotate = `${Math.max(-7, Math.min(7, dx * 0.7)).toFixed(1)}deg`;
+      tiltSeen = true;
+      window.clearTimeout(tiltT);
+      tiltT = window.setTimeout(() => { float.style.rotate = '0deg'; }, 70);
+    };
     const p0 = toLocal(e.clientX, e.clientY);
     // pick-up: from the tray slot to the lifted position (60–90 ms)
     // pick-up: grows from the tray size with a small overshoot (the shadow comes from .lifted)
@@ -791,6 +830,7 @@ register('combat', (params) => {
           float.classList.remove('invalid');
           float.classList.add('snapped');
           sfx('tick'); buzz(4); // a tick under the finger each time the ghost snaps to a new cell
+          if (pv.rows.length + pv.cols.length > 0) sfx('blockShimmer', { n: pv.rows.length + pv.cols.length });
         }
       } else {
         if (target !== null) { pending = null; renderBank(); float.classList.remove('snapped'); }
@@ -834,7 +874,7 @@ register('combat', (params) => {
         if (!reduced()) { const bd = localRect(board.el); cellPx.x = bd.left + board.borderLeft + board.pad + (target % 8) * board.pitch; cellPx.y = bd.top + board.borderTop + board.pad + Math.floor(target / 8) * board.pitch; }
         const from = pos;
         if (reduced()) float.remove();
-        else { float.classList.remove('lifted', 'snapped'); void anim(float, [{ transform: `translate(${from.x}px, ${from.y}px) scale(1)` }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1.04)`, offset: 0.7 }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1)`, opacity: 0.2 }], { duration: 90, easing: 'ease-out' }).then(() => float.remove()); }
+        else { float.classList.remove('lifted', 'snapped'); window.clearTimeout(tiltT); float.style.rotate = '0deg'; void anim(float, [{ transform: `translate(${from.x}px, ${from.y}px) scale(1)` }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1.04)`, offset: 0.7 }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1)`, opacity: 0.2 }], { duration: 90, easing: 'ease-out' }).then(() => float.remove()); }
         drag = null;
         commitPlace(slot, target);
       } else {
@@ -879,8 +919,8 @@ register('combat', (params) => {
     for (const c of clears) if (c.rows.length + c.cols.length >= 2) tally.multiClears.push(c.rows.length + c.cols.length);
     persist();
     board.render(state, glyphs());
-    if (placed) for (const i of placed.cells) if (state.board[i]) board.cells[i].classList.add('settle');
-    sfx('place'); buzz(10);
+    if (placed) board.placeFx(placed.cells.filter((i) => state.board[i]), { reduced: reduced(), lowFx: fxLow, shake: store.save.settings.shake });
+    sfx('place'); sfx('blockThud', { n: placed?.cells.length ?? 3 }); buzz(10);
     streak = clears.length ? streak + 1 : 0;
     setCombo();
     if (clears.length) playClears(clears, (i) => (placed?.cells.includes(i) ? color : prevBoard[i]), geo);
@@ -930,8 +970,15 @@ register('combat', (params) => {
       }
     }
     watchFrames(red ? 500 : 1100);
-    sfx('clearTier', { n: tier }); buzz(total >= 3 ? [30, 25, 40] : total >= 2 ? 35 : 20);
+    sfx('clearTier', { n: tier, step: Math.max(0, streak - 1) }); buzz(total >= 3 ? [30, 25, 40] : total >= 2 ? 35 : 20);
     if (streak >= 2) window.setTimeout(() => sfx('comboTick', { n: streak }), 120);
+    board.tierFx(clears.flatMap((c) => c.cells), total, { reduced: red, lowFx: fxLow, flash: store.save.settings.flash });
+    if (isBoardEmpty(state.board)) {
+      // perfect clear: nothing left on the board (presentation only; the core is unchanged)
+      board.perfectFx({ reduced: red, lowFx: fxLow, flash: store.save.settings.flash });
+      window.setTimeout(() => sfx('blockPerfect'), 150);
+      if (geo && !red) callout(4, [27, 28, 35, 36], geo.board, 'PERFECT CLEAR');
+    }
     if (red) return;
     board.nudge(total, !store.save.settings.shake);
     if (total >= 2 && !fxLow) board.multiAccent(total);
@@ -939,13 +986,13 @@ register('combat', (params) => {
   };
 
   /** 'DOUBLE' / 'TRIPLE' / 'QUAD': Cinzel gold, bigger per tier. Over the board, or in the arena lane when the timing panel is about to take the board. */
-  const callout = (lines: number, cells: number[], bd: Rect) => {
-    if (!CALLOUT[Math.min(4, lines)]) return;
+  const callout = (lines: number, cells: number[], bd: Rect, label?: string) => {
+    if (!label && !CALLOUT[Math.min(4, lines)]) return;
     // over the board while placing; in the arena-wide lane once the timing panel is about to take the board
-    lanes.push(state.phase !== 'placement' ? 'centre' : 'board', { pri: 40 + lines, hold: 640 + lines * 60, maxWait: 500, key: 'callout', waitFor: state.phase !== 'placement' ? ['foe', 'hero'] : [], run: () => showCallout(lines, cells, bd) });
+    lanes.push(state.phase !== 'placement' ? 'centre' : 'board', { pri: label ? 60 : 40 + lines, hold: 640 + lines * 60, maxWait: 500, key: label ? 'perfect' : 'callout', waitFor: state.phase !== 'placement' ? ['foe', 'hero'] : [], run: () => showCallout(lines, cells, bd, label) });
   };
-  const showCallout = (lines: number, cells: number[], bd: Rect): HTMLElement | void => {
-    const txt = CALLOUT[Math.min(4, lines)];
+  const showCallout = (lines: number, cells: number[], bd: Rect, label?: string): HTMLElement | void => {
+    const txt = label ?? CALLOUT[Math.min(4, lines)];
     if (!txt) return;
     let x = 0, y = 0;
     for (const i of cells) { const c = board.localCenter(i); x += c.x; y += c.y; }
@@ -953,7 +1000,7 @@ register('combat', (params) => {
     y = bd.top + board.borderTop + y / cells.length;
     const final = state.phase !== 'placement';
     if (final) { x = (laneBox.left + laneBox.right) / 2; y = laneBox.top + (laneBox.bottom - laneBox.top) * 0.35; }
-    const f = h('div', { class: `callout t${Math.min(4, lines)}`, 'aria-hidden': 'true', style: { left: `${x}px`, top: `${y}px` } }, txt);
+    const f = h('div', { class: `callout t${Math.min(4, lines)}${label ? ' pc' : ''}`, 'aria-hidden': 'true', style: { left: `${x}px`, top: `${y}px` } }, txt);
     (final ? fxa : fx).appendChild(f);
     // a clear on the top rows must not rise over the counters above the board: keep the whole word on the board
     if (!final) {
@@ -995,33 +1042,142 @@ register('combat', (params) => {
   };
 
   // ---------------------------------------------------------------- timing: green success scale
-  interface TimingEls { btn: HTMLButtonElement; scale: HTMLElement; track: HTMLElement; cursor: HTMLElement; hold: HTMLElement; wait: HTMLElement; result: HTMLElement; pulses: HTMLElement; sw: SweepScale; holdText: string; idle: boolean }
+  interface TimingEls {
+    btn: HTMLButtonElement; scale: HTMLElement; track: HTMLElement; cursor: HTMLElement; hold: HTMLElement; wait: HTMLElement; result: HTMLElement; pulses: HTMLElement; sw: SweepScale; holdText: string; idle: boolean;
+    card: HTMLElement; num: HTMLElement; sheen: HTMLElement; halo: HTMLElement; flash: HTMLElement; rip: HTMLElement; chain: HTMLElement; segs: HTMLElement[]; cx: HTMLElement; haloKey: string; haloAnim: Animation | null; shown: number; chainN: number; bl: number; bw: number; ro: ResizeObserver | null;
+  }
   let timingEls: TimingEls | null = null;
+  let countTimer = 0;
+
+  /** Entry count-up of the damage readout: a handful of text writes inside the cue, never during a pass. */
+  const countUp = (num: HTMLElement, to: number) => {
+    window.clearTimeout(countTimer);
+    if (to <= 0 || reduced()) { num.textContent = String(to); return; }
+    const steps = Math.min(7, to);
+    let i = 0;
+    const step = () => { i++; num.textContent = String(Math.round((to * i) / steps)); if (i < steps) countTimer = window.setTimeout(step, 34); };
+    num.textContent = '0';
+    countTimer = window.setTimeout(step, 90);
+  };
+  const CHAIN_SEGS = 5;
+  /** The Perfect-chain meter in the card: segments fill gold with a pop, the multiplier glows from x2, a break drains it. */
+  const paintChainMeter = (els: TimingEls, popped = false) => {
+    const n = perfectChain, prev = els.chainN;
+    if (n === prev && !popped) return;
+    els.chainN = n;
+    els.segs.forEach((s, i) => s.classList.toggle('on', i < n));
+    els.cx.textContent = n >= 2 ? `×${n}` : '';
+    els.chain.classList.toggle('hot', n >= 2);
+    els.chain.classList.toggle('blaze', n >= 4);
+    els.chain.setAttribute('aria-label', n >= 2 ? `Perfect chain of ${n}` : 'Perfect chain: none yet');
+    if (n > prev && !reduced()) {
+      const seg = els.segs[Math.min(n, CHAIN_SEGS) - 1];
+      if (seg) void anim(seg, [{ transform: 'scale(.4)' }, { transform: 'scale(1.55)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+      if (n >= 2) void anim(els.cx, [{ transform: 'scale(.6)', opacity: 0.3 }, { transform: 'scale(1.35)', opacity: 1, offset: 0.5 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+    }
+  };
 
   const buildTimingPanel = (kind: 'strike' | 'defense', sess: TimingSession): TimingEls => {
     const v = timingView(sess, performance.now());
-    const sw = buildSweepScale({ good: v.good, perfect: v.perfect, label: 'Timing scale: tap when the cursor is over the bright bands. The cursor sweeps right, then back left.' });
+    const strike = kind === 'strike';
+    // first time: a tiny coach (a bobbing caret over the Perfect band + one line); every time after: nothing extra
+    const firstUse = strike ? !store.save.flags['tut:strike'] : !store.save.flags['tut:defense'];
+    const sw = buildSweepScale({ good: v.good, perfect: v.perfect, label: 'Timing scale: tap when the cursor is over the bright bands. The cursor sweeps right, then back left.', coach: firstUse, cueMs: sess.cueMs });
     const { root: scale, track, cursor, hold, wait: waitEl, result } = sw;
     const intent = state.enemy.intent;
-    const label = h('div', { class: 'tlabel display' }, svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), kind === 'strike' ? 'Strike!' : intent.hits > 1 ? 'Guard each hit!' : 'Guard!');
-    const sub = kind === 'strike' ? h('div', { class: 'tsub' }, `${pendingDamage() || state.bank.strikeUnits} ${pendingDamage() ? 'damage' : 'Attack'} ready`)
-      : h('div', { class: 'tsub' }, wardenGuardOnly() ? `${intent.name}: fully guarded. Perfect guard banks Attack`
-        : `${intent.name}: ${intent.damage} damage, Guard ${baseGuard(state)}${bonusGuardOf(state) ? ` + ${bonusGuardOf(state)} bonus` : ''}`);
+    const tpChip = (t: string, cls = '') => h('span', { class: `tp-chip${cls ? ' ' + cls : ''}` }, t);
+    const chips: HTMLElement[] = [];
+    if (strike) {
+      chips.push(tpChip(weapon.name, 'wpn'), tpChip(`ATK ${state.bank.strikeUnits}`, 'atk'));
+      if (weapon.family === 'hammer' && state.hammerCharges > 0) chips.push(tpChip(`Charge ${state.hammerCharges}`, 'perk'));
+      else if (weapon.family === 'twin' && state.bank.chain > 0) chips.push(tpChip(`Chain ${state.bank.chain}`, 'perk'));
+    } else {
+      chips.push(tpChip(intent.name, 'wpn'), tpChip(`Guard ${baseGuard(state) + bonusGuardOf(state)}`, 'atk'));
+      if (intent.hits > 1) chips.push(tpChip(`${intent.hits} hits`, 'perk'));
+    }
+    const dmg = pendingDamage();
+    const target = strike ? (dmg || state.bank.strikeUnits) : wardenGuardOnly() ? 0 : intent.damage;
+    const num = h('b', { class: 'tp-num display' }, '0');
+    const read = h('div', { class: 'tp-read', 'aria-live': 'polite' }, num, h('small', null, strike ? (dmg ? 'damage' : 'attack') : wardenGuardOnly() ? 'safe' : 'incoming'));
+    countUp(num, target);
+    const medal = h('div', { class: 'tp-medal', 'aria-hidden': 'true' }, svg(ICONS[strike ? 'swords' : 'shield'], 'ico'));
+    const head = h('div', { class: 'tp-head' }, medal, h('div', { class: 'tp-id' }, h('b', { class: 'tp-title display' }, strike ? 'Strike' : 'Guard'), h('div', { class: 'tp-chips' }, ...chips)), read);
+    // multi-hit Guard: one pip per pulse, filled gold / teal / grey as each lands (built once; drawTiming only flips classes)
     const pulses = h('div', { class: 'tpulses', 'aria-live': 'polite' });
-    const btn = h('button', { class: `btn big wide tbtn ${kind === 'strike' ? 'gold' : 'guard'}`, type: 'button', 'aria-label': kind === 'strike' ? 'Strike' : 'Guard' },
-      svg(ICONS[kind === 'strike' ? 'swords' : 'shield'], 'ico'), h('span', null, kind === 'strike' ? 'Strike' : 'Guard'));
+    if (sess.pulses.length > 1) pulses.append(h('span', { class: 'tphit' }, `Hit 1/${sess.pulses.length}`), ...sess.pulses.map(() => h('i')));
+    const segs = Array.from({ length: CHAIN_SEGS }, () => h('i'));
+    const cx = h('b', { class: 'cx' });
+    const chain = h('div', { class: 'tp-chain', role: 'status' }, h('small', null, 'Perfect chain'), h('span', { class: 'segs' }, ...segs), cx);
+    const hint = firstUse ? h('div', { class: 'thint first' }, strike ? 'Tap STRIKE when the cursor is in the lit band. The gold centre is Perfect.' : 'Tap GUARD in the lit band: Good blocks 25%, Perfect 50%.') : null;
+    const sheen = h('i', { class: 'tp-sheen', 'aria-hidden': 'true' });
+    const card = h('div', { class: `tp-card k-${strike ? 'strike' : 'guard'}` }, sheen, head, pulses, scale, h('div', { class: 'tp-foot' }, chain), hint);
+    const icon = svg(ICONS[strike ? 'swords' : 'shield'], 'ico');
+    const halo = h('i', { class: 'tb-halo', 'aria-hidden': 'true' });
+    const flash = h('i', { class: 'tb-flash' }), rip = h('i', { class: 'tb-rip' });
+    const btn = h('button', { class: `btn big wide tbtn ${strike ? 'gold' : 'guard'}`, type: 'button', 'aria-label': strike ? 'Strike' : 'Guard' },
+      halo, h('span', { class: 'tb-clip', 'aria-hidden': 'true' }, h('i', { class: 'tb-dim' }), h('i', { class: 'tb-shine' }), flash, rip), icon, h('span', { class: 'tb-txt' }, strike ? 'Strike' : 'Guard'));
     btn.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) onTimingTap(ev); } });
-    // first time: a short two-line lesson in the game's own colours; every time after: one quiet line
-    const firstUse = kind === 'strike' ? !store.save.flags['tut:strike'] : !store.save.flags['tut:defense'];
-    const hint = h('div', { class: 'thint' + (firstUse ? ' first' : '') }, firstUse
-      ? (kind === 'strike' ? 'The cursor sweeps right, then back. Tap STRIKE over the lit band; the golden centre is Perfect.' : 'The cursor sweeps right, then back. Tap GUARD over the lit band: Good blocks 25%, Perfect 50%.')
-      : 'Tap in the lit band. Centre is Perfect.');
-    timingPanel.replaceChildren(h('div', { class: 'tp-card' }, h('div', { class: 'tp-head' }, label, sub), pulses, scale, hint), h('div', { class: 'tp-fill' }), btn);
+    timingPanel.replaceChildren(card, h('div', { class: 'tp-fill' }), btn);
     timingPanel.classList.remove('hidden');
     if (!reduced()) { timingPanel.classList.remove('enter'); void timingPanel.offsetWidth; timingPanel.classList.add('enter'); }
-    const els: TimingEls = { btn, scale, track, cursor, hold, wait: waitEl, result, pulses, sw, holdText: '', idle: false };
+    const els: TimingEls = { btn, scale, track, cursor, hold, wait: waitEl, result, pulses, sw, holdText: '', idle: false, card, num, sheen, halo, flash, rip, chain, segs, cx, haloKey: '', haloAnim: null, shown: target, chainN: -1, bl: 0, bw: 0, ro: null };
+    // the button's box is cached when the observer reports it (layout is already clean then), so a tap never reads layout
+    if (typeof ResizeObserver !== 'undefined') { els.ro = new ResizeObserver(() => { const r = btn.getBoundingClientRect(); els.bl = r.left; els.bw = r.width; }); els.ro.observe(btn); }
+    paintChainMeter(els, true);
     sw.measure(); sw.place(v.cursor);
     return els;
+  };
+
+  /** Anticipation: the button's halo ramps up as the cursor nears the Perfect band and falls away after it. One opacity animation per pass,
+   *  started on the pass change with its delay set to how far into the pass the cursor already is (so it is always in step with the sweep clock). */
+  const syncHalo = (els: TimingEls, v: TimingView, sweepMs: number) => {
+    const run = v.stage === 'sweep' && v.hold === null && !reduced();
+    const key = run ? `${v.pulse}|${v.leg % 2}` : 'off';
+    if (key === els.haloKey) return;
+    els.haloKey = key;
+    els.haloAnim?.cancel(); els.haloAnim = null;
+    if (!run) return;
+    const elapsed = Math.max(0, Math.min(1, v.leg % 2 === 0 ? v.cursor : 1 - v.cursor)) * sweepMs;
+    els.haloAnim = els.halo.animate(
+      [{ opacity: 0 }, { opacity: 0.04, offset: 0.2 }, { opacity: 0.3, offset: 0.37 }, { opacity: 0.85, offset: 0.46 }, { opacity: 1, offset: 0.5 }, { opacity: 0.85, offset: 0.54 }, { opacity: 0.3, offset: 0.63 }, { opacity: 0.04, offset: 0.8 }, { opacity: 0 }],
+      { duration: sweepMs, delay: -elapsed, easing: 'linear', fill: 'both' });
+  };
+  /** The result moment, once per pulse: sound layers, haptics, light sweep, button flash, final damage and chain. */
+  const resultFx = (els: TimingEls, kind: 'strike' | 'defense', g: TimingGrade) => {
+    const strike = kind === 'strike';
+    sfx(g === 'perfect' ? 'sweepPerfect' : g === 'good' ? 'sweepGood' : 'sweepMiss', { n: strike ? 1 : 2 });
+    els.card.dataset.res = g;
+    els.btn.dataset.res = g;
+    els.haloAnim?.cancel(); els.haloAnim = null; els.haloKey = 'off';
+    if (strike) {
+      let fin = 0;
+      if (pendingDamage() > 0) { try { fin = previewStrike(state, ctx, g).damage; } catch { fin = 0; } }
+      window.clearTimeout(countTimer);
+      if (fin > 0) { els.num.textContent = String(fin); els.num.dataset.g = g; }
+    }
+    if (reduced()) return;
+    // the class-driven part (stamp, sparks, shards, ring) lands in this frame; the WAAPI layers start one frame later so the tap frame stays light
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (timingEls !== els) return; resultAnims(els, strike, g); }));
+  };
+  const resultAnims = (els: TimingEls, strike: boolean, g: TimingGrade) => {
+    if (g !== 'miss') {
+      void anim(els.sheen, [{ transform: 'translateX(-130%) skewX(-18deg)', opacity: g === 'perfect' ? 0.95 : 0.5 }, { transform: 'translateX(330%) skewX(-18deg)', opacity: 0 }], { duration: g === 'perfect' ? 480 : 380, easing: 'cubic-bezier(.3,.6,.4,1)' });
+      void anim(els.flash, [{ opacity: g === 'perfect' ? 0.85 : 0.5 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+      if (strike) void anim(els.num, [{ transform: 'scale(.82)' }, { transform: `scale(${g === 'perfect' ? 1.4 : 1.2})`, offset: 0.4 }, { transform: 'scale(1)' }], { duration: 340, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
+      void anim(els.halo, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.06)' }], { duration: 340, easing: 'ease-out' });
+    } else {
+      // the scale itself never moves after the lock (the cursor's frozen x is audited); the readout and the stamp do the shaking
+      void anim(els.num, [{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)', offset: 0.18 }, { transform: 'translateX(4px)', offset: 0.4 }, { transform: 'translateX(-2px)', offset: 0.65 }, { transform: 'translateX(0)' }], { duration: 240, easing: 'ease-out' });
+    }
+  };
+  /** The press: a ripple from the touch point and a quick light flash (after the tap is scored and drawn, never before). */
+  const pressFx = (els: TimingEls, clientX: number | null) => {
+    sfx('sweepPress');
+    if (reduced()) return;
+    const x = clientX === null || !els.bw ? els.bw / 2 : Math.max(0, Math.min(els.bw, clientX - els.bl));
+    els.rip.style.left = `${x}px`;
+    void anim(els.rip, [{ transform: 'translate(-50%,-50%) scale(.1)', opacity: 0.6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.1,.7,.3,1)' });
+    void anim(els.flash, [{ opacity: 0.35 }, { opacity: 0 }], { duration: 160, easing: 'ease-out' });
   };
 
   /**
@@ -1052,7 +1208,8 @@ register('combat', (params) => {
     els.sw.setStage(v.stage);
     els.sw.setPass(v.leg);
     const idle = v.stage !== 'sweep' || v.hold !== null;
-    if (idle !== els.idle) { els.idle = idle; els.btn.classList.toggle('idle-btn', idle); }
+    if (idle !== els.idle) { els.idle = idle; els.btn.classList.toggle('idle-btn', idle); els.card.classList.toggle('sweeping', !idle); }
+    syncHalo(els, v, timing.sess.sweepMs);
     // holds: resume countdown and frame-gap recovery (explicit pause shows the pause menu instead)
     const holdText = v.hold === 'countdown' ? `Resume in ${Math.max(1, Math.ceil(v.holdLeft / 300))}` : v.hold === 'recovery' ? 'Steady…' : '';
     if (holdText !== els.holdText) { els.holdText = holdText; els.hold.textContent = holdText; els.hold.classList.toggle('show', !!holdText); }
@@ -1061,19 +1218,30 @@ register('combat', (params) => {
       const key = `${v.pulse}|${v.grades.join(',')}`;
       if (els.pulses.dataset.key !== key) {
         els.pulses.dataset.key = key;
-        els.pulses.replaceChildren(h('span', null, `Hit ${Math.min(v.pulse + 1, v.pulses)} of ${v.pulses}`),
-          ...v.grades.map((g, i) => h('i', { class: g ? `g-${g}` : i === v.pulse ? 'now' : '' })));
+        const kids = els.pulses.children;
+        (kids[0] as HTMLElement).textContent = `Hit ${Math.min(v.pulse + 1, v.pulses)}/${v.pulses}`;
+        v.grades.forEach((g, i) => {
+          const pip = kids[i + 1] as HTMLElement | undefined;
+          if (!pip) return;
+          const was = pip.dataset.g ?? '';
+          const now = g ?? '';
+          if (was !== now) { pip.dataset.g = now; pip.className = g ? `g-${g} pop` : ''; }
+          pip.classList.toggle('now', !g && i === v.pulse);
+        });
       }
     }
     // a new prompt began: clear the previous result
     if (v.stage === 'cue' && (lastShown.pulse !== v.pulse || lastShown.stage !== 'cue')) {
       els.sw.reset();
+      if (els.card.dataset.res) { delete els.card.dataset.res; delete els.btn.dataset.res; }
     }
     // a pulse resolved: show its result once, fire its contact callback once
     if ((v.stage === 'result' || v.stage === 'done') && v.grade && !timing.seen.has(v.pulse)) {
       timing.seen.add(v.pulse);
       els.sw.showResult(v.grade, resultText(timing.kind, v.grade, v.hint));
+      resultFx(els, timing.kind, v.grade);
       timing.onPulse?.(v.pulse, v.grade);
+      paintChainMeter(els);
     }
     lastShown = { pulse: v.pulse, stage: v.stage };
   };
@@ -1197,7 +1365,8 @@ register('combat', (params) => {
     if (els && consumed) placeCursor(els, timingView(timing.sess, t).cursor);
     commitPulseGrades();
     els?.btn.classList.add('pressed');
-    setTimeout(() => timingEls?.btn.classList.remove('pressed'), 90);
+    setTimeout(() => timingEls?.btn.classList.remove('pressed'), 130);
+    if (els && consumed) { const cx = ev instanceof PointerEvent ? ev.clientX : null; requestAnimationFrame(() => { if (timingEls === els) pressFx(els, cx); }); }
     // a tap during the cue is not scored but is acknowledged: a tiny cursor nudge and a 'Wait' flash
     if (!consumed && els && timingView(timing.sess, t).stage === 'cue' && timingView(timing.sess, t).hold === null) waitFlash(els);
     drawTiming(nowT);
@@ -1221,7 +1390,7 @@ register('combat', (params) => {
   const onPointerUp = (ev: PointerEvent) => { downPointers.delete(ev.pointerId); };
   timingPanel.addEventListener('pointerdown', onTimingPointer, { capture: true });
 
-  const hideTiming = () => { timingPanel.classList.add('hidden'); lower.classList.remove('dim'); el.classList.remove('timing-live'); timingEls?.sw.destroy(); timingEls = null; };
+  const hideTiming = () => { timingPanel.classList.add('hidden'); lower.classList.remove('dim'); el.classList.remove('timing-live'); timingEls?.sw.destroy(); timingEls?.ro?.disconnect(); timingEls = null; };
 
   // ---------------------------------------------------------------- strike
   const runStrike = async () => {
@@ -1229,7 +1398,6 @@ register('combat', (params) => {
     renderFoot();
     const [grade] = await runTiming('strike', (_i, g) => {
       noteGrade(g);
-      sfx(g === 'perfect' ? 'accentPerfect' : g === 'good' ? 'accentGood' : 'tap');
       buzz(g === 'perfect' ? [12, 30, 12] : g === 'good' ? 14 : 8);
     });
     if (exiting) return;
@@ -1256,9 +1424,15 @@ register('combat', (params) => {
     const W = arena.clientWidth;
     const red = reduced();
     watchFrames(2200);
+    // tap the arena to skip ahead: running motion plays at 3x and the rest of the sequence compresses
+    fxSkip = false;
+    const A = (el: Element, f: Keyframe[], o: KeyframeAnimationOptions) => anim(el, f, fxSkip ? { ...o, duration: Math.max(24, Number(o.duration) / 3) } : o);
+    const onSkip = () => { fxSkip = true; for (const x of arena.getAnimations({ subtree: true })) x.playbackRate = 3; };
+    arena.addEventListener('pointerdown', onSkip, { once: true });
+    auraPulse('gold', m.antic + 160);
     // anticipation
     if (!red) {
-      await anim(heroBox, [{ transform: 'none' }, { transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg) scaleY(${m.squash ?? 1})` }],
+      await A(heroBox, [{ transform: 'none' }, { transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg) scaleY(${m.squash ?? 1})` }],
         { duration: m.antic, easing: 'cubic-bezier(.4,0,.7,.4)', fill: 'forwards' });
     }
     drawHero('attack');
@@ -1266,10 +1440,10 @@ register('combat', (params) => {
     const dashX = W * m.dash;
     if (!red) {
       if (m.projectile) {
-        void anim(heroBox, [{ transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg)` }, { transform: `translateX(${-W * 0.05}px)` }], { duration: 90, easing: 'ease-out', fill: 'forwards' });
+        void A(heroBox, [{ transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg)` }, { transform: `translateX(${-W * 0.05}px)` }], { duration: 90, easing: 'ease-out', fill: 'forwards' });
         await projectile(m.fx, m.contact);
       } else {
-        await anim(heroBox, [{ transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg) scaleY(${m.squash ?? 1})` }, { transform: `translateX(${dashX}px) rotate(${m.heavy ? 4 : 0}deg)` }],
+        await A(heroBox, [{ transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg) scaleY(${m.squash ?? 1})` }, { transform: `translateX(${dashX}px) rotate(${m.heavy ? 4 : 0}deg)` }],
           { duration: m.contact, easing: m.heavy ? 'cubic-bezier(.5,0,.9,.6)' : 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' });
       }
     }
@@ -1281,6 +1455,7 @@ register('combat', (params) => {
       sfxHit(weapon.family, grade);
       buzz(grade === 'perfect' ? 40 : m.heavy ? 26 : 18);
       hitFlash(foeImg);
+      vignette(grade === 'perfect' ? 'gold' : 'white', 0.4 + dmgFrac * 2.5 + (grade === 'perfect' ? 0.3 : 0));
       spendPending();
       if (grade !== 'miss') { impactRing(grade); weaponAccent(grade); }
       // The moment stamps go through the FX director, in order: damage number, then the grade stamp ('PERFECT +25%',
@@ -1289,7 +1464,7 @@ register('combat', (params) => {
       if (grade !== 'miss') {
         try { const base = previewStrike(before, ctx, 'miss').damage, hit = previewStrike(before, ctx, grade).damage; if (base > 0) pct = Math.round((hit / base - 1) * 100); } catch { pct = 0; }
       }
-      direct(() => floatNumber(`−${s.damage}`, foeBox, grade === 'perfect' ? 'dmg crit' : 'dmg', dmgFrac), killed ? 170 : 190);
+      direct(() => floatNumber(`−${s.damage}`, foeBox, grade === 'perfect' ? 'dmg crit' : grade === 'good' ? 'dmg good' : 'dmg', dmgFrac), killed ? 170 : 190);
       if (grade !== 'miss') {
         direct(() => {
           popGrade(grade === 'perfect' ? 'PERFECT' : 'GOOD', grade, foeBox, pct > 0 ? `+${pct}%` : '');
@@ -1325,11 +1500,13 @@ register('combat', (params) => {
     // recovery
     if (!red) {
       await wait(m.heavy ? 90 : 60);
-      await anim(heroBox, [{ transform: m.projectile ? `translateX(${-W * 0.05}px)` : `translateX(${dashX}px)` }, { transform: 'none' }], { duration: m.recover, easing: 'ease-out', fill: 'forwards' });
+      await A(heroBox, [{ transform: m.projectile ? `translateX(${-W * 0.05}px)` : `translateX(${dashX}px)` }, { transform: 'none' }], { duration: m.recover, easing: 'ease-out', fill: 'forwards' });
     }
     heroBox.getAnimations().forEach((a) => a.cancel());
     heroBox.style.transform = '';
     drawHero('battle');
+    arena.removeEventListener('pointerdown', onSkip);
+    fxSkip = false;
   };
 
   // ---------------------------------------------------------------- defense
@@ -1388,12 +1565,12 @@ register('combat', (params) => {
       buzz(g === 'perfect' ? 22 : 14);
       // Good: shield contact plus a ripple. Perfect: a compact expanding crest over the shield.
       playFx('fx_guard_shield', { x: hc.x + 14, y: hc.y }, arenaH * (g === 'perfect' ? 0.42 : 0.4), 0, 300, g === 'perfect' ? 'shield-perfect' : 'shield');
-      guardMark(g);
+      guardMark(g); auraPulse('teal', 360);
       popGrade(g === 'perfect' ? 'PERFECT' : 'GOOD', g, heroBox, g === 'perfect' ? 'blocks 50%' : 'blocks 25%');
       if (!reduced()) void anim(heroBox, [{ transform: 'translateX(0)' }, { transform: `translateX(${-W * (g === 'perfect' ? 0.01 : 0.025)}px)` }, { transform: 'translateX(0)' }], { duration: 200 });
     } else {
       sfx('hurt', { n: state.enemy.intent.damage / Math.max(1, hits) / 28 }); buzz(30);
-      hitFlash(heroBox);
+      hitFlash(heroBox); auraPulse('red', 360);
       popGrade('Hit', 'miss', heroBox);
       if (!reduced()) void anim(heroBox, [{ transform: 'translateX(0)' }, { transform: `translateX(${-W * 0.04}px) rotate(-3deg)` }, { transform: 'translateX(0)' }], { duration: 220 });
     }
@@ -1431,6 +1608,7 @@ register('combat', (params) => {
     if (a) {
       if (a.damage > 0) {
         shake(st.el, 0.8); shake(heroBox, 0.6);
+        vignette('red', 0.5 + (a.damage / Math.max(1, state.maxHp)) * 3); auraPulse('red', 420);
         if (store.save.settings.flash) screenFlash('hurt');
         floatNumber(`−${a.damage}`, heroBox, 'dmg hurt');
       } else if (!fullBeat) floatText('Blocked!', heroBox, 'gain');
@@ -1486,7 +1664,7 @@ register('combat', (params) => {
     if (state.phase === 'placement') {
       sfx('whoosh');
       yourMove(false);
-      if (!reduced()) trayEl.querySelectorAll('.slot').forEach((s, i) => void anim(s, [{ transform: 'translateY(26px) scale(.85)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: i * 40, easing: 'cubic-bezier(.34,1.56,.64,1)' }));
+      if (!reduced()) trayEl.querySelectorAll('.slot').forEach((s, i) => void anim(s, [{ transform: 'translateY(34px) scale(.82)', opacity: 0 }, { transform: 'translateY(-3px) scale(1.03)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: i * 80, easing: 'cubic-bezier(.22,.8,.3,1)', fill: 'backwards' }));
       // one notice for everything this turn announces (never three toasts stacked on each other)
       const notices: string[] = [];
       if (stanceForTurn(encounter, state.turn) && stanceForTurn(encounter, state.turn) !== stanceForTurn(encounter, state.turn - 1)) notices.push(`Stance: clearing ${state.enemy.stance} adds +1 Attack`);
@@ -2266,6 +2444,18 @@ register('combat', (params) => {
     const a = e.animate(frames, { duration: g === 'perfect' ? 360 : 300, easing: 'ease-out' });
     void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
   };
+  /** Edge vignette pulse (gold on a Perfect, white on a hit, red when the hero is hurt, deep on a K.O.). */
+  const vignette = (kind: 'gold' | 'white' | 'red' | 'ko', k = 1) => {
+    if (reduced() || (fxLow && kind !== 'red')) return;
+    vig.dataset.kind = kind;
+    void anim(vig, [{ opacity: 0 }, { opacity: Math.min(0.95, 0.5 * k + 0.15), offset: 0.2 }, { opacity: 0 }], { duration: kind === 'ko' ? 720 : 440, easing: 'ease-out' });
+  };
+  /** A soft coloured glow behind the hero: charges gold before a strike, flares red when struck, blue-teal on a guard. */
+  const auraPulse = (kind: 'gold' | 'red' | 'teal', ms = 380) => {
+    if (reduced()) return;
+    heroAura.dataset.kind = kind;
+    void anim(heroAura, [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 0.95, transform: 'scale(1.05)', offset: 0.25 }, { opacity: 0, transform: 'scale(1.15)' }], { duration: ms, easing: 'ease-out' });
+  };
   /** Hit flash on an actor; a softer tint when flashes are reduced. */
   const hitFlash = (t: HTMLElement) => anim(t, [{ filter: store.save.settings.flash ? 'brightness(2.2) saturate(.4)' : 'brightness(1.25)' }, { filter: 'none' }], { duration: 220 });
   /** Shake moves only scenery and actors (never the HUD, the board or any hit target). */
@@ -2282,8 +2472,9 @@ register('combat', (params) => {
 
   // ---------------------------------------------------------------- battle feel (compositor-only, pooled, reduced-motion aware)
   /** Freeze every running animation in the arena for `ms` (a hit-stop): the world holds on the impact frame. */
+  let fxSkip = false;
   const hitStop = async (ms: number) => {
-    if (reduced() || ms <= 0) return;
+    if (reduced() || ms <= 0 || fxSkip) return;
     const running = arena.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
     for (const a of running) a.pause();
     await wait(ms);
@@ -2371,7 +2562,7 @@ register('combat', (params) => {
    */
   const koFlourish = async () => {
     sfx('koHit'); buzz([30, 40, 80]);
-    impactRing('ko'); goldBurst(16, foeCenter(0.45), 0.55); cameraPunch(0.07);
+    impactRing('ko'); goldBurst(16, foeCenter(0.45), 0.55); cameraPunch(0.07); vignette('ko', 1.4);
     if (store.save.settings.flash) screenFlash('perf');
     intentEl.classList.add('gone'); // the foe is down: its next attack card fades out instead of lingering over the stamps
     direct(() => stampWord('K.O.', 'ko', 900), 0); // last in the sequence, smaller on small screens (CSS clamp)
@@ -2449,6 +2640,8 @@ register('combat', (params) => {
       devPhase: (n = 1, notice = 'The foe shifts its rhythm', armor = true) => phaseBeat(n, notice, armor),
       /** test hooks (popup audit): a notice, a foe at 1 HP, and every popup kind fired in the same tick */
       devNote: (msg = 'Shielded turn: damage halved. Save big clears!') => note(msg),
+      /** test hook (block audit): replace the board cells and tray pieces ({cells:[r,c][], color}) to stage a clear */
+      devBoard: (cells: number[], tray?: Array<{ cells: Array<[number, number]>; color: number } | null>) => { state = { ...state, board: cells.slice() as typeof state.board, tray: tray ? (tray as unknown as typeof state.tray) : state.tray }; renderAll(); },
       devFoeHp: (hp: number) => { state = { ...state, enemy: { ...state.enemy, hp, armor: 0, armorBroken: true } }; renderAll(); },
       devFx: () => {
         floatNumber('−12', foeBox, 'dmg crit', 0.1); popGrade('PERFECT', 'perfect', foeBox, '+25%'); floatText('Armor broken!', foeBox, 'armor');

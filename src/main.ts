@@ -15,6 +15,8 @@ import './ui/css/sweep.css';
 import './ui/css/navbar.css';
 import './ui/css/map.css';
 import './ui/css/mastery.css';
+import './ui/css/hud2.css';
+import './ui/css/sweep2.css';
 import { app } from './app/app';
 import { installScrollStop } from './ui/scrollstop';
 import { store } from './app/store';
@@ -29,6 +31,8 @@ import './ui/screens/preview';
 import './ui/screens/rewards';
 import './ui/screens/combat';
 import './ui/screens/mastery';
+// the block board's overrides must come after every screen module (combat.css is injected with the combat screen)
+import './ui/css/board2.css';
 
 store.init();
 

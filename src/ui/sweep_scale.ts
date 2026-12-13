@@ -48,21 +48,36 @@ export interface SweepScale {
   destroy(): void;
 }
 
-export function buildSweepScale(o: { good: readonly [number, number]; perfect: readonly [number, number]; label: string; ready?: boolean }): SweepScale {
+/** Sparkle fan for a Perfect: [dx, dy, delay ms] in px from the cursor's centre. Confined to the scale by its paint containment. */
+const SPARKS: ReadonlyArray<readonly [number, number, number]> = [[-34, -16, 0], [30, -20, 20], [-20, 15, 40], [38, 10, 10], [-44, 2, 60], [14, -26, 30]];
+const SHARDS: ReadonlyArray<readonly [number, number]> = [[-22, -14], [-9, 12], [6, -11], [19, 9], [30, -7]];
+
+/** An element with CSS custom properties (the shared h() helper assigns style keys, which does not reach custom properties). */
+const vi = (cls: string, vars: Record<string, string>): HTMLElement => { const e = h('i', { class: cls }); for (const k in vars) e.style.setProperty(k, vars[k]); return e; };
+
+export function buildSweepScale(o: { good: readonly [number, number]; perfect: readonly [number, number]; label: string; ready?: boolean; coach?: boolean; cueMs?: number }): SweepScale {
   const pct = (x: number) => `${x * 100}%`;
   const band = (cls: string, iv: readonly [number, number]) => h('i', { class: `tband ${cls}`, style: { left: pct(iv[0]), width: pct(iv[1] - iv[0]) } });
-  const track = h('div', { class: 'ttrack', 'aria-hidden': 'true' }, band('good', o.good), band('perfect', o.perfect), h('i', { class: 'trule' }), h('i', { class: 'tveil' }));
+  const perfectBand = band('perfect', o.perfect);
+  // a Perfect shatters the band into bright slivers that fly apart (transform / opacity only, inside the rail's own clip)
+  for (const [dx, rot] of SHARDS) perfectBand.append(vi('tshard', { '--dx': `${dx}px`, '--rot': `${rot}deg` }));
+  const track = h('div', { class: 'ttrack', 'aria-hidden': 'true' }, band('good', o.good), perfectBand, h('i', { class: 'trule' }), h('i', { class: 'tveil' }));
   const trailTip = h('i');
   const trail = h('div', { class: 'ttrail', 'aria-hidden': 'true' }, trailTip);
   const gem = h('i', { class: 'tgem' });
-  const cursor = h('div', { class: 'tcursor cue' }, trail, h('i', { class: 'tglow' }), h('i', { class: 'stem' }), gem, h('i', { class: 'tping' }));
+  const cursor = h('div', { class: 'tcursor cue' }, trail, h('i', { class: 'tglow' }), h('i', { class: 'stem' }), gem, h('i', { class: 'tping' }),
+    ...SPARKS.map(([dx, dy, d]) => vi('tspark', { '--dx': `${dx}px`, '--dy': `${dy}px`, '--d': `${d}ms` })));
   const passA = h('span', { class: 'tpass a', html: CHEV });
   const passB = h('span', { class: 'tpass b', html: CHEV_BACK });
   const result = h('div', { class: 'tresult', 'aria-live': 'assertive' });
-  const ready = o.ready === false ? null : h('div', { class: 'tready', 'aria-hidden': 'true' }, 'Ready');
+  // 'Ready' with three tick dots that light in turn across the cue (pure CSS, restarts whenever the stage re-enters the cue)
+  const ready = o.ready === false ? null : h('div', { class: 'tready', 'aria-hidden': 'true' }, h('span', null, 'Ready'), h('span', { class: 'tdots' }, h('i'), h('i'), h('i')));
+  const coach = o.coach ? vi('tcoach', { '--f': String((o.perfect[0] + o.perfect[1]) / 2) }) : null;
+  coach?.setAttribute('aria-hidden', 'true');
   const hold = h('div', { class: 'thold', role: 'status' });
   const wait = h('div', { class: 'twait', 'aria-hidden': 'true' }, 'Wait for the sweep');
-  const root = h('div', { class: 'tscale sw', role: 'img', 'aria-label': o.label, 'data-stage': 'cue', 'data-leg': '0' }, track, passA, passB, cursor, ready, result, hold, wait);
+  const root = h('div', { class: 'tscale sw', role: 'img', 'aria-label': o.label, 'data-stage': 'cue', 'data-leg': '0' }, track, coach, passA, passB, cursor, ready, result, hold, wait);
+  if (o.cueMs) root.style.setProperty('--cue-ms', `${o.cueMs}ms`);
 
   let trackX = 0, trackW = 0, lastX = NaN, lastS = -1, stage: SweepStage | '' = 'cue', leg = 0, back = false, grade: SweepGrade | '' = '';
   const measure = () => {
@@ -115,7 +130,7 @@ export function buildSweepScale(o: { good: readonly [number, number]; perfect: r
     cursor.classList.remove('m-perfect', 'm-good', 'm-miss');
     root.classList.add(`res-${g}`);
     cursor.classList.add(`m-${g}`);
-    const chip = h('span', { class: `chip pop g-${g}` }, h('i', { class: 'tmark', html: MARK[g] }), h('b', null, GRADE_WORD[g]), hint ? h('small', null, hint) : null);
+    const chip = h('span', { class: `chip pop g-${g}` }, h('i', { class: 'tmark', html: MARK[g] }), h('b', null, GRADE_WORD[g]), hint ? h('small', null, hint) : null, g === 'perfect' ? h('i', { class: 'tsheen' }) : null);
     result.replaceChildren(chip);
   };
   return {

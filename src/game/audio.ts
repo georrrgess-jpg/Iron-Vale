@@ -28,7 +28,10 @@ type Sfx =
   | 'perk' | 'skin' | 'crest' | 'mastery'
   // timing accents (a light ping when the tap is graded; the weapon impact lands at contact)
   | 'accentGood' | 'accentPerfect'
+  // sweep result layers (n: 1 = strike, 2 = guard, where the guard hit supplies its own thump) and the button press
+  | 'sweepPerfect' | 'sweepGood' | 'sweepMiss' | 'sweepPress'
   // combat feel pass: line-clear tiers, placement streak, boss phase sting, victory stars, chest rarity landing
+  | 'blockThud' | 'blockLift' | 'blockShimmer' | 'blockPerfect'
   | 'clearTier' | 'comboTick' | 'phaseChange' | 'starPop' | 'rarityBurst'
   // polish pass: cinematic intro, combat accents, reward/claim moments and menu chrome
   | 'introSting' | 'logoSlam' | 'perfectStamp' | 'koHit' | 'turnStart' | 'nextChip' | 'coinTick' | 'claim' | 'levelUp'
@@ -580,9 +583,10 @@ const semis = (f: number, n: number) => f * Math.pow(2, n / 12);
 const MAJ = [0, 2, 4, 7, 9, 12, 14, 16];
 
 /** Lines cleared at once (1..4): a rising sweep and chime stack that gets brighter and heavier per line. */
-function clearTier(n: number): void {
+function clearTier(n: number, step = 0): void {
   const k = Math.min(4, Math.max(1, Math.round(n)));
-  const root = [523.25, 587.33, 659.25, 783.99][k - 1];
+  // consecutive clears climb a major scale (step 0 = first clear, capped at 7 steps) so a streak audibly rises
+  const root = [523.25, 587.33, 659.25, 783.99][k - 1] * Math.pow(2, MAJ[Math.min(7, Math.max(0, Math.round(step)))] / 12);
   pv(root, 0.14 + 0.05 * k, k === 1 ? 'sine' : 'triangle', 0.09 + 0.02 * k, 0, root * 2, 0.15);
   for (let i = 0; i <= k; i++) pv(root * [1, 1.5, 2, 3, 4][i], 0.28 + 0.09 * k, 'sine', 0.075 - i * 0.006, 0.03 + i * 0.045, undefined, 0.25);
   if (k >= 2) burst(0.02, 0.16 + 0.04 * k, 0.04 + 0.02 * k, 'highpass', 3000, 6500, 1, false, 0.25);
@@ -593,6 +597,34 @@ function clearTier(n: number): void {
     thump(0, 110, 0.4, 0.45, 0.4);                                                                   // low thump (carried by its upper harmonic on phones)
   }
   if (k >= 3) duck(0.3, -4);
+}
+
+/** Block set down: a body thump whose pitch falls and weight grows with the piece size (1..6+ cells), plus a stone click. */
+function blockThud(cells: number): void {
+  const k = Math.min(6, Math.max(1, Math.round(cells)));
+  const f = 190 - k * 14;
+  thump(0, f, 0.1 + k * 0.02, 0.2 + k * 0.05, 0.4);
+  pv(jitter(f * 2.2), 0.07 + k * 0.01, 'triangle', 0.1, 0, f * 1.6, 0.08, 0.003);
+  burst(0, 0.04 + k * 0.01, 0.07 + k * 0.01, 'bandpass', 2400 - k * 150, 900, 1.4, false, 0.1);
+  pv(jitter(1900), 0.04, 'square', 0.03, 0.004, undefined, 0, 0.002);
+}
+/** Piece picked up from the tray: a short airy rise. */
+function blockLift(): void {
+  pv(jitter(420), 0.09, 'sine', 0.14, 0, 640, 0.1, 0.006);
+  burst(0, 0.05, 0.04, 'highpass', 3000, 5000, 1, false, 0.05);
+}
+/** Ghost snapped onto a spot that completes lines: a soft ascending sparkle (n = lines). */
+function blockShimmer(n: number): void {
+  const k = Math.min(4, Math.max(1, Math.round(n)));
+  for (let i = 0; i <= k; i++) pv(semis(1318.5, MAJ[i * 2 % 8]), 0.12, 'sine', 0.05, i * 0.035, undefined, 0.25, 0.004);
+}
+/** Perfect board clear: a bright rising arpeggio over a shimmer and a low swell. */
+function blockPerfect(): void {
+  [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => pv(f, 0.5, 'triangle', 0.1, i * 0.07, undefined, 0.4));
+  burst(0.05, 0.8, 0.09, 'highpass', 4000, 9000, 1.2, false, 0.4);
+  thump(0, 90, 0.5, 0.5, 0.4);
+  pv(2093, 1.0, 'sine', 0.06, 0.4, undefined, 0.45);
+  duck(0.5, -5);
 }
 
 /** Placement streak step: a short pluck that climbs a major pentatonic, capped at 8 steps. */
@@ -830,7 +862,7 @@ function confetti(): void {
 }
 
 let clearStep = 0;
-export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string; rarity?: string } = {}): void {
+export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon | string; rarity?: string } = {}): void {
   if (!ctx) return;
   switch (name) {
     // UI bus
@@ -864,6 +896,15 @@ export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string; rari
       impactHit('greatsword', 'perfect'); break;
     case 'accentGood': tone(1318.5, 0.14, 'sine', 0.1); tone(1760, 0.16, 'sine', 0.06, 0.05); break;
     case 'accentPerfect': tone(1568, 0.22, 'triangle', 0.12); tone(2093, 0.26, 'sine', 0.08, 0.05); tone(3136, 0.3, 'sine', 0.04, 0.1); break;
+    case 'sweepPress': tone(jitter(420, 0.03), 0.05, 'triangle', 0.07, 0, 300, 0.003, uiBus); break;
+    case 'sweepGood': tone(1318.5, 0.16, 'sine', 0.09); tone(1760, 0.2, 'sine', 0.05, 0.045); if (opt.n !== 2) thump(0, 130, 0.1, 0.16, 0.5); break;
+    // Perfect: a layered bell (fundamental + inharmonic partials) over a bright triad, with a low thump underneath
+    case 'sweepPerfect':
+      ring(0, 1568, 0.07, 0.9, [1, 2.76, 5.4]);
+      tone(2093, 0.3, 'sine', 0.07, 0.02); tone(2637, 0.34, 'sine', 0.05, 0.06); tone(3136, 0.4, 'sine', 0.035, 0.1);
+      if (opt.n !== 2) { thump(0, 105, 0.22, 0.34, 0.4); burst(0, 0.05, 0.1, 'highpass', 5000, 7000, 1, false, 0.1); }
+      break;
+    case 'sweepMiss': tone(180, 0.07, 'square', 0.05, 0, 120); noise(0.05, 0.05, 700, 1.2); break;
     case 'guard': guardHit(false); break;
     case 'guardPerfect':
       sample('sfx_guard_perfect', { max: 1, gain: 0.7 }); guardHit(true);
@@ -894,7 +935,11 @@ export function sfx(name: Sfx, opt: { n?: number; weapon?: Weapon | string; rari
     // a boss crest: struck bell (partials) with a long tail
     case 'crest': duck(1.2, -8); [[392, 0.16], [784, 0.08], [1175, 0.05], [1568, 0.03]].forEach(([f, v]) => tone(f, 1.4, 'sine', v)); noise(0.05, 0.18, 4000, 2); break;
     // mastery goal met in a challenge: rising fifths into the discovery stinger
-    case 'clearTier': clearTier(opt.n ?? 1); break;
+    case 'clearTier': clearTier(opt.n ?? 1, opt.step ?? 0); break;
+    case 'blockThud': blockThud(opt.n ?? 3); break;
+    case 'blockLift': blockLift(); break;
+    case 'blockShimmer': blockShimmer(opt.n ?? 1); break;
+    case 'blockPerfect': blockPerfect(); break;
     case 'comboTick': comboTick(opt.n ?? 1); break;
     case 'phaseChange': phaseSting(); break;
     case 'starPop': starPop(opt.n ?? 1); break;

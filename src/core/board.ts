@@ -72,6 +72,11 @@ export function emptyCount(board: ArrayLike<number>): number {
   return n;
 }
 
+/** True when every one of the 64 cells is empty (a 'perfect clear'). Pure; presentation only. */
+export function isBoardEmpty(board: ArrayLike<number>): boolean {
+  return emptyCount(board) === BOARD_CELLS;
+}
+
 export function fullRows(board: ArrayLike<number>): number[] {
   const out: number[] = [];
   for (let r = 0; r < BOARD_SIZE; r++) {

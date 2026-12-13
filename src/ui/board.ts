@@ -28,6 +28,25 @@ export interface GhostGain {
 /** `lowFx`: the device is struggling, so the glow waves are skipped and `maxShards` caps the shards (the tiles still pop and clear). */
 export interface ClearFxOpts { cols?: number[]; lines?: number; tint?: string; reduced?: boolean; maxShards?: number; lowFx?: boolean }
 
+/**
+ * Empty cells of lines that are one or two blocks short of complete (an opportunity cue). Pure; capped at 10 cells,
+ * the line missing the fewest blocks first.
+ */
+export function nearComplete(board: ArrayLike<number>, reserved: readonly number[] = []): Set<number> {
+  const cand = new Map<number, number>();
+  const line = (idxs: number[]) => {
+    let empty = 0;
+    for (const i of idxs) if (!board[i] || reserved.includes(i)) empty++;
+    if (empty < 1 || empty > 2) return;
+    for (const i of idxs) if (!board[i] && !reserved.includes(i)) cand.set(i, Math.min(cand.get(i) ?? 9, empty));
+  };
+  for (let a = 0; a < 8; a++) {
+    line(Array.from({ length: 8 }, (_, k) => a * 8 + k));
+    line(Array.from({ length: 8 }, (_, k) => k * 8 + a));
+  }
+  return new Set([...cand.entries()].sort((p, q) => p[1] - q[1] || p[0] - q[0]).slice(0, 10).map(([i]) => i));
+}
+
 export class BoardView {
   el: HTMLDivElement;
   cells: HTMLDivElement[] = [];
@@ -48,6 +67,13 @@ export class BoardView {
   get borderLeft(): number { if (!this.rc) this.measure(); return this.rc!.cl; }
   get borderTop(): number { if (!this.rc) this.measure(); return this.rc!.ct; }
   private nudgeAnim: Animation | null = null;
+  private puffPool: HTMLDivElement[] = [];
+  private ringPool: HTMLDivElement[] = [];
+  private vig: HTMLDivElement | null = null;
+  private vigAnim: Animation | null = null;
+  private glinted: HTMLDivElement[] = [];
+  private idleTimer = 0;
+  private lowFxNow = false;
   /** small crosses on the cells that block an invalid footprint (shape cue, not colour alone) */
   private crossPool: HTMLDivElement[] = [];
   private willClear: number[] = [];
@@ -70,6 +96,26 @@ export class BoardView {
     this.badge = h('div', { class: 'gain-badge', 'aria-live': 'polite' });
     this.badge.style.display = 'none';
     this.el.append(this.lineLayer, this.ghostLayer, this.fxLayer, this.badge);
+    this.idleTimer = window.setInterval(() => this.idleGlint(), 2600);
+  }
+
+  /**
+   * Idle gloss: every few seconds two random tiles catch the light (one class toggle each, the sweep itself is a
+   * compositor-only CSS keyframe). Skipped while a timing prompt is live, on a struggling device, with reduced
+   * motion, or when the tab is hidden; the timer retires itself once the board leaves the document.
+   */
+  private idleGlint(): void {
+    if (!this.el.isConnected) { window.clearInterval(this.idleTimer); return; }
+    for (const c of this.glinted) c.classList.remove('tglint');
+    this.glinted.length = 0;
+    if (document.hidden || document.documentElement.classList.contains('reduced')) return;
+    const scr = this.el.closest('.combat-screen');
+    if (scr && (scr.classList.contains('timing-live') || scr.classList.contains('fx-low'))) return;
+    const tiles = this.cells.filter((c) => c.classList.contains('tile'));
+    for (let n = Math.min(2, tiles.length); n > 0; n--) {
+      const c = tiles.splice(Math.floor(Math.random() * tiles.length), 1)[0];
+      c.style.setProperty('--gd', '0ms'); c.classList.add('tglint'); this.glinted.push(c);
+    }
   }
 
   get pitch(): number { return this.cell + this.gap; }
@@ -111,10 +157,11 @@ export class BoardView {
 
   render(s: CombatState, glyphs: boolean): void {
     const thornAt = new Map(s.thorns.map((t) => [t.index, t.deadline]));
+    const near = nearComplete(s.board, s.reserved);
     for (let i = 0; i < 64; i++) {
       const c = this.cells[i];
       const v = s.board[i];
-      c.className = 'cell' + (v ? ` tile c${v}` : '') + (s.reserved.includes(i) ? ' reserved' : '');
+      c.className = 'cell' + (v ? ` tile c${v}` : '') + (s.reserved.includes(i) ? ' reserved' : near.has(i) ? ' near' : '');
       c.textContent = v && glyphs ? GLYPH[v] : '';
       const d = thornAt.get(i);
       if (d !== undefined) {
@@ -279,6 +326,7 @@ export class BoardView {
    * launching 60+ bits costs one style write each) and compositor-only (transform / opacity / filter).
    */
   flashClear(cells: number[], colorOf: (i: number) => number, rows: number[], dur = 170, o: ClearFxOpts = {}): void {
+    this.lowFxNow = !!o.lowFx;
     const cols = o.cols ?? [];
     const lines = o.lines ?? Math.max(1, rows.length + cols.length);
     const rich = dur >= 260 && !o.reduced;
@@ -294,7 +342,7 @@ export class BoardView {
     const reach = (pos: number) => ((pos + P) / travel) * waveMs;
     const used: HTMLDivElement[] = [];
     if (rich && !o.lowFx) this.sweepWaves(rows, cols, waveMs, travel, lines, used);
-    const shardBudget = rich ? Math.min(o.lowFx ? Math.min(6, o.maxShards ?? 6) : (o.maxShards ?? 24), 8 + lines * 4) : 0;
+    const shardBudget = rich ? Math.min(o.lowFx ? Math.min(10, o.maxShards ?? 10) : (o.maxShards ?? 30), 8 + lines * 5) : 0;
     const perCell = cells.length ? Math.max(1, Math.min(2, Math.floor(shardBudget / cells.length))) : 0;
     let shardsLeft = shardBudget;
     const tileMs = rich ? Math.max(150, dur - waveMs * 0.9 - 20) : dur - 40;
@@ -317,7 +365,7 @@ export class BoardView {
       d.style.setProperty('--r', `${(k % 2 ? 1 : -1) * 18}deg`);
       used.push(d);
       endAt = Math.max(endAt, delay + tileMs);
-      if (perCell && shardsLeft > 0) { endAt = Math.max(endAt, delay + tileMs * 0.18 + 360 + (perCell - 1) * 60); this.shatter(i, colorOf(i) || 1, delay + tileMs * 0.18, Math.min(perCell, shardsLeft), lines, k, o.tint, used); }
+      if (perCell && shardsLeft > 0) { endAt = Math.max(endAt, delay + tileMs * 0.18 + 440 + (perCell - 1) * 60); this.shatter(i, colorOf(i) || 1, delay + tileMs * 0.18, Math.min(perCell, shardsLeft), lines, k, o.tint, used); }
       shardsLeft -= perCell;
     });
     // one timer hides the whole batch (pooled elements are display:none until reused)
@@ -351,31 +399,131 @@ export class BoardView {
     for (const c of cols) run(false, c);
   }
 
-  /** A few pooled shards from one cleared tile: tinted by its colour, with an accent sparkle now and then. */
+  /** A few pooled shards from one cleared tile: tinted by its colour, with an accent sparkle now and then (gravity arc in CSS). */
   private shatter(i: number, color: number, delay: number, n: number, lines: number, seed: number, tint: string | undefined, used: HTMLDivElement[]): void {
     const ctr = this.localCenter(i);
     const reach = this.cell * (0.9 + lines * 0.22);
     for (let j = 0; j < n; j++) {
-      let d = this.shardPool.find((x) => x.style.display === 'none');
-      if (!d) {
-        if (this.shardPool.length >= 40) return;
-        d = h('div', { class: 'cshard' }); d.style.display = 'none'; this.fxLayer.appendChild(d); this.shardPool.push(d);
-      }
       const acc = (seed + j) % 3 === 0;
-      d.className = `cshard c${color}${acc ? ' acc' : ''}`;
       const ang = ((seed * 47 + j * 131) % 360) * (Math.PI / 180);
       const dist = reach * (0.55 + (((seed + 3) * (j + 5)) % 7) / 9);
-      const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist * 0.8;
       const rot = ((seed + j) % 2 ? 1 : -1) * (120 + ((seed * 29) % 160));
-      d.style.cssText = `display:block;left:${ctr.x}px;top:${ctr.y}px;width:${this.cell * (acc ? 0.16 : 0.26)}px;height:${this.cell * (acc ? 0.16 : 0.2)}px;--d:${Math.round(delay)}ms;--sx:${dx.toFixed(1)}px;--sy:${dy.toFixed(1)}px;--sr:${rot}deg;--sf:${(this.cell * 0.9).toFixed(1)}px;${acc && tint ? `background:${tint};box-shadow:0 0 6px ${tint};` : ''}`;
+      this.emit(ctr.x, ctr.y, color, acc, Math.cos(ang) * dist, Math.sin(ang) * dist * 0.8, rot, delay, tint, used);
+    }
+  }
+
+  /** One pooled shard / sparkle at (x, y) flying by (dx, dy) with gravity. Returns false when the pool cap is reached. */
+  private emit(x: number, y: number, color: number, acc: boolean, dx: number, dy: number, rot: number, delay: number, tint: string | undefined, used: HTMLDivElement[]): boolean {
+    let d = this.shardPool.find((q) => q.style.display === 'none');
+    if (!d) {
+      if (this.shardPool.length >= (this.lowFxNow ? 14 : 40)) return false;
+      d = h('div', { class: 'cshard' }); d.style.display = 'none'; this.fxLayer.appendChild(d); this.shardPool.push(d);
+    }
+    d.className = `cshard c${color}${acc ? ' acc' : ''}`;
+    d.style.cssText = `display:block;left:${x}px;top:${y}px;width:${this.cell * (acc ? 0.16 : 0.26)}px;height:${this.cell * (acc ? 0.16 : 0.2)}px;--d:${Math.round(delay)}ms;--sx:${dx.toFixed(1)}px;--sy:${dy.toFixed(1)}px;--sr:${rot}deg;--sf:${(this.cell * 1.1).toFixed(1)}px;${acc && tint ? `background:${tint};box-shadow:0 0 6px ${tint};` : ''}`;
+    used.push(d);
+    return true;
+  }
+
+  /** Cells just set down: squash-and-stretch rippling outward from the piece centre, a shine on each, a puff of dust, and a nudge for big pieces. */
+  placeFx(cells: number[], o: { reduced?: boolean; lowFx?: boolean; shake?: boolean } = {}): void {
+    if (!cells.length) return;
+    let cr = 0, cc = 0;
+    for (const i of cells) { cr += Math.floor(i / 8); cc += i % 8; }
+    cr /= cells.length; cc /= cells.length;
+    const lowFx = !!o.lowFx;
+    if (o.reduced) { for (const i of cells) this.cells[i].animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 120 }); return; }
+    const sq = Math.min(1, 0.3 + cells.length * 0.12);
+    for (const i of cells) {
+      const c = this.cells[i];
+      const d = Math.hypot(Math.floor(i / 8) - cr, (i % 8) - cc);
+      const delay = Math.round(d * 34);
+      const lo = (1 - 0.12 * sq).toFixed(3), hi = (1 + 0.04 * sq).toFixed(3);
+      c.animate([
+        { transform: `scale(${(1 + 0.05 * sq).toFixed(3)}, ${lo})`, transformOrigin: '50% 100%' },
+        { transform: `scale(${(1 - 0.02 * sq).toFixed(3)}, ${hi})`, transformOrigin: '50% 100%', offset: 0.45 },
+        { transform: 'none', transformOrigin: '50% 100%' },
+      ], { duration: 280, delay, easing: 'cubic-bezier(.3,.7,.4,1)' });
+      if (!lowFx) { c.style.setProperty('--gd', `${delay + 60}ms`); c.classList.add('tglint'); this.glinted.push(c); }
+    }
+    // a soft puff under the lowest cells (pooled; 6 normal, 2 on a struggling device)
+    const maxPuff = lowFx ? 2 : 6;
+    const lowest = cells.slice().sort((a, b) => b - a).slice(0, maxPuff);
+    const used: HTMLDivElement[] = [];
+    for (const i of lowest) {
+      let d = this.puffPool.find((q) => q.style.display === 'none');
+      if (!d) { d = h('div', { class: 'cpuff' }); d.style.display = 'none'; this.fxLayer.appendChild(d); this.puffPool.push(d); }
+      const ctr = this.localCenter(i);
+      const sz = this.cell * 0.9;
+      d.style.cssText = `display:block;left:${ctr.x - sz / 2}px;top:${ctr.y + this.cell * 0.18}px;width:${sz}px;height:${sz * 0.5}px;--d:${Math.round(Math.hypot(Math.floor(i / 8) - cr, (i % 8) - cc) * 34)}ms;`;
       used.push(d);
     }
+    window.setTimeout(() => { for (const d of used) d.style.display = 'none'; }, 620);
+    if (o.shake !== false && cells.length >= 4) this.thump(cells.length);
+  }
+
+  /** Tiny settle thump of the whole board for big pieces (1.5-3 px). */
+  private thump(n: number): void {
+    const amp = Math.min(3, 1 + n * 0.4);
+    this.nudgeAnim?.cancel();
+    this.nudgeAnim = this.el.animate([{ translate: '0 0' }, { translate: `0 ${amp}px`, offset: 0.35 }, { translate: '0 0' }], { duration: 150, easing: 'ease-out' });
+  }
+
+  /**
+   * Combo-tier escalation on top of the clear sweep: 2 lines a teal shockwave ring, 3 a gold ring + vignette flash,
+   * 4 two rings, a larger vignette and a spray of gold sparkles. `big` is the perfect-clear celebration.
+   */
+  tierFx(cells: number[], lines: number, o: { reduced?: boolean; lowFx?: boolean; flash?: boolean; big?: boolean } = {}): void {
+    if (o.reduced || (lines < 2 && !o.big)) return;
+    let x = 0, y = 0;
+    for (const i of cells) { const c = this.localCenter(i); x += c.x; y += c.y; }
+    if (cells.length) { x /= cells.length; y /= cells.length; } else { x = y = this.size / 2; }
+    const tier = o.big ? 5 : Math.min(4, lines);
+    const col = tier >= 3 ? '255,220,130' : '130,245,225';
+    const rings = tier >= 4 ? 2 : 1;
+    const sz = this.size * (tier >= 4 ? 1.35 : 1.0);
+    for (let r = 0; r < rings && !o.lowFx || r < 1; r++) {
+      let d = this.ringPool.find((q) => q.style.display === 'none');
+      if (!d) { if (this.ringPool.length >= 3) break; d = h('div', { class: 'cring' }); d.style.display = 'none'; this.fxLayer.appendChild(d); this.ringPool.push(d); }
+      d.style.cssText = `display:block;left:${x - sz / 2}px;top:${y - sz / 2}px;width:${sz}px;height:${sz}px;--rc:${col};--d:${r * 110}ms;--rt:${420 + tier * 40}ms;`;
+      const dd = d; window.setTimeout(() => { dd.style.display = 'none'; }, r * 110 + 420 + tier * 40 + 40);
+    }
+    if (tier >= 4 && !o.lowFx) {
+      const used: HTMLDivElement[] = [];
+      const n = o.big ? 14 : 8;
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * Math.PI * 2 + 0.3, dist = this.size * (0.18 + (k % 3) * 0.08);
+        if (!this.emit(x, y, 3, true, Math.cos(ang) * dist, Math.sin(ang) * dist * 0.85, k % 2 ? 200 : -200, 40 + (k % 4) * 20, '#ffe08a', used)) break;
+      }
+      window.setTimeout(() => { for (const d of used) d.style.display = 'none'; }, 900);
+    }
+    if (o.flash !== false && tier >= 3) this.vignette(col, o.big ? 0.8 : tier >= 4 ? 0.62 : 0.4);
+  }
+
+  /** Full-screen edge glow (one lazily created element on the combat screen, opacity only). */
+  private vignette(rgb: string, peak: number): void {
+    if (!this.vig) {
+      const scr = this.el.closest('.combat-screen');
+      if (!scr) return;
+      this.vig = h('div', { class: 'board-vig', 'aria-hidden': 'true' });
+      scr.appendChild(this.vig);
+    }
+    this.vig.style.setProperty('--vc', rgb);
+    this.vigAnim?.cancel();
+    this.vigAnim = this.vig.animate([{ opacity: 0 }, { opacity: peak, offset: 0.18 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' });
+  }
+
+  /** Perfect clear: the whole board lights gold with a double shockwave and a spray of sparkles. */
+  perfectFx(o: { reduced?: boolean; lowFx?: boolean; flash?: boolean } = {}): void {
+    if (o.reduced) return;
+    this.tierFx([27, 28, 35, 36], 4, { ...o, big: true });
+    this.el.animate([{ translate: '0 0' }, { translate: '0 -3px', offset: 0.2 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
   }
 
   /** A short impact nudge of the whole board (6-10 px by lines cleared). Skipped when `off`. */
   nudge(lines: number, off = false): void {
     if (off) return;
-    const amp = Math.min(10, 5 + lines * 1.25);
+    const amp = Math.min(12, 4.5 + lines * 1.9);
     this.nudgeAnim?.cancel();
     this.nudgeAnim = this.el.animate([
       { translate: '0 0' }, { translate: `${amp * 0.25}px ${amp}px`, offset: 0.22 }, { translate: `${-amp * 0.3}px ${-amp * 0.45}px`, offset: 0.5 },

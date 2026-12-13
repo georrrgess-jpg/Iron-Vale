@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as boardMod from '../src/core/board';
-import { applyPlacement, area2x2, canPlace, emptyCount, fullCols, fullRows, lineUnits, placementCells, previewClears, validAnchors } from '../src/core/board';
+import { applyPlacement, area2x2, canPlace, emptyCount, isBoardEmpty, fullCols, fullRows, lineUnits, placementCells, previewClears, validAnchors } from '../src/core/board';
 import * as piecesMod from '../src/core/pieces';
 import { POOL, getShape, SHAPE_IDS } from '../src/core/pieces';
 import * as solverMod from '../src/core/solver';
@@ -264,4 +264,18 @@ describe('solver', () => {
     }
     expect(trays).toBeGreaterThanOrEqual(3000);
   }, 120_000);
+});
+
+describe('isBoardEmpty (perfect clear detection)', () => {
+  it('is true only when all 64 cells are empty', () => {
+    expect(isBoardEmpty(new Array(64).fill(0))).toBe(true);
+    const b = new Array(64).fill(0); b[63] = 2;
+    expect(isBoardEmpty(b)).toBe(false);
+    expect(isBoardEmpty(new Array(64).fill(1))).toBe(false);
+  });
+  it('is true after a placement that clears the last tiles', () => {
+    const b = new Array(64).fill(0); for (let c = 0; c < 7; c++) b[c] = 1;
+    const r = applyPlacement(b, [], [[0, 0]], 7, 3);
+    expect(isBoardEmpty(r.board)).toBe(true);
+  });
 });

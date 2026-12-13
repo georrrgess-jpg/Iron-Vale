@@ -1,0 +1,164 @@
+/* hud2: premium battle HUD. Imported last. Plates (ornate gauges, medallions, armor plate, status gems), intent chip icon language,
+   Attack / Guard banners with meter rings, and arena atmosphere (ground shadows, rim light, motes, vignette, hero aura).
+   Everything that moves is transform / opacity; decorative loops pause while a timing prompt is live and in fx-low. */
+
+.combat-screen { --md: 38px; --pgem: 34px; }
+.combat-screen.short { --md: 34px; }
+.combat-screen.narrow { --md: 28px; }
+.combat-screen.narrow .bar.hp .mx { display: none; }
+.combat-screen.narrow .cb-title .cb-sub::before, .combat-screen.narrow .cb-title .cb-sub::after { display: none; }
+
+/* ================= plates: medallion + gauge (hero left, foe right) ================= */
+.combat-screen .cb-plates { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 4px 12px; }
+.combat-screen .plate { display: grid; grid-template-columns: var(--md) minmax(0, 1fr); column-gap: 5px; row-gap: 3px; align-content: center; align-items: center; min-width: 0; }
+.combat-screen .plate.foe { grid-template-columns: minmax(0, 1fr) var(--md); }
+.combat-screen .plate .medal { grid-row: 1 / 3; }
+.combat-screen .plate.hero .medal { grid-column: 1; }
+.combat-screen .plate.hero > .bar, .combat-screen .plate.hero > .prow { grid-column: 2; }
+.combat-screen .plate.foe > .bar, .combat-screen .plate.foe > .prow { grid-column: 1; }
+.combat-screen .plate.foe .medal { grid-column: 2; }
+.combat-screen .plate .prow { min-height: 18px; }
+
+.combat-screen .medal { position: relative; width: var(--md); height: var(--md); border-radius: 50%; background: linear-gradient(#f9e2a2, #a87a36 52%, #d6a95a); box-shadow: 0 2px 4px rgba(0,0,0,.65), inset 0 0 0 1px rgba(58,36,18,.85); }
+.combat-screen .medal .pic { position: absolute; inset: 3px; border-radius: 50%; background: #2a1b36 no-repeat 50% 4% / 250% auto; box-shadow: inset 0 2px 5px rgba(0,0,0,.65), 0 0 0 1px rgba(58,36,18,.8); overflow: hidden; }
+.combat-screen .medal.foe { background: linear-gradient(#ffc2b4, #9a2f33 52%, #d6605a); }
+.combat-screen .medal.elite { background: linear-gradient(#ffe2b0, #a8421e 50%, #f09060); box-shadow: 0 0 8px rgba(255,90,60,.7), 0 2px 4px rgba(0,0,0,.65), inset 0 0 0 1px rgba(58,36,18,.85); }
+.combat-screen .medal.boss { background: linear-gradient(#fff3c4, #c8902c 48%, #f5d58c); box-shadow: 0 0 0 1.5px #5a3a12, 0 0 12px rgba(255,200,90,.75), 0 2px 4px rgba(0,0,0,.65); }
+.combat-screen .medal .crown { position: absolute; left: 50%; top: -6px; width: 19px; height: 13px; transform: translateX(-50%); z-index: 2; filter: drop-shadow(0 1px 1px rgba(0,0,0,.7)); }
+.combat-screen .medal .crown svg { width: 100%; height: 100%; display: block; }
+
+/* the gauge: engraved gold frame, glass trough, liquid fill, ghost chunk, sheen, rivets */
+.combat-screen .bar.hp { position: relative; display: flex; align-items: center; height: 1.4rem; border-radius: 9px; overflow: visible; border: 2px solid transparent;
+  background: linear-gradient(#150e1d, #150e1d) padding-box, linear-gradient(#f9e2a2, #a87a36 46%, #d6a95a 54%, #7a5522) border-box;
+  box-shadow: 0 2px 0 rgba(0,0,0,.5), 0 3px 7px rgba(0,0,0,.45); }
+.combat-screen .bar.hp.boss { height: 1.7rem; background: linear-gradient(#150e1d, #150e1d) padding-box, linear-gradient(#fff3c4, #c8902c 46%, #f5d58c 54%, #6a4414) border-box; box-shadow: 0 2px 0 rgba(0,0,0,.5), 0 0 10px rgba(255,200,90,.35), 0 3px 7px rgba(0,0,0,.45); }
+.combat-screen .bar.hp.elite { background: linear-gradient(#150e1d, #150e1d) padding-box, linear-gradient(#ffd2a0, #b4501e 46%, #f0905a 54%, #6a2410) border-box; }
+.combat-screen .bar.hp .trough { position: absolute; inset: 0; border-radius: 7px; overflow: hidden; background: linear-gradient(#0c0712, #1d1328 55%, #140d1c); box-shadow: inset 0 2px 5px rgba(0,0,0,.75); }
+.combat-screen .bar.hp .trough::after { content: ''; position: absolute; inset: 0 0 52% 0; background: linear-gradient(rgba(255,255,255,.24), rgba(255,255,255,.03)); pointer-events: none; }
+.combat-screen .bar.hp .trough::before { content: ''; position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; background: rgba(255,255,255,.75); }
+.combat-screen .bar.hp.p-heal .trough::before { background: linear-gradient(rgba(170,255,185,.9), rgba(120,255,150,.25)); animation: hpflash .65s ease-out; }
+.combat-screen .bar.hp.p-hit .trough::before { animation: hpflash .26s ease-out; }
+@keyframes hpflash { 0% { opacity: .85; } 100% { opacity: 0; } }
+.combat-screen .bar.hp > .trough > i { position: absolute; inset: 0; border-radius: 0; transform-origin: 0 50%; }
+.combat-screen .bar.hp .fill { transition: transform .35s var(--ease-out); background: linear-gradient(#b8ffc2 0, #57db72 30%, #27a043 64%, #1a7a31 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.55); }
+.combat-screen .bar.hp.enemy .fill { background: linear-gradient(#ffb8a8 0, #f0584a 30%, #c42f33 64%, #8f1c26 100%); }
+.combat-screen .bar.hp.hero.low .fill { background: linear-gradient(#ffd0a0 0, #ff8a3a 30%, #e04a1c 64%, #a02a10 100%); }
+.combat-screen .bar.hp .ghost { z-index: 0; background: linear-gradient(#fffdf2, #f0dca8 60%, #d8b878); opacity: .9; transition: transform .75s cubic-bezier(.3,0,.2,1) .42s; }
+.combat-screen .bar.hp .gov { top: auto; height: 5px; z-index: 2; background: linear-gradient(#cffaf6, #3cc4bd 55%, #16716d); box-shadow: 0 -1px 0 rgba(255,255,255,.55), 0 0 6px rgba(60,196,189,.9); transition: transform .35s var(--ease-out); transform: scaleX(0); }
+.combat-screen .bar.hp.covers { box-shadow: 0 0 0 1.5px #7ff6ea, 0 0 12px rgba(60,196,189,.8), 0 3px 7px rgba(0,0,0,.45); }
+.combat-screen .bar.hp .sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; z-index: 2; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255,255,255,.34), transparent); transform: translateX(-130%) skewX(-18deg); animation: hpsheen 4.2s ease-in-out infinite; }
+.combat-screen .bar.hp.enemy .sheen { animation-delay: -2.1s; }
+@keyframes hpsheen { 0%, 55% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(380%) skewX(-18deg); } }
+.combat-screen .bar.hp .nts b { position: absolute; top: 0; bottom: 0; width: 2px; z-index: 2; transform: translateX(-1px); background: rgba(18,8,26,.92); box-shadow: 1px 0 0 rgba(255,226,160,.6); }
+.combat-screen .bar.hp::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 7px;
+  background: radial-gradient(circle at 5px 50%, #fff0c0 0 1.5px, #8a6024 2.2px, transparent 2.8px), radial-gradient(circle at calc(100% - 5px) 50%, #fff0c0 0 1.5px, #8a6024 2.2px, transparent 2.8px); }
+.combat-screen .bar.hp::before { content: ''; position: absolute; inset: -3px; border-radius: 11px; pointer-events: none; opacity: 0; box-shadow: 0 0 0 2px #ff4a3a, 0 0 12px 2px rgba(255,60,40,.85); }
+.combat-screen .bar.hp.hero.low::before { animation: hplow .9s ease-in-out infinite; }
+.combat-screen .bar.hp.hero.low { animation: hpbeat 1.8s ease-in-out infinite; }
+@keyframes hplow { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+@keyframes hpbeat { 0%, 30%, 100% { transform: scale(1); } 10% { transform: scale(1.025); } 20% { transform: scale(1.01); } }
+.combat-screen .bar.hp { container-type: inline-size; }
+@container (max-width: 126px) { .combat-screen .bar.hp .nm { display: none; } .bar.hero .num::before { content: 'HP '; font-size: 0.6875rem; opacity: .8; } .bar.hp .num { padding-left: 10px; } }
+.combat-screen .bar.hp .nm { position: relative; z-index: 3; padding: 0 3px 0 10px; font: 800 0.75rem/1 var(--font-ui); letter-spacing: .05em; }
+.combat-screen .bar.hp .num { position: relative; z-index: 3; padding: 0 10px 0 3px; font: 900 0.8125rem/1 var(--font-ui); letter-spacing: .02em; }
+.combat-screen .bar.hp.boss .nm { letter-spacing: .03em; }
+.combat-screen.short .bar.hp.boss { height: 1.45rem; }
+.combat-screen.narrow .bar.hp .nm { padding-left: 9px; letter-spacing: .02em; }
+.combat-screen .bar.hp .mx { font: 800 0.75rem/1 var(--font-ui); opacity: .8; }
+.combat-screen.narrow .bar.hp .num { padding-right: 8px; font-size: 0.75rem; }
+
+/* armor: a steel plate gauge that cracks and sheds shards when it breaks */
+.combat-screen .armor-row .ico { width: 13px; height: 13px; color: #d3deee; flex: none; }
+.combat-screen .armor-row .bar.armor { position: relative; flex: 1; height: 10px; border-radius: 3px; overflow: visible; border: 1.5px solid transparent;
+  background: linear-gradient(#141b27, #141b27) padding-box, linear-gradient(#f4f8ff, #7b8da6 46%, #c9d6e8 54%, #4f5f76) border-box; box-shadow: 0 1px 0 rgba(0,0,0,.55), 0 2px 4px rgba(0,0,0,.4); }
+.combat-screen .armor-row .bar.armor > i { position: absolute; inset: 0; border-radius: 1.5px; transform-origin: 0 50%; transition: transform .4s var(--ease-out);
+  background: repeating-linear-gradient(90deg, transparent 0 5px, rgba(20,30,48,.3) 5px 6px), linear-gradient(#f7faff, #b4c4da 42%, #6f819b); box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
+.combat-screen .armor-row.low .bar.armor > i { background: repeating-linear-gradient(90deg, transparent 0 5px, rgba(60,20,10,.3) 5px 6px), linear-gradient(#fff0d6, #e4a866 42%, #a35c32); }
+.combat-screen .armor-row .bar.armor b { position: absolute; top: -1px; bottom: -1px; width: 2px; background: #141b27; box-shadow: 1px 0 0 rgba(220,232,250,.4); }
+.combat-screen .armor-row .bar.armor .shard { position: absolute; top: 0; width: 7px; height: 9px; pointer-events: none; background: linear-gradient(135deg, #f4f8ff, #7b8da6); clip-path: polygon(0 0, 100% 20%, 60% 100%); }
+.combat-screen .armor-row.none { min-height: 18px; } .combat-screen .armor-row.none > * { display: none !important; }
+.combat-screen .armor-row .abroken { display: none; flex: 1; text-align: right; color: #ffb36b; font-weight: 800; text-shadow: 0 1px 0 #000; white-space: nowrap; }
+.combat-screen .armor-row.broken .abroken { display: block; }
+.combat-screen .armor-row.broken .bar.armor, .combat-screen .armor-row.broken > .num { display: none; }
+.combat-screen .armor-row.broken .ico { color: #ffb36b; }
+
+/* status effects: small round gems with a turn counter */
+.combat-screen .gems { display: inline-flex; align-items: center; gap: 5px; }
+.combat-screen .gem { --g1: #ffd9a0; --g2: #b44a1c; position: relative; width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; border: 1.5px solid #f5d58c; background: radial-gradient(circle at 35% 28%, var(--g1), var(--g2) 78%); box-shadow: 0 1px 3px rgba(0,0,0,.65), inset 0 0 0 1px rgba(0,0,0,.3); }
+.combat-screen .gem .ico { width: 10px; height: 10px; color: #fff; }
+.combat-screen .gem.st-weaken { --g1: #e0c8ff; --g2: #5f34a8; } .combat-screen .gem.st-seal { --g1: #c8f0ff; --g2: #23749c; }
+.combat-screen .gem em { position: absolute; right: -5px; bottom: -5px; min-width: 12px; height: 12px; padding: 0 1px; border-radius: 7px; background: #1b1426; border: 1px solid #f5d58c; color: #fff; font: 900 0.6875rem/10px var(--font-ui); font-style: normal; text-align: center; box-sizing: border-box; }
+
+/* ================= intent chip: icon language, hit pips, danger ================= */
+.combat-screen .igem { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #ffe3b5; box-shadow: 0 1px 2px rgba(0,0,0,.6); background: radial-gradient(circle at 35% 28%, #ffc0b0, #b23a42 78%); }
+.combat-screen .igem .ico { width: 11px; height: 11px; color: #fff; }
+.combat-screen .igem.k-claw { background: radial-gradient(circle at 35% 28%, #ffd49a, #c4561a 78%); }
+.combat-screen .igem.k-skull { background: radial-gradient(circle at 35% 28%, #d9b0ff, #6a1f5a 78%); border-color: #ffd36a; }
+.combat-screen .igem.k-ward { background: radial-gradient(circle at 35% 28%, #c8f7f2, #1f8a86 78%); }
+.combat-screen .igem.k-charge { background: radial-gradient(circle at 35% 28%, #d8caff, #5a3ca0 78%); }
+.combat-screen .intent .rhythm { gap: 3px; }
+.combat-screen .intent .rhythm i { width: 7px; height: 7px; background: radial-gradient(circle at 35% 30%, #fff0b0, #e8902a); box-shadow: 0 0 0 1px #3a1420; }
+.combat-screen .intent.danger { border-color: #fff0a8; background: linear-gradient(#92203a, #4c1022); box-shadow: 0 0 12px rgba(255,70,60,.65), 0 2px 6px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.2); }
+.combat-screen .intent.danger .dmg { color: #fff0c4; font-size: 1.25rem; text-shadow: 0 1px 0 #3a0c12, 0 0 8px rgba(255,120,80,.9); }
+.combat-screen .intent.danger::before { animation-duration: .75s; }
+
+/* ================= Attack / Guard banners: gem, big number, meter ring, armed glow ================= */
+.combat-screen .cb-bank { gap: 12px; }
+.combat-screen .pill.atk, .combat-screen .pill.grd { position: relative; gap: 6px; padding: 0 12px 0 0; margin-left: 8px; border-radius: 10px 18px 18px 10px; border: 2px solid transparent; overflow: visible;
+  background: linear-gradient(#5b4672, #3a2b4c 55%, #2a1e39) padding-box, linear-gradient(#f9e2a2, #a87a36 50%, #7a5522) border-box; box-shadow: 0 2px 0 #1d1526, 0 3px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.14); }
+.combat-screen .pill .pgem { position: relative; flex: none; margin-right: 2px; height: calc(100% + 8px); aspect-ratio: 1; margin-left: -10px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 28%, #ffe6a8, #d27a2c 55%, #7a2a1a); box-shadow: 0 2px 4px rgba(0,0,0,.65), inset 0 0 0 1.5px rgba(255,255,255,.35); }
+.combat-screen .pill.grd .pgem { background: radial-gradient(circle at 35% 28%, #d0fbf6, #2fb0aa 55%, #145a5e); }
+.combat-screen .pill .pgem > .ico { width: 55%; height: 55%; color: #fff; filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
+.combat-screen .pill .pgem .ring { position: absolute; inset: -4px; display: block; }
+.combat-screen .pill .pgem .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+.combat-screen .pill .ring .rt { fill: none; stroke: rgba(10,6,18,.55); stroke-width: 3; }
+.combat-screen .pill .ring .rf { fill: none; stroke: #ffe08a; stroke-width: 3; stroke-linecap: butt; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .3s ease-out; }
+.combat-screen .pill.grd .ring .rf { stroke: #7ff6ea; }
+.combat-screen .pill.full .ring .rf { stroke: #fff6c8; }
+.combat-screen .pill.atk > span, .combat-screen .pill.grd > span { font: 800 0.8125rem/1 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; color: #e6d6bd; }
+.combat-screen .pill.atk > b, .combat-screen .pill.grd > b { font: 900 1.4rem/1 var(--font-display); color: #fff3d9; text-shadow: 0 2px 0 rgba(0,0,0,.6); min-width: .9ch; text-align: center; }
+.combat-screen .pill.atk > em, .combat-screen .pill.grd > em { font: 900 0.9375rem/1 var(--font-ui); color: #7ff6ea; }
+.combat-screen .pill.atk.armed { box-shadow: 0 2px 0 #1d1526, 0 0 14px rgba(255,190,70,.55), inset 0 1px 0 rgba(255,255,255,.14); }
+.combat-screen .pill.armed .pgem::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 10px 2px rgba(255,205,100,.95); opacity: 0; animation: gempulse 1.8s ease-in-out infinite; }
+.combat-screen .pill.grd.armed .pgem::after { box-shadow: 0 0 10px 2px rgba(110,240,230,.9); }
+@keyframes gempulse { 0%, 100% { opacity: 0; } 50% { opacity: .9; } }
+/* the pending-damage readout lives inside the Attack banner */
+.combat-screen .pill .pend { display: none; height: auto; padding: 2px 7px 2px 6px; gap: 3px; border-radius: 999px; background: rgba(18,10,26,.72); border: 1px solid rgba(245,213,140,.6); box-shadow: none; }
+.combat-screen .pill .pend.on { display: inline-flex; }
+.combat-screen .pill .pend .ico { display: none !important; }
+.combat-screen .pill .pend::before { content: '→'; color: #e3c680; font: 900 0.8125rem/1 var(--font-ui); }
+.combat-screen .pill .pend b { font: 900 1rem/1 var(--font-display); }
+.combat-screen .pill .pend small { display: none; }
+.combat-screen .cb-bank { container-type: inline-size; }
+/* phone widths: while the damage readout is up, the Attack banner drops its word (the sword gem says it) so both banners always fit */
+@container (max-width: 480px) { .combat-screen .pill.atk:has(.pend.on) > span { display: none; } .combat-screen .cb-bank { gap: 8px; } }
+@container (max-width: 340px) { .combat-screen .pill .pend::before { display: none; } .combat-screen .pill.atk, .combat-screen .pill.grd { padding-right: 8px; } }
+.combat-screen.short .pill.atk > b, .combat-screen.short .pill.grd > b { font-size: 1.2rem; }
+
+/* ================= title row ================= */
+.combat-screen .cb-title .cb-sub::before, .combat-screen .cb-title .cb-sub::after { content: ''; display: inline-block; width: 16px; height: 2px; margin: 0 7px 3px; border-radius: 1px; background: linear-gradient(90deg, transparent, #d9ac5c); }
+.combat-screen .cb-title .cb-sub::after { transform: scaleX(-1); }
+
+/* ================= arena atmosphere ================= */
+.combat-screen .cb-arena::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 14px; box-shadow: inset 0 0 22px 0 color-mix(in srgb, var(--rim, #c98aff) 42%, transparent); }
+.combat-screen .cb-arena .stage > img { transform-origin: 50% 60%; animation: bgdrift 20s ease-in-out infinite alternate; }
+@keyframes bgdrift { from { transform: translateX(-1.4%) scale(1.05); } to { transform: translateX(1.4%) scale(1.05); } }
+.combat-screen .cb-motes { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.combat-screen .cb-motes i { position: absolute; bottom: -6px; width: 3px; height: 3px; border-radius: 50%; background: var(--rim, #c98aff); box-shadow: 0 0 5px var(--rim, #c98aff); opacity: 0; animation: mote 11s linear infinite; }
+@keyframes mote { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .75; } 85% { opacity: .45; } 100% { transform: translate(14px, -190px); opacity: 0; } }
+.combat-screen .cb-vig { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; --vc: rgba(255,255,255,.55); background: radial-gradient(ellipse at 50% 58%, transparent 50%, var(--vc) 100%); }
+.combat-screen .cb-vig[data-kind="gold"] { --vc: rgba(255,200,80,.8); } .combat-screen .cb-vig[data-kind="red"] { --vc: rgba(255,40,30,.75); } .combat-screen .cb-vig[data-kind="ko"] { --vc: rgba(30,8,44,.9); }
+.combat-screen .gshadow { position: absolute; left: 6%; right: 6%; bottom: -4px; height: 13px; border-radius: 50%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at center, rgba(8,4,16,.62), rgba(8,4,16,0) 70%); }
+.combat-screen .haura { position: absolute; left: -12%; right: -12%; top: 8%; bottom: -2%; z-index: -1; border-radius: 50%; pointer-events: none; opacity: 0; --ac: rgba(255,210,100,.8); background: radial-gradient(ellipse at 50% 60%, var(--ac), transparent 66%); }
+.combat-screen .haura[data-kind="red"] { --ac: rgba(255,60,50,.8); } .combat-screen .haura[data-kind="teal"] { --ac: rgba(80,235,225,.75); }
+.combat-screen .fnum.good { color: #c8fbe6; font-size: 2.75rem; text-shadow: 0 3px 0 #0e2a22, 0 0 16px rgba(120,255,200,.6); }
+
+/* nothing decorative runs under a live timing prompt, or when the frame budget is cut */
+.combat-screen.timing-live .bar.hp .sheen, .combat-screen.timing-live .bar.hp.hero.low, .combat-screen.timing-live .bar.hp.hero.low::before, .combat-screen.timing-live .cb-motes i,
+.combat-screen.timing-live .cb-arena .stage > img, .combat-screen.timing-live .pill.armed .pgem::after, .combat-screen.timing-live .intent.heavy::before { animation-play-state: paused; }
+.combat-screen.fx-low .bar.hp .sheen, .combat-screen.fx-low .cb-motes, .combat-screen.fx-low .cb-arena .stage > img, .combat-screen.fx-low .pill.armed .pgem::after { animation: none; }
+.reduced .combat-screen .bar.hp .sheen, .reduced .combat-screen .bar.hp.hero.low, .reduced .combat-screen .bar.hp.hero.low::before, .reduced .combat-screen .cb-motes i, .reduced .combat-screen .cb-arena .stage > img, .reduced .combat-screen .pill.armed .pgem::after,
+.combat-screen.reduced .bar.hp .sheen, .combat-screen.reduced .cb-motes i, .combat-screen.reduced .cb-arena .stage > img { animation: none; }
+.reduced .combat-screen .bar.hp.hero.low::before { opacity: .8; }
+.reduced .combat-screen .cb-motes { display: none; }
