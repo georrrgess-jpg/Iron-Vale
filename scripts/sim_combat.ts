@@ -22,12 +22,13 @@
  */
 import { writeFileSync } from 'node:fs';
 import {
-  breakout, breakoutOptions, createCombat, STREAK, endTurn, place, resolveDefense, resolveStrike, useAbility, abilityReady,
+  breakout, breakoutOptions, createCombat, STREAK, endTurn, place, resolveDefense, resolveStrike, useAbility, abilityReady, jamRisk, legalPlacements, hasMove,
   type CombatContext,
 } from '../src/core/combat';
 import { applyPlacement, canPlace, emptyCount, GUARD_CAP, GUARD_PER_LINE, LINE_UNITS } from '../src/core/board';
 import { MISSIONS, bossMissionId, getMission } from '../src/core/content/campaign';
-import { getHero, getWeapon } from '../src/core/content/items';
+import { getHero, getWeapon, WEAPONS } from '../src/core/content/items';
+import { ROSTER, elite } from '../src/core/content/enemies';
 import { createPrng, mixSeed, type Prng } from '../src/core/prng';
 import { challengeEncounter, challengeMasteryMet } from '../src/core/challenges';
 import { createNewSave } from '../src/core/save';
@@ -35,8 +36,10 @@ import type { CombatState, EncounterDef, HeroId, MissionDef, TimingGrade, TileCo
 
 // ---------------------------------------------------------------- profiles
 
-export type PolicyId = 'greedy' | 'planned' | 'setup';
+export type PolicyId = 'greedy' | 'planned' | 'setup' | 'casual';
 export const TIMING_PROFILES: Record<string, { perfect: number; good: number }> = {
+  goodHeavy: { perfect: 0.15, good: 0.65 }, // the intended skill: mostly Good, some Perfect (80% Good-or-better)
+  perfectHeavy: { perfect: 0.45, good: 0.45 }, // a practised player (90% Good-or-better)
   mostlyGood: { perfect: 0.15, good: 0.65 }, // 80% Good-or-better
   mixed: { perfect: 0.08, good: 0.42 }, // 50% Good-or-better
   mostlyMiss: { perfect: 0.03, good: 0.17 }, // 20% Good-or-better
@@ -45,9 +48,12 @@ export const TIMING_PROFILES: Record<string, { perfect: number; good: number }> 
 export const SECONDS_PER_TURN = 15;
 export const SECONDS_PER_PHASE_NOTICE = 2;
 
-function grade(rng: Prng, prof: { perfect: number; good: number }): TimingGrade {
+/** `widen` = Kite's Focus (windows x(1 + widen)): both bands grow in proportion, so their hit chances do too. */
+function grade(rng: Prng, prof: { perfect: number; good: number }, widen = 0): TimingGrade {
   const r = rng.next();
-  return r < prof.perfect ? 'perfect' : r < prof.perfect + prof.good ? 'good' : 'miss';
+  const f = 1 + widen;
+  const p = Math.min(1, prof.perfect * f), g = Math.min(1, (prof.perfect + prof.good) * f);
+  return r < p ? 'perfect' : r < g ? 'good' : 'miss';
 }
 
 // ---------------------------------------------------------------- fast placement model
@@ -146,7 +152,7 @@ function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
     }
     return best ? [[best.slot, best.anchor]] : null;
   }
-  const BEAM = [7, 5, 64];
+  const BEAM = policy === 'casual' ? [3, 2, 24] : [7, 5, 64];
   let bestScore = -Infinity;
   let bestPlan: Plan | null = null;
   const rec = (board: TileColor[], bank: SimBank, left: number[], plan: Plan, depth: number) => {
@@ -178,12 +184,12 @@ function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
 export interface EncounterResult { interrupts?: number; cross?: number; armorBreaks?: number; goodGuards?: number; won: boolean; turns: number; hp: number; reason?: 'hp' | 'jam' | 'cap'; illegal: number; phases: number; jams: number; breakouts: number; diag: Diag }
 export interface Diag { trays: number; units: number; zeroTrays: number; dealt: number; taken: number; banks?: number; banksUsed?: number; banksExpired?: number }
 
-export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: number, seed: number, policy: PolicyId, timing: { perfect: number; good: number }, rng: Prng): EncounterResult {
+export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: number, seed: number, policy: PolicyId, timing: { perfect: number; good: number }, rng: Prng, opts: { attackMultiplier?: number; maxHp?: number } = {}): EncounterResult {
   const h = getHero(hero)!;
-  const ctx: CombatContext = { encounter: enc, weapon: w, attackMultiplier: 1 };
+  const ctx: CombatContext = { encounter: enc, weapon: w, attackMultiplier: opts.attackMultiplier ?? 1 };
   simCross = enc.crossBonus ?? 0;
-  let s = createCombat(enc, { hero, weapon: w, maxHp: h.maxHp, hp, seed });
-  let illegal = 0, phases = 0, jams = 0, breakouts = 0;
+  let s = createCombat(enc, { hero, weapon: w, maxHp: opts.maxHp ?? h.maxHp, hp, seed });
+  let illegal = 0, phases = 0, jams = 0, breakouts = 0, abilities = 0, casualGreedy = false;
   const diag: Diag = { trays: 0, units: 0, zeroTrays: 0, dealt: 0, taken: 0, banks: 0, banksUsed: 0, banksExpired: 0 };
   const countBank = (evs: Array<{ type: string; label?: string }>) => {
     for (const e of evs) {
@@ -204,16 +210,35 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
       case 'jam': {
         jams++;
         const opts = breakoutOptions(s);
+        // Vela's Lantern / Nyx's Swap are free when ready: use them before spending a Breakout
+        if (abilityReady(s) && (hero === 'vela' || hero === 'nyx')) {
+          let r = null as ReturnType<typeof useAbility> | null;
+          if (hero === 'vela' && opts.length) { const area = [opts[0], opts[0] + 1, opts[0] + 8, opts[0] + 9].filter((c) => s.board[c] !== 0).slice(0, 2); r = useAbility(s, ctx, { cells: area }); }
+          if (hero === 'nyx') { const slot = s.tray.findIndex((p) => p !== null); if (slot >= 0) r = useAbility(s, ctx, { slot }); }
+          if (r && !r.error) { s = r.state; plan = []; abilities++; break; }
+        }
         if (!s.breakoutUsed && opts.length) { s = breakout(s, ctx, opts[0]).state; breakouts++; plan = []; }
         else return { won: false, turns: s.turn, hp: s.hp, reason: 'jam', illegal, phases, jams, breakouts, diag };
         break;
       }
       case 'placement': {
-        if (s.bank.placements === 0 && abilityReady(s) && (hero === 'garrick' || hero === 'bast') && s.enemy.intent.damage >= 12) {
-          const r = useAbility(s, ctx);
-          if (!r.error) s = r.state;
+        if (s.bank.placements === 0 && plan.length === 0) {
+          if (policy === 'casual') casualGreedy = rng.next() < 0.3;
+          if (abilityReady(s)) {
+            const dmg = s.enemy.intent.damage;
+            const use = (hero === 'garrick' || hero === 'bast') ? dmg >= 12
+              : hero === 'brann' ? dmg >= 10
+              : hero === 'kite' ? true
+              : hero === 'nyx' ? jamRisk(s) !== 'none'
+              : false;
+            if (use) {
+              const slot = hero === 'nyx' ? Math.max(0, legalPlacements(s).reduce((bi, n, i, a) => (s.tray[i] && (!s.tray[bi] || n < a[bi]) ? i : bi), s.tray.findIndex((p) => p !== null))) : undefined;
+              const r = useAbility(s, ctx, { slot });
+              if (!r.error) { s = r.state; abilities++; }
+            }
+          }
         }
-        if (plan.length === 0) plan = planTray(s, w, policy) ?? [];
+        if (plan.length === 0) plan = planTray(s, w, policy === 'casual' && casualGreedy ? 'greedy' : policy) ?? [];
         if (plan.length === 0) {
           // no plan found by the pruned search: follow the solver witness for the remaining pieces
           plan = (s.witness ?? []).filter(([slot]) => s.tray[slot] !== null);
@@ -227,18 +252,18 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
         countBank(r.events);
         const done = r.events.find((e) => e.type === 'trayDone') as { strikeUnits: number } | undefined;
         if (done) { diag.trays++; diag.units += done.strikeUnits; if (!done.strikeUnits) diag.zeroTrays++; }
-        if (policy === 'greedy') plan = [];
+        if (policy === 'greedy' || (policy === 'casual' && casualGreedy)) plan = [];
         break;
       }
       case 'strikeCue': case 'strike': {
-        const r = resolveStrike(s, ctx, grade(rng, timing));
+        const r = resolveStrike(s, ctx, grade(rng, timing, s.bank.timingWiden));
         if (r.events.some((e) => e.type === 'phaseQueued')) phases++;
         for (const e of r.events) if (e.type === 'strike') { diag.dealt += e.damage; if (e.armorBroken) mstat.armorBreaks++; if (e.interrupted) mstat.interrupts++; }
         s = r.state;
         break;
       }
       case 'defenseCue': case 'defense': {
-        const g = Array.from({ length: s.enemy.intent.hits }, () => grade(rng, timing));
+        const g = Array.from({ length: s.enemy.intent.hits }, () => grade(rng, timing, s.bank.timingWiden));
         const r = resolveDefense(s, ctx, g);
         countBank(r.events);
         for (const e of r.events) if (e.type === 'enemyAttack') { diag.taken += e.damage; mstat.goodGuards += e.grades.filter((x) => x !== 'miss').length; }
@@ -333,6 +358,39 @@ export function runChallengeCell(id: string, policy: PolicyId, timing: string, n
   return { challenge: id, weapon, policy, timing, n, wins, medianTurns: median(turns), medianMin: median(secs) / 60, meanHpWin: hps.length ? hps.reduce((a, b) => a + b, 0) / hps.length : 0, mastery, illegal, jamLoss };
 }
 
+// ---------------------------------------------------------------- damage report (win rate, turns, damage per turn)
+
+export interface ReportRow { chapter: number; mission: string; kind: string; weapon: string; hero: string; bot: PolicyId; skill: string; n: number; win: number; turnsPerFight: number; dmgPerTurn: number; hpWin: number }
+
+/** Run `n` seeded missions and aggregate win rate, mean turns per WON fight and damage dealt per turn. */
+export function reportMission(missionId: string, hero: HeroId, weaponId: string, bot: PolicyId, skill: string, n: number, base = 20261209): ReportRow {
+  const m = getMission(missionId)!;
+  const w = getWeapon(weaponId)!;
+  let wins = 0, turns = 0, dealt = 0, hpSum = 0, fights = 0;
+  setDiagSink((r) => { if (r.won) { turns += r.turns; dealt += r.diag.dealt; fights++; } });
+  for (let i = 0; i < n; i++) {
+    const r = runMission(m, hero, weaponId, mixSeed(base, i * 7919 + 13), bot, skill);
+    if (r.won) { wins++; hpSum += r.hpFrac; }
+  }
+  setDiagSink(null);
+  return { chapter: m.chapter, mission: missionId, kind: m.kind, weapon: weaponId, hero, bot, skill, n, win: wins / n, turnsPerFight: fights ? turns / fights : NaN, dmgPerTurn: turns ? dealt / turns : 0, hpWin: wins ? hpSum / wins : 0 };
+}
+
+export interface KillRow { enemy: string; weapon: string; family: string; atk: number; n: number; kills: number; turns: number; dmgPerTurn: number }
+
+/** Time to kill with an immortal hero (survival does not matter): mean turns to defeat `enc` over `n` seeds. */
+export function killStats(enc: EncounterDef, weaponId: string, bot: PolicyId, skill: string, n: number, base = 20261209, hero: HeroId = 'garrick'): KillRow {
+  const w = getWeapon(weaponId)!;
+  let kills = 0, turns = 0, dealt = 0;
+  for (let i = 0; i < n; i++) {
+    const seed = mixSeed(base, i * 7919 + 13);
+    const rng = createPrng(mixSeed(seed, 0x51ab));
+    const r = runEncounter(enc, hero, w, 99999, mixSeed(seed, 1), bot, TIMING_PROFILES[skill], rng, { maxHp: 99999 });
+    if (r.won) { kills++; turns += r.turns; dealt += r.diag.dealt; }
+  }
+  return { enemy: enc.enemy.id, weapon: weaponId, family: w.family, atk: w.baseAttack, n, kills, turns: kills ? turns / kills : NaN, dmgPerTurn: turns ? dealt / turns : 0 };
+}
+
 // ---------------------------------------------------------------- CLI
 
 const isMain = process.argv[1] && /sim_combat\.ts$/.test(process.argv[1]);
@@ -356,6 +414,81 @@ if (isMain) {
       const w = getWeapon(id as WeaponDef['id']);
       if (w) (w as { baseAttack: number }).baseAttack = Number(v);
     }
+  }
+  const bots = (args.includes('--bots') ? args[args.indexOf('--bots') + 1].split(',') : ['casual', 'planned', 'greedy']) as PolicyId[];
+  const skills = args.includes('--skills') ? args[args.indexOf('--skills') + 1].split(',') : ['goodHeavy', 'perfectHeavy'];
+  const chapters = (args.includes('--chapters') ? args[args.indexOf('--chapters') + 1].split(',').map(Number) : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  if (args.includes('--report')) {
+    // win rate / turns per fight / damage per turn per chapter and mission kind, per bot and skill
+    const rows: ReportRow[] = [];
+    for (const ch of chapters) {
+      const gear = guaranteedWeapons(bossMissionId(ch));
+      const nonHammer = gear.filter((g) => getWeapon(g)!.family !== 'hammer');
+      const weapon = weaponList?.[0] ?? nonHammer[nonHammer.length - 1];
+      for (const mid of [`c${ch}m3`, `c${ch}m6`, bossMissionId(ch)]) for (const bot of bots) for (const skill of skills) {
+        const r = reportMission(mid, 'garrick', weapon, bot, skill, n, seedBase);
+        rows.push(r);
+        console.log(`${mid.padEnd(6)} ${r.kind.padEnd(9)} ${weapon.padEnd(14)} ${bot.padEnd(8)} ${skill.padEnd(12)} win ${(100 * r.win).toFixed(0).padStart(3)}%  turns/fight ${r.turnsPerFight.toFixed(1).padStart(5)}  dmg/turn ${r.dmgPerTurn.toFixed(1).padStart(5)}  hp ${(r.hpWin * 100).toFixed(0)}%`);
+      }
+    }
+    if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ n, rows }, null, 1));
+    process.exit(0);
+  }
+  if (args.includes('--fights')) {
+    // single fights from full HP: win rate, turns, HP lost and damage per turn per enemy slot (the tuning instrument)
+    const rows: Array<{ chapter: number; slot: string; hp: number; weapon: string; bot: PolicyId; skill: string; win: number; turns: number; taken: number; dmgPerTurn: number }> = [];
+    for (const ch of chapters) {
+      const gear = guaranteedWeapons(bossMissionId(ch));
+      const nonHammer = gear.filter((g) => getWeapon(g)!.family !== 'hammer');
+      const weapon = weaponList?.[0] ?? nonHammer[nonHammer.length - 1];
+      const w = getWeapon(weapon)!;
+      const ro = ROSTER[ch - 1];
+      const slots: Array<[string, EncounterDef]> = [['A', { enemy: ro.regulars[0], startCells: [] }], ['B', { enemy: ro.regulars[1], startCells: [] }], ['boss', { enemy: ro.boss, startCells: [] }],
+        ['eliteA', { enemy: elite(ro.regulars[0]), startCells: [] }], ['eliteB', { enemy: elite(ro.regulars[1]), startCells: [] }]];
+      for (const [slot, enc] of slots) for (const bot of bots) for (const skill of skills) {
+        let wins = 0, turns = 0, taken = 0, dealt = 0, dturns = 0;
+        for (let i = 0; i < n; i++) {
+          const seed = mixSeed(seedBase, i * 7919 + 13);
+          const r = runEncounter(enc, 'garrick', w, 120, mixSeed(seed, 1), bot, TIMING_PROFILES[skill], createPrng(mixSeed(seed, 0x51ab)));
+          taken += Math.min(120, r.diag.taken); dealt += r.diag.dealt; dturns += r.turns;
+          if (r.won) { wins++; turns += r.turns; }
+        }
+        const row = { chapter: ch, slot, hp: enc.enemy.maxHp, weapon, bot, skill, win: wins / n, turns: wins ? turns / wins : NaN, taken: taken / n, dmgPerTurn: dturns ? dealt / dturns : 0 };
+        rows.push(row);
+        console.log(`ch${String(ch).padStart(2)} ${slot.padEnd(6)} hp ${String(row.hp).padStart(3)} ${weapon.padEnd(14)} ${bot.padEnd(8)} ${skill.padEnd(12)} win ${(100 * row.win).toFixed(0).padStart(3)}%  turns ${row.turns.toFixed(1).padStart(5)}  hpLost ${row.taken.toFixed(0).padStart(3)}  dmg/turn ${row.dmgPerTurn.toFixed(1)}`);
+      }
+    }
+    if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ n, rows }, null, 1));
+    process.exit(0);
+  }
+  if (args.includes('--families')) {
+    // time to kill per weapon against chapter-N regulars and boss, immortal hero (planned bot)
+    const ch = args.includes('--ch') ? Number(args[args.indexOf('--ch') + 1]) : 4;
+    const bot = bots[0] === 'casual' && !args.includes('--bots') ? 'planned' : bots[0];
+    const skill = skills[0];
+    const roster = ROSTER[ch - 1];
+    const rows: Array<KillRow & { slot: string }> = [];
+    const weapons = weaponList ?? WEAPONS.map((w) => w.id);
+    for (const [slot, enemy] of [['A', roster.regulars[0]], ['B(armor)', roster.regulars[1]], ['boss', roster.boss]] as const) {
+      for (const wid of weapons) {
+        const r = killStats({ enemy, startCells: [] }, wid, bot, skill, n, seedBase);
+        rows.push({ ...r, slot });
+        console.log(`ch${ch} ${slot.padEnd(8)} ${wid.padEnd(16)} ${r.family.padEnd(10)} atk ${String(r.atk).padStart(2)}  ttk ${r.turns.toFixed(2)}  dmg/turn ${r.dmgPerTurn.toFixed(1)}`);
+      }
+    }
+    if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ n, ch, bot, skill, rows }, null, 1));
+    process.exit(0);
+  }
+  if (args.includes('--heroes')) {
+    const rows: ReportRow[] = [];
+    const weapon = weaponList?.[0] ?? 'gatekeeper';
+    for (const hero of ['garrick', 'bast', 'kite', 'vela', 'brann', 'nyx'] as HeroId[]) for (const mid of (only ?? ['c3m6', 'c5m8'])) for (const bot of bots) for (const skill of skills) {
+      const r = reportMission(mid, hero, weapon, bot, skill, n, seedBase);
+      rows.push(r);
+      console.log(`${hero.padEnd(8)} ${mid.padEnd(6)} ${weapon.padEnd(12)} ${bot.padEnd(8)} ${skill.padEnd(12)} win ${(100 * r.win).toFixed(0).padStart(3)}%  turns/fight ${r.turnsPerFight.toFixed(1).padStart(5)}  hp ${(r.hpWin * 100).toFixed(0)}%`);
+    }
+    if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ n, rows }, null, 1));
+    process.exit(0);
   }
   if (challengeIds) {
     const out: ChallengeCell[] = [];

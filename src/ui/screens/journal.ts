@@ -8,7 +8,8 @@
  *  - Crests: the three boss crests (Boss Challenge mastery rewards) and the optional profile crest.
  * The Journal is a main tab root (bottom bar); opened with push() from a result screen it shows Back.
  * The Pursuit tab starts with the shared three-tier panel (`pursuitTiers`): next, chapter and collection goals.
- * Params: { tab?: 'pursuit' | 'contracts' | 'trials' | 'crests' }.
+ * The Guide tab is the Damage guide card stack (ui/damage_help.ts), the same content as the Pause menu entry.
+ * Params: { tab?: 'pursuit' | 'contracts' | 'trials' | 'crests' | 'guide' }.
  */
 import '../css/progress.css';
 import { h, svg, toast } from '../dom';
@@ -28,11 +29,12 @@ import {
 import { TRIALS, trialCompleted, trialUnlocked } from '../../core/trials';
 import type { Rarity } from '../../core/types';
 import { img } from '../../game/assets';
+import { guideStack } from '../damage_help';
 import { pursuitTiers, CHALLENGE_LIST, challengeUnlocked, challengeLockText, challengeRecord, type Goal } from '../core_adapters';
 
-type Tab = 'pursuit' | 'contracts' | 'trials' | 'crests';
+type Tab = 'pursuit' | 'contracts' | 'trials' | 'crests' | 'guide';
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'pursuit', label: 'Pursuit' }, { id: 'contracts', label: 'Contracts' }, { id: 'trials', label: 'Trials' }, { id: 'crests', label: 'Crests' },
+  { id: 'pursuit', label: 'Pursuit' }, { id: 'contracts', label: 'Contracts' }, { id: 'trials', label: 'Trials' }, { id: 'crests', label: 'Crests' }, { id: 'guide', label: 'Guide' },
 ];
 const TAB_IDS = TABS.map((t) => t.id);
 const TIER_ICON: Record<string, keyof typeof ICONS> = { Next: 'bolt', 'This chapter': 'star', Collection: 'collection' };
@@ -314,7 +316,7 @@ register('journal', (params) => {
   const render = (animate = false) => {
     renderHead();
     renderTabs();
-    body.replaceChildren(...(tab === 'pursuit' ? pursuitView() : tab === 'contracts' ? contractsView() : tab === 'crests' ? crestsView() : trialsView()));
+    body.replaceChildren(...(tab === 'pursuit' ? pursuitView() : tab === 'contracts' ? contractsView() : tab === 'crests' ? crestsView() : tab === 'guide' ? [guideStack()] : trialsView()));
     justClaimed.clear();
     if (animate && !store.reduced) {
       // Entering a tab: cards rise in 40 ms apart and progress bars fill with a glint (a checklist that fills itself in).

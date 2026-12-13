@@ -1,0 +1,108 @@
+/* Damage help: the "How your damage is built" bottom sheet and the Damage guide card stack.
+   Gold on plum, 12px minimum text, 44px+ targets, reduced motion respected. Imported last (src/main.ts). */
+
+/* ---- bottom sheet: the modal layer sits at the bottom edge instead of the middle ---- */
+.modal-back.dh-back { place-items: end center; padding: calc(10px + var(--safe-t)) 0 0; }
+.modal-back.dh-back > .dh-sheet.modal { width: min(100%, 440px); max-height: min(100%, 88dvh); display: flex; flex-direction: column; gap: 8px; border-radius: 20px 20px 0 0; padding: 8px 12px calc(10px + var(--safe-b)); animation: dh-up 240ms var(--ease-out) both; overflow: hidden; }
+@keyframes dh-up { from { transform: translateY(40px); opacity: .5; } }
+.dh-grab { align-self: center; flex: none; width: 44px; height: 5px; border-radius: 3px; background: var(--line-hi); opacity: .8; margin: 2px 0 0; }
+.dh-sheet > .modal-x { top: 6px; }
+.dh-title { flex: none; margin: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 0 40px; text-align: center; font: var(--t-title); font-size: clamp(14px, 4.4vw, 19px); letter-spacing: 0; color: var(--gold-hi); text-shadow: 0 2px 0 #2a1630; line-height: 1.2; }
+.dh-tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 3px; border-radius: 14px; background: rgba(27, 24, 40, .55); border: 1.5px solid var(--line); }
+.dh-tab { min-height: var(--hit); display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 11px; background: none; color: var(--ivory-dim); font: 800 .9375rem/1 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; cursor: pointer; }
+.dh-tab .ico { width: 20px; height: 20px; color: var(--gold); }
+.dh-tab.on { background: linear-gradient(#6a5481, #4a3b59); color: var(--gold-hi); box-shadow: inset 0 0 0 1.5px var(--gold-lo), 0 2px 0 #1d1526; }
+.dh-tab:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.dh-top { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.dh-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: none; display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 4px; }
+.dh-body > *, .dh-top > * { flex: none; }
+.dh-body[hidden] { display: none; }
+.dh-lead { margin: 0; font: 700 max(12px, .875rem)/1.35 var(--font-ui); color: var(--ivory); }
+.dh-lead b { color: var(--gold-hi); }
+
+/* one row of the worked example: icon, label + one plain sentence, value (and the running total) */
+.dh-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 12px; background: rgba(27, 24, 40, .5); border: 1.5px solid rgba(125, 98, 144, .55); }
+.dh-row.k-line, .dh-row.k-perk, .dh-row.k-opening, .dh-row.k-bell { min-height: 40px; padding-block: 4px; background: rgba(27, 24, 40, .34); }
+.dh-sum { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-radius: 14px; background: linear-gradient(#56436a, #3f304f); border: 2px solid var(--gold); box-shadow: 0 2px 0 #1d1526; }
+.dh-sum-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dh-sum-h b { font: 900 1rem/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--gold-hi); }
+.dh-sum-h small { font: 700 max(12px, .75rem)/1.1 var(--font-ui); color: var(--ivory-dim); text-align: right; }
+.dh-covered { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 12px; background: rgba(35, 159, 154, .16); border: 1.5px solid #4a9d97; color: var(--teal-hi); }
+.dh-covered b { font: 900 1.75rem/1 var(--font-display); }
+.dh-row.sum { background: linear-gradient(#5d4a70, #46375a); border-color: var(--gold-lo); }
+.dh-row.sum .dh-val { color: var(--gold-hi); }
+.dh-txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dh-txt b { font: 800 max(13px, .875rem)/1.15 var(--font-ui); color: var(--ivory); overflow-wrap: anywhere; }
+.dh-txt small { font: 600 max(12px, .75rem)/1.25 var(--font-ui); color: var(--ivory-dim); overflow-wrap: anywhere; }
+.dh-val { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 84px; font: 900 1.0625rem/1.1 var(--font-ui); color: var(--gold-hi); text-align: right; }
+.dh-val .dh-run { font: 700 max(12px, .75rem)/1 var(--font-ui); font-style: normal; color: var(--ivory-dim); }
+.dh-ico { width: 28px; height: 28px; display: inline-grid; place-items: center; color: var(--gold); }
+.dh-ico svg { width: 100%; height: 100%; }
+.dh-ico.armor { color: var(--steel); }
+.dh-ico.guard { color: var(--teal-hi); }
+.dh-ico.target { color: var(--gold-hi); }
+.dh-row.k-armor .dh-val, .dh-row.k-shield .dh-val, .dh-row.k-break .dh-val { color: var(--steel); }
+.dh-row.k-guardLines .dh-val, .dh-row.k-guardAbility .dh-val, .dh-row.k-guardBonus .dh-val, .dh-row.k-ward .dh-val, .dh-row.k-covered .dh-val { color: var(--teal-hi); }
+
+/* the three grades side by side */
+.dh-grades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dh-grade { min-height: 40px; display: grid; place-items: center; align-content: center; gap: 2px; padding: 4px 4px; border-radius: 12px; background: rgba(27, 24, 40, .5); border: 1.5px solid var(--line); text-align: center; }
+.dh-grade small { font: 800 max(12px, .75rem)/1.1 var(--font-ui); letter-spacing: .04em; color: var(--ivory-dim); text-transform: uppercase; }
+.dh-grade b { font: 900 1.125rem/1 var(--font-ui); color: var(--ivory); }
+.dh-grade.g-good { border-color: #7fb6a4; }
+.dh-grade.g-good small { color: #a8e0cc; }
+.dh-grade.g-perfect { border-color: var(--gold); background: rgba(217, 172, 92, .14); }
+.dh-grade.g-perfect small, .dh-grade.g-perfect b { color: var(--gold-hi); }
+.dh-tip { margin: 0; padding: 8px 10px; border-radius: 12px; background: rgba(217, 172, 92, .12); border: 1.5px dashed var(--gold-lo); font: 700 max(12px, .8125rem)/1.35 var(--font-ui); color: var(--ivory); }
+.dh-tip b { color: var(--gold-hi); text-transform: uppercase; letter-spacing: .06em; }
+.dh-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+.dh-more.link-btn { font-size: max(13px, .875rem); padding: 8px 6px; min-height: var(--hit); }
+
+/* ---- the Damage guide card stack ---- */
+.dh-guide.modal { width: min(100%, 380px); display: flex; flex-direction: column; gap: 10px; max-height: 100%; }
+.dh-gscroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding: 2px; }
+.dh-stack { display: flex; flex-direction: column; gap: 10px; }
+.dh-card { padding: 10px 12px 12px; border-radius: 16px; background: linear-gradient(#56436a, #3f304f); border: 2px solid var(--line-hi); box-shadow: 0 2px 0 #1d1526, inset 0 1px 0 rgba(255, 255, 255, .12); }
+.dh-card-h { display: flex; align-items: center; gap: 10px; }
+.dh-card-h .dh-ico { width: 34px; height: 34px; flex: none; }
+.dh-card h3 { margin: 0; font: 800 1.0625rem/1.15 var(--font-ui); color: var(--gold-hi); display: flex; align-items: baseline; gap: 8px; }
+.dh-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 50%; background: var(--gold-lo); color: var(--ivory); font: 900 max(12px, .75rem)/1 var(--font-ui); }
+.dh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+.dh-chip { padding: 5px 10px; min-height: 28px; display: inline-flex; align-items: center; border-radius: 999px; background: rgba(27, 24, 40, .6); border: 1.5px solid var(--gold-lo); font: 800 max(13px, .875rem)/1 var(--font-ui); color: var(--gold-hi); white-space: nowrap; }
+.dh-card p { margin: 0; font: 600 max(13px, .875rem)/1.4 var(--font-ui); color: var(--ivory-dim); }
+.c-armor .dh-chip { border-color: #8d9cb4; color: var(--steel); }
+.c-guard .dh-chip { border-color: #4a9d97; color: var(--teal-hi); }
+
+/* Journal "Guide" tab */
+.jr-body .dh-stack { padding: 2px 0 8px; }
+
+/* Attack pill / pending readout: tappable, with a small "?" hint ring */
+.cb-bank .pill.atk, .cb-bank .pill.grd { cursor: pointer; }
+.pend { cursor: pointer; }
+
+/* ---- short screens: tighter rows ---- */
+@media (max-height: 640px) {
+  .modal-back.dh-back > .dh-sheet.modal { max-height: 92dvh; gap: 6px; }
+  .dh-row { min-height: 40px; padding: 4px 8px; }
+  .dh-row.k-line, .dh-row.k-perk { min-height: 36px; }
+  .dh-txt small { line-height: 1.2; }
+  .dh-card { padding: 8px 10px 10px; }
+}
+@media (max-width: 340px) {
+  .dh-row { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 6px; padding-inline: 6px; }
+  .dh-ico { width: 24px; height: 24px; }
+  .dh-val { font-size: 1rem; }
+  .dh-chip { padding-inline: 8px; }
+}
+
+/* ---- reduced motion ---- */
+.reduced .modal-back.dh-back > .dh-sheet.modal, .reduced-anim .modal-back.dh-back > .dh-sheet.modal { animation: none; }
+@media (prefers-reduced-motion: reduce) { .modal-back.dh-back > .dh-sheet.modal { animation: none; } }
+
+/* Journal: five tabs (the Guide tab was added) fit a 320px row */
+.journal-screen .jr-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding-inline: 8px; }
+.journal-screen .jr-tab { font-size: max(12px, .8125rem); padding-inline: 2px; letter-spacing: 0; min-width: 0; }
+
+/* Victory: one-line best strike */
+.vs-best { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 24px; font: 800 max(12px, .8125rem)/1.2 var(--font-ui); color: var(--gold-hi); }
+.vs-best .ico { width: 18px; height: 18px; color: var(--gold); flex: none; }

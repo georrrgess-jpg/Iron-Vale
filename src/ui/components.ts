@@ -9,6 +9,7 @@ import { HAMMER_MAX_CHARGES } from '../core/combat';
 import { createStrikeSession, frame, tap, timingView, eventTime, isFinished } from '../core/timing';
 import { openModal, closeModal } from '../app/app';
 import { buildSweepScale } from './sweep_scale';
+import { progressSection } from './save_ui';
 
 export { countUp, flyTo, rewardBurst, confetti, checkBadge, squash, glint, fillBar, banner, stagger, bump, markNew, gainTokens } from './juice';
 
@@ -209,7 +210,8 @@ export function openSettings(onClose?: () => void): void {
       toggle('Timing assist', 'assist', s.timingAssist, (v) => store.setSettings({ timingAssist: v }), 'Wider windows, same loot'),
       h('div', { class: 'toggle-row tap-offset' }, h('span', { class: 'toggle-label' }, setIcon('latency'), h('span', { class: 'set-txt' }, h('b', null, 'Tap offset'))),
         h('span', { class: 'set-adj' }, minus, latency, plus)),
-      button('Calibrate timing', 'plum sm wide', () => calibrate(() => openSettings(onClose)), 'hourglass')));
+      button('Calibrate timing', 'plum sm wide', () => calibrate(() => openSettings(onClose)), 'hourglass')),
+    progressSection());
   const panel = h('div', { class: 'panel set-panel' },
     ribbon('Settings', true),
     body,

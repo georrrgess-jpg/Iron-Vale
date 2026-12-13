@@ -16,7 +16,7 @@
  * Challenge missions use `elite()` copies (id suffix `_elite`); art can key off `baseEnemyId()`.
  */
 import type { EnemyDef, EncounterMechanic, Intent, StatusId } from '../types';
-import { BOSS_DAMAGE_FACTOR, BOSS_HP_BY_CHAPTER, BOSS_HP_FACTOR, ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
+import { BOSS_DAMAGE_FACTOR, CHAPTER_DAMAGE_TUNE, BOSS_HP_BY_CHAPTER, BOSS_HP_FACTOR, ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
 
 const hpScale = (ch: number) => 1 + ENEMY_HP_PER_CHAPTER * (ch - 1);
 const dmgScale = (ch: number) => 1 + ENEMY_DAMAGE_PER_CHAPTER * (ch - 1);
@@ -30,7 +30,7 @@ interface IntentOpts {
 
 function mk(ch: number) {
   return (name: string, damage: number, o: IntentOpts = {}): Intent => {
-    const it: Intent = { name, damage: Math.round(damage * dmgScale(ch)), hits: o.hits ?? 1 };
+    const it: Intent = { name, damage: Math.round(damage * dmgScale(ch) * (CHAPTER_DAMAGE_TUNE[ch] ?? 1)), hits: o.hits ?? 1 };
     if (o.interruptible) it.interruptible = true;
     if (o.status) it.status = o.status;
     if (o.tempo !== undefined) it.tempo = o.tempo;
@@ -225,7 +225,7 @@ export const ROSTER: readonly ChapterRoster[] = [
   { chapter: 10, regulars: [C10_A, C10_B], boss: C10_BOSS },
 ];
 
-/** Tougher copy for challenge missions: +20% HP, +10% damage, same pattern shape. */
+/** Tougher copy for challenge missions: +12% HP, +10% damage, same pattern shape. */
 export function elite(e: EnemyDef): EnemyDef {
   const scale = (p: Intent[]) => p.map((i) => ({ ...i, damage: Math.round(i.damage * ELITE_DAMAGE_FACTOR) }));
   return {

@@ -1,0 +1,75 @@
+# How damage works in Ironvale
+
+Part 1 is the player-facing rules, in the words the game uses. Part 2 is the developer detail: the exact formula, where each
+number lives, the audit findings and what changed. The in-game version is the **Damage guide** (Pause menu and Journal, Guide tab)
+and the **How your damage is built** sheet (tap the Attack or Guard counter while placing). All of that text comes from
+`src/core/damage_explain.ts`, which reads the same functions combat resolves with.
+
+---
+
+## Part 1: for players
+
+**You strike once per tray, after the third piece. You block once per turn, when the foe attacks.**
+
+1. **Clear lines to bank Attack.** 1 line = 1 Attack, 2 lines with one piece = 3, 3 lines = 5, 4 lines = 8. A tray with no clear banks nothing and deals no damage.
+2. **Every Attack hits for your weapon's ATK.** A weapon with ATK 10 and 4 banked Attack deals 40. Mastery makes that hit up to +10% bigger.
+3. **Time your strike.** Tap while the cursor is in the bright bands. Good is x1.10, Perfect is x1.25. A miss still deals full base damage: timing is a bonus, never a penalty.
+4. **Armor and shields.** Armor cuts your damage by 20% until its bar is empty. Each Attack you bank breaks 1 armor point (a greatsword breaks twice as many on a multi-line clear). A strike that breaks the armor hits at full strength, and breaking it can cancel a heavy swing. On a shielded turn all your damage is halved, so save big clears for the exposed turn.
+5. **Guard the hit.** Each line you clear adds 3 Guard (max 9 per turn). Guard is taken off the foe's attack once; your timing then cuts what is left (Good -25%, Perfect -50%). If Guard covers the whole attack there is nothing to time.
+6. **Small bonuses.** Finish a tray with a clear 4 trays in a row for +1 Attack. Brace and Shell add Guard above the cap. Every weapon family adds its own perk.
+
+**Biggest lever:** clear 2 or more lines with one piece (3 Attack instead of 2), then land Perfect.
+
+---
+
+## Part 2: for developers
+
+### The formulas (single code path)
+
+All Strike math is `strikeCalc()` in `src/core/combat.ts`; `previewStrike`, `resolveStrike` and `explainStrike` all call it, so a preview, the dealt damage and the explanation cannot differ (`tests/damage_explain.test.ts` proves it over random states, weapons, heroes, masteries and grades).
+
+```
+Attack units   = sum of line units for every placement that cleared
+                 (LINE_UNITS 0/1/3/5/8, 5+ lines: 8 + 3 per extra; board.ts)
+               + perks (weapon family, streak, stance, cross bonus, Oathblade bank; logged in bank.perkLog)
+               + mastery opening units (turn 1)
+               + 1 Deathknell bonus when the strike breaks armor
+base           = weapon ATK (balance.ts WEAPON_ATTACK / content/items.ts) x mastery multiplier (1 / 1.03 / 1.06 / 1.10)
+Strike damage  = round( base x units x STRIKE_MULT[grade] x armorFactor x shieldFactor )
+STRIKE_MULT    = miss 1.00, good 1.10, perfect 1.25         (timing.ts)
+armorFactor    = 0.8 while armor stands and this strike does not break it, else 1   (ARMOR_HP_FACTOR)
+shieldFactor   = 0.5 on a shielded turn                                           (SHIELDED_FACTOR)
+Armor break    = one point per Attack unit (+ greatsword x2/x3 on 2+ lines, Rampart +2 edge); armor persists across turns
+```
+
+Rounding happens once, at the end. `units > 0` is required to strike at all; with `units > 0` the smallest possible hit is 1 unit x ATK 6 x 0.8 x 0.5 = 2.4, so rounding never produces 0.
+
+Incoming damage is `incomingCalc()`:
+
+```
+guard (flat)   = min(9, 3 x lines cleared this tray, halved while Weakened) + Brace 6 / Shell 8 + Keystone bonus 3
+remaining      = max(0, attack - guard)               (subtracted ONCE from the whole budget)
+per pulse      = remaining / hits
+taken          = round( sum over pulses of per pulse x (1 - GUARD_REDUCTION[grade]) )     good 0.25, perfect 0.5
+Ward (Brann)   = x 0.75 on the whole attack when the intent has no status to cancel
+Covered        = guard >= attack: no prompt, no grades recorded, nothing taken
+```
+
+### The explanation API (`src/core/damage_explain.ts`)
+
+- `explainStrike(state, weapon, hero, grade = 'miss', { attackMultiplier })` and `explainGuard(state, hero, grades = [], { covered })` return a `Breakdown`: ordered `rows: { key, label, value, op: 'base'|'add'|'mult'|'cap'|'armor', note, after }[]`, the rounded `total`, `byGrade` totals, a `tip`, and armor / guard details.
+- `damageParts(breakdown): DamageParts` is what the damage-number popups consume: `{ total, grade, parts: [{ label, text, tone: 'base'|'bonus'|'penalty'|'armor'|'perfect' }] }`.
+- `DAMAGE_TERMS`, `guideCards()`, `COACH`, `damageDefeatTip()` and `bestStrikeLine()` are the shared strings; UI never hard-codes a number the rules own.
+
+### Audit: what was wrong or unclear
+
+See the table at the end of this file for the numbers. Findings, in order of importance:
+
+1. **Campaign difficulty collapsed from chapter 5 on.** Regular fights cost the player 40-60 HP each from chapter 5 and the elites about 70, while standard missions chain two fights with no recovery, so standard missions in chapters 7-10 and every challenge mission from chapter 5 were close to unwinnable for the planned bot (chapter 10 standard: 0%) while the bosses of the same chapters were at 50-70%.
+2. **Boss time-to-kill was 15-16 turns** (target 8-14) and bosses were won on the last HP (average 5-18% HP left).
+3. **Weapon families were not level.** Twin blades out-damaged every other family by 40% at equal ATK; greatsword and bow had no perk on unarmored foes.
+4. **Strike timing was nearly irrelevant, guard timing decisive.** Perfect-heavy over Good-heavy play was worth +5% damage but cut damage taken by 13%. This is by design (guard is where timing matters), now stated in the guide.
+5. **Invisible modifiers:** armor x0.8, shield x0.5, mastery x1.03-1.10, streak +1, Oathblade bank, Deathknell +1 were applied without ever being shown. The number above the Attack counter (`dmg`) is "damage with no timing bonus", which was never said. Everything is now itemised in the sheet.
+6. **Dead zones:** a tray with no clear deals 0 and leaves guard at 0 (by design, the dealer's fairness pass limits it). Armor cannot zero a hit (minimum 1 unit x ATK x 0.8 x 0.5 is above 2). Shields halve the damage of a clear that still breaks armor, so on a shielded turn the Attack is not wasted but half-wasted; the guide says to save big clears.
+7. **Preview vs dealt:** identical by construction (same function). The one gap was the explanation: the pending number excludes timing. Fixed by the sheet's "No bonus / Good / Perfect" strip.
+8. **Hero abilities:** Shell (+8 Guard) strictly beats Brace (+6 Guard) at equal HP; see the hero table for whether that mattered in practice.

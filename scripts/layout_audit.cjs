@@ -61,16 +61,16 @@ const ALLOW = [
 const STATES = {
   fresh: [
     'title', 'home', 'campaign-c1', 'campaign-locked', 'collection', 'collection-locked', 'collection-catalog',
-    'heroes', 'heroes-locked', 'skins', 'preview', 'settings', 'pause', 'armory', 'journal-tab', 'journal-crests', 'mastery',
+    'heroes', 'heroes-locked', 'skins', 'preview', 'settings', 'settings-progress', 'save-code', 'save-import', 'save-reset', 'save-note', 'pause', 'armory', 'journal-tab', 'journal-crests', 'journal-guide', 'damage-sheet', 'damage-sheet-guard', 'damage-guide', 'mastery',
   ],
   stress: [
     'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail',
-    'collection-catalog', 'heroes', 'skins', 'skins-locked', 'preview-boss', 'settings', 'pause', 'journal', 'victory',
+    'collection-catalog', 'heroes', 'skins', 'skins-locked', 'preview-boss', 'settings', 'settings-progress', 'save-code', 'pause', 'journal', 'victory',
     'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end', 'mastery', 'mastery-rankup', 'victory-mastery',
   ],
 };
 /** Screens owned by other workstreams: findings are reported for their owners, not fixed here. */
-const OWNER = { pause: 'combat', victory: 'rewards' };
+const OWNER = { pause: 'combat', victory: 'rewards', 'damage-sheet': 'damage', 'damage-sheet-guard': 'damage', 'damage-guide': 'damage', 'journal-guide': 'damage' };
 
 // ------------------------------------------------------------------ in-page audit
 function pageAudit(allow) {
@@ -339,6 +339,7 @@ async function buildStress(page) {
     s.crests = ['crest_bell']; s.profileCrest = 'crest_bell';
     s.challenges = { chal_bell: { cleared: true, mastered: true, bestTurns: 9, bestHp: 61 }, chal_briar: { cleared: true, mastered: false, bestTurns: 14, bestHp: 22 } };
     s.loadout = { ...s.loadout, weapon: 'riftbreaker' };
+    s.flags.saveNoteSeen = true;
     for (const k of Object.keys(s.flags)) if (/^star:|^stars?_/.test(k)) delete s.flags[k];
     store.set(s);
   }, { items, camp });
@@ -384,8 +385,32 @@ async function gotoState(page, name) {
     case 'preview': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('preview', { missionId: 'c1m1' })); return settle(page, 600);
     case 'preview-boss': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('preview', { missionId: 'c3m8' })); return settle(page, 600);
     case 'settings': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); return settle(page);
+    case 'save-note': await reset('home'); await settle(page, 400); await ev(async () => { const m = await import('/src/ui/save_ui.ts'); m.openSaveNote(); }); return settle(page, 500);
+    case 'settings-progress': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); await settle(page, 400);
+      await ev(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); return settle(page);
+    case 'save-code': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); await settle(page, 300);
+      await ev(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.save-sec .sv-actions .btn:nth-child(2)'); return settle(page, 700);
+    case 'save-import': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); await settle(page, 300);
+      await ev(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.save-sec .sv-actions .btn:nth-child(2)'); await settle(page, 500);
+      await click('.sc-tab:nth-child(2)'); return settle(page, 500);
+    case 'save-reset': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); await settle(page, 300);
+      await ev(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.save-sec > .btn'); return settle(page, 500);
     case 'pause': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('combat', { practice: 'gatekeeper' })); await settle(page, 1200);
       await click('button[aria-label=Pause]'); return settle(page);
+    case 'damage-guide': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('combat', { practice: 'gatekeeper' })); await settle(page, 1200);
+      await click('button[aria-label=Pause]'); await settle(page, 300);
+      await ev(() => { [...document.querySelectorAll('.pause-panel .btn')].find((b) => /Damage guide/.test(b.textContent)).click(); }); return settle(page, 500);
+    case 'damage-sheet': case 'damage-sheet-guard': await reset('home'); await settle(page, 300);
+      await ev(async (tab) => {
+        const c = await import('/src/core/combat.ts'); const it = await import('/src/core/content/items.ts'); const en = await import('/src/core/content/enemies.ts'); const dh = await import('/src/ui/damage_help.ts');
+        const enc = { enemy: en.ROSTER[0].regulars[1], startCells: [] };
+        const w = it.getWeapon('gatekeeper');
+        const s = c.createCombat(enc, { hero: 'garrick', weapon: w, maxHp: 120, seed: 11 });
+        s.bank.clears = [{ placementIndex: 0, rows: [1, 2], cols: [], units: 3 }, { placementIndex: 1, rows: [5], cols: [], units: 1 }];
+        s.bank.strikeUnits = 5; s.bank.armorBreak = 6; s.bank.guard = 9; s.bank.abilityGuard = 6; s.bank.perkLog = [{ source: 'trait', units: 1, label: 'Streak x4: +1 Attack' }]; s.bank.perkUnits = 1; s.bank.armorBreak = 5;
+        s.enemy.intent = { name: 'Cleave', damage: 22, hits: 1, interruptible: true };
+        dh.openDamageSheet({ state: s, weapon: w, hero: 'garrick', attackMultiplier: 1.06, tab });
+      }, name === 'damage-sheet-guard' ? 'guard' : 'attack'); return settle(page, 500);
     case 'armory': await reset('armory'); return settle(page, 500);
     case 'mastery': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('mastery', { weapon: 'gatekeeper' })); return settle(page, 700);
     case 'mastery-rankup': await reset('home'); await settle(page, 300);
@@ -397,6 +422,7 @@ async function gotoState(page, name) {
     case 'journal-tab': await reset('journal'); return settle(page, 600);
     case 'journal-contracts': await reset('journal', { tab: 'contracts' }); return settle(page, 600);
     case 'journal-crests': await reset('journal', { tab: 'crests' }); return settle(page, 600);
+    case 'journal-guide': await reset('journal', { tab: 'guide' }); return settle(page, 600);
     case 'challenges': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.bc-chip'); return settle(page, 500);
     case 'challenges-end': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.bc-chip'); await settle(page, 400);
       await ev(() => { const m = document.querySelector('.modal'); m.scrollTop = m.scrollHeight; }); return settle(page);

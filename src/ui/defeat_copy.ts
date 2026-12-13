@@ -3,7 +3,8 @@
  * SHELL_GUARD, computeIncoming) and the persisted combat state of the killing attack, so the text
  * always matches the real guard grades and numbers.
  */
-import type { CombatState, HeroId } from '../core/types';
+import type { CombatState, HeroId, SaveState } from '../core/types';
+import { damageDefeatTip } from '../core/damage_explain';
 import { BRACE_GUARD, SHELL_GUARD, computeIncoming, flatGuard } from '../core/combat';
 import { GUARD_REDUCTION } from '../core/timing';
 import { getHero } from '../core/content/items';
@@ -46,4 +47,15 @@ export function guardTip(hero: HeroId): string {
     : a?.id === 'shell' ? ` ${a.name} adds ${SHELL_GUARD} guard.`
       : '';
   return `Tip: tap Guard while the cursor is in the lit band: Good blocks ${pct(GUARD_REDUCTION.good)}, Perfect ${pct(GUARD_REDUCTION.perfect)}.${extra} Watch the enemy intent.`;
+}
+
+/**
+ * A damage tip drawn from what really happened in the fight that was lost (armor never broken, only Good strikes,
+ * no multi-line clears). Null when nothing stands out: the caller then shows `guardTip`.
+ */
+export function defeatDamageTip(ae: SaveState['activeEncounter'] | null | undefined, missionId: string): string | null {
+  if (!ae || ae.missionId !== missionId) return null;
+  const t = ae.progressTally;
+  if (!t || t.enc !== ae.encounterIndex) return null;
+  return damageDefeatTip({ strikes: t.strikes, guards: t.guards, multiClears: t.multiClears.length, combat: ae.combat });
 }

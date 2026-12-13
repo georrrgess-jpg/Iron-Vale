@@ -51,19 +51,24 @@ const SAMPLER = () => {
     pause: '.cb-top .icon-btn', title: '.cb-title', herobar: '.bar.hp.hero', foebar: '.bar.hp.enemy', armor: '.armor-row', herotags: '.plate.hero .prow.tags',
     intent: '.cb-strip .intent', tags: '.cb-floor-tags .tag', coach: '.coach.show', pend: '.pend.on', bank: '.cb-bank .pill',
     board: '.board', tray: '.cb-tray', foot: '.cb-foot button', sheet: '.timing-panel:not(.hidden) .tp-card', tbtn: '.timing-panel:not(.hidden) .tbtn', jam: '.jam-hint.show',
-    badge: '.gain-badge', ftext: '.fx-layer .ftext', fnum: '.fx-layer .fnum', callout: '.fx-layer .callout', grade: '.fx-layer .grade-pop', stamp: '.fx-layer .stamp', turn: '.fx-layer .turn-banner',
+    badge: '.gain-badge', ftext: '.fx-layer .ftext', fnum: '.fx-layer .fnum', dtag: '.fx-layer .dfx-tag', dchip: '.fx-layer .dfx-chip', callout: '.fx-layer .callout', grade: '.fx-layer .grade-pop', stamp: '.fx-layer .stamp', turn: '.fx-layer .turn-banner',
     tip: '.fx-layer .chip-tip', phase: '.phase-banner', toast: '.toast', ready: '.ready-beat b', boss: '.boss-intro .bi-card',
   };
   // popups that ride a character: allowed over its body
-  const OWN = new Set(['ftext', 'fnum', 'grade', 'stamp']);
+  const OWN = new Set(['ftext', 'fnum', 'grade', 'stamp', 'dtag', 'dchip']);
   // pairs that overlap by design (parent/child and containers are skipped separately)
   const ALLOW_PAIR = [
     ['board', 'badge'], ['board', 'callout'], ['board', 'jam'], ['board', 'tray'], // placement feedback sits on the board; the jam tag hangs on its lower rim
-    ['foot', 'tbtn'], ['board', 'turn'], ['tray', 'jam'], ['phase', 'title'], ['toast', 'title'], ['stamp', 'fnum'], ['stamp', 'ftext'], ['stamp', 'grade'], ['boss', 'herobar'], ['boss', 'foebar'], // the title ribbon is decoration; the boss card owns the arena
+    ['foot', 'tbtn'], ['board', 'turn'], ['tray', 'jam'], ['phase', 'title'], ['toast', 'title'], ['stamp', 'fnum'], ['stamp', 'ftext'], ['stamp', 'grade'], ['stamp', 'dtag'], ['stamp', 'dchip'], ['dtag', 'dchip'], ['dchip', 'dchip'], ['boss', 'herobar'], ['boss', 'foebar'], // the title ribbon is decoration; the boss card owns the arena
   ];
-  const POPUP = new Set(['sheet', 'ftext', 'fnum', 'callout', 'grade', 'stamp', 'turn', 'tip', 'phase', 'toast', 'badge']);
+  const POPUP = new Set(['sheet', 'ftext', 'fnum', 'dtag', 'dchip', 'callout', 'grade', 'stamp', 'turn', 'tip', 'phase', 'toast', 'badge']);
   // an entrance slam (scale overshoot) and a fade-out (the lane is already free) are not 'visible' states: judge the settled middle of each popup
   const settled = (e) => {
+    // tags and chips of a damage popup stamp in and fly into the number: judge them once the popup's own flight is over
+    if (e.classList.contains('dfx-tag') || e.classList.contains('dfx-chip')) {
+      const root = e.closest('.dfx'), a0 = root && root.getAnimations()[0];
+      if (!a0 || a0.currentTime === null || a0.currentTime < 560) return false;
+    }
     for (const a of e.getAnimations()) {
       const d = a.effect && a.effect.getTiming().duration;
       if (typeof d === 'number' && d > 200 && a.currentTime !== null && (a.currentTime / d < 0.16 || a.currentTime / d > 0.74)) return false;
@@ -118,6 +123,22 @@ const SAMPLER = () => {
       if (OWN.has(it.name) || ['board', 'tray', 'foot', 'bank', 'sheet', 'tbtn', 'pause', 'title', 'jam', 'badge', 'callout', 'boss', 'toast', 'phase'].includes(it.name)) continue;
       for (const [cn, c] of [['hero', hero], ['foe', foe]]) if (c && inter(it.r, c)) out.push(`char-cover|${it.name} '${(it.e.textContent || '').trim().slice(0, 18)}'|${cn}`);
     }
+    // damage popups (number, tags, chips) may ride a character, but not sit on its face for more than ~300 ms (accounted per popup in __ov)
+    {
+      const face = (sel, x0, x1, y0, y1) => { const b = document.querySelector(sel); if (!b) return null; const r = b.getBoundingClientRect(); return { left: r.left + r.width * x0, right: r.left + r.width * x1, top: r.top + r.height * y0, bottom: r.top + r.height * y1 }; };
+      const faces = [['foe', face('.foe-img', 0.25, 0.75, 0.04, 0.38)], ['hero', face('.cb-hero', 0.2, 0.8, 0.02, 0.36)]];
+      const now = performance.now(), dt = Math.min(100, now - (window.__ovLast || now)); window.__ovLast = now;
+      const roots = new Set();
+      for (const it of items) if (it.name === 'fnum' || it.name === 'dtag' || it.name === 'dchip') {
+        const root = it.e.closest('.dfx'); if (!root) continue;
+        for (const [, f] of faces) if (f) {
+          const ox = Math.min(it.r.right, f.right) - Math.max(it.r.left, f.left), oy = Math.min(it.r.bottom, f.bottom) - Math.max(it.r.top, f.top);
+          if (ox > 0 && oy > 0 && ox * oy > 0.15 * (f.right - f.left) * (f.bottom - f.top)) roots.add(root);
+        }
+      }
+      window.__ovCover = window.__ovCover || new Map();
+      for (const root of roots) { const o = window.__ovCover.get(root.dataset.seq || root) || { ms: 0, text: (root.textContent || '').trim().slice(0, 14) }; o.ms += dt; window.__ovCover.set(root.dataset.seq || root, o); }
+    }
     // arena-wide popups (centre lane perk labels) must not cover a character core either
     for (const it of items) if (it.name === 'ftext' && it.e.classList.contains('lane')) for (const [cn, c] of [['hero', hero], ['foe', foe]]) if (c && inter(it.r, c)) out.push(`char-cover|lane label '${(it.e.textContent || '').slice(0, 18)}'|${cn}`);
     const sheet = items.find((i) => i.name === 'sheet'), board = items.find((i) => i.name === 'board');
@@ -131,8 +152,8 @@ const SAMPLER = () => {
   let timer = 0, label = '';
   window.__ov = {
     measure,
-    start: (l) => { label = l; found.clear(); window.clearInterval(timer); timer = window.setInterval(() => { for (const f of measure()) found.set(f, (found.get(f) || 0) + 1); }, 45); },
-    stop: () => { window.clearInterval(timer); return [...found.keys()]; },
+    start: (l) => { label = l; found.clear(); window.__ovCover = new Map(); window.__ovLast = 0; window.clearInterval(timer); timer = window.setInterval(() => { for (const f of measure()) found.set(f, (found.get(f) || 0) + 1); }, 45); },
+    stop: () => { window.clearInterval(timer); const extra = []; for (const [, o] of (window.__ovCover || new Map())) if (o.ms > 380) extra.push(`face-cover|damage popup '${o.text}' sat on a face for ${Math.round(o.ms)} ms|`); return [...found.keys(), ...extra]; },
   };
 };
 
@@ -360,6 +381,39 @@ const waitFor = (page, fn, ms = 8000) => page.waitForFunction(fn, null, { timeou
         await page.waitForTimeout(3000);
         await page.evaluate(() => { const j = document.querySelector('.jam-hint'); if (j) j.classList.remove('show'); });
       });
+    }
+
+    // ---- damage popups: every kind in both lanes (tally, overkill, guard, multi-hit, heal, armor break) while the sampler runs
+    if (on('dmg')) {
+      await startMission(page, 'c1m3', { 'tut:strike': true, 'tut:defense': true });
+      await page.waitForTimeout(1200);
+      const specs = [
+        [{ kind: 'strike', amount: 31, max: 110, grade: 'perfect', hpBefore: 80, from: 25, steps: [31], parts: [{ label: 'Perfect timing', text: '+25%', tone: 'perfect' }] }, 'foe'],
+        [{ kind: 'hurt', amount: 13, max: 120, hits: [4, 5, 4], blocked: 3 }, 'hero'],
+        [{ kind: 'strike', amount: 96, max: 110, hpBefore: 40, grade: 'perfect', killed: true, from: 52, steps: [58, 77, 96], parts: [{ label: 'Mastery', text: '+6%', tone: 'bonus' }, { label: 'Armor', text: '\u221220%', tone: 'armor' }, { label: 'Perfect timing', text: '+25%', tone: 'perfect' }] }, 'foe'],
+        [{ kind: 'heal', amount: 8, max: 120 }, 'hero'],
+        [{ kind: 'strike', amount: 22, max: 110, grade: 'good', armorBroken: true, interrupted: true, from: 20, steps: [22], parts: [{ label: 'Good timing', text: '+10%', tone: 'bonus' }] }, 'foe'],
+        [{ kind: 'guard', amount: 8, max: 120, blocked: 8 }, 'hero'],
+        [{ kind: 'strike', amount: 14, max: 110, grade: 'miss' }, 'foe'],
+      ];
+      await sample('damage-popups', async () => {
+        // the foe's numbers first, then the hero's (the lanes serialise each side; the strike flow holds a heal until the strike number is done)
+        await page.evaluate((sp) => { for (const [s, side] of sp) if (side === 'foe') window.__cb.devDmg(s, side); }, specs);
+        await page.waitForTimeout(700); await shot('damage-popups');
+        await page.waitForTimeout(5200);
+        await page.evaluate((sp) => { for (const [s, side] of sp) if (side === 'hero') window.__cb.devDmg(s, side); }, specs);
+        await page.waitForTimeout(600); await shot('damage-popups-hero');
+        await page.waitForTimeout(4200);
+      });
+      const live = await page.evaluate(() => window.__cb.dmgStats);
+      if (live.maxLive > 6) fail(vp.label, 'damage-popups', 'pool', `${live.maxLive} live number nodes (cap 6)`);
+      if (live.maxSparks > 12) fail(vp.label, 'damage-popups', 'pool', `${live.maxSparks} sparks (cap 12)`);
+      await page.evaluate(() => window.__cb.forceFxLow(true));
+      await page.evaluate(() => { window.__cb.devDmg({ kind: 'strike', amount: 96, max: 110, hpBefore: 40, grade: 'perfect', killed: true }, 'foe'); });
+      await page.waitForTimeout(1200);
+      const low = await page.evaluate(() => document.querySelectorAll('.dfx-spark').length ? [...document.querySelectorAll('.dfx-spark')].filter((e) => e.style.display !== 'none').length : 0);
+      if (low > 3) fail(vp.label, 'damage-popups', 'pool', `${low} sparks live while the frame budget is cut (cap 3)`);
+      await page.evaluate(() => window.__cb.forceFxLow(false));
     }
 
     // ---- pause

@@ -545,6 +545,8 @@ register('title', () => {
     const wpn = v.hero?.querySelector<HTMLElement>('[data-part=main]');
     if (wpn && !store.reduced && el.isConnected && !document.hidden && composed) glint(v.heroSlot, wpn);
   };
+  // a save restored from the account while the title is up turns Play into Continue
+  const unsubSave = store.subscribe(() => { const label = cont.querySelector('span'); if (label) label.textContent = hasProgress() ? 'Continue' : 'Play'; });
   const onVis = () => { el.classList.toggle('ti-paused', document.hidden); };
   const onResize = () => { if (!ready) return; if (playing) compose(); layout(); };
   return {
@@ -568,7 +570,7 @@ register('title', () => {
       clearInterval(glintTimer); timers.forEach(clearTimeout);
       fx?.stop();
     },
-    onDestroy: () => { fx?.destroy(); },
+    onDestroy: () => { fx?.destroy(); unsubSave(); },
   };
 });
 

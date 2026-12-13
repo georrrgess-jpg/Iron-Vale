@@ -440,6 +440,7 @@ function addPerk(s: CombatState, events: CombatEvent[], source: WeaponFamily | '
   if (units > 0) {
     addUnits(s, units);
     s.bank.perkUnits += units;
+    (s.bank.perkLog ??= []).push({ source, units, label });
   }
   events.push({ type: 'perk', source, units, label });
 }
@@ -729,18 +730,61 @@ export interface StrikePreview {
   interrupts: boolean;
 }
 
-function computeStrike(s: CombatState, ctx: CombatContext, grade: TimingGrade) {
+/**
+ * The ONE strike formula. Everything that shows or deals Strike damage (previewStrike, resolveStrike and the
+ * damage explanation in damage_explain.ts) reads this result, so a preview can never differ from the hit.
+ *   damage = round( weapon ATK x mastery x Attack x grade x armor x shield )
+ */
+export interface StrikeCalc {
+  /** Attack units in the bank before any armor-break bonus */
+  bankUnits: number;
+  /** Attack units used by the strike (bank + Deathknell bonus) */
+  units: number;
+  bell: boolean;
+  /** weapon base ATK and mastery multiplier */
+  weaponAttack: number;
+  masteryMult: number;
+  /** weaponAttack x masteryMult */
+  base: number;
+  gradeMult: number;
+  /** ARMOR_HP_FACTOR while armor stands and this strike does not break it, else 1 */
+  armorFactor: number;
+  /** SHIELDED_FACTOR on a shielded turn, else 1 */
+  shieldFactor: number;
+  /** unrounded damage */
+  raw: number;
+  /** final damage (rounded once) */
+  damage: number;
+  armored: boolean;
+  breakPts: number;
+  breaks: boolean;
+  interrupts: boolean;
+}
+
+export function strikeCalc(s: CombatState, ctx: Pick<CombatContext, 'weapon' | 'attackMultiplier'>, grade: TimingGrade): StrikeCalc {
   const e = s.enemy;
   const armored = e.maxArmor > 0 && !e.armorBroken && e.armor > 0;
   const breakPts = armored ? s.bank.armorBreak : 0;
   const breaks = armored && e.armor - breakPts <= 0;
-  let units = s.bank.strikeUnits;
-  const bell = breaks && ctx.weapon.trait === 'bell_bonus_unit' && !s.bellBonusUsed && units > 0;
-  if (bell) units += 1;
-  const base = ctx.weapon.baseAttack * (ctx.attackMultiplier ?? 1);
-  const raw = base * units * STRIKE_MULT[grade] * (armored && !breaks ? ARMOR_HP_FACTOR : 1) * (e.shielded ? SHIELDED_FACTOR : 1);
+  const bankUnits = s.bank.strikeUnits;
+  const bell = breaks && ctx.weapon.trait === 'bell_bonus_unit' && !s.bellBonusUsed && bankUnits > 0;
+  const units = bankUnits + (bell ? 1 : 0);
+  const masteryMult = ctx.attackMultiplier ?? 1;
+  const base = ctx.weapon.baseAttack * masteryMult;
+  const gradeMult = STRIKE_MULT[grade];
+  const armorFactor = armored && !breaks ? ARMOR_HP_FACTOR : 1;
+  const shieldFactor = e.shielded ? SHIELDED_FACTOR : 1;
+  const raw = base * units * gradeMult * armorFactor * shieldFactor;
   const damage = Math.max(0, Math.round(raw + 1e-9));
-  return { units, damage, breakPts, breaks, bell, interrupts: breaks && !!e.intent.interruptible };
+  return {
+    bankUnits, units, bell, weaponAttack: ctx.weapon.baseAttack, masteryMult, base, gradeMult, armorFactor, shieldFactor, raw, damage,
+    armored, breakPts, breaks, interrupts: breaks && !!e.intent.interruptible,
+  };
+}
+
+function computeStrike(s: CombatState, ctx: CombatContext, grade: TimingGrade) {
+  const c = strikeCalc(s, ctx, grade);
+  return { units: c.units, damage: c.damage, breakPts: c.breakPts, breaks: c.breaks, bell: c.bell, interrupts: c.interrupts };
 }
 
 /** Damage preview for each grade (for strike UI labels). */
@@ -826,17 +870,52 @@ export function flatGuard(state: CombatState): number {
   return naturalGuard(state) + state.bank.abilityGuard + (state.bank.bonusGuard ?? 0);
 }
 
+export interface IncomingCalc {
+  /** the attack's announced budget */
+  budget: number;
+  /** flat guard subtracted once from the budget */
+  guard: number;
+  /** budget - guard, never below 0 */
+  remaining: number;
+  hits: number;
+  /** remaining / hits */
+  perPulse: number;
+  /** one entry per pulse: the grade used and the share of that pulse prevented */
+  pulses: Array<{ grade: TimingGrade; reduction: number; taken: number }>;
+  /** damage after the timing reductions, unrounded */
+  raw: number;
+  /** damage after rounding, before Brann's Ward */
+  damage: number;
+}
+
+/** The ONE incoming-damage formula (see computeIncoming); the guard explanation reads this too. */
+export function incomingCalc(intent: Intent, guard: number, grades: readonly TimingGrade[]): IncomingCalc {
+  if (intent.damage <= 0) return { budget: 0, guard, remaining: 0, hits: intent.hits, perPulse: 0, pulses: [], raw: 0, damage: 0 };
+  const remaining = Math.max(0, intent.damage - guard);
+  const per = remaining / intent.hits;
+  const pulses: IncomingCalc['pulses'] = [];
+  let total = 0;
+  for (let i = 0; i < intent.hits; i++) {
+    const grade = grades[i] ?? 'miss';
+    const reduction = GUARD_REDUCTION[grade];
+    const taken = per * (1 - reduction);
+    total += taken;
+    pulses.push({ grade, reduction, taken });
+  }
+  return { budget: intent.damage, guard, remaining, hits: intent.hits, perPulse: per, pulses, raw: total, damage: Math.max(0, Math.round(total + 1e-9)) };
+}
+
 /**
  * Incoming damage: flat guard is subtracted from the TOTAL budget once, the remainder is split
  * evenly into pulses, each pulse reduced by its own grade, and the total rounded once (>= 0).
  */
 export function computeIncoming(intent: Intent, guard: number, grades: readonly TimingGrade[]): number {
-  if (intent.damage <= 0) return 0;
-  const remaining = Math.max(0, intent.damage - guard);
-  const per = remaining / intent.hits;
-  let total = 0;
-  for (let i = 0; i < intent.hits; i++) total += per * (1 - GUARD_REDUCTION[grades[i] ?? 'miss']);
-  return Math.max(0, Math.round(total + 1e-9));
+  return incomingCalc(intent, guard, grades).damage;
+}
+
+/** Damage after Brann's Ward (a share of the whole attack prevented), rounded once. */
+export function applyWard(damage: number, wardBlock: number): number {
+  return wardBlock && damage > 0 ? Math.max(0, Math.round(damage * (1 - wardBlock) + 1e-9)) : damage;
 }
 
 /**
@@ -855,7 +934,7 @@ export function resolveDefense(state: CombatState, ctx: CombatContext, grades: r
   const intent = s.enemy.intent;
   const g: TimingGrade[] = intent.damage > 0 && !opts.covered ? Array.from({ length: intent.hits }, (_, i) => grades[i] ?? 'miss') : [];
   let damage = computeIncoming(intent, flatGuard(s), g);
-  if (s.wardBlock && damage > 0) damage = Math.max(0, Math.round(damage * (1 - s.wardBlock) + 1e-9));
+  damage = applyWard(damage, s.wardBlock ?? 0);
   s.wardBlock = 0;
   s.guardGrades = g;
   s.stats.perfectGuards += g.filter((x) => x === 'perfect').length;

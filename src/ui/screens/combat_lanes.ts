@@ -25,6 +25,8 @@ export interface LaneJob {
   waitFor?: LaneName[];
   /** Show the popup now; return its element so a replacing popup can remove it. */
   run: () => HTMLElement | void;
+  /** Popups that manage their own element (pooled damage numbers) fade it out themselves when the lane replaces them early. */
+  retire?: (el: HTMLElement | void) => void;
 }
 
 interface Live { job: LaneJob; el: HTMLElement | void; timer: number }
@@ -88,6 +90,7 @@ export class FxLanes {
     const cur = this.live.get(lane);
     if (!cur) return;
     window.clearTimeout(cur.timer);
+    if (cur.job.retire) { cur.job.retire(cur.el); this.live.set(lane, null); return; }
     // pooled effect sprites (class fxs) are hidden, not removed, so the pool can reuse them
     if (cur.el instanceof HTMLElement) { if (cur.el.classList.contains('fxs')) cur.el.style.display = 'none'; else cur.el.remove(); }
     this.live.set(lane, null);

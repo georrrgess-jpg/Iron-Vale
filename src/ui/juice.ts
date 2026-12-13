@@ -325,3 +325,90 @@ export function gainTokens(from: Element | { x: number; y: number }, before: num
     } });
   }, 200);
 }
+
+// ---------------------------------------------------------------- unboxing helpers (additive)
+/**
+ * Cheap frame-time watcher: two slow frames in a row (> 50 ms, a hidden-tab gap is ignored) flips `low()` on,
+ * 150 calm frames flip it back. Starts low on devices that report <= 2 GB. Call `stop()` when the scene ends.
+ */
+export function watchFrameBudget(): { low: () => boolean; stop: () => void; stats: () => { frames: number; slow: number; max: number } } {
+  const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
+  let low = typeof mem === 'number' && mem <= 2;
+  let raf = 0, last = 0, slow = 0, calm = 0, frames = 0, slowTotal = 0, max = 0, stopped = false;
+  const tick = (ts: number) => {
+    if (stopped) return;
+    if (last) {
+      const dt = ts - last;
+      frames++;
+      if (dt < 1500) max = Math.max(max, dt);
+      if (dt > 50 && dt < 1500) { calm = 0; slowTotal++; if (++slow >= 2) low = true; }
+      else if (dt <= 50) { slow = 0; if (low && ++calm >= 150) { low = false; calm = 0; } }
+    }
+    last = ts;
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  return { low: () => low, stop: () => { stopped = true; cancelAnimationFrame(raf); }, stats: () => ({ frames, slow: slowTotal, max }) };
+}
+
+/** A short decaying screen shake on one element (transform only, added on top of other transform animations). */
+export function shakeNode(el: Element, amp: number, ms = 360): void {
+  if (reduced() || !store.save.settings.shake || amp <= 0) return;
+  const n = Math.max(4, Math.round(ms / 45));
+  const frames: Keyframe[] = [];
+  for (let i = 0; i <= n; i++) {
+    const k = 1 - i / n;
+    frames.push({ transform: i === n ? 'translate(0,0)' : `translate(${(rnd(-1, 1) * amp * k).toFixed(1)}px, ${(rnd(-1, 1) * amp * k * 0.8).toFixed(1)}px)`, composite: 'add' });
+  }
+  el.animate(frames, { duration: ms, easing: 'linear' });
+}
+
+export interface ParticleSpec {
+  x: number; y: number; n: number;
+  kind?: 'spark' | 'shard' | 'coin' | 'ember' | 'star';
+  /** launch distance range in px (end of the arc, before gravity) */
+  dist?: [number, number];
+  /** launch angle range in degrees (0 = right, -90 = up) */
+  angle?: [number, number];
+  /** extra fall in px added to the end point */
+  g?: number;
+  life?: [number, number]; size?: [number, number]; colors?: string[]; spin?: number; delay?: [number, number];
+}
+/** Pooled particle emitter for one layer: at most `max` live (14 while `low()` is on), transform/opacity only, recycled on end. */
+export function createEmitter(layer: HTMLElement, o: { max: number; low: () => boolean }): { emit: (s: ParticleSpec) => number; live: () => number; clear: () => void } {
+  const pool: HTMLElement[] = [];
+  const anims = new Set<Animation>();
+  let live = 0;
+  const cap = () => (o.low() ? Math.min(14, o.max) : o.max);
+  const emit = (s: ParticleSpec): number => {
+    if (reduced()) return 0;
+    let made = 0;
+    for (let i = 0; i < s.n; i++) {
+      if (live >= cap()) break;
+      const el = pool.pop() ?? document.createElement('i');
+      const sz = rnd(...(s.size ?? [6, 12]));
+      el.className = 'ub-p ' + (s.kind ?? 'spark');
+      el.style.width = el.style.height = `${sz.toFixed(1)}px`;
+      el.style.setProperty('--pc', (s.colors ?? ['#fff3c4'])[i % (s.colors?.length ?? 1)]);
+      layer.appendChild(el);
+      live++; made++;
+      const [a0, a1] = s.angle ?? [0, 360];
+      const ang = (rnd(a0, a1) * Math.PI) / 180;
+      const d = rnd(...(s.dist ?? [60, 160]));
+      const dx = Math.cos(ang) * d, dy = Math.sin(ang) * d, g = s.g ?? 0;
+      const spin = (s.spin ?? 240) * rnd(-1, 1);
+      const T = (x: number, y: number, sc: number, r: number) => `translate3d(${(s.x + x).toFixed(1)}px, ${(s.y + y).toFixed(1)}px, 0) scale(${sc}) rotate(${r.toFixed(0)}deg)`;
+      const a = el.animate([
+        { transform: T(0, 0, 0.2, 0), opacity: 0 },
+        { transform: T(dx * 0.6, dy * 0.6, 1, spin * 0.4), opacity: 1, offset: 0.2, easing: 'cubic-bezier(.2,.7,.4,1)' },
+        { transform: T(dx, dy + g, 0.7, spin), opacity: 0.9, offset: 0.78 },
+        { transform: T(dx * 1.04, dy + g * 1.15, 0.5, spin * 1.1), opacity: 0 },
+      ], { duration: rnd(...(s.life ?? [700, 1100])), delay: s.delay ? rnd(...s.delay) : 0, fill: 'both' });
+      anims.add(a);
+      const end = () => { anims.delete(a); a.cancel(); el.remove(); live = Math.max(0, live - 1); if (pool.length < 48) pool.push(el); };
+      a.onfinish = end; a.oncancel = () => undefined;
+    }
+    return made;
+  };
+  return { emit, live: () => live, clear: () => { for (const a of Array.from(anims)) { a.finish(); } } };
+}

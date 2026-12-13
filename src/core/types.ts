@@ -193,6 +193,8 @@ export interface TurnBank {
   timingWiden: number; // Kite: 0.4 when active
   /** bonus units already attributed to perks, for UI breakdown. */
   perkUnits: number;
+  /** named perk bonuses this tray (UI/explanation only; optional for old saves). */
+  perkLog?: Array<{ source: WeaponFamily | 'trait'; units: number; label: string }>;
   /**
    * Keystone Maul bonus guard: above the natural cap, expires with this turn's enemy response.
    * Kept apart from `guard` (natural) and `abilityGuard` so Oathblade never reads it. Optional for old saves.
@@ -440,6 +442,9 @@ export interface SaveState {
   heroClaims?: Record<string, number>;
   /** UTC day index of the last first-win-of-the-day mastery bonus */
   masteryDay?: number;
+  /** Saving: persisted-change counter (+1 per committed change) and the monotonic time of the last one. Optional: old saves have neither. */
+  rev?: number;
+  savedAt?: number;
   rngSeed: number;
 }
 

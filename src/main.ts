@@ -17,9 +17,11 @@ import './ui/css/map.css';
 import './ui/css/mastery.css';
 import './ui/css/hud2.css';
 import './ui/css/sweep2.css';
+import './ui/css/saving.css';
 import { app } from './app/app';
 import { installScrollStop } from './ui/scrollstop';
 import { store } from './app/store';
+import { startCloudSync, cloud } from './app/cloud_boot';
 import { SINGLE } from './game/assets';
 import { suspendAudio, resumeAudio, audioState } from './game/audio';
 import './ui/screens/title';
@@ -33,6 +35,11 @@ import './ui/screens/combat';
 import './ui/screens/mastery';
 // the block board's overrides must come after every screen module (combat.css is injected with the combat screen)
 import './ui/css/board2.css';
+import './ui/css/unbox.css';
+// damage numbers and popups (loaded last so it wins over the older .fnum rules)
+import './ui/css/damage_fx.css';
+// damage help (bottom sheet + guide cards) comes last
+import './ui/css/damage_help.css';
 
 store.init();
 
@@ -65,13 +72,14 @@ void fontsReady().then(() => {
   app.mount(root);
   installScrollStop();
   app.reset('title');
+  startCloudSync();
   // The branded boot splash is dismissed by the title once its art is decoded. Safety net so it can never linger: if
   // something else becomes the top screen (deep link, scripted navigation) or the title stalls, fade it out anyway.
   const boot = (window as unknown as { __ivBoot?: { done?: () => void } }).__ivBoot;
   const dismiss = window.setInterval(() => { if (app.topName && app.topName !== 'title') { boot?.done?.(); clearInterval(dismiss); } }, 120);
   window.setTimeout(() => { boot?.done?.(); clearInterval(dismiss); }, 9000);
   // Debug hooks for automated checks (no gameplay effect); set once the shell is mounted.
-  (window as unknown as { __iv: unknown }).__iv = { store, app, audioState };
+  (window as unknown as { __iv: unknown }).__iv = { store, app, audioState, cloud: cloud() };
 });
 
 // Backgrounding pauses combat clocks (combat screen listens) and audio.

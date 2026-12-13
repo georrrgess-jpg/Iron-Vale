@@ -189,6 +189,25 @@ class App {
     this.tabCache.clear();
   }
 
+  /**
+   * The live save was replaced (cloud restore, imported Save code): rebuild the screen in view from the new save and drop
+   * every parked tab so each rebuilds on its next visit. The title follows the store by itself and is left alone.
+   */
+  refreshAfterRestore(): void {
+    const top = this.stack[this.stack.length - 1];
+    if (!top || top.name === 'title') { this.clearCache(); return; }
+    const name = top.name;
+    const cacheable = this.cacheable(name);
+    this.tabCache.delete(name);
+    const old = this.stack.slice();
+    this.stack = [];
+    const s = this.create(name);
+    this.stack.push({ name, screen: s });
+    this.show(s, old.map((o) => o.screen), 'plain');
+    this.clearCache();
+    if (cacheable) this.tabCache.set(name, s);
+  }
+
   /** Scroll offsets of a parked screen: display:none drops them, so they are saved and put back. */
   private scrolls = new WeakMap<HTMLElement, Array<[Element, number, number]>>();
   /**

@@ -16,18 +16,19 @@ import { buildRig } from '../rig';
 import { battleBgKey, mercyFor } from './preview';
 import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
 import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
-import { computeOdds, openChest, acknowledgeReveal, makeChest, revealStrip, MASTERY_THRESHOLDS, type ChestOdds } from '../../core/chest';
+import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIMIT, type ChestOdds } from '../../core/chest';
+import { createUnbox, artDecor, rarityBanner, type UnboxCtl, type ResultParts } from '../unbox';
 import { victoryMasteryBlock, rankUpMoment } from '../mastery';
 import { masteryStatus } from '../../core/mastery';
 import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, homeMission, type CompletionSummary } from '../../core/progression';
 import { contractsForChapter, claimContract, rewardLabel } from '../../core/contracts';
 import { pursuitTiers } from '../core_adapters';
 import { orderLoot, contractRows } from '../battle_fx';
-import { highestUnlockedChapter } from '../../core/content/campaign';
 import { FAMILY_SHORT } from '../components';
-import { attackCauseLine, guardTip } from '../defeat_copy';
+import { attackCauseLine, defeatDamageTip, guardTip } from '../defeat_copy';
 import { fightRecords } from '../retention';
-import type { ChestOutcome, Rarity } from '../../core/types';
+import { bestStrikeLine } from '../../core/damage_explain';
+import type { ChestOutcome, Rarity, TimingGrade } from '../../core/types';
 
 const RARITY_LABEL: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
 
@@ -384,6 +385,8 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   if (missed.length) card.append(h('div', { class: 'vs-sec vs-missed' }, h('small', null, 'Missed'), h('span', null, missed.join(' • '))));
 
   const records = fightRecords(params, true);
+  const fs = params.fightStats as { damage?: number; bestGrade?: TimingGrade | null; bestUnits?: number } | undefined;
+  if (fs?.damage) card.append(h('div', { class: 'vs-sec vs-best' }, svg(ICONS.swords, 'ico'), bestStrikeLine(fs.damage, fs.bestGrade ?? null, fs.bestUnits ?? 0)));
   if (records.length) card.append(h('div', { class: 'vs-sec vs-records' }, ...records.map((t, i) => h('span', { class: 'vs-record', style: `animation-delay:${600 + i * 160}ms` }, svg(ICONS.star, 'ico'), t))));
 
   // Loot, ordered by significance: new items first, then heroes and trophies, duplicates, currency last.
@@ -472,14 +475,15 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
 }
 
 // ---------------------------------------------------------------- Reveal
-/** Beat held on the landed card (rarity burst) before the result screen takes over. */
-const HOLD_MS: Record<Rarity, number> = { common: 420, rare: 560, epic: 820, legendary: 1500 };
-/** Idle time before an untouched chest opens by itself (so nothing blocks a passive player). */
-const AUTO_OPEN_MS = 4500;
+/** Consecutive duplicate reveals in this app session (resets on any new item): repeated duplicates use a shorter charge. */
+let dupStreak = 0;
+/** Chests opened in this sitting (Open next chains them), shown as a small tray on the result. Reset when a new sitting starts. */
+let sitting: { id: string; itemId: string; rarity: Rarity }[] = [];
 
 register('reveal', (params) => {
   if (params?.from === 'home' || params?.resume) revealFrom = 'home';
   else if (params?.from === 'campaign') revealFrom = 'campaign';
+  if (params?.from || params?.resume) sitting = [];
   const el = h('div', { class: 'reveal-screen' });
   let outcome: ChestOutcome | null = store.save.pendingReveal;
   let odds: ChestOdds | null = null;
@@ -499,140 +503,32 @@ register('reveal', (params) => {
     return { el };
   }
   const out = outcome;
-  // Decorative strip: independent draws from the real disclosed odds. On a resumed reveal the pre-open
-  // odds are rebuilt from the guarantee state the outcome was rolled under (never a uniform pool, which
-  // would overstate rare items).
-  const stripOdds = odds && !odds.tutorial ? odds
-    : computeOdds({ ...store.save, pity: out.pityBefore }, makeChest(store.save, 'strip', chapter > 1 ? chapter : highestUnlockedChapter(store.save), 'strip'));
-  const strip = revealStrip(out, stripOdds.items, STRIP_LEN, TARGET);
-  // Repeated duplicates in one sitting use a short direct reveal instead of the full reel.
+  // Repeated duplicates in one sitting use a shorter charge.
   const quickDup = out.duplicate && dupStreak >= 1;
   dupStreak = out.duplicate ? dupStreak + 1 : 0;
 
   const st = stage(battleBgKey(chapter), 3 / 2);
   st.el.classList.add('rw-dim');
-  // The title never names the item: the reveal is the surprise.
+  // The title never names the item: the reveal is the surprise (the chest's light only hints at it, in the last beat).
   const top = h('div', { class: 'rw-top' }, ribbon('Victory Chest'));
-  const arena = h('div', { class: `rvl-stage r-${out.rarity}` });
-  const glow = h('div', { class: 'rvl-glow' });
-  const burstRays = rays('rv-rays');
-  const chestImg = h('img', { src: img('chest_closed'), alt: '' });
-  burstRays.classList.add('idle');
-  // Light burst on the latch (before the lid lifts), drifting motes and a pulsing prompt keep the wait alive.
-  const lightBurst = h('i', { class: 'rvl-burst', 'aria-hidden': 'true' });
-  const chestBtn = h('button', { class: 'rvl-chest', type: 'button', 'aria-label': 'Open the chest' }, burstRays, chestImg, lightBurst);
-  const motes = h('div', { class: 'rvl-motes', 'aria-hidden': 'true' },
-    ...Array.from({ length: 18 }, (_, i) => h('i', { style: `left:${(i * 37 + 11) % 96}%;--dur:${(5 + (i * 7) % 5).toFixed(1)}s;--del:${(-((i * 13) % 9)).toFixed(1)}s;--sz:${3 + (i * 5) % 5}px;--dx:${((i % 5) - 2) * 9}px` })));
-  const prompt = h('div', { class: 'rvl-prompt', 'aria-hidden': 'true' }, h('span', null, 'Tap to open'));
-  const reelWrap = h('div', { class: 'rvl-reel' });
-  const pointer = h('div', { class: 'rv-pointer' });
-  const track = h('div', { class: 'rv-track' });
-  reelWrap.append(track, pointer);
-  const ring = h('i', { class: 'rvl-ring' });
-  const flash = h('i', { class: 'rvl-flash' });
   const skip = h('button', { class: 'rvl-skip', type: 'button', 'aria-label': 'Skip to the result' }, 'Skip');
   const oddsBtn = odds && !odds.tutorial ? iconBtn('info', 'Chest odds', () => oddsModal(odds!), 'sm rv-odds') : null;
-  arena.append(glow, motes, chestBtn, prompt, reelWrap, ring, flash);
-  el.append(st.el, h('div', { class: 'rw-veil' }), top, arena, skip);
+  let shown = false;
+  const ub: UnboxCtl = createUnbox(out, {
+    quick: quickDup,
+    onBlast: (ctl) => {
+      if (shown) return;
+      shown = true;
+      store.set(acknowledgeReveal(store.save));
+      showResult(el, out, st, ctl);
+    },
+  });
+  el.append(st.el, h('div', { class: 'rw-veil' }), top, ub.el, skip);
   if (oddsBtn) el.append(oddsBtn);
-
-  let done = false;
-  let opened = false;
-  let raf = 0;
-  let reel: Animation | null = null;
-  let timers: number[] = [];
-  const later = (fn: () => void, ms: number) => { timers.push(window.setTimeout(fn, ms)); };
-
-  const finish = () => {
-    if (done) return;
-    done = true;
-    cancelAnimationFrame(raf);
-    reel?.cancel();
-    timers.forEach(clearTimeout); timers = [];
-    store.set(acknowledgeReveal(store.save));
-    showResult(el, out, st);
-  };
-  skip.addEventListener('click', () => { sfx('tap'); finish(); });
-
-  /** Moment of truth: a rarity-coloured ring and flash, a small screen shake for Epic+, then a short hold. */
-  const land = () => {
-    sfx('reveal');
-    buzz(out.rarity === 'legendary' ? 60 : out.rarity === 'epic' ? 45 : 30);
-    if (!store.reduced) {
-      // Rarity-scaled burst (confetti from Epic, flash + rays on Legendary) and a slow push-in during the hold.
-      rewardBurst(chestBtn, { rarity: out.rarity, sound: false });
-      if (out.rarity === 'legendary') arena.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }], { duration: HOLD_MS.legendary, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' });
-      ring.animate([{ transform: 'translate(-50%, -50%) scale(.2)', opacity: 0.95 }, { transform: 'translate(-50%, -50%) scale(2.4)', opacity: 0 }], { duration: 700, easing: 'cubic-bezier(.15,.7,.3,1)' });
-      flash.animate([{ opacity: 0 }, { opacity: out.rarity === 'common' ? 0.35 : 0.6, offset: 0.18 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
-      if (out.rarity === 'epic' || out.rarity === 'legendary') {
-        arena.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-5px, 3px)' }, { transform: 'translate(5px, -3px)' }, { transform: 'translate(-3px, -2px)' }, { transform: 'translate(2px, 2px)' }, { transform: 'translate(0,0)' }], { duration: 300 });
-      }
-    }
-    later(finish, store.reduced ? 350 : HOLD_MS[out.rarity]);
-  };
-
-  /** Lid opens: flash, the chest steps back, then the reel (or the direct rise) takes the stage. */
-  const unlock = () => {
-    chestImg.src = img('chest_open');
-    burstRays.classList.add('on');
-    sfx('chestOpen'); buzz(25);
-    if (store.reduced) { later(land, 200); return; }
-    flash.animate([{ opacity: 0 }, { opacity: 0.45, offset: 0.2 }, { opacity: 0 }], { duration: 360 });
-    chestBtn.animate([{ transform: 'none' }, { transform: 'translateY(-11vh) scale(.56)' }], { duration: 380, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'forwards' });
-    prompt.style.opacity = '0';
-    if (out.tutorial || quickDup) {
-      // Direct reveal: the tutorial chest (§16, no simulated selection) and repeated duplicates (shortened).
-      const rise = h('div', { class: 'rvl-rise r-' + out.rarity }, itemArt(out.itemId, 180));
-      arena.append(rise);
-      later(() => {
-        sfx('glint');
-        rise.animate([{ transform: 'translate(-50%, 40%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%, -30%) scale(1.12)', opacity: 1, offset: 0.7 }, { transform: 'translate(-50%, -30%) scale(1)', opacity: 1 }],
-          { duration: 760, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'forwards' }).onfinish = land;
-      }, 300);
-      return;
-    }
-    later(() => {
-      reelWrap.classList.add('on');
-      reel = runReel(track, pointer, reelWrap, cards, out, {
-        onTick: () => sfx('tick'),
-        setRaf: (r) => { raf = r; },
-        duplicate: out.duplicate,
-        onSettle: () => { land(); },
-      });
-    }, 220);
-  };
-
-  /** Tap (or the idle timer) opens the chest: latch, anticipation shake that builds, then the lid. */
-  const open = () => {
-    if (opened || done) return;
-    opened = true;
-    chestBtn.disabled = true;
-    prompt.classList.add('gone');
-    sfx('latch'); buzz(15);
-    if (store.reduced) { later(unlock, 120); return; }
-    chestImg.animate([
-      { transform: 'rotate(0) scale(1)' }, { transform: 'rotate(-3deg) scale(1.03)' }, { transform: 'rotate(3.5deg) scale(1.05)' }, { transform: 'rotate(-4deg) scale(1.07)' },
-      { transform: 'rotate(4.5deg) scale(1.09)' }, { transform: 'rotate(-2deg) scale(1.12)' }, { transform: 'rotate(0) scale(1.1)' },
-    ], { duration: 560, easing: 'ease-in-out' });
-    later(() => buzz(20), 260);
-    later(() => { burstRays.classList.add('on'); lightBurst.animate([{ opacity: 0, transform: 'scale(.35)' }, { opacity: 1, transform: 'scale(1.25)', offset: 0.4 }, { opacity: 0, transform: 'scale(2.1)' }], { duration: 480, easing: 'ease-out' }); }, 330);
-    later(unlock, 560);
-  };
-  chestBtn.addEventListener('click', () => { unlockAudio(); open(); });
-
-  // Reel cards are built in small idle chunks while the player looks at the chest, never inside the tap handler.
-  let cards: HTMLElement[] = [];
-  const buildCards = () => {
-    let i = 0;
-    const chunk = () => {
-      if (done) return;
-      const end = Math.min(strip.length, i + 8);
-      for (; i < end; i++) cards.push(reelCard(strip[i]));
-      if (i < strip.length) later(chunk, 0);
-      else track.replaceChildren(...cards);
-    };
-    chunk();
-  };
+  skip.addEventListener('click', () => { sfx('tap'); ub.skip(); });
+  // Tap anywhere (but a button) to fast-forward the stamp-in once the item is out.
+  el.addEventListener('pointerdown', (e) => { if (ub.entering && !(e.target as Element).closest('button')) ub.fast(); });
+  if (import.meta.env.DEV) (window as unknown as { __ub?: UnboxCtl }).__ub = ub;
 
   const onResize = () => st.layout();
   return {
@@ -640,92 +536,19 @@ register('reveal', (params) => {
     onShow: () => {
       requestAnimationFrame(() => st.layout());
       window.addEventListener('resize', onResize);
-      sfx('whoosh');
-      if (!store.reduced) {
-        chestBtn.animate([{ transform: 'translateY(-40px) scale(.7)', opacity: 0 }, { transform: 'translateY(6px) scale(1.04)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'ease-out' });
-      }
-      later(buildCards, 60);
-      later(() => chestBtn.classList.add('ready'), 500);
-      later(open, AUTO_OPEN_MS);
+      ub.start();
     },
     onHide: () => window.removeEventListener('resize', onResize),
-    onDestroy: () => { cancelAnimationFrame(raf); reel?.cancel(); timers.forEach(clearTimeout); },
-    onBack: () => { if (!done) { finish(); return true; } leaveReveal(); return true; },
+    onDestroy: () => ub.destroy(),
+    onBack: () => { if (!shown) { ub.skip(); return true; } if (ub.entering) { ub.fast(); return true; } leaveReveal(); return true; },
   };
 });
-
-/** Reel geometry: the committed card sits at TARGET; neighbours come from revealStrip (core/chest.ts). */
-const STRIP_LEN = 30;
-const TARGET = 24;
-/** Consecutive duplicate reveals in this app session (resets on any new item). */
-let dupStreak = 0;
-function hash(s: string): number { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; }
-
-function reelCard(id: string): HTMLElement {
-  const r = itemRarity(id) ?? 'common';
-  return h('div', { class: `rv-card r-${r}` }, h('div', { class: 'rv-card-art' }, itemArt(id, 84)), h('b', null, itemName(id)), h('span', { class: `rarity ${r}` }, RARITY_LABEL[r]));
-}
-
-/**
- * The reel is ONE Web Animation on the track's transform (constant speed, then a quadratic ease-out that
- * continues at the same speed), so nothing forces layout while it runs. Tick sounds come from the same
- * closed-form position, read from the animation clock.
- */
-function runReel(track: HTMLElement, pointer: HTMLElement, wrap: HTMLElement, cards: HTMLElement[], out: ChestOutcome,
-  o: { onTick: () => void; onSettle: () => void; setRaf: (r: number) => void; duplicate: boolean }): Animation {
-  if (track.firstChild !== cards[0]) track.replaceChildren(...cards);
-  const W = wrap.clientWidth;
-  const cw = Math.min(150, Math.max(112, W * 0.32));
-  const gap = 10;
-  track.style.setProperty('--cw', `${cw}px`);
-  const pitch = cw + gap;
-  // Settle with a small deterministic offset inside the card (never on an edge).
-  const jitter = ((hash(out.txId + 'j') % 1000) / 1000 - 0.5) * cw * 0.36;
-  const centerOf = (i: number) => i * pitch + cw / 2;
-  const startX = W / 2 - centerOf(2);
-  const endX = W / 2 - centerOf(TARGET) - jitter;
-  const D = startX - endX;
-  // Duplicates are shorter (§7): compress the travel phases.
-  const tA = o.duplicate ? 800 : 1400, tB = o.duplicate ? 1400 : 2200;
-  const v = D / (tA + (tB - tA) / 2);
-  const xA = startX - v * tA;
-  const posAt = (t: number) => {
-    if (t <= tA) return startX - v * t;
-    const u = Math.min(1, (t - tA) / (tB - tA));
-    return xA - v * (tB - tA) * (u - u * u / 2);
-  };
-  const a = track.animate([
-    { transform: `translateX(${startX}px)`, easing: 'linear' },
-    { transform: `translateX(${xA}px)`, offset: tA / tB, easing: 'cubic-bezier(.25,.46,.45,.94)' },
-    { transform: `translateX(${endX}px)` },
-  ], { duration: tB, fill: 'forwards' });
-  let lastIdx = 2;
-  const frame = () => {
-    const t = Math.min(Number(a.currentTime ?? 0), tB);
-    const idx = Math.floor((W / 2 - posAt(t) + gap / 2) / pitch);
-    if (idx !== lastIdx) {
-      lastIdx = idx;
-      o.onTick();
-      pointer.animate([{ transform: 'rotate(-14deg) translateY(2px)' }, { transform: 'none' }], { duration: 120, easing: 'ease-out' });
-    }
-    if (a.playState === 'running') o.setRaf(requestAnimationFrame(frame));
-  };
-  o.setRaf(requestAnimationFrame(frame));
-  a.onfinish = () => {
-    const win = cards[TARGET];
-    win.classList.add('win');
-    win.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'forwards' });
-    cards.forEach((c, i) => { if (i !== TARGET) c.animate([{ opacity: 1 }, { opacity: 0.25 }], { duration: 360, fill: 'forwards' }); });
-    o.onSettle();
-  };
-  return a;
-}
 
 // ---------------------------------------------------------------- Item result
 /** Short trait line for the result chip: the weapon family's one-line ability (the long rules text lives in Details). */
 const traitOf = (w: { family: string }) => FAMILY_SHORT[w.family as keyof typeof FAMILY_SHORT] ?? '';
 
-function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; layout: () => void }): void {
+function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; layout: () => void }, ctl: UnboxCtl | null = null): void {
   const id = out.itemId;
   const kind = itemKind(id) ?? 'weapon';
   const w = kind === 'weapon' ? getWeapon(id) : undefined;
@@ -738,19 +561,26 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   const a1 = w ? weaponAttack(s, w.id) : 0;
   // A lower-ATK weapon is a sidegrade (a different trade-off), shown neutrally with its trait, never as a loss.
   const sidegrade = !!(w && cur && !out.duplicate && cur.id !== w.id && a1 < a0);
-  const view = h('div', { class: 'rsl-view' });
+  const view = h('div', { class: `rsl-view r-${out.rarity}` });
+  if (!sitting.some((x) => x.id === out.txId)) sitting.push({ id: out.txId, itemId: out.itemId, rarity: out.rarity });
 
-  const tagRow = h('div', { class: 'rsl-tags' }, rarityTag(out.rarity),
+  const tagRow = h('div', { class: 'rsl-tags' }, rarityBanner(out.rarity),
     out.duplicate ? h('span', { class: 'rs-dup' }, 'Duplicate') : sidegrade ? h('span', { class: 'rsl-side' }, 'Sidegrade') : h('span', { class: 'rs-new' }, 'New!'));
-  const artSize = Math.round(Math.min(260, Math.max(140, (el.clientHeight || 700) * 0.3)));
-  const art = h('div', { class: `rsl-art r-${out.rarity}` }, rays('rs-rays on'), itemArt(id, artSize, { diagonal: kind === 'weapon' }));
-  const name = h('h1', { class: 'rsl-name display' }, itemName(id));
+  let artSize = Math.round(Math.min(260, Math.max(140, (el.clientHeight || 700) * 0.3)));
+  const art = h('div', { class: `rsl-art r-${out.rarity}${out.rarity === 'common' ? '' : ' ub-card'}`, style: `--artsz:${artSize}px` }, rays('rs-rays on'), ...artDecor(out.rarity), itemArt(id, artSize, { diagonal: kind === 'weapon' }));
+  const name = h('h1', { class: `rsl-name display${out.rarity === 'common' ? '' : ' ub-plate'} r-${out.rarity}` }, itemName(id));
 
+  let onChip: (() => void) | undefined;
   // ONE key chip: the weapon's trait (highlighted on a sidegrade), the mastery gain on a duplicate, or the skin's hero.
   let chip: HTMLElement;
   if (out.duplicate) {
-    chip = h('div', { class: 'rsl-chip' }, h('b', { class: 'num' }, out.masteryGain ? `+${out.masteryGain} mastery` : 'Mastered'),
-      out.tokenGain ? h('span', null, h('i', { class: 'coin' }), `+${out.tokenGain} tokens`) : h('span', null, 'Already in your collection'));
+    const mNum = h('b', { class: 'num' }, out.masteryGain ? `+${out.masteryGain} mastery` : 'Mastered');
+    const tNum = out.tokenGain ? h('em', { class: 'num' }, `+${out.tokenGain} tokens`) : null;
+    chip = h('div', { class: 'rsl-chip dup' }, mNum, tNum ? h('span', null, h('i', { class: 'coin' }), tNum) : h('span', null, 'Already in your collection'));
+    onChip = () => {
+      if (out.masteryGain) countUp(mNum, 0, out.masteryGain, 650, { format: (v) => `+${Math.round(v)} mastery`, sound: false });
+      if (tNum) countUp(tNum, 0, out.tokenGain, 800, { format: (v) => `+${Math.round(v)} tokens` });
+    };
   } else if (w) {
     chip = h('div', { class: 'rsl-chip' + (sidegrade ? ' side' : '') }, h('b', { class: 'num' }, `ATK ${fmt(a1)}`), h('span', null, traitOf(w)));
   } else if (sk) {
@@ -865,27 +695,57 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   if (sk) {
     preview = h('div', { class: 'rsl-hero' });
     art.classList.add('skin');
-    art.replaceChildren(rays('rs-rays on'), preview);
+    art.replaceChildren(rays('rs-rays on'), ...artDecor(out.rarity), preview);
   }
 
-  view.append(tagRow, art, name, chip, actions, more, details);
-  // Fade out the chest stage, bring in the result.
-  el.querySelectorAll('.rvl-stage, .rvl-skip, .rv-odds, .rw-top').forEach((n) => n.remove());
+  const extra: HTMLElement[] = [];
+  const pity = pityLine(out);
+  if (pity) extra.push(pity);
+  if (sitting.length > 1) {
+    extra.push(h('div', { class: 'ub-tray', 'aria-label': `Chests opened this sitting: ${sitting.length}` }, h('small', null, 'This sitting'),
+      ...sitting.slice(-6).map((x) => h('span', { class: `ub-th r-${x.rarity}${x.id === out.txId ? ' cur' : ''}` }, itemArt(x.itemId, 26)))));
+  }
+  view.append(tagRow, art, name, chip, ...extra, actions, more, details);
+  if (ctl) {
+    // The stage stays up for the item flight and stamp-in; only the ribbon, skip and odds buttons leave now.
+    el.querySelectorAll('.rvl-skip, .rv-odds').forEach((n) => n.remove());
+    el.querySelectorAll('.rw-top').forEach((n) => { const a = (n as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }); a.onfinish = () => n.remove(); });
+  } else el.querySelectorAll('.rvl-stage, .rvl-skip, .rv-odds, .rw-top').forEach((n) => n.remove());
   el.append(view);
   st.layout();
   drawRig();
-  if (sk && !store.reduced) {
-    // new skin: large silhouette reveal, then a material glint across the hero
-    const fit = preview?.querySelector('.rs-rig-fit') as HTMLElement | null;
-    if (fit) anim(fit, [{ filter: 'brightness(0) drop-shadow(0 0 12px rgba(255,230,160,.9))' }, { filter: 'brightness(0) drop-shadow(0 0 12px rgba(255,230,160,.9))', offset: 0.45 }, { filter: 'brightness(1)' }], { duration: 950, easing: 'ease-out' });
-    if (glint) anim(glint, [{ transform: 'translateX(-140%) skewX(-18deg)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'translateX(140%) skewX(-18deg)', opacity: 0 }], { duration: 520, delay: 900, fill: 'backwards' });
-    setTimeout(() => sfx('skin'), 900);
+  // The item must sit inside its zone (short phones): re-fit the picture to the measured height before anything animates.
+  const zoneH = art.clientHeight;
+  if (!sk && zoneH && artSize > zoneH - 10) {
+    artSize = Math.max(100, zoneH - 10);
+    art.style.setProperty('--artsz', `${artSize}px`);
+    art.querySelector(':scope > .item-art')?.replaceWith(itemArt(id, artSize, { diagonal: kind === 'weapon' }));
   }
+  const parts: ResultParts = { view, tags: tagRow, art, name, chip, extra, actions, more, skin: !!sk, artSize, onChip };
+  if (ctl) {
+    ctl.enter(parts);
+    return;
+  }
+  // No cinematic (skipped / direct): the quick entrance, with the final state reached at once under reduced motion.
   if (!store.reduced) {
     anim(art, [{ transform: 'scale(.55)', opacity: 0 }, { transform: 'scale(1.07)', opacity: 1, offset: 0.65 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
     [name, chip, actions, more].forEach((n, i) => anim(n, [{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: 200 + i * 90, easing: 'ease-out', fill: 'backwards' }));
   }
-  if (out.rarity === 'legendary' || out.rarity === 'epic') { if (!sidegrade) { sfx('fanfare'); buzz(40); } else sfx('glint'); } else sfx('glint');
+  onChip?.();
+  sfx('glint');
+}
+
+/** The pity/odds tip under the stats, only from what the committed outcome and the balance table say (nothing invented). */
+function pityLine(out: ChestOutcome): HTMLElement | null {
+  if (out.tutorial) return null;
+  const high = out.rarity === 'epic' || out.rarity === 'legendary';
+  const gift = out.guaranteed && out.pityAfter === out.pityBefore;
+  const pityDraw = out.guaranteed && !gift;
+  const left = PITY_LIMIT - out.pityAfter;
+  if (gift) return h('p', { class: 'ub-pity' }, h('b', null, 'Guaranteed Epic or better.'), ' Your pity counter is untouched.');
+  if (pityDraw) return h('p', { class: 'ub-pity' }, h('b', null, 'Pity draw: Epic or better guaranteed.'), ' Counter reset.');
+  if (high) return h('p', { class: 'ub-pity' }, 'Pity counter reset. ', h('b', null, `Next guarantee in ${left} chests.`));
+  return h('p', { class: 'ub-pity' }, h('b', null, `Epic or better guaranteed ${left <= 1 ? 'in your next chest' : `within ${left} chests`}.`));
 }
 
 // ---------------------------------------------------------------- Defeat
@@ -917,7 +777,7 @@ register('defeat', (params) => {
     ? 'Tip: keep an open 3×3 pocket, and use Breakout or your hero ability before the board locks up.'
     : causeKind === 'burn' ? 'Tip: burn hurts at the end of every turn for a while. Guard the attacks that set it, and press the fight before it adds up.'
     : causeKind === 'thorns' ? 'Tip: thorn cells burst after a few turns. Clear a line through them before they go off.'
-    : guardTip(s.activeEncounter?.combat.hero ?? lo.hero);
+    : defeatDamageTip(s.activeEncounter, missionId) ?? guardTip(s.activeEncounter?.combat.hero ?? lo.hero);
   const ae = s.activeEncounter;
   // Practice the weapon that just lost, without menu travel (F-20). Exit Practice returns here.
   const practiceWeapon = getWeapon(ae && ae.missionId === missionId ? ae.combat.weapon : lo.weapon) ?? getWeapon(lo.weapon);
@@ -975,3 +835,30 @@ register('defeat', (params) => {
 });
 
 export { starRow };
+
+// ---------------------------------------------------------------- DEV preview harness (stripped from production builds)
+if (import.meta.env.DEV) {
+  const ITEM: Record<Rarity, { weapon: string; skin: string }> = {
+    common: { weapon: 'gatekeeper', skin: 'garrick_vanguard' }, rare: { weapon: 'cindermaul', skin: 'garrick_wayfarer' },
+    epic: { weapon: 'riftbreaker', skin: 'garrick_duskguard' }, legendary: { weapon: 'dawnspike', skin: 'garrick_duskguard' },
+  };
+  /** `__unbox('legendary', { duplicate: true, skin: true, pityBefore: 9 })` opens a preview reveal of that rarity (no real chest is spent). */
+  const preview = (rarity: Rarity = 'legendary', o: { duplicate?: boolean; skin?: boolean; pityBefore?: number; reduced?: boolean } = {}) => {
+    const dup = !!o.duplicate, gain = { common: 1, rare: 2, epic: 4, legendary: 8 }[rarity];
+    const s = JSON.parse(JSON.stringify(store.save));
+    s.pendingReveal = { txId: `dev${Date.now()}`, itemKind: o.skin ? 'skin' : 'weapon', itemId: o.skin ? ITEM[rarity].skin : ITEM[rarity].weapon, rarity, guaranteed: false, tutorial: false,
+      duplicate: dup, masteryGain: dup ? gain : 0, tokenGain: dup ? gain : 0, pityBefore: o.pityBefore ?? 3, pityAfter: rarity === 'epic' || rarity === 'legendary' ? 0 : (o.pityBefore ?? 3) + 1 };
+    store.set(s);
+    app.push('reveal', { from: 'home' });
+  };
+  Object.assign(window as unknown as Record<string, unknown>, { __unbox: preview });
+  // ?unbox=legendary (optionally &dup=1&skin=1) opens the preview once the shell is up
+  const qs = new URLSearchParams(location.search), want = qs.get('unbox');
+  if (want && ['common', 'rare', 'epic', 'legendary'].includes(want)) {
+    const t = window.setInterval(() => {
+      if (!(window as unknown as { __iv?: unknown }).__iv) return;
+      window.clearInterval(t);
+      window.setTimeout(() => preview(want as Rarity, { duplicate: qs.get('dup') === '1', skin: qs.get('skin') === '1' }), 600);
+    }, 100);
+  }
+}

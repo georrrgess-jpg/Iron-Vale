@@ -35,7 +35,11 @@ type Sfx =
   | 'clearTier' | 'comboTick' | 'phaseChange' | 'starPop' | 'rarityBurst'
   // polish pass: cinematic intro, combat accents, reward/claim moments and menu chrome
   | 'introSting' | 'logoSlam' | 'perfectStamp' | 'koHit' | 'turnStart' | 'nextChip' | 'coinTick' | 'claim' | 'levelUp'
-  | 'streakFlame' | 'dailyClaim' | 'chestShake' | 'pageFlip' | 'confetti' | 'menuOpen' | 'menuClose' | 'toggleOn' | 'toggleOff';
+  | 'streakFlame' | 'dailyClaim' | 'chestShake' | 'pageFlip' | 'confetti' | 'menuOpen' | 'menuClose' | 'toggleOn' | 'toggleOff'
+  // chest unboxing: drop thud, charge (rattle + riser + tell), lid creak, tiered burst, name-plate stamp
+  | 'ubDrop' | 'ubCharge' | 'ubCreak' | 'ubBurst' | 'ubStamp'
+  // damage pop sounds (layered by tier: tick, thwack, thump, boom; Perfect bell; tally ticks; heal chime)
+  | 'dmgTick' | 'dmgThwack' | 'dmgThump' | 'dmgBoom' | 'dmgBell' | 'dmgTally' | 'dmgHeal';
 export type Weapon = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
 export type MusicCue = 'title' | 'home' | 'battle' | 'battle_action' | 'boss' | 'boss_p2';
 export type Stinger = 'victory' | 'defeat' | 'discovery' | 'logo';
@@ -861,6 +865,154 @@ function confetti(): void {
   [0.15, 0.25, 0.33].forEach((d) => burst(d, 0.03, 0.08, 'highpass', 4500, 4500, 1, false, 0.1));
 }
 
+// ---------------- chest unboxing voices ----------------
+const UB_TIER: Record<string, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+/** A synth brass note: two detuned saws through a lowpass that opens on the attack (fanfare body). */
+function brass(at: number, f: number, dur: number, vol: number): void {
+  if (!ctx) return;
+  const t = ctx.currentTime + at;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.1;
+  lp.frequency.setValueAtTime(380, t); lp.frequency.exponentialRampToValueAtTime(3200, t + 0.09); lp.frequency.exponentialRampToValueAtTime(900, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05);
+  g.gain.setValueAtTime(vol * 0.8, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  lp.connect(g); toBus(g, 0.25);
+  for (const det of [-6, 6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = det; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + dur + 0.05); }
+}
+/** Slow-attack choir-like pad: detuned triangles with a gentle lowpass, swelling to `at + swell`. */
+function padSwell(at: number, freqs: number[], swell: number, hold: number, vol: number): void {
+  if (!ctx) return;
+  const t = ctx.currentTime + at;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; lp.Q.value = 0.5;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + swell); g.gain.exponentialRampToValueAtTime(0.0001, t + swell + hold);
+  lp.connect(g); toBus(g, 0.3);
+  freqs.forEach((f) => { for (const det of [-9, 9]) { const o = ctx!.createOscillator(); o.type = 'triangle'; o.detune.value = det; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + swell + hold + 0.05); } });
+}
+/**
+ * Charge: accelerating rattle + a riser; the tier shows up in the last third as the "tell". `ms` is the charge length.
+ * Built in two halves (part 0 at the tap, part 1 about 40% in) so no single frame creates every audio node.
+ */
+function ubCharge(ms: number, rarity: string, part: number): void {
+  const tier = UB_TIER[rarity] ?? 0, dur = ms / 1000, base = dur * 0.4;
+  let t = 0, gap = 0.22, i = 0;
+  while (t < dur * 0.92 && i < 18) {
+    const k = t / dur;
+    if ((part === 0) === (t < base)) {
+      const at = part === 0 ? t : t - base;
+      thump(at, 150 - k * 30, 0.1, 0.09 + 0.15 * k, 0.5);
+      burst(at, 0.07, 0.04 + 0.08 * k, 'bandpass', 700 + 900 * k, 420, 1.3, true, 0.08);
+      if (i % 3 === 1) ring(at + 0.01, 1700 + 900 * k, 0.025 + 0.03 * k, 0.12, [1, 2.76]);
+    }
+    t += gap; gap = Math.max(0.07, gap * 0.88); i++;
+  }
+  if (part === 0) {
+    riseTone(0, dur * 0.95, 0.028 + 0.012 * tier, 90, 300 + tier * 140);
+    if (tier >= 1) riser(dur * 0.4, dur * 0.55, 0.05 + 0.02 * tier, 1200, 8000, 1.4, 'highpass');
+    return;
+  }
+  const tell = dur * 0.62 - base;
+  if (tier === 1) { pv(1568, 0.5, 'sine', 0.06, tell, undefined, 0.35); pv(2093, 0.4, 'sine', 0.035, tell + 0.08, undefined, 0.35); }
+  if (tier === 2) padSwell(tell - 0.1, [220, 329.63, 440, 554.37], dur - tell - base, 0.4, 0.045);
+  if (tier === 3) { padSwell(tell - 0.15, [196, 293.66, 392, 493.88, 587.33], dur - tell - base, 0.5, 0.05); ring(tell, 392, 0.08, 1.2, [1, 2, 3.01]); }
+}
+/** Lid creak: a groaning saw with a moving formant. */
+function ubCreak(): void {
+  tone(132, 0.6, 'sawtooth', 0.05, 0, 205, 0.04);
+  tone(139, 0.6, 'sawtooth', 0.035, 0, 214, 0.04);
+  burst(0, 0.55, 0.06, 'bandpass', 520, 250, 6, false, 0.1);
+}
+/** The moment the lid goes: layered per tier (clean chime, ping + shimmer, impact + choir, brass fanfare + sparkle tail). */
+function ubBurst(rarity: string, part = 0): void {
+  const tier = UB_TIER[rarity] ?? 0;
+  if (part === 1) {
+    // legendary sparkle tail, created a beat after the impact so the hit frame stays light
+    for (let i = 0; i < 14; i++) pv(semis(2093, MAJ[(i * 3) % 8]) * (1 + Math.random() * 0.01), 0.3, 'sine', 0.045 * (1 - i / 18), 0.3 + i * 0.16, undefined, 0.45);
+    riser(0.1, 1.2, 0.05, 4000, 11000, 1.2, 'highpass');
+    return;
+  }
+  if (tier === 0) { pv(880, 0.4, 'sine', 0.17, 0, 1000, 0.25); pv(1318.5, 0.55, 'sine', 0.12, 0.07, undefined, 0.3); pv(1760, 0.5, 'sine', 0.05, 0.14, undefined, 0.35); burst(0, 0.2, 0.08, 'highpass', 5000, 9000, 1, false, 0.3); return; }
+  if (tier === 1) {
+    thump(0, 130, 0.25, 0.6, 0.4); ring(0.02, 1760, 0.14, 1.0, [1, 2.76, 5.4]);
+    [0, 4, 7, 12].forEach((n, i) => pv(semis(784, n), 0.5, 'sine', 0.07, 0.06 + i * 0.06, undefined, 0.4));
+    burst(0.03, 0.7, 0.08, 'highpass', 5000, 10000, 1.2, false, 0.4); duck(0.8, -4); return;
+  }
+  if (tier === 2) {
+    thump(0, 95, 0.6, 0.9, 0.4); thump(0.01, 60, 0.7, 0.3, 0.6);
+    burst(0, 0.35, 0.18, 'highpass', 2500, 9000, 1, true, 0.3);
+    [0.05, 0.14, 0.24].forEach((d) => burst(d, 0.05, 0.12, 'highpass', 3500, 9500, 1, true, 0.2));
+    padSwell(0, [220, 277.18, 329.63, 440, 554.37], 0.25, 1.5, 0.07);
+    ring(0.03, 523.25, 0.12, 1.6, [1, 2, 3.01, 4.2]);
+    [0, 4, 7, 12, 16].forEach((n, i) => pv(semis(1046.5, n), 0.6, 'sine', 0.05, 0.12 + i * 0.07, undefined, 0.4));
+    duck(1.4, -6); return;
+  }
+  thump(0, 72, 1.0, 1.0, 0.5); thump(0.01, 130, 0.5, 0.5, 0.4);
+  burst(0, 0.5, 0.22, 'highpass', 2000, 9500, 1, true, 0.35);
+  // brass motif: root, fifth, octave, then a held major triad
+  const root = 261.63;
+  [[0, 0, 0.32], [0.26, 7, 0.32], [0.52, 12, 0.5]].forEach(([d, n, l]) => brass(d, semis(root, n), l, 0.1));
+  [0, 4, 7, 12].forEach((n) => brass(0.95, semis(root, n), 1.6, 0.07));
+  ring(0.02, 523.25, 0.12, 2.2, [1, 2, 3.01, 4.2]);
+  ring(0.6, 1046.5, 0.08, 1.8, [1, 2.76, 5.4]);
+  padSwell(0.1, [261.63, 329.63, 392, 523.25], 0.4, 2.2, 0.06);
+  duck(2.6, -7);
+}
+/** Name-plate stamp: a short, weighty knock whose ring grows with the tier. */
+function ubStamp(rarity: string): void {
+  const tier = UB_TIER[rarity] ?? 0;
+  thump(0, 170 - tier * 18, 0.16, 0.35 + 0.1 * tier, 0.45);
+  burst(0, 0.07, 0.18 + 0.04 * tier, 'highpass', 2500, 2500, 1, true, 0.1);
+  if (tier >= 1) ring(0.01, 880 + tier * 110, 0.05 + 0.02 * tier, 0.5 + tier * 0.25, [1, 2.76]);
+}
+
+/** Damage pop, tier 0 (small): a dry little tick under the weapon hit. */
+function dmgTick(): void {
+  tone(jitter(1900, 0.03), 0.035, 'square', 0.035);
+  thump(0, 210, 0.07, 0.22, 0.5);
+  burst(0, 0.03, 0.1, 'highpass', 3600, 3600, 1, false, 0.04);
+}
+/** Damage pop, tier 1 (medium): a thwack, body plus a short crack. */
+function dmgThwack(): void {
+  thump(0, 170, 0.14, 0.42, 0.4);
+  burst(0, 0.08, 0.26, 'bandpass', 1900, 700, 1, true, 0.1);
+  tone(jitter(2400, 0.03), 0.05, 'triangle', 0.05, 0.01);
+}
+/** Damage pop, tier 2 (big): a heavy thump with a short shimmer on top. */
+function dmgThump(): void {
+  thump(0, 125, 0.3, 0.62, 0.35);
+  thump(0.01, 64, 0.36, 0.24, 0.6);
+  burst(0, 0.12, 0.34, 'bandpass', 1500, 380, 1, true, 0.18);
+  ring(0.02, 2093, 0.06, 0.32, [1, 2.76]);
+  burst(0.04, 0.22, 0.05, 'highpass', 5200, 9000, 1, false, 0.3);
+}
+/** Damage pop, tier 3+ (overkill): a boom with a rumbling tail and a falling shimmer. */
+function dmgBoom(): void {
+  thump(0, 92, 0.62, 0.8, 0.3);
+  thump(0.012, 52, 0.7, 0.3, 0.6);
+  burst(0, 0.3, 0.45, 'bandpass', 900, 200, 0.9, true, 0.3);
+  burst(0, 0.05, 0.4, 'highpass', 2600, 2600, 1, true, 0.15);
+  ring(0.03, 1175, 0.1, 0.8, [1, 1.5, 2.76]);
+  burst(0.08, 0.5, 0.07, 'highpass', 4500, 9500, 1, false, 0.35);
+  duck(0.5, -6);
+}
+/** Perfect: a bright bell that rings out over the hit. */
+function dmgBell(): void {
+  ring(0.01, 1568, 0.17, 0.9, [1, 2.76, 4.1]);
+  pv(2349, 0.55, 'sine', 0.06, 0.05, undefined, 0.4);
+  pv(3136, 0.45, 'sine', 0.04, 0.1, undefined, 0.4);
+  pv(1568, 0.18, 'triangle', 0.08, 0, 1760, 0.2);
+}
+/** The total ticking up as part chips merge: n quick rising ticks. */
+function dmgTally(n: number): void {
+  const k = Math.max(1, Math.min(4, Math.round(n)));
+  for (let i = 0; i < k; i++) tone(1175 * Math.pow(2, (i * 3) / 12), 0.04, 'triangle', 0.045, i * 0.065);
+  pv(2093, 0.22, 'sine', 0.04, k * 0.065, undefined, 0.3);
+}
+/** Heal: a soft rising chime. */
+function dmgHeal(): void {
+  [659.25, 987.77, 1318.5].forEach((f, i) => pv(f, 0.3, 'sine', 0.06, i * 0.07, undefined, 0.3, 0.01));
+}
+
 let clearStep = 0;
 export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon | string; rarity?: string } = {}): void {
   if (!ctx) return;
@@ -947,6 +1099,13 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'introSting': introSting(opt.n ?? 1.5); break;
     case 'logoSlam': logoHit(0); duck(1.2, -6); break;
     case 'perfectStamp': perfectStamp(); break;
+    case 'dmgTick': dmgTick(); break;
+    case 'dmgThwack': dmgThwack(); break;
+    case 'dmgThump': dmgThump(); break;
+    case 'dmgBoom': dmgBoom(); break;
+    case 'dmgBell': dmgBell(); break;
+    case 'dmgTally': dmgTally(opt.n ?? 2); break;
+    case 'dmgHeal': dmgHeal(); break;
     case 'koHit': koHit(); break;
     case 'turnStart': turnStart(); break;
     case 'nextChip': nextChip(); break;
@@ -958,6 +1117,11 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'chestShake': chestShake(); break;
     case 'pageFlip': pageFlip(); break;
     case 'confetti': confetti(); break;
+    case 'ubDrop': thump(0, 105, 0.3, 0.7, 0.4); burst(0, 0.2, 0.1, 'lowpass', 900, 300, 0.7, false, 0.15); ring(0.02, 1500, 0.04, 0.2, [1, 2.76]); break;
+    case 'ubCharge': ubCharge(opt.n ?? 1000, opt.rarity ?? 'common', opt.step ?? 0); break;
+    case 'ubCreak': ubCreak(); break;
+    case 'ubBurst': ubBurst(opt.rarity ?? 'common', opt.step ?? 0); break;
+    case 'ubStamp': ubStamp(opt.rarity ?? 'common'); break;
     // menu chrome (UI bus, soft)
     case 'menuOpen': tone(440, 0.16, 'sine', 0.1, 0, 760, 0.01, uiBus); tone(1320, 0.1, 'sine', 0.035, 0.05, undefined, 0.01, uiBus); break;
     case 'menuClose': tone(700, 0.14, 'sine', 0.09, 0, 400, 0.005, uiBus); break;

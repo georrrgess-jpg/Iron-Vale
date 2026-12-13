@@ -121,13 +121,18 @@ export const TRIAL_REWARDS: Readonly<Record<string, TrialReward>> = {
 export const ENEMY_HP_PER_CHAPTER = 0.02;
 export const ENEMY_DAMAGE_PER_CHAPTER = 0.03;
 /** Challenge-mission ("Veteran") copies. */
-export const ELITE_HP_FACTOR = 1.2;
-export const ELITE_DAMAGE_FACTOR = 1.2;
+export const ELITE_HP_FACTOR = 1.12;
+export const ELITE_DAMAGE_FACTOR = 1.1;
 /** Applied to every chapter boss's authored HP and intent damage (tuned with scripts/sim_combat.ts). */
-export const BOSS_HP_FACTOR = 1.0;
+export const BOSS_HP_FACTOR = 0.8;
 export const BOSS_DAMAGE_FACTOR = 0.9;
 /** Extra per-chapter boss HP multiplier for bosses whose mechanics the sims found too punishing. */
-export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 7: 0.82, 8: 0.9, 10: 0.9 };
+export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 7: 0.95, 8: 1, 10: 1 };
+/**
+ * Per-chapter multiplier on every enemy intent's damage (regulars, elites and bosses), on top of ENEMY_DAMAGE_PER_CHAPTER.
+ * Found with `scripts/sim_combat.ts --fights`: two chained fights with no heal cost too much HP from chapter 6 on.
+ */
+export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 6: 0.92, 7: 0.88, 8: 0.85, 9: 0.82, 10: 0.7 };
 /** Weapon base attack overrides by id (tuning; the authored value in content/items.ts is the default). */
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,

@@ -158,7 +158,7 @@ async function run() {
     const s = JSON.parse(JSON.stringify(store.save));
     for (let i = 1; i <= 8; i++) s.progress[`c1m${i}`] = { cleared: true, stars: 2 };
     s.progress.c2m1 = { cleared: true, stars: 1 }; s.selectedMission = 'c2m2'; s.tokens = 80;
-    s.flags = { ...s.flags, introSeen: true };
+    s.flags = { ...s.flags, introSeen: true, saveNoteSeen: true };
     store.set(s);
   });
   await boot(page);

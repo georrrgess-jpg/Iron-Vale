@@ -308,12 +308,15 @@ export function loadSave(storage: StorageAdapter, now: number, seed: number): { 
  * Persist. The previous main save becomes the backup if it is still valid. While SAVE_KEY holds a save from
  * a newer build it is left untouched and the session is written to FUTURE_SESSION_KEY instead.
  */
-export function writeSave(storage: StorageAdapter, save: SaveState): void {
+export function writeSave(storage: StorageAdapter, save: SaveState, json: string = serializeSave(save)): void {
   const prev = storage.get(SAVE_KEY);
-  if (isFutureSave(prev)) { storage.set(FUTURE_SESSION_KEY, serializeSave(save)); return; }
-  if (prev !== null && parseSave(prev)) storage.set(BACKUP_KEY, prev);
-  storage.set(SAVE_KEY, serializeSave(save));
+  if (isFutureSave(prev)) { storage.set(FUTURE_SESSION_KEY, json); return; }
+  if (prev !== null && prev !== json && parseSave(prev)) storage.set(BACKUP_KEY, prev);
+  storage.set(SAVE_KEY, json);
 }
+
+/** Keeps the save the player had before an import (never touched by writeSave, replaced by the next import). */
+export const PREIMPORT_KEY = 'ironvale.save.preimport';
 
 // ---------------- Legacy formats ----------------
 

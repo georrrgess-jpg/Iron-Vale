@@ -27,6 +27,9 @@ import { BoardView, pieceEl, pieceDims } from '../board';
 import { isBoardEmpty } from '../../core/board';
 import { perkFx } from '../battle_fx';
 import { PlateHud } from '../battle_hud';
+import { explainStrike } from '../../core/damage_explain';
+import { GUARD_REDUCTION } from '../../core/timing';
+import { DamageFx, planDamage, tallyFromBreakdown, splitHits, type DmgSpec, type DmgPlan, type Geo } from '../damage_fx';
 import { battleBgKey } from './preview';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
@@ -44,6 +47,8 @@ import { revealBlock, rewardLine, equipChoice } from './rewards';
 import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
 import { getWeapon, getHero } from '../../core/content/items';
 import { auraClass } from '../mastery';
+import { openDamageGuide, openDamageSheet } from '../damage_help';
+import { COACH } from '../../core/damage_explain';
 import { masteryStatus, perksForRank } from '../../core/mastery';
 import { allocateTx, completeMission, startPractice, masteryInfo, mercyPct, withMercy, MERCY_MAX_LOSSES } from '../../core/progression';
 import type { CombatEvent, CombatState, EncounterDef, MissionDef, TimingGrade, StatusId, HeroId, SaveState, WeaponFamily } from '../../core/types';
@@ -138,8 +143,8 @@ register('combat', (params) => {
   let hpCarry = 0;
   let prior: Stats = { ...ZERO };
   // personal-best tracking for the result screens (peak clear streak, biggest strike)
-  let peakStreak = 0, bestStrike = 0;
-  const fightStats = (won: boolean) => ({ hero: heroId, streak: peakStreak, damage: bestStrike, perfects: mergeStats(prior, state.stats).perfectStrikes, won });
+  let peakStreak = 0, bestStrike = 0, bestGrade: TimingGrade | null = null, bestUnits = 0;
+  const fightStats = (won: boolean) => ({ hero: heroId, streak: peakStreak, damage: bestStrike, bestGrade, bestUnits, perfects: mergeStats(prior, state.stats).perfectStrikes, won });
   let state: CombatState;
   let tally: ProgressTally = freshTally(0);
   /** Grades already committed in the open timing prompt; saved immediately so a reload never replays them. */
@@ -470,6 +475,17 @@ register('combat', (params) => {
   const atkP = mkPill('swords', 'Attack', 'atk');
   atkP.node.append(pendEl);
   const grdP = mkPill('shield', 'Guard', 'grd');
+  // tap the Attack / Guard counter (or the damage readout): "How your damage is built", worked on the current tray
+  const openDamageHelp = (tab: 'attack' | 'guard') => {
+    if (busy || committing || drag || paused || selectMode || timing || exiting || state.phase !== 'placement') return;
+    sfx('tap');
+    openDamageSheet({ state, weapon, hero: heroId, attackMultiplier: ctx.attackMultiplier ?? 1, tab });
+  };
+  for (const [p, tab] of [[atkP, 'attack'], [grdP, 'guard']] as const) {
+    p.node.setAttribute('role', 'button'); p.node.setAttribute('tabindex', '0'); p.node.setAttribute('aria-haspopup', 'dialog'); p.node.title = 'How your damage is built';
+    p.node.addEventListener('click', () => openDamageHelp(tab));
+    p.node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDamageHelp(tab); } });
+  }
   let chipKey = '\u0000';
   /** Placement streak: consecutive placements that each cleared at least one line (resets on a miss and every tray). */
   let streak = 0;
@@ -571,24 +587,42 @@ register('combat', (params) => {
   };
   const pendingDamage = () => damageOf(state);
   const setPendText = (n: number) => { pendNum.textContent = String(n); setRing(atkP, n / Math.max(1, state.enemy.hp)); };
-  /** `delay` lets the number land when the arcs from the board arrive. */
+  let pendSteps: number[] = [], pendSpend = 0;
+  const clearPendSteps = () => { for (const t of pendSteps) window.clearTimeout(t); pendSteps = []; };
+  /**
+   * `delay` lets the number land when the arcs from the board arrive. The count-up eases out (fast start, settles on the
+   * total), the pill pops harder for a bigger gain, runs hot (gold) at a quarter of the foe's HP and flares when the
+   * banked Attack would finish it.
+   */
   const updatePending = (delay = 0) => {
     const target = pendingDamage();
     if (target === pendShown) return;
-    window.clearTimeout(pendTimer);
+    window.clearTimeout(pendTimer); window.clearTimeout(pendSpend); clearPendSteps();
     const from = pendShown;
     pendShown = target;
+    pendEl.classList.remove('spend');
     pendEl.classList.toggle('on', target > 0);
+    const hp = Math.max(1, state.enemy.hp), wasLethal = pendEl.classList.contains('lethal');
+    pendEl.classList.toggle('hot', target >= hp * 0.25);
+    pendEl.classList.toggle('lethal', target >= hp);
     if (target <= 0 || target < from || reduced()) { setPendText(target); return; }
-    const steps = Math.min(8, target - from);
+    const gain = target - from, steps = Math.min(9, gain), dur = Math.min(340, 150 + gain * 14);
     const run = () => {
-      for (let i = 1; i <= steps; i++) window.setTimeout(() => setPendText(Math.round(from + ((target - from) * i) / steps)), i * (200 / steps));
-      if (!reduced()) { pendEl.classList.remove('tick'); void pendEl.offsetWidth; pendEl.classList.add('tick'); }
+      for (let i = 1; i <= steps; i++) pendSteps.push(window.setTimeout(() => setPendText(Math.round(from + (gain * i) / steps)), dur * (1 - Math.pow(1 - i / steps, 2))));
+      pendEl.style.setProperty('--k', Math.min(1, (gain / hp) * 5).toFixed(2));
+      pendEl.classList.remove('tick'); void pendEl.offsetWidth; pendEl.classList.add('tick');
+      if (target >= hp && !wasLethal) { sfx('dmgTally', { n: 3 }); buzz(12); }
     };
     if (delay > 0) pendTimer = window.setTimeout(run, delay); else run();
   };
-  /** The strike lands: the readout empties into the hit. */
-  const spendPending = () => { window.clearTimeout(pendTimer); pendShown = 0; pendEl.classList.remove('on', 'tick'); setRing(atkP, 0); };
+  /** The strike lands: the readout empties into the hit (a quick swell and fade, then it is gone). */
+  const spendPending = () => {
+    window.clearTimeout(pendTimer); window.clearTimeout(pendSpend); clearPendSteps();
+    pendShown = 0; setRing(atkP, 0);
+    if (!pendEl.classList.contains('on') || reduced()) { pendEl.classList.remove('on', 'tick', 'spend', 'hot', 'lethal'); return; }
+    pendEl.classList.remove('tick'); pendEl.classList.add('spend');
+    pendSpend = window.setTimeout(() => pendEl.classList.remove('on', 'spend', 'hot', 'lethal'), 190);
+  };
 
   const renderTray = () => {
     const slotW = ((trayBox.w || trayEl.clientWidth) - 16) / 3;
@@ -728,7 +762,8 @@ register('combat', (params) => {
       if (weapon.family === 'twin') return `${weapon.name}: clear on back-to-back placements. The 2nd and 3rd clears add +1 Attack.`;
       if (state.turn === 1) return `${weapon.name}: ${weapon.description.replace(/^[^.]*\.\s*/, '')}`;
     }
-    if (t === 'defense' && !f['tut:defense'] && state.turn === 1) return 'Armored foes take less damage. Clear lines to break the armor bar.';
+    if (t === 'strike' && !f['tut:strike'] && state.turn === 1) return state.bank.placements === 0 ? COACH.attackVsGuard : COACH.openSheet;
+    if (t === 'defense' && !f['tut:defense'] && state.turn === 1) return COACH.armor;
     return '';
   };
   /** The tutorial line sits on the arena floor, under the intent chip: dark plum and gold, never over a bar or the chip. */
@@ -1419,10 +1454,11 @@ register('combat', (params) => {
 
   const animateStrike = async (events: CombatEvent[], before: CombatState, grade: TimingGrade) => {
     const s = events.find((e) => e.type === 'strike') as Extract<CombatEvent, { type: 'strike' }> | undefined;
-    if (s) bestStrike = Math.max(bestStrike, s.damage);
+    if (s && s.damage > bestStrike) { bestStrike = s.damage; bestGrade = grade; bestUnits = before.bank.strikeUnits; }
     const m = MOTION[weapon.family] ?? MOTION.greatsword;
     const W = arena.clientWidth;
     const red = reduced();
+    let strikeDrain = 0;
     watchFrames(2200);
     // tap the arena to skip ahead: running motion plays at 3x and the rest of the sequence compresses
     fxSkip = false;
@@ -1458,28 +1494,28 @@ register('combat', (params) => {
       vignette(grade === 'perfect' ? 'gold' : 'white', 0.4 + dmgFrac * 2.5 + (grade === 'perfect' ? 0.3 : 0));
       spendPending();
       if (grade !== 'miss') { impactRing(grade); weaponAccent(grade); }
-      // The moment stamps go through the FX director, in order: damage number, then the grade stamp ('PERFECT +25%',
-      // on the foe's side, with its own sound as it lands), then K.O. (koFlourish). Each gets its own lane and its own beat.
-      let pct = 0;
-      if (grade !== 'miss') {
-        try { const base = previewStrike(before, ctx, 'miss').damage, hit = previewStrike(before, ctx, grade).damage; if (base > 0) pct = Math.round((hit / base - 1) * 100); } catch { pct = 0; }
-      }
-      direct(() => floatNumber(`−${s.damage}`, foeBox, grade === 'perfect' ? 'dmg crit' : grade === 'good' ? 'dmg good' : 'dmg', dmgFrac), killed ? 170 : 190);
-      if (grade !== 'miss') {
-        direct(() => {
-          popGrade(grade === 'perfect' ? 'PERFECT' : 'GOOD', grade, foeBox, pct > 0 ? `+${pct}%` : '');
-          if (grade === 'perfect') sfx('perfectStamp');
-          momentFx(grade === 'perfect' ? 900 : 650);
-        }, killed ? 280 : 120);
-      }
+      // The damage number is one popup (src/ui/damage_fx.ts): the grade tag, the part chips that merge into the total and
+      // the 'ARMOR BROKEN' tag all ride on it, in the foe's lane. It goes through the FX director so a K.O. stamp follows it.
+      let tl: ReturnType<typeof tallyFromBreakdown> = { from: s.damage, steps: [], parts: [] };
+      try { tl = tallyFromBreakdown(explainStrike(before, weapon, heroId, grade, { attackMultiplier: ctx.attackMultiplier })); } catch { /* the number still shows, without chips */ }
+      const brokeNow = s.armorBroken && !before.enemy.armorBroken;
+      const armorHeld = before.enemy.maxArmor > 0 && !before.enemy.armorBroken && before.enemy.armor > 0 && !s.armorBroken;
+      const spec: DmgSpec = {
+        kind: 'strike', amount: s.damage, max: before.enemy.maxHp, hpBefore: before.enemy.hp, grade, killed, from: tl.from, steps: tl.steps, parts: tl.parts,
+        armorBroken: brokeNow, interrupted: s.interrupted, steel: armorHeld || !!before.enemy.shielded, ring: grade === 'miss', sparks: grade !== 'perfect',
+      };
+      const plan = planDamage(spec, red);
+      direct(() => { dmgPop(spec, 'foe'); if (plan.tier >= 2 || grade === 'perfect') momentFx(Math.min(plan.hold, 900)); }, killed ? Math.min(1000, Math.max(650, plan.land + 320)) : 0);
+      // the foe's HP drains when the number lands (a tallied strike lands after its chips merge)
+      strikeDrain = !killed && !red && plan.land > 150 ? plan.land : 0;
       // Perfect: gold burst + camera punch, then a hit-stop that holds the impact frame (presentation only:
-      // scoring and damage are already committed). Good gets a short hold; a plain hit just lands.
+      // scoring and damage are already committed). Good and the big tiers get a lighter version; a plain hit just lands.
       if (grade === 'perfect') {
-        goldBurst(10); cameraPunch(m.heavy ? 0.05 : 0.04);
+        goldBurst(10); cameraPunch((m.heavy ? 0.05 : 0.04) + (plan.tier >= 4 ? 0.02 : 0));
         if (!red && store.save.settings.flash) screenFlash('perf');
-        if (!killed) await hitStop(m.heavy ? 100 : 80);
-      } else if (grade === 'good') { cameraPunch(0.02); if (!killed) await hitStop(38); }
-      else if (dmgFrac > 0.25) cameraPunch(0.02);
+        if (!killed) await hitStop((m.heavy ? 100 : 80) + (plan.tier >= 4 ? 40 : 0));
+      } else if (grade === 'good') { cameraPunch(0.02 + (plan.tier >= 3 ? 0.01 : 0)); if (!killed) await hitStop(plan.tier >= 3 ? 60 : 38); }
+      else if (plan.tier >= 2) { cameraPunch(plan.tier >= 3 ? 0.03 : 0.02); if (!killed && plan.tier >= 3) await hitStop(50); }
       shake(foeBox, (m.heavy ? 1.4 : grade === 'perfect' ? 1.1 : 0.8) * (1 + Math.min(0.5, dmgFrac * 2)));
       recoil(dmgFrac);
       updateArmorVisual(true);
@@ -1487,15 +1523,13 @@ register('combat', (params) => {
         sfx('armorBreak'); buzz(40);
         playFx('fx_armor_shatter', foeCenter(0.45), Math.min(foeImg.clientHeight, arenaH) * 0.75, 0, 420, 'shatter');
         armorShards();
-        direct(() => floatText('Armor broken!', foeBox, 'armor'), 160); // after the stamp, never on top of it
       }
-      if (s.interrupted) direct(() => floatText('Interrupted!', foeBox, 'int'), 160);
     }
     for (const e of events) {
-      if (e.type === 'heal') floatNumber(`+${e.amount}`, heroBox, 'heal');
+      if (e.type === 'heal') dmgPop({ kind: 'heal', amount: e.amount, max: state.maxHp }, 'hero', ['foe']); // after the strike number: the two never fight over the gap between the fighters
       if (e.type === 'phaseQueued') note(e.notice);
     }
-    renderPlates();
+    if (strikeDrain > 0) window.setTimeout(() => { if (!exiting) renderPlates(); }, strikeDrain); else renderPlates();
     if (s && state.enemy.hp <= 0) await koFlourish();
     // recovery
     if (!red) {
@@ -1598,7 +1632,7 @@ register('combat', (params) => {
     const hc = heroCenter();
     playFx('fx_guard_shield', { x: hc.x + 14, y: hc.y }, arenaH * 0.4, 0, 300, 'shield');
     guardMark('good');
-    floatText('Fully guarded', heroBox, 'gain');
+    dmgPop({ kind: 'guard', amount: Math.max(1, state.enemy.intent.damage), max: state.maxHp, blocked: state.enemy.intent.damage }, 'hero');
     if (!reduced()) await anim(foeBox, [{ transform: lunge }, { transform: 'none' }], { duration: 240, easing: 'ease-out', fill: 'forwards' });
     await wait(reduced() ? 120 : 380);
   };
@@ -1610,9 +1644,11 @@ register('combat', (params) => {
         shake(st.el, 0.8); shake(heroBox, 0.6);
         vignette('red', 0.5 + (a.damage / Math.max(1, state.maxHp)) * 3); auraPulse('red', 420);
         if (store.save.settings.flash) screenFlash('hurt');
-        floatNumber(`−${a.damage}`, heroBox, 'dmg hurt');
-      } else if (!fullBeat) floatText('Blocked!', heroBox, 'gain');
-      if (a.blocked > 0 && a.damage > 0) floatText(`${a.blocked} blocked`, heroBox, 'block sub');
+        hurtWobble();
+        // a multi-hit attack: each hit is a chip that merges into the total (the hits add up to exactly the damage taken)
+        const parts = a.grades.length > 1 ? splitHits(a.damage, a.grades.map((g) => 1 - GUARD_REDUCTION[g])).filter((v) => v > 0) : [];
+        dmgPop({ kind: 'hurt', amount: a.damage, max: state.maxHp, hpBefore: state.hp + a.damage, hits: parts.length > 1 ? parts : undefined, blocked: a.blocked, sparks: false }, 'hero');
+      } else if (!fullBeat) dmgPop({ kind: 'guard', amount: Math.max(1, a.blocked), max: state.maxHp, blocked: a.blocked }, 'hero');
       if (a.status) floatText(`${STATUS_LABEL[a.status]}!`, heroBox, 'int');
     }
     renderPlates();
@@ -1647,8 +1683,8 @@ register('combat', (params) => {
     track(res.events);
     persist();
     for (const e of res.events) {
-      if (e.type === 'thornBurst') { lastHit = { kind: 'thorns', name: 'Thorns' }; board.cells[e.index]?.classList.add('burst'); floatNumber(`−${e.damage}`, heroBox, 'dmg hurt'); sfx('hurt'); buzz(30); await wait(reduced() ? 20 : 200); }
-      if (e.type === 'statusTick' && e.damage) { lastHit = { kind: 'burn', name: 'Burn' }; floatNumber(`−${e.damage}`, heroBox, 'dmg burn'); sfx('hurt'); await wait(reduced() ? 20 : 180); }
+      if (e.type === 'thornBurst') { lastHit = { kind: 'thorns', name: 'Thorns' }; board.cells[e.index]?.classList.add('burst'); dmgPop({ kind: 'hurt', amount: e.damage, max: state.maxHp, note: 'THORNS' }, 'hero'); hurtWobble(); sfx('hurt'); buzz(30); await wait(reduced() ? 20 : 200); }
+      if (e.type === 'statusTick' && e.damage) { lastHit = { kind: 'burn', name: 'Burn' }; dmgPop({ kind: 'burn', amount: e.damage, max: state.maxHp, note: 'BURN' }, 'hero'); sfx('hurt'); await wait(reduced() ? 20 : 180); }
       if (e.type === 'phaseStart') await phaseBeat(e.phase, e.notice, e.armorRestored);
       if (e.type === 'perk' && perkKind(e) === 'warden_expire') floatText('Banked Attack expired', bank, 'block');
     }
@@ -1801,7 +1837,7 @@ register('combat', (params) => {
     board.render(state, glyphs());
     if (ev) board.flashClear(ev.cells, (i) => prevBoard[i], [], T.clear);
     sfx('armorBreak'); buzz(40);
-    if (ev) floatNumber(`−${ev.hpCost}`, heroBox, 'dmg hurt');
+    if (ev) dmgPop({ kind: 'hurt', amount: ev.hpCost, max: state.maxHp }, 'hero');
     renderAll();
     await afterAction();
   };
@@ -2068,6 +2104,7 @@ register('combat', (params) => {
       ribbon('Paused'),
       button('Resume', 'wide', () => closeModal()),
       button('Settings', 'plum wide', () => { keepPaused = true; closeModal(); openSettings(() => openPause(true)); }),
+      button('Damage guide', 'plum wide', () => { keepPaused = true; closeModal(); openDamageGuide(() => openPause(true)); }),
       button(sandbox ? (trial ? 'Exit trial' : challenge ? 'Exit challenge' : 'Exit practice') : 'Save and exit', 'plum wide', () => { closeModal(); exitCombat(); }),
       h('div', { class: 'pause-sep' }),
       toggle('Sound', 'sound', !store.muted, (v) => store.toggleMute(!v)),
@@ -2308,39 +2345,23 @@ register('combat', (params) => {
     const centre = anchor === bank;
     lanes.push(laneOf(anchor), { pri: centre ? 20 : 30, hold: centre ? 1000 : 760, maxWait: centre ? 1800 : 2200, waitFor: centre ? ['foe', 'hero'] : ['centre'], run: () => showFloatText(text, anchor, cls) });
   };
-  /** Damage numbers: big, outlined, coloured per type; strike hits rise from the foe, hurt numbers from the hero. */
-  const showFloatNumber = (text: string, anchor: HTMLElement, cls: string, frac = 0): HTMLElement => {
-    const r = localRect(anchor), lane = arenaLane();
-    const crit = cls.includes('crit');
-    // bigger numbers for bigger bites of the foe's health; crits are larger again
-    let k = (crit ? 1.2 : 1) * (1 + Math.min(0.55, frac * 1.6));
-    const f = h('div', { class: `fnum display ${cls}`, style: { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height * (crit ? 0.62 : 0.55)}px` } }, text);
-    fxa.appendChild(f);
-    // keep the slam's peak inside the arena: cap its size to half the lane and clamp where it sits
-    const w0 = Math.max(1, f.offsetWidth);
-    k *= Math.min(1, ((lane.right - lane.left) * 0.5) / (w0 * 1.5 * k));
-    // small arenas: the slam (scale 1.5 plus its 30 px hop) must fit between the HUD strip and the arena floor
-    k *= Math.min(1, Math.max(0.4, (lane.bottom + 22 - lane.top - 34) / (Math.max(1, f.offsetHeight) * 1.5 * k)));
-    const half = (w0 * 1.5 * k) / 2;
-    f.style.left = `${Math.min(lane.right - half, Math.max(lane.left + half, r.left + r.width / 2))}px`;
-    const halfH = (Math.max(1, f.offsetHeight) * 1.5 * k) / 2;
-    f.style.top = `${Math.min(lane.bottom + 22 - halfH, Math.max(lane.top + halfH + 26, r.top + r.height * (crit ? 0.62 : 0.55)))}px`;
-    markFx(crit ? 700 : 600);
-    if (reduced()) { window.setTimeout(() => f.remove(), 700); return f; }
-    // slam up, drop, bounce twice (diminishing), hold, then drift away
-    void anim(f, [
-      { transform: 'translate(-50%, 6px) scale(.35)', opacity: 0 },
-      { transform: `translate(-50%, -30px) scale(${1.5 * k})`, opacity: 1, offset: 0.14 },
-      { transform: `translate(-50%, -12px) scale(${0.96 * k})`, opacity: 1, offset: 0.3 },
-      { transform: `translate(-50%, -24px) scale(${1.12 * k})`, opacity: 1, offset: 0.43 },
-      { transform: `translate(-50%, -16px) scale(${1 * k})`, opacity: 1, offset: 0.55 },
-      { transform: `translate(-50%, -20px) scale(${1 * k})`, opacity: 1, offset: 0.7 },
-      { transform: `translate(-50%, -54px) scale(${0.95 * k})`, opacity: 0 }], { duration: crit ? 1100 : 1000, easing: 'ease-out' }).then(() => f.remove());
-    return f;
+  // ---- damage numbers: the premium popup system (src/ui/damage_fx.ts), run inside the foe / hero lanes
+  const dmgGeo = (side: 'foe' | 'hero'): Geo => {
+    const lane = arenaLane(), fr = localRect(foeImg), hr = localRect(heroBox);
+    const part = (r: Rect, x0: number, x1: number, y0: number, y1: number): Rect => ({ left: r.left + r.width * x0, top: r.top + r.height * y0, width: r.width * (x1 - x0), height: r.height * (y1 - y0) });
+    return {
+      impact: side === 'foe' ? { x: fr.left + fr.width / 2, y: fr.top + fr.height * 0.45 } : { x: hr.left + hr.width * 0.6, y: hr.top + hr.height * 0.45 },
+      lane,
+      // faces count most, bodies a little: the popup rests beside them, never on them
+      avoid: [{ rect: part(fr, 0.25, 0.75, 0.04, 0.38), weight: 10 }, { rect: part(hr, 0.2, 0.8, 0.02, 0.36), weight: 10 }, { rect: part(fr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }, { rect: part(hr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }],
+    };
   };
-  /** Damage numbers are never dropped (they are information): they wait their turn in the anchor's lane. */
-  const floatNumber = (text: string, anchor: HTMLElement, cls: string, frac = 0) => {
-    lanes.push(laneOf(anchor), { pri: 50, hold: cls.includes('crit') ? 770 : 700, maxWait: Infinity, waitFor: ['centre'], run: () => showFloatNumber(text, anchor, cls, frac) });
+  const dmgFx = new DamageFx({ layer: fxa, reduced, low: () => fxLow, geo: dmgGeo });
+  /** Damage numbers are never dropped (they are information): they wait their turn in their lane. Returns the plan (tier, when the final value lands). */
+  const dmgPop = (spec: DmgSpec, side: 'foe' | 'hero', waitFor: LaneName[] = []): DmgPlan => {
+    const plan = planDamage(spec, reduced());
+    lanes.push(side, { pri: 50, hold: plan.hold, maxWait: Infinity, waitFor: ['centre', ...waitFor], retire: (e) => dmgFx.retire(e), run: () => { markFx(plan.hold); return dmgFx.show(spec, side, plan); } });
+    return plan;
   };
   /** Live decorative flying bits (arcs, shards): capped so effects never pile up. */
   let liveParticles = 0;
@@ -2458,6 +2479,8 @@ register('combat', (params) => {
   };
   /** Hit flash on an actor; a softer tint when flashes are reduced. */
   const hitFlash = (t: HTMLElement) => anim(t, [{ filter: store.save.settings.flash ? 'brightness(2.2) saturate(.4)' : 'brightness(1.25)' }, { filter: 'none' }], { duration: 220 });
+  /** The hero staggers when hit: a quick tilt-and-recover on the individual `rotate` property (composes with the lunge / guard motion). */
+  const hurtWobble = () => { if (!reduced() && store.save.settings.shake) void anim(heroBox, [{ rotate: '0deg' }, { rotate: '-5deg', offset: 0.25 }, { rotate: '3deg', offset: 0.55 }, { rotate: '-1.5deg', offset: 0.8 }, { rotate: '0deg' }], { duration: 340, easing: 'ease-out' }); };
   /** Shake moves only scenery and actors (never the HUD, the board or any hit target). */
   const shake = (t: HTMLElement, amt = 1) => { if (!reduced() && store.save.settings.shake) void anim(t, [{ translate: '0 0' }, { translate: `${-6 * amt}px ${2 * amt}px` }, { translate: `${5 * amt}px ${-2 * amt}px` }, { translate: `${-3 * amt}px ${amt}px` }, { translate: '0 0' }], { duration: 220 }); };
   const screenFlash = (kind: 'perf' | 'hurt') => {
@@ -2643,9 +2666,12 @@ register('combat', (params) => {
       /** test hook (block audit): replace the board cells and tray pieces ({cells:[r,c][], color}) to stage a clear */
       devBoard: (cells: number[], tray?: Array<{ cells: Array<[number, number]>; color: number } | null>) => { state = { ...state, board: cells.slice() as typeof state.board, tray: tray ? (tray as unknown as typeof state.tray) : state.tray }; renderAll(); },
       devFoeHp: (hp: number) => { state = { ...state, enemy: { ...state.enemy, hp, armor: 0, armorBroken: true } }; renderAll(); },
+      /** test hook (damage popup captures): show one damage popup, e.g. devDmg({ kind: 'strike', amount: 40, max: 100, grade: 'perfect' }, 'foe') */
+      devDmg: (spec: DmgSpec, side: 'foe' | 'hero' = 'foe') => dmgPop(spec, side),
+      get dmgStats() { return { ...dmgFx.stats, live: dmgFx.live }; },
       devFx: () => {
-        floatNumber('−12', foeBox, 'dmg crit', 0.1); popGrade('PERFECT', 'perfect', foeBox, '+25%'); floatText('Armor broken!', foeBox, 'armor');
-        floatNumber('−9', heroBox, 'dmg hurt'); floatText('Fully guarded', heroBox, 'gain'); floatText('Hammer charge 2', bank, 'perk');
+        dmgPop({ kind: 'strike', amount: 12, max: 100, grade: 'perfect', from: 8, steps: [10, 12], parts: [{ label: 'Armor', text: '\u221220%', tone: 'armor' }, { label: 'Perfect timing', text: '+25%', tone: 'perfect' }], armorBroken: true }, 'foe');
+        dmgPop({ kind: 'hurt', amount: 9, max: 120, blocked: 4 }, 'hero'); floatText('Hammer charge 2', bank, 'perk');
         callout(3, [0, 1, 2, 3], localRect(board.el)); stampWord('K.O.', 'ko', 900); note('A notice that wants the title row'); showMoveBanner(false);
       },
     };
