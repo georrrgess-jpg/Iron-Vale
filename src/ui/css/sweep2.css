@@ -39,6 +39,7 @@
 @keyframes tpbreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 @keyframes tpring { 0% { opacity: .75; transform: scale(.92); } 70%, 100% { opacity: 0; transform: scale(1.28); } }
 .tp-id { min-width: 0; display: grid; gap: 5px; }
+.tp-line .tp-title { flex: none; }
 .tp-title { margin: 0; font: 900 1.25rem/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: #ffe2a0; -webkit-text-stroke: 3px #2a1408; paint-order: stroke fill; text-shadow: 0 2px 0 #2a1408, 0 0 12px rgba(255,160,70,.5); }
 .k-guard .tp-title { color: #c9fbf4; -webkit-text-stroke-color: #082a32; text-shadow: 0 2px 0 #082a32, 0 0 12px rgba(100,230,214,.5); }
 .tp-chips { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
@@ -49,8 +50,8 @@
 .k-guard .tp-chip { border-color: rgba(130,226,214,.38); }
 .k-guard .tp-chip.atk { color: #a8f2e8; border-color: rgba(120,230,214,.6); }
 .k-guard .tp-chip.perk { color: #ffd0d8; border-color: rgba(220,120,140,.6); background: rgba(60,16,30,.5); }
-.tp-read { display: grid; justify-items: end; gap: 3px; contain: layout paint; padding: 0 2px 2px 0; }
-.tp-num { margin: 0; min-width: 2ch; text-align: right; font: 900 2.25rem/.9 var(--font-display); font-variant-numeric: tabular-nums; color: #ffe08a; text-shadow: 0 2px 0 #2a1408, 0 0 14px rgba(255,170,70,.6); transform-origin: 100% 60%; }
+.tp-read { display: grid; justify-items: end; gap: 3px; contain: layout style; padding: 0 2px 2px 0; }
+.tp-num { margin: 0; min-width: 2ch; text-align: right; font: 900 2rem/.9 var(--font-display); font-variant-numeric: tabular-nums; color: #ffe08a; text-shadow: 0 2px 0 #2a1408, 0 0 14px rgba(255,170,70,.6); transform-origin: 100% 60%; }
 .k-guard .tp-num { color: #bdf8f0; text-shadow: 0 2px 0 #082a32, 0 0 14px rgba(100,230,214,.55); }
 .tp-num[data-g="perfect"] { color: #fff3b8; text-shadow: 0 2px 0 #3a1c04, 0 0 18px rgba(255,200,80,.95); }
 .tp-num[data-g="good"] { color: #c4fff2; text-shadow: 0 2px 0 #06303a, 0 0 14px rgba(90,230,210,.8); }
@@ -70,14 +71,14 @@
 .combat-screen .tpulses i.pop { animation: tppop 340ms cubic-bezier(.2,.9,.3,1.2) both; }
 @keyframes tppop { 0% { transform: scale(.4); } 45% { transform: scale(1.6); } 100% { transform: scale(1); } }
 
-/* ---- foot: the Perfect-chain meter (and the first-use line) ---- */
-.tp-foot { display: flex; justify-content: center; min-height: 20px; }
-.tp-chain { display: inline-flex; align-items: center; gap: 9px; height: 20px; padding: 0 11px; border-radius: 999px; position: relative; background: rgba(6,4,12,.45); border: 1px solid rgba(217,172,92,.22); }
-.tp-chain small { font: 800 0.625rem/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: rgba(236,214,170,.62); }
-.tp-chain .segs { display: inline-flex; gap: 6px; }
-.tp-chain .segs i { width: 9px; height: 9px; rotate: 45deg; background: #241830; border: 1px solid #6e5780; }
+/* ---- the Perfect-chain meter: sits on the title row, fills gold with each Perfect in a row ---- */
+.tp-line { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.tp-chain { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 18px; padding: 0 8px; border-radius: 999px; position: relative; background: rgba(6,4,12,.5); border: 1px solid rgba(217,172,92,.24); }
+.tp-chain .segs { display: inline-flex; gap: 5px; }
+.tp-chain .segs i { width: 8px; height: 8px; rotate: 45deg; background: #241830; border: 1px solid #6e5780; }
 .tp-chain .segs i.on { background: linear-gradient(135deg, #fffbe6, #f2c862 52%, #b9852f); border-color: #fff0b8; box-shadow: 0 0 6px rgba(255,205,110,.75); }
-.tp-chain .cx { min-width: 2.2ch; text-align: left; font: 900 0.9375rem/1 var(--font-display); color: #ffe08a; text-shadow: 0 1px 0 #2a1408, 0 0 8px rgba(255,190,80,.7); }
+.tp-chain .cx { min-width: 0; text-align: left; font: 900 0.9375rem/1 var(--font-display); color: #ffe08a; text-shadow: 0 1px 0 #2a1408, 0 0 8px rgba(255,190,80,.7); }
+.tp-chain .cx:empty { display: none; }
 .tp-chain.hot { border-color: rgba(255,208,110,.75); background: rgba(58,38,8,.55); }
 .tp-chain.blaze::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid rgba(255,210,110,.9); box-shadow: 0 0 12px rgba(255,190,80,.7); opacity: 0; animation: tpblaze 1.3s ease-in-out infinite; }
 @keyframes tpblaze { 0%, 100% { opacity: .1; } 50% { opacity: .85; } }
@@ -154,10 +155,9 @@
 .combat-screen.short .tp-medal { width: 34px; height: 34px; } .combat-screen.short .tp-medal .ico { width: 22px; height: 22px; }
 .combat-screen.short .tp-title { font-size: 1.0625rem; } .combat-screen.short .tp-num { font-size: 1.75rem; }
 .combat-screen.short .tp-id { gap: 3px; } .combat-screen.short .tp-chip { padding: 2px 6px; font-size: 0.625rem; }
-.combat-screen.short .tp-foot { min-height: 18px; } .combat-screen.short .tp-chain { height: 18px; } .combat-screen.short .tp-chain small { display: none; }
 .combat-screen.short .tpulses i { width: 12px; height: 12px; }
 .combat-screen.short .thint.first { font-size: 0.75rem; padding: 3px 8px; }
-@media (max-width: 349px) { .tp-chip.atk { display: none; } .tp-num { font-size: 2rem; } .tp-head { gap: 8px; } .tp-chain small { display: none; } }
+@media (max-width: 349px) { .tp-chip.atk { display: none; } .tp-num { font-size: 1.75rem; } .tp-head { gap: 8px; } .tp-title { font-size: 1.0625rem; } .tp-line { gap: 6px; } .tp-chain .segs { gap: 3px; } }
 
 /* ---- reduced motion: nothing loops, nothing sparkles, nothing shakes ---- */
 .reduced .tp-medal .ico, .reduced .tp-medal::after, .reduced .tb-shine, .reduced .tpulses i.now::after, .reduced .tp-chain.blaze::after, .reduced .tscale.sw .tcoach, .reduced .tscale.sw .tsheen { animation: none; }
@@ -171,3 +171,15 @@
   .tscale.sw[data-stage="cue"] .tdots i, .tpulses i.pop, .tscale.sw .tresult .chip.pop { animation: none; }
 }
 @media (forced-colors: active) { .tp-card { border-color: CanvasText; } .tb-halo, .tb-shine { display: none; } }
+
+/* inside the card the scale's bottom row is 26 px (the stamp is 24) */
+.tp-card .tscale.sw { --sw-row: 26px; }
+.combat-screen.short .tp-card .tscale.sw { --sw-row: 24px; }
+.tscale.sw .tresult .chip { height: 24px; }
+/* the smallest arenas give the board back: tighter header and padding */
+.combat-screen.short .tp-card { padding: 5px 10px 5px; gap: 2px; }
+.combat-screen.short .tp-medal { width: 32px; height: 32px; } .combat-screen.short .tp-medal .ico { width: 22px; height: 22px; }
+.combat-screen.short .tp-id { gap: 2px; } .combat-screen.short .tp-chip { padding: 2px 6px; }
+.combat-screen.short .tp-num { font-size: 1.625rem; } .combat-screen.short .tp-read { gap: 2px; padding: 0; }
+.combat-screen.short .tp-chain { height: 16px; }
+.combat-screen.short .tp-card .tscale.sw { --sw-gut: 14px; --sw-trk: 32px; }

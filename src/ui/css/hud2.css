@@ -46,9 +46,9 @@
 .combat-screen .bar.hp .ghost { z-index: 0; background: linear-gradient(#fffdf2, #f0dca8 60%, #d8b878); opacity: .9; transition: transform .75s cubic-bezier(.3,0,.2,1) .42s; }
 .combat-screen .bar.hp .gov { top: auto; height: 5px; z-index: 2; background: linear-gradient(#cffaf6, #3cc4bd 55%, #16716d); box-shadow: 0 -1px 0 rgba(255,255,255,.55), 0 0 6px rgba(60,196,189,.9); transition: transform .35s var(--ease-out); transform: scaleX(0); }
 .combat-screen .bar.hp.covers { box-shadow: 0 0 0 1.5px #7ff6ea, 0 0 12px rgba(60,196,189,.8), 0 3px 7px rgba(0,0,0,.45); }
-.combat-screen .bar.hp .sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; z-index: 2; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255,255,255,.34), transparent); transform: translateX(-130%) skewX(-18deg); animation: hpsheen 4.2s ease-in-out infinite; }
-.combat-screen .bar.hp.enemy .sheen { animation-delay: -2.1s; }
-@keyframes hpsheen { 0%, 55% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(380%) skewX(-18deg); } }
+.combat-screen .bar.hp .sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; z-index: 2; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255,255,255,.34), transparent); transform: translateX(-130%) skewX(-18deg); opacity: 0; }
+.combat-screen .bar.hp .sheen.go { animation: hpsheen 1.1s ease-out 1; }
+@keyframes hpsheen { 0% { transform: translateX(-130%) skewX(-18deg); opacity: 1; } 100% { transform: translateX(380%) skewX(-18deg); opacity: 1; } }
 .combat-screen .bar.hp .nts b { position: absolute; top: 0; bottom: 0; width: 2px; z-index: 2; transform: translateX(-1px); background: rgba(18,8,26,.92); box-shadow: 1px 0 0 rgba(255,226,160,.6); }
 .combat-screen .bar.hp::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 7px;
   background: radial-gradient(circle at 5px 50%, #fff0c0 0 1.5px, #8a6024 2.2px, transparent 2.8px), radial-gradient(circle at calc(100% - 5px) 50%, #fff0c0 0 1.5px, #8a6024 2.2px, transparent 2.8px); }
@@ -120,9 +120,8 @@
 .combat-screen .pill.atk > b, .combat-screen .pill.grd > b { font: 900 1.4rem/1 var(--font-display); color: #fff3d9; text-shadow: 0 2px 0 rgba(0,0,0,.6); min-width: .9ch; text-align: center; }
 .combat-screen .pill.atk > em, .combat-screen .pill.grd > em { font: 900 0.9375rem/1 var(--font-ui); color: #7ff6ea; }
 .combat-screen .pill.atk.armed { box-shadow: 0 2px 0 #1d1526, 0 0 14px rgba(255,190,70,.55), inset 0 1px 0 rgba(255,255,255,.14); }
-.combat-screen .pill.armed .pgem::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 10px 2px rgba(255,205,100,.95); opacity: 0; animation: gempulse 1.8s ease-in-out infinite; }
-.combat-screen .pill.grd.armed .pgem::after { box-shadow: 0 0 10px 2px rgba(110,240,230,.9); }
-@keyframes gempulse { 0%, 100% { opacity: 0; } 50% { opacity: .9; } }
+.combat-screen .pill.armed .pgem::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 9px 1px rgba(255,205,100,.85); }
+.combat-screen .pill.grd.armed .pgem::after { box-shadow: 0 0 9px 1px rgba(110,240,230,.8); }
 /* the pending-damage readout lives inside the Attack banner */
 .combat-screen .pill .pend { display: none; height: auto; padding: 2px 7px 2px 6px; gap: 3px; border-radius: 999px; background: rgba(18,10,26,.72); border: 1px solid rgba(245,213,140,.6); box-shadow: none; }
 .combat-screen .pill .pend.on { display: inline-flex; }
@@ -133,7 +132,7 @@
 .combat-screen .cb-bank { container-type: inline-size; }
 /* phone widths: while the damage readout is up, the Attack banner drops its word (the sword gem says it) so both banners always fit */
 @container (max-width: 480px) { .combat-screen .pill.atk:has(.pend.on) > span { display: none; } .combat-screen .cb-bank { gap: 8px; } }
-@container (max-width: 340px) { .combat-screen .pill .pend::before { display: none; } .combat-screen .pill.atk, .combat-screen .pill.grd { padding-right: 8px; } }
+@container (max-width: 340px) { .combat-screen .pill .pend::before { display: none; } .combat-screen .pill.atk, .combat-screen .pill.grd { padding-right: 6px; margin-left: 6px; gap: 4px; } .combat-screen .cb-bank { gap: 4px; } }
 .combat-screen.short .pill.atk > b, .combat-screen.short .pill.grd > b { font-size: 1.2rem; }
 
 /* ================= title row ================= */
@@ -155,10 +154,10 @@
 .combat-screen .fnum.good { color: #c8fbe6; font-size: 2.75rem; text-shadow: 0 3px 0 #0e2a22, 0 0 16px rgba(120,255,200,.6); }
 
 /* nothing decorative runs under a live timing prompt, or when the frame budget is cut */
-.combat-screen.timing-live .bar.hp .sheen, .combat-screen.timing-live .bar.hp.hero.low, .combat-screen.timing-live .bar.hp.hero.low::before, .combat-screen.timing-live .cb-motes i,
-.combat-screen.timing-live .cb-arena .stage > img, .combat-screen.timing-live .pill.armed .pgem::after, .combat-screen.timing-live .intent.heavy::before { animation-play-state: paused; }
-.combat-screen.fx-low .bar.hp .sheen, .combat-screen.fx-low .cb-motes, .combat-screen.fx-low .cb-arena .stage > img, .combat-screen.fx-low .pill.armed .pgem::after { animation: none; }
-.reduced .combat-screen .bar.hp .sheen, .reduced .combat-screen .bar.hp.hero.low, .reduced .combat-screen .bar.hp.hero.low::before, .reduced .combat-screen .cb-motes i, .reduced .combat-screen .cb-arena .stage > img, .reduced .combat-screen .pill.armed .pgem::after,
+.combat-screen.timing-live .bar.hp.hero.low, .combat-screen.timing-live .bar.hp.hero.low::before, .combat-screen.timing-live .cb-motes i,
+.combat-screen.timing-live .cb-arena .stage > img, .combat-screen.timing-live .intent.heavy::before { animation-play-state: paused; }
+.combat-screen.fx-low .bar.hp .sheen, .combat-screen.fx-low .cb-motes, .combat-screen.fx-low .cb-arena .stage > img { animation: none; }
+.reduced .combat-screen .bar.hp .sheen, .reduced .combat-screen .bar.hp.hero.low, .reduced .combat-screen .bar.hp.hero.low::before, .reduced .combat-screen .cb-motes i, .reduced .combat-screen .cb-arena .stage > img,
 .combat-screen.reduced .bar.hp .sheen, .combat-screen.reduced .cb-motes i, .combat-screen.reduced .cb-arena .stage > img { animation: none; }
 .reduced .combat-screen .bar.hp.hero.low::before { opacity: .8; }
 .reduced .combat-screen .cb-motes { display: none; }

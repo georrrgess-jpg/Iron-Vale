@@ -48,11 +48,12 @@ class Gauge {
   private mx = h('small', { class: 'mx' });
   private num = h('span', { class: 'num' }, this.cur, this.mx);
   private notches = h('span', { class: 'nts', 'aria-hidden': 'true' });
+  private sheen = h('u', { class: 'sheen' });
   private counter: Counter;
   private frac = -1;
   private notchKey = '';
   constructor(side: 'hero' | 'enemy', private reduced: () => boolean) {
-    const trough = h('span', { class: 'trough', 'aria-hidden': 'true' }, this.ghost, this.fill, side === 'hero' ? this.gov : null, h('u', { class: 'sheen' }), this.notches);
+    const trough = h('span', { class: 'trough', 'aria-hidden': 'true' }, this.ghost, this.fill, side === 'hero' ? this.gov : null, this.sheen, this.notches);
     this.root = h('div', { class: `bar hp ${side}`, role: 'meter' }, trough, this.nm, this.num);
     this.counter = new Counter(this.cur, 0);
   }
@@ -68,7 +69,7 @@ class Gauge {
     this.root.setAttribute('aria-label', `${label}: ${name}`);
     if (this.nm.textContent !== name) this.nm.textContent = name;
     this.fill.style.transform = `scaleX(${f})`;
-    if (first) { this.ghost.style.transition = 'none'; this.ghost.style.transform = `scaleX(${f})`; this.counter.v = cur; this.counter.to(cur, true); }
+    if (first) { this.shine(); this.ghost.style.transition = 'none'; this.ghost.style.transform = `scaleX(${f})`; this.counter.v = cur; this.counter.to(cur, true); }
     else {
       this.ghost.style.transition = '';
       this.ghost.style.transform = `scaleX(${f})`;
@@ -87,11 +88,17 @@ class Gauge {
   }
   /** Guard as a teal segment along the bottom of the hero bar (a share of max HP); `covers` when it stops the whole announced hit. */
   setGuard(guard: number, max: number, covers: boolean): void {
-    this.gov.style.transform = `scaleX(${clamp01(guard / Math.max(1, max))})`;
+    this.gov.style.transform = `scaleX(${guard > 0 ? Math.max(0.08, clamp01(guard / Math.max(1, max))) : 0})`;
     this.root.classList.toggle('guarded', guard > 0);
     this.root.classList.toggle('covers', covers && guard > 0);
   }
+  /** One pass of the highlight sheen across the glass (one-shot, so no decorative loop keeps a layer alive). */
+  shine(): void {
+    if (this.reduced()) return;
+    this.sheen.classList.remove('go'); void this.sheen.offsetWidth; this.sheen.classList.add('go');
+  }
   private pulse(kind: 'hit' | 'heal'): void {
+    this.shine();
     this.root.classList.remove('p-hit', 'p-heal'); void this.root.offsetWidth; this.root.classList.add(`p-${kind}`);
     if (kind === 'hit') void anim(this.root, [{ translate: '0 0' }, { translate: '-2px 0' }, { translate: '2px 0' }, { translate: '-1px 0' }, { translate: '0 0' }], { duration: 200 });
   }
@@ -127,6 +134,8 @@ export class PlateHud {
   }
 
   armorEl(): HTMLElement { return this.armorRow; }
+  /** A fresh sheen pass over both gauges (each new turn). */
+  shine(): void { this.heroBar.shine(); window.setTimeout(() => this.foeBar.shine(), 220); }
 
   update(d: PlateData): void {
     const { hero, foe } = d;

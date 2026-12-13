@@ -258,7 +258,7 @@ register('combat', (params) => {
   const hud = h('div', { class: 'cb-hud' }, plates, strip);
   /** Arena atmosphere: a rim-light vignette that pulses on impacts, and a few drifting light motes (CSS only, paused while a prompt is live). */
   const vig = h('div', { class: 'cb-vig', 'aria-hidden': 'true' });
-  const motes = h('div', { class: 'cb-motes', 'aria-hidden': 'true' }, ...Array.from({ length: 6 }, (_, i) => h('i', { style: { left: `${8 + i * 16}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${9 + (i % 3) * 3}s` } })));
+  const motes = h('div', { class: 'cb-motes', 'aria-hidden': 'true' }, ...Array.from({ length: 4 }, (_, i) => h('i', { style: { left: `${12 + i * 24}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${9 + (i % 3) * 3}s` } })));
   const CH_TINT = ['#c98aff', '#7fd0a0', '#ffb36b', '#7fc6ff', '#ff8f7e', '#e6d27a', '#a6e3ff', '#ff9ad0'];
   arena.style.setProperty('--rim', CH_TINT[((mission?.chapter ?? 1) - 1 + CH_TINT.length) % CH_TINT.length]);
   arena.append(motes, heroBox, foeBox, vig, hud);
@@ -1101,16 +1101,16 @@ register('combat', (params) => {
     const read = h('div', { class: 'tp-read', 'aria-live': 'polite' }, num, h('small', null, strike ? (dmg ? 'damage' : 'attack') : wardenGuardOnly() ? 'safe' : 'incoming'));
     countUp(num, target);
     const medal = h('div', { class: 'tp-medal', 'aria-hidden': 'true' }, svg(ICONS[strike ? 'swords' : 'shield'], 'ico'));
-    const head = h('div', { class: 'tp-head' }, medal, h('div', { class: 'tp-id' }, h('b', { class: 'tp-title display' }, strike ? 'Strike' : 'Guard'), h('div', { class: 'tp-chips' }, ...chips)), read);
+    const segs = Array.from({ length: CHAIN_SEGS }, () => h('i'));
+    const cx = h('b', { class: 'cx' });
+    const chain = h('div', { class: 'tp-chain', role: 'status', title: 'Perfect chain' }, h('span', { class: 'segs' }, ...segs), cx);
+    const head = h('div', { class: 'tp-head' }, medal, h('div', { class: 'tp-id' }, h('div', { class: 'tp-line' }, h('b', { class: 'tp-title display' }, strike ? 'Strike' : 'Guard'), chain), h('div', { class: 'tp-chips' }, ...chips)), read);
     // multi-hit Guard: one pip per pulse, filled gold / teal / grey as each lands (built once; drawTiming only flips classes)
     const pulses = h('div', { class: 'tpulses', 'aria-live': 'polite' });
     if (sess.pulses.length > 1) pulses.append(h('span', { class: 'tphit' }, `Hit 1/${sess.pulses.length}`), ...sess.pulses.map(() => h('i')));
-    const segs = Array.from({ length: CHAIN_SEGS }, () => h('i'));
-    const cx = h('b', { class: 'cx' });
-    const chain = h('div', { class: 'tp-chain', role: 'status' }, h('small', null, 'Perfect chain'), h('span', { class: 'segs' }, ...segs), cx);
     const hint = firstUse ? h('div', { class: 'thint first' }, strike ? 'Tap STRIKE when the cursor is in the lit band. The gold centre is Perfect.' : 'Tap GUARD in the lit band: Good blocks 25%, Perfect 50%.') : null;
     const sheen = h('i', { class: 'tp-sheen', 'aria-hidden': 'true' });
-    const card = h('div', { class: `tp-card k-${strike ? 'strike' : 'guard'}` }, sheen, head, pulses, scale, h('div', { class: 'tp-foot' }, chain), hint);
+    const card = h('div', { class: `tp-card k-${strike ? 'strike' : 'guard'}` }, sheen, head, pulses, scale, hint);
     const icon = svg(ICONS[strike ? 'swords' : 'shield'], 'ico');
     const halo = h('i', { class: 'tb-halo', 'aria-hidden': 'true' });
     const flash = h('i', { class: 'tb-flash' }), rip = h('i', { class: 'tb-rip' });
@@ -2579,7 +2579,7 @@ register('combat', (params) => {
   /** 'YOUR MOVE': a short stamped banner as each new tray is dealt (the player's cue to act). */
   let turnBannerEl: HTMLElement | null = null;
   const yourMove = (first: boolean) => {
-    sfx('turnStart');
+    sfx('turnStart'); plateHud.shine();
     if (reduced()) return;
     // wait until the last stamp / number of the enemy's attack has mostly faded (HIT, damage), so the banner never sits on them
     const wait4 = Math.min(900, Math.max(0, quietAt - performance.now() - 250));

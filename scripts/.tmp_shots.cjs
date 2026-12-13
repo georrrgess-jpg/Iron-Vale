@@ -14,7 +14,7 @@ const [VW,VH]=vp.split('x').map(Number);
   async function run(kind,hits,name,targets,shotAt,pauseAt=null){
     await p.evaluate((d)=>{window.__pauseAt=d;},pauseAt);
     // targets: array of cursor fractions (per pulse) to tap at, or 'miss'
-    await p.evaluate(({kind,hits,targets})=>{
+    await p.evaluate(({kind,hits,targets})=>{ try{ if(kind==='strike'){ const st=window.__cb.state; st.bank.strikeUnits=5; } }catch(e){ window.__bankerr=String(e);} 
       window.__cb.devSweepEnd();
       window.__done=false;
       window.__cb.devSweep({kind,hits}).then(()=>{window.__done=true;});
@@ -29,7 +29,7 @@ const [VW,VH]=vp.split('x').map(Number);
   const argsel=process.env.ONLY;
   const S=(n)=>!argsel||argsel.split(',').includes(n);
   if(S('s')) await run('strike',1,'strike_cue',[0.5],[['cue',500]]);
-  if(S('mid')) await run('strike',1,'strike_mid',[0.9],[['cue',1100],['mid',500]]);
+  if(S('mid')) await run('strike',1,'strike_mid',[],[['mid',1000]],null);
   if(S('p')) await run('strike',1,'strike_perfect',[0.5],[['cue',900],['res',900]],+(process.env.PA||170));
   if(S('g')) await run('strike',1,'strike_good',[0.42],[['cue',900],['res',900]],+(process.env.PA||170));
   if(S('m')) await run('strike',1,'strike_miss',[0.15],[['cue',900],['res',900]],+(process.env.PA||170));
