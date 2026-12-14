@@ -1,22 +1,28 @@
 /**
  * Startup + Title.
  *
- * The branded boot splash (index.html) stays up while the core art decodes (its bar shows the real byte progress),
- * then its crest blooms away into a ~3.8 s cinematic opening, played once per first launch:
- *   0.00-3.2  camera dolly: four depth layers settle with different parallax, a slow truck and a handheld drift
- *   0.00-3.6  god rays swing in, dust and embers drift, banners ripple (canvas cloth), mist clears
- *   0.25-1.80 the hero, a rim-lit silhouette, strides out of the haze into a spotlight and colours in
- *   1.65-2.25 letterbox bars lift off (before the logo lands, so nothing crosses it); a glint builds where the logo will land
- *   2.05      LOGO SLAM (lands at 2.22): scale-down hit, gold flash, shockwave ring, spark burst, camera shake
- *   2.2-3.0   metallic shine pass; tagline; weapon glint
- *   3.05-3.75 Play rises in with its glow; settings + version fade up; idle loops begin
- * Tap anywhere (or any key) skips: the camera, hero and logo slam finish together in ~240 ms (a crossfade, not a cut).
- * Returning launches (introSeen flag), reduced motion and later visits in a session show the composed state at once
- * (returning players still get a short fade-up). The synthesized sting is scheduled against the audio clock (output
- * timestamp) so its hit lands on the slam frame when the audio context is already running; otherwise the first tap
- * (a gesture, normally the skip) unlocks audio and plays the logo hit.
- * Play leaves through a gate-open push-in and a capped light flood into Home (softer with Screen flash off, none with
- * Reduced motion). Everything animated is transform/opacity. Open the page with ?intro to replay the cinematic.
+ * Boot: the inline splash (index.html: crest, wordmark, real step progress: code, fonts, then the byte-weighted art decode below) stays up
+ * while the core art decodes, then fades out over the title (about 0.34 s).
+ *
+ * First launch: a ~3.4 s cinematic, played once (introSeen flag):
+ *   0.00-3.0  camera dolly: four depth layers settle with different parallax, a slow truck and a handheld drift
+ *   0.00-3.4  god rays swing in, dust and embers drift, banners ripple (canvas cloth), mist clears
+ *   0.20-1.60 the hero, a rim-lit silhouette, strides out of the haze into a spotlight and colours in
+ *   1.45-2.00 letterbox bars lift off (before the logo lands, so nothing crosses it); a glint builds where the logo will land
+ *   1.85      LOGO SLAM (lands at 2.02): scale-down hit, gold flash, shockwave ring, spark burst, camera shake, drone + anvil/bell + shimmer
+ *   2.0-2.8   metallic shine pass; tagline; weapon glint
+ *   2.65-3.4  Play rises (interactive from 2.65 s) with its context line; level badge, Save code, Settings and version fade up
+ * Tap skips (a crossfade of ~240 ms). While audio is locked (and not muted) the hint reads "Tap for sound": that first tap only switches the
+ * sound on, and the sting plays; the next tap skips.
+ *
+ * Returning launch: a ~1.5 s version (camera push, one small logo landing with a soft bell and sparks, a shine pass); Play is interactive
+ * about 0.15 s after the art is ready. Reduced motion: the composed frame with an opacity crossfade. Later title visits in a session: fade only.
+ *
+ * Menu: Play / Continue / Resume fight, with a line saying what it will open (chapter + mission, or the fight in progress, which Resume
+ * enters in one tap). Quiet row: Warden level badge (dot + "N to claim" when rewards wait; opens the Warden path), Save code, Settings, version.
+ * The synthesized sting is scheduled against the audio clock so its hit lands on the slam frame when audio is already running.
+ * Play leaves through a gate-open push-in and a capped light flood into Home (softer with Screen flash off, none with Reduced motion).
+ * Everything animated is transform/opacity. Open the page with ?intro to replay the first-launch cinematic.
  */
 import { h, anim } from '../dom';
 import { register, app } from '../../app/app';
@@ -25,7 +31,11 @@ import { img, has, preloadAllInBackground } from '../../game/assets';
 import { buildRig, bodyKey, weaponRig } from '../rig';
 import { button, iconBtn, openSettings } from '../components';
 import { getWeapon } from '../../core/content/items';
-import { highestUnlockedChapter } from '../../core/content/campaign';
+import { highestUnlockedChapter, getMission } from '../../core/content/campaign';
+import { homeMission } from '../../core/progression';
+import { levelStatus } from '../../core/level';
+import { levelBadge } from '../levelup';
+import { openSaveCode } from '../save_ui';
 import { sfx, unlockAudio, playMusic, audioUnlocked, playIntroSting, cancelSting } from '../../game/audio';
 import { createFx, type TitleFx } from './title_fx';
 import { version } from '../../../package.json';
@@ -40,7 +50,9 @@ const INTRO_FLAG = 'introSeen';
 const TAGLINE = 'Place. Strike. Conquer.';
 
 /** Intro timeline (ms from the start of the sequence). */
-const T = { walk: 250, walkLen: 1550, dolly: 3200, slam: 2050, slamLen: 560, bars: 1650, barsLen: 600, tag: 2450, glint: 2750, cta: 3050, done: 3750 };
+const T = { walk: 200, walkLen: 1400, dolly: 3000, slam: 1850, slamLen: 560, bars: 1450, barsLen: 560, tag: 2250, glint: 2550, cta: 2650, done: 3400 };
+/** Returning players: a ~1.6 s version (camera push, one small logo landing, Continue interactive almost at once). */
+const M = { slam: 200, slamLen: 480, cta: 120, done: 1500, dolly: 1400 };
 /** The logo lands at this fraction of its slam animation (keyframe offset below); the audio hit and the flash share this moment. */
 const LAND = 0.3;
 const IMPACT = T.slam + T.slamLen * LAND;
@@ -207,22 +219,58 @@ register('title', () => {
   const loading = h('div', { class: 'loading', role: 'progressbar', 'aria-label': 'Loading', 'aria-valuemin': '0', 'aria-valuemax': '100' },
     h('div', { class: 'ld-row' }, h('span', null, 'Loading'), pct), h('div', { class: 'ld-bar' }, bar));
 
-  // First launch (nothing cleared, nothing in progress) says Play; Continue only once there is a save to continue.
+  // First launch (nothing cleared, nothing in progress) says Play; Continue once there is a save; Resume fight when one is open.
   const hasProgress = () => !!store.save.activeEncounter || Object.values(store.save.progress ?? {}).some((p) => p?.cleared);
-  const cont = button(hasProgress() ? 'Continue' : 'Play', 'big', () => { if (ready) launch(); });
-  cont.classList.add('continue');
+  const cont = button('Play', 'big continue', () => { if (ready) launch(); });
+  const contSub = h('small', { class: 'ti-sub' });
+  cont.append(contSub);
   const ctaGlow = h('div', { class: 'ti-cta-glow', 'aria-hidden': 'true' });
   const ctaRing = h('div', { class: 'ti-cta-ring', 'aria-hidden': 'true' });
+  const ctaWrap = h('div', { class: 'ti-cta' }, ctaGlow, ctaRing, cont);
   const gear = iconBtn('gear', 'Settings', () => openSettings(), 'round settings');
+  // quiet row under Play: the Warden level badge (with a dot when rewards wait), Save code, Settings
+  const lvChip = h('button', { class: 'ti-lv', type: 'button' });
+  lvChip.addEventListener('click', () => { unlockAudio(); sfx('tap'); if (ready) launch('level'); });
+  const codeBtn = h('button', { class: 'ti-link', type: 'button' }, 'Save code');
+  codeBtn.addEventListener('click', () => { unlockAudio(); sfx('tap'); openSaveCode('copy', () => undefined); });
+  const row = h('div', { class: 'ti-row' }, lvChip, h('span', { class: 'ti-gap', 'aria-hidden': 'true' }), codeBtn, gear);
   const ver = h('span', { class: 'ti-ver', 'aria-hidden': 'true' }, `v${version}`);
+  const dock = h('div', { class: 'ti-dock' }, ctaWrap, row, ver);
   const skip = h('button', { class: 'skip', type: 'button', 'aria-label': 'Skip intro' }, 'Tap to skip');
   // a small glint that builds where the logo is about to land
   const spark = h('div', { class: 'ti-spark', 'aria-hidden': 'true' });
-  el.append(world, barTop, barBot, logo, spark, loading, ctaGlow, ctaRing, cont, gear, ver, skip);
+  el.append(world, barTop, barBot, logo, spark, loading, dock, skip);
   cont.disabled = true;
   skip.hidden = true;
 
-  let skippedEarly = false, ready = false, started = false, retried = false;
+  /** What Play will do, in words: first run, continue the campaign, or resume the fight in progress. */
+  const refreshMenu = () => {
+    const s = store.save;
+    const progress = hasProgress();
+    const id = homeMission(s), m = getMission(id), ae = s.activeEncounter;
+    const resuming = !!ae && !ae.practice && ae.missionId === id && !!m;
+    const label = cont.querySelector('span');
+    if (label) label.textContent = resuming ? 'Resume fight' : progress ? 'Continue' : 'Play';
+    cont.classList.toggle('long', resuming);
+    cont.classList.toggle('resuming', resuming);
+    const fight = resuming && m && m.encounters.length > 1 ? ` \u00b7 Fight ${ae!.encounterIndex + 1}/${m.encounters.length}` : '';
+    contSub.replaceChildren(...(resuming ? [h('i', { class: 'ti-live', 'aria-hidden': 'true' })] : []),
+      document.createTextNode(m ? (resuming ? `${m.chapter}-${m.index} ${m.name}${fight}` : `Chapter ${m.chapter} \u00b7 ${m.chapter}-${m.index} ${m.name}`) : ''));
+    cont.setAttribute('aria-label', `${label?.textContent ?? 'Play'}${m ? `. ${resuming ? 'Fight in progress' : 'Next'}: chapter ${m.chapter}, ${m.chapter}-${m.index} ${m.name}` : ''}`);
+    row.classList.toggle('first', !progress);
+    try {
+      const st = levelStatus(s), n = st.claimable.length;
+      lvChip.replaceChildren(levelBadge(st.level, { size: 30, cls: 'ti-lvb' }),
+        h('span', { class: 'ti-lv-t' }, h('b', null, `Level ${st.level}`), h('em', null, n ? `Claim ${n}` : st.title)),
+        ...(n ? [h('i', { class: 'ti-lv-dot', 'aria-hidden': 'true' })] : []));
+      lvChip.setAttribute('aria-label', `Level ${st.level}, ${st.title}.${n ? ` ${n} reward${n > 1 ? 's' : ''} to claim.` : ''} Open the Warden path`);
+      lvChip.classList.toggle('ready', n > 0);
+    } catch { lvChip.replaceChildren(); /* a level surface never blocks the title */ }
+    lvChip.hidden = codeBtn.hidden = !progress;
+  };
+  refreshMenu();
+
+  let skippedEarly = false, ready = false, started = false, retried = false, mini = false, interactiveMarked = false, soundTapAt = -1e9;
   let gestured = false, playing = false, composed = false, slammed = false, stingPlayed = false, leaving = false, skipping = false;
   let seqAt = 0;
   const flashOn = () => store.save.settings.flash !== false;
@@ -250,9 +298,21 @@ register('title', () => {
     if (playIntroSting(landAt())) { stingPlayed = true; return; }
     if (tries > 0) later(60, () => lateSting(tries - 1));
   };
+  /** "Tap for sound" only while audio is genuinely locked (and not muted); otherwise the plain skip hint. */
+  const soundLocked = () => !store.muted && !gestured && !audioUnlocked();
+  const setSkipLabel = () => {
+    const needSound = soundLocked();
+    skip.textContent = needSound ? 'Tap for sound' : 'Tap to skip';
+    skip.setAttribute('aria-label', needSound ? 'Turn sound on' : 'Skip intro');
+  };
   const onPointer = () => {
-    if (!gestured) { gestured = true; unlockAudio(); playMusic('title'); if (playing && !stingPlayed) lateSting(8); }
-    if (playing && performance.now() - seqAt > 300) skipIntro();
+    const first = !gestured, wasLocked = !audioUnlocked();
+    if (first) { gestured = true; unlockAudio(); playMusic('title'); if (playing && !stingPlayed) lateSting(8); }
+    setSkipLabel();
+    if (!playing || performance.now() - seqAt <= 300) return;
+    // the very first tap on locked audio only switches the sound on while the logo is still to land; the next tap skips
+    if (first && wasLocked && !skipping && !store.muted && landAt() - performance.now() > 450) { soundTapAt = performance.now(); return; }
+    skipIntro();
   };
   const onKey = (e: KeyboardEvent) => { if (playing && performance.now() - seqAt > 300 && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); skipIntro(); } };
 
@@ -260,42 +320,42 @@ register('title', () => {
     if (!ready) return;
     cont.disabled = false;
     el.classList.add('can-continue');
-    performance.mark('iv:title-interactive');
+    if (!interactiveMarked) { interactiveMarked = true; performance.mark('iv:title-interactive'); }
   };
 
   /** Where the logo's emblem sits (read from offsets, never a rect, so a mid-slam scale cannot skew it). */
   const logoCenter = () => ({ x: el.clientWidth / 2, y: logo.offsetTop + logoImg.offsetHeight * 0.46 });
 
   /** The moment the logo lands: flash, shockwave, sparks, shake, glow, shine. `lead` ms from now is when it lands (WAAPI delays carry the precision). */
-  const slamFx = (lead: number) => {
+  const slamFx = (lead: number, soft = false) => {
     if (slammed || reduced) return;
     slammed = true;
     const d = Math.max(0, lead);
-    const fl = flashOn() ? 0.9 : 0.35;
+    const fl = (flashOn() ? 0.9 : 0.35) * (soft ? 0.3 : 1);
     anim(flash, [{ opacity: 0 }, { opacity: fl, offset: .1 }, { opacity: 0 }], { duration: 560, delay: d, easing: 'ease-out' });
-    anim(ring, [{ opacity: .95, transform: 'scale(.25)' }, { opacity: 0, transform: 'scale(3.6)' }], { duration: 820, delay: d, easing: 'cubic-bezier(.1,.7,.3,1)' });
-    anim(world, [
+    anim(ring, [{ opacity: soft ? .6 : .95, transform: 'scale(.25)' }, { opacity: 0, transform: `scale(${soft ? 2.6 : 3.6})` }], { duration: soft ? 640 : 820, delay: d, easing: 'cubic-bezier(.1,.7,.3,1)' });
+    if (!soft) anim(world, [
       { translate: '0 0', scale: 1.0 }, { translate: '-5px 3px', scale: 1.022, offset: .12 }, { translate: '4px -4px', offset: .3 },
       { translate: '-3px 2px', offset: .5 }, { translate: '2px -1px', scale: 1.006, offset: .75 }, { translate: '0 0', scale: 1.0 },
     ], { duration: 380, delay: d, easing: 'linear' });
     anim(shineBar, [
       { opacity: 1, transform: 'translateX(-140%) skewX(-18deg)' }, { opacity: 1, transform: 'translateX(340%) skewX(-18deg)' },
     ], { duration: 900, delay: d + 120, easing: 'cubic-bezier(.4,0,.2,1)' });
-    anim(star, [{ opacity: 0, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.15) rotate(25deg)', offset: .4 }, { opacity: 0, transform: 'scale(.3) rotate(70deg)' }], { duration: 700, delay: d + 520, easing: 'ease-out' });
+    if (!soft) anim(star, [{ opacity: 0, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.15) rotate(25deg)', offset: .4 }, { opacity: 0, transform: 'scale(.3) rotate(70deg)' }], { duration: 700, delay: d + 520, easing: 'ease-out' });
     const c = logoCenter();
-    const go = () => { fx?.burst(c.x, c.y, 28); fx?.setIntensity(1); };
+    const go = () => { fx?.burst(c.x, c.y, soft ? 12 : 28); fx?.setIntensity(1); };
     if (d > 8) later(d, go); else go();
   };
 
   /** Finish what is left, put the hero back in the slot and switch to the composed + idle state. `only` limits which animations are finished. */
   const settle = (only?: Animation[]) => {
-    composed = true; playing = false; skipping = false;
+    composed = true; playing = false; skipping = false; mini = false;
     (only ?? el.getAnimations({ subtree: true })).forEach((a) => {
       try { const t = a.effect?.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); } catch { /* already cancelled */ }
     });
     const mover = v.heroSlot.querySelector('.ti-mover');
     if (mover) { if (v.hero) v.heroSlot.appendChild(v.hero); mover.remove(); }
-    el.classList.remove('playing');
+    el.classList.remove('playing', 'mini');
     el.classList.add('composed', 'ti-idle');
     skip.hidden = true;
     showContinue();
@@ -346,7 +406,7 @@ register('title', () => {
     else { stingPlayed = true; unlockAudio(); window.setTimeout(() => sfx('logoSlam'), Math.max(45, lead)); }
     later(SKIP_MS + 30, () => { if (!composed) settle(rest); });
   };
-  skip.addEventListener('click', () => { if (playing) skipIntro(); });
+  skip.addEventListener('click', () => { if (playing && performance.now() - soundTapAt > 450) skipIntro(); });
 
   const layout = () => {
     v.layout();
@@ -356,15 +416,42 @@ register('title', () => {
     fx?.resize();
   };
 
-  /** Short fade-up for returning launches: instantly interactive, no letterbox, no slam. Every floating control fades with Play. */
-  const quickIn = () => {
-    if (reduced) return;
-    const E = 'cubic-bezier(.2,.8,.25,1)';
-    anim(logo, [{ opacity: 0, transform: 'translateY(-10px) scale(1.03)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 120, easing: E, fill: 'backwards' });
-    anim(cont, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 320, easing: E, fill: 'backwards' });
-    [ctaGlow, ctaRing, gear, ver].forEach((n) => anim(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, delay: 320, easing: E, fill: 'backwards' }));
-    anim(world, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease-out', fill: 'backwards' });
-    anim(canvas, [{ opacity: 0 }, { opacity: 1 }], { duration: 1400, delay: 300, fill: 'backwards' });
+  /**
+   * Returning launches (~1.6 s): the shot fades up from the splash with a small camera push, the logo lands once (small ring, soft
+   * sparks, a shine pass, a soft bell if audio is already unlocked), Continue rises with its context line. Interactive from the start of
+   * the rise; no skip needed. Reduced motion never gets here.
+   */
+  const miniSequence = () => {
+    mini = true;
+    seqAt = performance.now();
+    el.classList.add('mini');
+    const E = 'cubic-bezier(.2,.8,.25,1)', cam = 'cubic-bezier(.3,.55,.35,1)';
+    const impact = M.slam + M.slamLen * LAND;
+    anim(world, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'ease-out', fill: 'backwards' });
+    anim(dim, [{ opacity: .7 }, { opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'backwards' });
+    anim(sun, [{ opacity: .5 }, { opacity: 1 }], { duration: 1200, easing: 'ease-out', fill: 'backwards' });
+    rays.animate([{ opacity: 0, rotate: '5deg' }, { opacity: 1, rotate: '0deg' }], { duration: 1500, easing: cam, fill: 'backwards' });
+    const dolly = (node: HTMLElement, from: Keyframe) => node.animate([from, { translate: '0 0', scale: 1 }], { duration: M.dolly, easing: cam, fill: 'backwards' });
+    dolly(v.sky, { translate: '.3% 0', scale: 1.04 });
+    dolly(v.ruins, { translate: '1% 2%', scale: 1.08 });
+    dolly(v.heroSlot, { translate: '1.6% 3.5%', scale: 1.13 });
+    dolly(v.fore, { translate: '3% 7%', scale: 1.24 });
+    logo.animate([
+      { opacity: 0, transform: 'translateY(-10px) scale(1.1)', easing: 'cubic-bezier(.6,0,.9,.45)' },
+      { opacity: 1, transform: 'translateY(2px) scale(.965)', offset: LAND, easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { transform: 'translateY(-1px) scale(1.012)', offset: .66, easing: 'ease-in-out' },
+      { opacity: 1, transform: 'none' },
+    ], { duration: M.slamLen, delay: M.slam, fill: 'backwards' });
+    anim(glow, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: impact, fill: 'backwards' });
+    slamFx(impact, true);
+    if (audioUnlocked()) later(Math.max(0, impact - 60), () => sfx('titleReturn'));
+    anim(tag, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: impact + 120, easing: E, fill: 'backwards' });
+    anim(ctaWrap, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: M.cta, easing: E, fill: 'backwards' });
+    [row, ver].forEach((n) => anim(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: M.cta + 140, easing: E, fill: 'backwards' }));
+    anim(canvas, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 300, fill: 'backwards' });
+    fx?.setIntensity(0.8); fx?.setIdle(false); fx?.start();
+    later(M.cta + 20, () => showContinue());
+    later(M.done, () => { performance.mark('iv:intro-done'); compose(); });
   };
 
   const sequence = () => {
@@ -373,6 +460,7 @@ register('title', () => {
     seqAt = performance.now();
     playing = true;
     skip.hidden = false;
+    setSkipLabel();
     const E = 'cubic-bezier(.2,.8,.25,1)';
     const cam = 'cubic-bezier(.3,.55,.35,1)';
     window.addEventListener('keydown', onKey);
@@ -448,10 +536,8 @@ register('title', () => {
 
     // controls
     laterAt(T.cta, () => { if (skipping) return; showContinue(); skip.hidden = true; });
-    anim(cont, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: T.cta, easing: E, fill: 'backwards' });
-    anim(ctaGlow, [{ opacity: 0 }, { opacity: .55 }], { duration: 700, delay: T.cta, fill: 'backwards' });
-    anim(gear, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: T.cta + 200, fill: 'backwards' });
-    anim(ver, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: T.cta + 200, fill: 'backwards' });
+    anim(ctaWrap, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: T.cta, easing: E, fill: 'backwards' });
+    [row, ver].forEach((n) => anim(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: T.cta + 200, fill: 'backwards' }));
     laterAt(T.done, () => { performance.mark('iv:intro-done'); compose(); store.setFlag(INTRO_FLAG); });
   };
 
@@ -489,12 +575,22 @@ register('title', () => {
     if (fx && ruinsArt?.complete && ruinsArt.naturalWidth) fx.setCloth(ruinsArt, v.ruins);
     preloadAllInBackground(Math.min(10, highestUnlockedChapter(store.save) + 1));
     performance.mark('iv:title-ready');
-    const replay = !shownThisSession && (forceIntro || !store.save.flags[INTRO_FLAG]);
+    const firstThisSession = !shownThisSession;
+    const replay = firstThisSession && (forceIntro || !store.save.flags[INTRO_FLAG]);
     shownThisSession = true;
     document.addEventListener('visibilitychange', onVis);
-    if (reduced || skippedEarly || !replay) {
+    if (reduced) {
+      // reduced motion: the composed frame, with a plain opacity crossfade out of the splash
       compose();
-      if (!replay && !reduced) quickIn();
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+      dismissBoot();
+      return;
+    }
+    if (skippedEarly || !replay) {
+      // the launch of a returning player gets the short cinematic; coming back to the title later in the session is just a fade
+      if (replay) compose();
+      else if (firstThisSession) miniSequence();
+      else { compose(); el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); }
       dismissBoot();
       return;
     }
@@ -514,11 +610,19 @@ register('title', () => {
   };
 
   /** Gate-open: camera pushes through the arches into a flood of light, which clears over Home. */
-  const launch = () => {
+  const enterGame = (dest?: 'level') => {
+    const ae = store.save.activeEncounter;
+    const resume = !dest && !!ae && !ae.practice && ae.missionId === homeMission(store.save);
+    app.reset('home');
+    // a fight in progress is resumed in one tap (Home's own Resume does the same push); the level chip opens the Warden path
+    if (dest === 'level') app.push('level');
+    else if (resume) app.push('combat', { resume: true });
+  };
+  const launch = (dest?: 'level') => {
     if (leaving) return;
     leaving = true;
     unlockAudio(); playMusic('home');
-    if (reduced || composed === false) { app.reset('home'); return; }
+    if (reduced || (!composed && !mini)) { enterGame(dest); return; }
     el.classList.add('leaving');
     sfx('whoosh');
     const host = app.root;
@@ -531,10 +635,10 @@ register('title', () => {
     const peak = soft ? 0.55 : 0.9;
     anim(world, [{ transform: 'none' }, { transform: 'scale(1.55)' }], { duration: 640, easing: E, fill: 'forwards' });
     anim(logo, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px) scale(1.4)' }], { duration: 420, easing: E, fill: 'forwards' });
-    [cont, ctaGlow, ctaRing, gear, ver].forEach((n) => anim(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }));
+    [dock].forEach((n) => anim(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }));
     anim(iris, [{ opacity: 0 }, { opacity: 1 }], { duration: 560, easing: 'ease-in', fill: 'forwards' });
     anim(flood, [{ opacity: 0 }, { opacity: 0 }, { opacity: peak }], { duration: 640, delay: 80, easing: 'ease-in', fill: 'forwards' }).then(() => {
-      app.reset('home');
+      enterGame(dest);
       anim(flood, [{ opacity: peak, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.18)' }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
       anim(iris, [{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' }).then(() => { iris.remove(); });
       window.setTimeout(() => flood.remove(), 700);
@@ -546,14 +650,13 @@ register('title', () => {
     if (wpn && !store.reduced && el.isConnected && !document.hidden && composed) glint(v.heroSlot, wpn);
   };
   // a save restored from the account while the title is up turns Play into Continue
-  const unsubSave = store.subscribe(() => { const label = cont.querySelector('span'); if (label) label.textContent = hasProgress() ? 'Continue' : 'Play'; });
+  const unsubSave = store.subscribe(() => refreshMenu());
   const onVis = () => { el.classList.toggle('ti-paused', document.hidden); };
-  const onResize = () => { if (!ready) return; if (playing) compose(); layout(); };
+  const onResize = () => { if (!ready) return; if (playing || mini) compose(); layout(); };
   return {
     el,
     onShow: () => {
-      const label = cont.querySelector('span');
-      if (label) label.textContent = hasProgress() ? 'Continue' : 'Play';
+      refreshMenu();
       playMusic('title');
       // A tap on the boot splash (before this screen existed) already counts as a gesture on browsers with sticky activation.
       if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive && !gestured) { gestured = true; unlockAudio(); }

@@ -29,6 +29,7 @@ import { orderLoot, contractRows } from '../battle_fx';
 import { FAMILY_SHORT } from '../components';
 import { attackCauseLine, defeatDamageTip, guardTip } from '../defeat_copy';
 import { fightRecords } from '../retention';
+import { whatsNext } from '../goals';
 import { bestStrikeLine } from '../../core/damage_explain';
 import type { ChestOutcome, Rarity, TimingGrade } from '../../core/types';
 import type { XpSummary } from '../../core/level';
@@ -486,16 +487,10 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
     card.append(row);
   }
 
-  // Next goal: the short-term goal of the shared pursuit tiers
-  // (when the short goal is a contract already listed above, the chapter goal is the useful next step)
-  const tiers = pursuitTiers(s);
-  const g = shown.some((v) => v.def.title === tiers.short.title) ? tiers.chapter : tiers.short;
-  const ratio = g.progress[1] > 0 ? g.progress[0] / g.progress[1] : 0;
-  const almost = ratio >= 0.6 && ratio < 1;
-  const next = h('button', { class: 'vs-sec vs-next' + (almost ? ' almost' : ''), type: 'button', 'aria-label': `${almost ? 'Almost there' : 'Next goal'}: ${g.title}` }, h('small', null, almost ? 'Almost there!' : 'Next goal'), h('b', null, g.title),
-    h('span', { class: 'num' }, `${g.progress[0]}/${g.progress[1]}`));
-  next.addEventListener('click', () => { sfx('tap'); const act = g.action; if (act) app.push(act.route, act.params ?? {}); else app.push('journal', { tab: 'pursuit' }); });
-  card.append(next);
+  // What's next (core/goals.ts): the single best next goal with a one-tap button; the contracts already listed above are not repeated.
+  const shownIds = new Set(shown.map((v) => `contract.${v.def.id}`));
+  const next = whatsNext((g) => shownIds.has(g.id) || g.id === 'claim.contract');
+  if (next) card.append(next);
   return card;
 }
 
@@ -503,7 +498,7 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
 /** Consecutive duplicate reveals in this app session (resets on any new item): repeated duplicates use a shorter charge. */
 let dupStreak = 0;
 /** Chests opened in this sitting (Open next chains them), shown as a small tray on the result. Reset when a new sitting starts. */
-let sitting: { id: string; itemId: string; rarity: Rarity }[] = [];
+let sitting: { id: string; itemId: string; rarity: Rarity; tokens: number; dup: boolean; isNew: boolean }[] = [];
 
 register('reveal', (params) => {
   if (params?.from === 'home' || params?.resume) revealFrom = 'home';
@@ -541,6 +536,7 @@ register('reveal', (params) => {
   let shown = false;
   const ub: UnboxCtl = createUnbox(out, {
     quick: quickDup,
+    chain: sitting.length,
     onBlast: (ctl) => {
       if (shown) return;
       shown = true;
@@ -587,7 +583,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   // A lower-ATK weapon is a sidegrade (a different trade-off), shown neutrally with its trait, never as a loss.
   const sidegrade = !!(w && cur && !out.duplicate && cur.id !== w.id && a1 < a0);
   const view = h('div', { class: `rsl-view r-${out.rarity}` });
-  if (!sitting.some((x) => x.id === out.txId)) sitting.push({ id: out.txId, itemId: out.itemId, rarity: out.rarity });
+  if (!sitting.some((x) => x.id === out.txId)) sitting.push({ id: out.txId, itemId: out.itemId, rarity: out.rarity, tokens: out.tokenGain, dup: out.duplicate, isNew: !out.duplicate });
 
   const tagRow = h('div', { class: 'rsl-tags' }, rarityBanner(out.rarity),
     out.duplicate ? h('span', { class: 'rs-dup' }, 'Duplicate') : sidegrade ? h('span', { class: 'rsl-side' }, 'Sidegrade') : h('span', { class: 'rs-new' }, 'New!'));
@@ -727,10 +723,25 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   const pity = pityLine(out);
   if (pity) extra.push(pity);
   if (sitting.length > 1) {
-    extra.push(h('div', { class: 'ub-tray', 'aria-label': `Chests opened this sitting: ${sitting.length}` }, h('small', null, 'This sitting'),
-      ...sitting.slice(-6).map((x) => h('span', { class: `ub-th r-${x.rarity}${x.id === out.txId ? ' cur' : ''}` }, itemArt(x.itemId, 26)))));
+    // The sitting so far: every item as a rarity-framed thumb, then a one-line tally (new items, best pull, tokens from duplicates).
+    const order: Rarity[] = ['legendary', 'epic', 'rare', 'common'];
+    const best = order.find((r) => sitting.some((x) => x.rarity === r)) ?? 'common';
+    const toks = sitting.reduce((n, x) => n + (x.dup ? x.tokens : 0), 0), fresh = sitting.filter((x) => x.isNew).length;
+    const bits = [`${sitting.length} chests`, fresh ? `${fresh} new` : '', `best ${best}`, toks ? `+${toks} tokens` : ''].filter(Boolean);
+    extra.push(h('div', { class: 'ub-tray', 'aria-label': `Chests opened this sitting: ${bits.join(', ')}` },
+      h('div', { class: 'ub-row' }, ...sitting.slice(-6).map((x) => h('span', { class: `ub-th r-${x.rarity}${x.id === out.txId ? ' cur' : ''}` }, itemArt(x.itemId, 26)))),
+      h('p', { class: 'ub-sum' }, ...bits.flatMap((b, i) => [i ? ' • ' : '', i === 2 ? h('b', null, b) : b]))));
   }
-  view.append(tagRow, art, name, chip, ...extra, actions, more, details);
+  // A quiet shortcut to where the new item lives (Armory for weapons, Heroes for skins); the primary action stays the one big button.
+  const where = out.duplicate ? null : w ? { label: 'See in Armory', route: 'armory' } : sk ? { label: 'See in Heroes', route: 'heroes' } : null;
+  const links = h('div', { class: 'rsl-links' });
+  if (where) {
+    const go = h('button', { class: 'rsl-armory', type: 'button' }, where.label);
+    go.addEventListener('click', () => { sfx('tap'); app.reset(where.route as 'armory'); });
+    links.append(go);
+  }
+  links.append(more);
+  view.append(tagRow, art, name, chip, ...extra, actions, links, details);
   if (ctl) {
     // The stage stays up for the item flight and stamp-in; only the ribbon, skip and odds buttons leave now.
     el.querySelectorAll('.rvl-skip, .rv-odds').forEach((n) => n.remove());
@@ -746,7 +757,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
     art.style.setProperty('--artsz', `${artSize}px`);
     art.querySelector(':scope > .item-art')?.replaceWith(itemArt(id, artSize, { diagonal: kind === 'weapon' }));
   }
-  const parts: ResultParts = { view, tags: tagRow, art, name, chip, extra, actions, more, skin: !!sk, artSize, onChip };
+  const parts: ResultParts = { view, tags: tagRow, art, name, chip, extra, actions, more: links, skin: !!sk, artSize, dup: out.duplicate, tokens: out.tokenGain, onChip };
   if (ctl) {
     ctl.enter(parts);
     return;
@@ -819,6 +830,8 @@ register('defeat', (params) => {
   // Consolation XP (core/recordLoss): one compact row, the bar nudging forward and a hopeful line; a level is celebrated only if one was gained.
   const dxp = params?.xp as XpSummary | null | undefined;
   const dTally = dxp && dxp.total > 0 ? createXpTally(dxp, { kind: 'defeat' }) : null;
+  // What's next after a loss: a goal that is close (never the mission you just lost; Retry stays primary).
+  const defeatNext = whatsNext((g) => g.id.startsWith('mission.') || g.kind === 'next' || g.kind === 'ready');
   const retryBtn = canRetry ? button('Retry', 'gold big wide glow', () => app.replace('combat', { retry: true })) : null;
   const loadoutBtn = button('Change loadout', retryBtn ? 'plum wide' : 'gold wide glow', () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); });
   el.append(st.el, h('div', { class: 'rw-veil dark' }), h('div', { class: 'df-vignette' }),
@@ -831,7 +844,8 @@ register('defeat', (params) => {
       mercy > 0 ? h('p', { class: 'df-mercy' }, h('b', null, 'Mercy:'), ` enemy -${Math.round(mercy)}% HP next try`) : null,
       h('p', { class: 'df-tip' }, tip),
       h('p', { class: 'df-cheer' + (records.length ? ' record' : '') }, cheer),
-      dTally?.el),
+      dTally?.el,
+      defeatNext),
     h('div', { class: 'df-actions' },
       retryBtn, loadoutBtn,
       h('div', { class: 'df-links' },

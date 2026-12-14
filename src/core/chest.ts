@@ -22,6 +22,7 @@ import { SKINS, WEAPONS, getSkin, getWeapon, itemKind, itemRarity, tokenPrice } 
 import { bossMissionId, highestUnlockedChapter, isMissionCleared } from './content/campaign';
 import { createPrng, mixSeed } from './prng';
 import { awardXp, summaryOf, xpForChest, type XpSummary } from './xp';
+import { withChestOpened } from './daily3';
 import {
   NORMAL_WEIGHTS, PITY_WEIGHTS, PITY_LIMIT, MASTERY_POINTS, MASTERY_THRESHOLDS, MASTERY_MULTIPLIERS, MASTERY_MAX,
   DUPLICATE_TOKEN_RATE, MASTERED_TOKEN_RATE, MASTERY_XP_CAP,
@@ -275,7 +276,7 @@ export function openChest(save: SaveState, chestId: string, seed: number = chest
     pityAfter = chest.epicPlus ? save.pity : isHigh(rarity) ? 0 : save.pity + 1;
   }
 
-  const consumed: SaveState = { ...save, chests: save.chests.filter((c) => c !== chest), nextTx: save.nextTx + 1, pity: pityAfter };
+  const consumed: SaveState = withChestOpened({ ...save, chests: save.chests.filter((c) => c !== chest), nextTx: save.nextTx + 1, pity: pityAfter });
   const award = awardItem(consumed, itemId);
   const outcome: ChestOutcome = {
     txId,

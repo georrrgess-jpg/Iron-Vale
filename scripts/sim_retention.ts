@@ -101,3 +101,20 @@ for (const p of personas) {
   const tb = avg(before, 'tokens'), ta = avg(after, 'tokens'), cb = avg(before, 'chests'), ca = avg(after, 'chests');
   console.log(`| ${p.name} | ${f(tb)} | ${f(ta)} (+${f((ta / tb - 1) * 100, 0)}%) | ${f(avg(after, 'levelTokens'))} | ${f(cb)} | ${f(ca)} (+${f((ca / cb - 1) * 100, 0)}%) | ${f(avg(after, 'levelChests'))} (${f(avg(after, 'levelEpic'))}) | ${f(avg(before, 'highItems'))} | ${f(avg(after, 'highItems'))} | L${f(avg(after, 'levelReached'), 0)} | ${f(avg(after, 'missions'), 0)} |`);
 }
+
+// ---------------------------------------------------------------- Today board (3 daily goals): income on top of everything above
+
+console.log('\n\nToday board (3 daily goals + 3/3 bonus): income WITHOUT claiming the bonus (before) vs WITH (after), both with level rewards claimed. 40 seeds, real core.');
+console.log('The sim player wins missions with typical stats, opens every chest at the end of each visit, and claims the bonus when all three goals are done.\n');
+console.log('| Persona | Tokens before | Tokens after | Today tokens | Chests before | Chests after | Today chests | Bonus claimed (days) | Level reached before / after |');
+console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+for (const p of personas) {
+  const before: Income[] = [], after: Income[] = [];
+  for (let i = 0; i < 40; i++) {
+    before.push(play({ ...p, claimLevels: true, claimToday: false }, mixSeed(555, i)));
+    after.push(play({ ...p, claimLevels: true, claimToday: true }, mixSeed(555, i)));
+  }
+  const f = (n: number, d = 1) => n.toFixed(d);
+  const tb = avg(before, 'tokens'), ta = avg(after, 'tokens'), cb = avg(before, 'chests'), ca = avg(after, 'chests');
+  console.log(`| ${p.name} | ${f(tb)} | ${f(ta)} (+${f((ta / tb - 1) * 100, 1)}%) | ${f(avg(after, 'todayTokens'))} | ${f(cb)} | ${f(ca)} (+${f((ca / cb - 1) * 100, 1)}%) | ${f(avg(after, 'todayChests'))} | ${f(avg(after, 'todayClaims'))} of ${p.days} | L${f(avg(before, 'levelReached'), 0)} / L${f(avg(after, 'levelReached'), 0)} |`);
+}

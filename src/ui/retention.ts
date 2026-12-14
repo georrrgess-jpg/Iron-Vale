@@ -20,10 +20,16 @@ import { rankCrest, openMastery } from './mastery';
 import { levelBadge, celebrateXp } from './levelup';
 import { claimCount as levelClaimCount, levelClaimText } from './level_home';
 import { levelStatus } from '../core/level';
+import { claimableContracts } from '../core/contracts';
+import { dailyBoard } from '../core/daily3';
+import { pityLine } from '../core/goals';
+import { goalHooks, goalIcon, claimAllBar, chestInfoRow, openToday } from './goals';
 import { recordBest, dailyStatus, claimDaily, freeChestStatus, claimFreeChest, pendingMilestones, claimMilestone, nextUnlockHint as nextHint, type DailyReward, type DailyStatus } from '../core/daily';
 
 // ---------------------------------------------------------------- core (src/core/daily.ts)
 export type { DailyReward, DailyStatus } from '../core/daily';
+goalHooks.rewards = () => openRewards();
+goalHooks.daily = () => openDaily();
 const core = { dailyStatus, claimDaily, freeChestStatus, claimFreeChest, pendingMilestones, claimMilestone, nextUnlockHint: nextHint };
 type Any = Record<string, unknown>;
 
@@ -56,6 +62,9 @@ export function homeClaimText(s: SaveState): string | null {
   if (m && m.length) parts.push(`${m.length} milestone reward${m.length > 1 ? 's' : ''}`);
   const lc = safe(() => levelClaimText(s));
   if (lc) parts.push(lc);
+  if (safe(() => dailyBoard(s, Date.now())?.claimable)) parts.push('Today bonus ready');
+  const cc = safe(() => claimableContracts(s).length);
+  if (cc) parts.push(`${cc} contract${cc > 1 ? 's' : ''} done`);
   const mc = safe(() => claimableCount(s));
   if (mc) parts.push(`${mc} mastery reward${mc > 1 ? 's' : ''}`);
   return parts.length ? parts.join(', ') : null;
@@ -80,7 +89,7 @@ const freeLocked = (f: { locked?: boolean } | null) => !!f && f.locked === true;
 /** How many things wait in the Rewards hub: the daily gift, a ready free chest, and each claimable milestone. */
 export function rewardsCount(): number {
   const d = dailyNow(), f = freeNow();
-  return (d?.canClaim ? 1 : 0) + (f && !freeLocked(f) && f.ready ? 1 : 0) + milestonesNow().length + (safe(() => claimableCount(store.save)) ?? 0) + ((safe(() => levelClaimCount(store.save)) ?? 0) > 0 ? 1 : 0);
+  return (safe(() => dailyBoard(store.save, Date.now())?.claimable) ? 1 : 0) + (safe(() => claimableContracts(store.save).length) ?? 0) + (d?.canClaim ? 1 : 0) + (f && !freeLocked(f) && f.ready ? 1 : 0) + milestonesNow().length + (safe(() => claimableCount(store.save)) ?? 0) + ((safe(() => levelClaimCount(store.save)) ?? 0) > 0 ? 1 : 0);
 }
 
 /** Claim the ready free chest and play the normal reveal (shared by the Rewards hub). */
@@ -141,7 +150,8 @@ function chestRing(): { el: HTMLElement; set: (progress: number, ready: boolean)
 export function openRewards(onChange?: () => void): void {
   let timer = 0;
   const list = h('div', { class: 'rw-list' });
-  const panel = h('div', { class: 'panel rwh-panel' }, ribbon('Rewards', true), list);
+  const allSlot = h('div', { class: 'rw-allslot' });
+  const panel = h('div', { class: 'panel rwh-panel' }, ribbon('Rewards', true), allSlot, list, chestInfoRow());
   const rows: Array<{ id: string; el: HTMLButtonElement; sub: HTMLElement; chip: HTMLElement; ring?: ReturnType<typeof chestRing> }> = [];
 
   const row = (id: string, art: HTMLElement, title: string, onTap: () => void) => {
@@ -163,6 +173,8 @@ export function openRewards(onChange?: () => void): void {
     freeRow = row('free', ring.el, 'Free chest', () => { const was = !!freeNow()?.ready; claimFreeAndOpen(ring.el); if (was) closeModal(); });
     freeRow.ring = ring;
   }
+  if (safe(() => dailyBoard(store.save, Date.now()))) row('today', goalIcon('chest', 40), 'Today', () => { closeModal(); openToday(onChange); });
+  if ((safe(() => claimableContracts(store.save).length) ?? 0) > 0) row('contracts', goalIcon('tokens', 40), 'Contracts', () => { closeModal(); app.reset('journal', { tab: 'contracts' }); });
   row('level', levelBadge(levelStatus(store.save).level, { size: 40 }), 'Warden level', () => { closeModal(); app.push('level'); });
   row('mastery', rankCrest(masteryStatus(store.save, store.save.loadout.weapon).rank, { size: 40 }), 'Mastery', () => { closeModal(); openMastery(store.save.loadout.weapon); });
   if (milestonesNow().length) row('ms', h('span', { class: 'rwh-ico', html: TROPHY }), 'Milestones', () => openMilestones());
@@ -178,6 +190,13 @@ export function openRewards(onChange?: () => void): void {
         ready = f.ready; chip = ready ? 'Open' : 'Soon';
         sub = ready ? 'Ready to open' : `Ready in ${clock(f.msLeft)}`;
         r.ring?.set(f.progress, f.ready);
+      } else if (r.id === 'today') {
+        const b = dailyBoard(store.save, Date.now());
+        ready = !!b?.claimable; chip = ready ? 'Claim' : b?.claimed ? 'Done' : `${b?.doneCount ?? 0}/3`;
+        sub = ready ? 'All 3 goals done' : b?.claimed ? 'Bonus claimed' : b?.goals.find((g) => !g.done)?.title ?? '';
+      } else if (r.id === 'contracts') {
+        const n = safe(() => claimableContracts(store.save).length) ?? 0;
+        ready = n > 0; chip = ready ? 'Claim' : 'View'; sub = ready ? `${n} contract${n > 1 ? 's' : ''} done` : 'Chapter tasks';
       } else if (r.id === 'level') {
         const ls = levelStatus(store.save);
         ready = ls.claimable.length > 0; chip = ready ? 'Claim' : 'View';
@@ -197,9 +216,10 @@ export function openRewards(onChange?: () => void): void {
     const ordered = rows.slice().sort((a, b) => Number(b.el.classList.contains('ready')) - Number(a.el.classList.contains('ready')));
     if (ordered.some((r, i) => list.children[i] !== r.el)) list.replaceChildren(...ordered.map((r) => r.el));
   };
-  paint();
+  const paintAll = () => { allSlot.replaceChildren(...[claimAllBar(() => { paintAll(); onChange?.(); })].filter(Boolean) as HTMLElement[]); paint(); };
+  paintAll();
   if (!rows.length) list.append(h('p', { class: 'ms-empty' }, 'Nothing to claim right now.'));
-  timer = window.setInterval(paint, 1000);
+  timer = window.setInterval(() => { paint(); if (!!allSlot.firstChild !== ((claimAllBar(() => undefined)) !== null)) paintAll(); }, 1000);
   openModal(panel, { onClose: () => { window.clearInterval(timer); onChange?.(); } });
 }
 
@@ -218,13 +238,16 @@ export function masteryPill(): HTMLButtonElement {
   return el;
 }
 
+/** 'Epic+ within 4' / 'Next one is Epic+' for the chest pill. */
+const pityShort = (): string => { const l = safe(() => pityLine(store.save).left) ?? 10; return l <= 1 ? 'Next one is Epic+' : `Epic+ within ${l}`; };
+
 /** Pill under Play: the Victory Chests waiting to be opened (hidden when there are none). */
 export function chestPill(): HTMLButtonElement | null {
   const n = store.save.chests.length;
   if (n < 1) return null;
   const el = h('button', { class: 'pill-btn open-chest ready', type: 'button', 'aria-label': `Open chest, ${n} waiting` },
     h('span', { class: 'fc-ring plain' }, h('img', { src: img('chest_closed'), alt: '' })),
-    h('span', { class: 'pb-txt' }, h('b', null, n > 1 ? `Open chest ×${n}` : 'Open chest'), h('small', null, n > 1 ? 'Chests waiting' : 'Waiting for you')), h('i', { class: 'rb-dot' }));
+    h('span', { class: 'pb-txt' }, h('b', null, n > 1 ? `Open chest ×${n}` : 'Open chest'), h('small', null, pityShort())), h('i', { class: 'rb-dot' }));
   el.addEventListener('click', () => { sfx('tap'); buzz(8); app.push('victory', { chestOnly: true }); });
   return el;
 }

@@ -30,7 +30,9 @@ export function progressScore(s: SaveState): number {
   const inventory = (s.ownedWeapons?.length ?? 0) + (s.ownedSkins?.length ?? 0) + (s.unlockedHeroes?.length ?? 0) + (s.crests?.length ?? 0);
   // player level: 1 point per 20 XP (a save that is further up the ladder is further along), and every claimed level reward counts
   const levels = Math.floor(num(s.xp) / 20) + (s.levelClaims ?? []).reduce((n, w) => n + popcount(num(w)), 0);
-  return stars + mastery + inventory + levels;
+  // Today board: opened chests are lifetime progress (one point per five)
+  const chests = Math.floor(num((s as { chestsOpened?: number }).chestsOpened) / 5);
+  return stars + mastery + inventory + levels + chests;
 }
 const popcount = (w: number): number => { let n = 0; for (let x = Math.floor(w); x > 0; x = Math.floor(x / 2)) n += x % 2; return n; };
 

@@ -237,7 +237,7 @@ function unlockBar(title: string, text: string, frac?: number, caption?: string)
 }
 
 /** Progress toward a non-chest skin unlock. */
-function skinProgress(id: string, source: string): [number?, string?] {
+export function skinProgress(id: string, source: string): [number?, string?] {
   const s = store.save;
   if (source === 'mastery') { const n = chapterStars(s, 2); return [n / 24, `${n}/24 stars`]; }
   if (source === 'challenge') {

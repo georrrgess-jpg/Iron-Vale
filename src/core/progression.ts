@@ -9,6 +9,7 @@
  * grants nothing; it only claims the txId (retries cannot later claim it) and clears the active
  * encounter. Owned gear, unlocks and committed rewards are untouched.
  */
+import { noteDailyWin } from './daily3';
 import type { EncounterDef, HeroId, Loadout, MissionDef, Rarity, SaveState, SkinId, WeaponFamily, WeaponId } from './types';
 import { CRESTS, DEFAULT_SKIN, SKINS, WEAPONS, getCrest, getHero, getSkin, getWeapon, itemKind, itemName, itemRarity, tokenPrice } from './content/items';
 import {
@@ -319,6 +320,9 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
     s = xa.save;
     summary.xp = summaryOf(xa);
   }
+
+  // Today board (core/daily3.ts): this win counts toward the three daily goals once (claimedTx above guards a repeat).
+  s = noteDailyWin(s, { txId: result.txId, hero: s.loadout.hero, stats: result.stats, nowMs: result.nowMs });
 
   // Clear active encounter, select the next preview.
   if (s.activeEncounter && s.activeEncounter.missionId === missionId) s = { ...s, activeEncounter: null };

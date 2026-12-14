@@ -54,19 +54,21 @@ const ALLOW = [
   { kind: '*', sel: '.toast', reason: 'transient status toast floats above content by design' },
   { kind: 'small-target', sel: '.toggle', reason: 'switch hit area is extended to 48 px by its ::before box' },
   { kind: 'clipped-text', sel: '.title-screen .logo-wrap', reason: 'logo crest art' },
-  { kind: 'unreachable', sel: '.col-grid', when: '.col-detail.open', reason: 'player-expanded Details drawer covers the grid until collapsed (one tap)' },
-  { kind: 'list-end-covered', sel: '.col-grid', when: '.col-detail.open', reason: 'player-expanded Details drawer covers the grid until collapsed (one tap)' },
+  { kind: '*', sel: '.ar-scroll, .ar-dock, .ar-tabs, .ar-stage, .ar-head', when: '.armory-screen.sheet-open', reason: 'Armory detail sheet is open: the inert screen behind it is covered by design until the sheet closes (one tap)' },
+  { kind: 'control-overlap', sel: '.ar-card', reason: 'card selection hint and badges sit on the card they belong to' },
 ];
 
 const STATES = {
   fresh: [
-    'title', 'home', 'campaign-c1', 'campaign-locked', 'collection', 'collection-locked', 'collection-catalog',
+    'title', 'home', 'campaign-c1', 'campaign-locked', 'collection', 'collection-locked', 'collection-catalog', 'armory-top', 'armory-filtered', 'armory-detail', 'armory-skins', 'armory-crests', 'armory-sort', 'armory-detail-locked',
     'heroes', 'heroes-locked', 'skins', 'preview', 'settings', 'settings-progress', 'save-code', 'save-import', 'save-reset', 'save-note', 'pause', 'armory', 'journal-tab', 'journal-crests', 'journal-guide', 'damage-sheet', 'damage-sheet-guard', 'damage-guide', 'mastery', 'level-top', 'level-guide',
+    'title-intro',
   ],
   stress: [
-    'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail',
+    'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail', 'armory-top', 'armory-filtered', 'armory-detail', 'armory-skins', 'armory-crests', 'armory-sort', 'armory-detail-locked',
     'collection-catalog', 'heroes', 'skins', 'skins-locked', 'preview-boss', 'settings', 'settings-progress', 'save-code', 'pause', 'journal', 'victory',
-    'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end', 'mastery', 'mastery-rankup', 'victory-mastery', 'victory-xp', 'levelup', 'levelup-band', 'defeat-xp', 'level-top', 'level-mid', 'level-guide', 'level-max', 'level-end',
+    'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end', 'mastery', 'mastery-rankup', 'victory-mastery', 'victory-xp', 'victory-next', 'home-goals', 'today-sheet', 'rewards-hub', 'campaign-rewards', 'levelup', 'levelup-band', 'defeat-xp', 'level-top', 'level-mid', 'level-guide', 'level-max', 'level-end',
+    'title-resume',
   ],
 };
 /** Screens owned by other workstreams: findings are reported for their owners, not fixed here. */
@@ -375,17 +377,25 @@ async function gotoState(page, name) {
   const selMission = (id) => ev((m) => { const { store } = window.__iv; store.set({ ...store.save, selectedMission: m }); }, id);
   switch (name) {
     case 'title': await reset('title'); await settle(page, 2600); return;
+    // first-launch cinematic played to the end (a fresh page load with ?intro), so the composed first-run title is audited after the sequence
+    case 'title-intro': await page.goto(BASE + (BASE.includes('?') ? '&' : '?') + 'intro', { waitUntil: 'load' }); await page.waitForFunction(() => window.__iv && window.__iv.app && window.__iv.store, null, { timeout: 15000 }); await settle(page, 4300); return;
+    // returning player with a fight in progress: Play becomes "Resume fight" with its mission line (state is cleaned up after)
+    case 'title-resume': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('combat', { missionId: 'c10m4' })); await settle(page, 2200);
+      await reset('title'); await settle(page, 2400); return;
     case 'home': await reset('home'); return settle(page, 500);
     case 'campaign-c1': await selMission('c1m1'); await reset('campaign'); return settle(page, 500);
     case 'campaign-c5': await selMission('c5m4'); await reset('campaign'); return settle(page, 500);
     case 'campaign-c10': await selMission('c10m4'); await reset('campaign'); return settle(page, 500);
     case 'campaign-locked': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.node.locked'); return settle(page);
-    case 'collection': await reset('collection'); return settle(page, 500);
-    case 'collection-locked': await reset('collection'); await settle(page, 400); await click('.col-grid .card.locked'); return settle(page);
-    case 'collection-filter': await reset('collection'); await settle(page, 400); await click('.col-filters .chip:last-child'); return settle(page);
-    case 'collection-detail': await reset('collection'); await settle(page, 400); await click('.col-grid .card:nth-of-type(5)');
-      await settle(page); { const more = page.locator('.col-more'); if (await more.count()) await more.first().click(); } return settle(page);
-    case 'collection-catalog': await reset('collection'); await settle(page, 400); await click('.token-pill'); return settle(page);
+    case 'collection': case 'armory-top': await reset('collection', { tab: 'weapons' }); return settle(page, 700);
+    case 'collection-locked': await reset('collection', { tab: 'weapons' }); await settle(page, 500); await click('.ar-grid .ar-card.locked'); return settle(page, 500);
+    case 'collection-filter': case 'armory-filtered': await reset('collection', { tab: 'weapons' }); await settle(page, 500); await click('.col-filters .chip[data-fam="bow"]'); return settle(page, 500);
+    case 'collection-detail': case 'armory-detail': await reset('collection', { tab: 'weapons' }); await settle(page, 500); await click('.ar-grid .ar-card:nth-of-type(5)'); await settle(page, 300); await click('.ar-info'); return settle(page, 600);
+    case 'armory-detail-locked': await reset('collection', { tab: 'weapons' }); await settle(page, 500); await click('.ar-grid .ar-card.locked'); await settle(page, 300); await click('.ar-info'); return settle(page, 600);
+    case 'armory-skins': await reset('collection', { tab: 'skins' }); await settle(page, 700); await click('.ar-grid .ar-card:nth-of-type(3)'); return settle(page, 900);
+    case 'armory-crests': await reset('collection', { tab: 'crests' }); return settle(page, 700);
+    case 'armory-sort': await reset('collection', { tab: 'weapons' }); await settle(page, 500); await click('.ar-sortbtn'); return settle(page, 400);
+    case 'collection-catalog': await reset('collection'); await settle(page, 500); await click('.token-pill'); return settle(page);
     case 'heroes': await reset('heroes'); return settle(page, 500);
     case 'heroes-locked': await reset('heroes'); await settle(page, 400); await click('.hs-card.locked'); return settle(page);
     case 'skins': await reset('heroes', { tab: 'skins' }); return settle(page, 1000);
@@ -433,6 +443,16 @@ async function gotoState(page, name) {
         const r = p.completeMission(t.save, 'c1m1', { txId: t.txId, hpFraction: 0.9, stats: { perfectStrikes: 3, perfectGuards: 2, maxLinesOnePlacement: 3, damageTaken: 0, turns: 6 }, weapon: 'gatekeeper', nowMs: Date.now() });
         store.set(r.save); app.push('victory', { missionId: 'c1m1', summary: r.summary, hp: 80, maxHp: 100, weapon: 'gatekeeper', contractsBefore: {}, fightStats: null }); });
       await settle(page, 4600); await ev(() => document.querySelector('.lvu-later')?.click()); return settle(page, 1400);
+    case 'home-goals': await reset('home'); return settle(page, 900);
+    case 'today-sheet': await reset('home'); await settle(page, 700); await click('.today-pill'); return settle(page, 700);
+    case 'rewards-hub': await reset('home'); await settle(page, 700); await click('.rewards-btn'); return settle(page, 700);
+    case 'campaign-rewards': await selMission('c1m5'); await reset('campaign'); return settle(page, 700);
+    case 'victory-next': await reset('home'); await settle(page, 300);
+      await ev(async () => { const { store, app } = window.__iv; const p = await import('/src/core/progression.ts');
+        const t = p.allocateTx(store.save); const r = p.completeMission(t.save, 'c1m1', { txId: t.txId, hpFraction: 0.9, stats: { perfectStrikes: 1, perfectGuards: 0, maxLinesOnePlacement: 1, damageTaken: 20, turns: 8 }, weapon: 'gatekeeper', nowMs: Date.now() });
+        store.set(r.save); app.push('victory', { missionId: 'c1m1', summary: r.summary, hp: 80, maxHp: 100, weapon: 'gatekeeper', contractsBefore: {}, fightStats: null }); });
+      await settle(page, 4600); for (let i = 0; i < 4; i++) { await ev(() => { document.querySelector('.lvu-later')?.click(); }); await settle(page, 600); }
+      await ev(() => { const v = document.querySelector('.victory-screen'); if (v) v.scrollTop = 99999; }); return settle(page, 600);
     case 'levelup': await reset('home'); await settle(page, 300); await ev(() => window.__lvl.up(4, 5)); return settle(page, 2600);
     case 'levelup-band': await reset('home'); await settle(page, 300); await ev(() => window.__lvl.up(9, 11)); return settle(page, 3600);
     case 'defeat-xp': await reset('home'); await settle(page, 300);

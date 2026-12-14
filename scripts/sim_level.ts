@@ -9,6 +9,7 @@ import { createNewSave } from '../src/core/save';
 import { allocateTx, completeMission, recordLoss, type MissionStats } from '../src/core/progression';
 import { claimDaily, claimFreeChest } from '../src/core/daily';
 import { acknowledgeReveal, chestSeed, openChest } from '../src/core/chest';
+import { claimDailyBonus } from '../src/core/goals';
 import { claimAllLevelRewards, levelStatus, typicalMissionXp } from '../src/core/level';
 import { LEVEL_MAX, LEVEL_XP } from '../src/core/balance';
 import { MISSIONS } from '../src/core/content/campaign';
@@ -39,6 +40,8 @@ export interface Persona {
   days: number;
   /** claim level rewards right away (the player's "welcome" moment) */
   claimLevels: boolean;
+  /** also claim the Today (3 daily goals) bonus when all three are done */
+  claimToday?: boolean;
   /** Lose this share of attempts (a failed attempt pays the capped consolation XP and is retried) */
   failP?: number;
 }
@@ -48,13 +51,15 @@ export interface Income {
   levelTokens: number; levelChests: number; levelEpic: number; xp: number;
   /** Epic or Legendary items that came out of opened chests */
   highItems: number;
+  /** Today bonuses claimed, and the tokens / chests they paid */
+  todayClaims: number; todayTokens: number; todayChests: number;
 }
 
 export function play(p: Persona, seed: number): Income {
   const rng = createPrng(mixSeed(seed, 91));
   let s: SaveState = { ...createNewSave(START, seed), };
   let tokensFromLevel = 0, levelChests = 0, levelEpic = 0;
-  let chestsTotal = 0, epic = 0, missions = 0, high = 0;
+  let chestsTotal = 0, epic = 0, missions = 0, high = 0, todayClaims = 0, todayTokens = 0, todayChests = 0;
   const levelByDay: number[] = [];
   const order = MISSIONS.map((m) => m.id);
   let next = 0;
@@ -99,11 +104,12 @@ export function play(p: Persona, seed: number): Income {
         }
       }
       openAll();
+      if (p.claimToday) { const tb = claimDailyBonus(s, now + 3 * HOUR); if (tb.ok) { s = tb.save; todayClaims++; todayTokens += tb.tokens; todayChests += tb.chestId ? 1 : 0; openAll(); } }
       if (p.claimLevels) { const c = claimAllLevelRewards(s); const b = s.tokens; s = c.save; tokensFromLevel += s.tokens - b; for (const rw of c.rewards) { if (rw.kind === 'chest') levelChests++; if (rw.kind === 'epicChest') { levelChests++; levelEpic++; } } openAll(); }
     }
     levelByDay.push(levelStatus(s).level);
   }
-  return { tokens: s.tokens, chests: chestsTotal, epicChests: epic, levelReached: levelStatus(s).level, levelByDay, missions, minutes: missions * MIN_PER_MISSION, levelTokens: tokensFromLevel, levelChests, levelEpic, xp: levelStatus(s).xp, highItems: high };
+  return { tokens: s.tokens, chests: chestsTotal, epicChests: epic, levelReached: levelStatus(s).level, levelByDay, missions, minutes: missions * MIN_PER_MISSION, levelTokens: tokensFromLevel, levelChests, levelEpic, xp: levelStatus(s).xp, highItems: high, todayClaims, todayTokens, todayChests };
 }
 
 const median = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };

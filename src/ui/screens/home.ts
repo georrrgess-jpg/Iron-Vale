@@ -9,17 +9,16 @@ import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { button, iconBtn, itemArt, openSettings, rarityTag, ribbon, compactNum, countUp, flyTo, stagger } from '../components';
-import { rewardsButton, chestPill, masteryPill } from '../retention';
+import { rewardsButton, chestPill } from '../retention';
+import { goalHooks, goalsNow, nextUpCard, todayPill, touchBoard } from '../goals';
 import { vista } from './title';
 import { bodyThumb } from './preview';
-import { pursuitTiers, type Goal } from '../core_adapters';
-import { goalCount } from '../journal';
 import { levelStrip, welcomeBack } from '../level_home';
 import { levelStatus } from '../../core/level';
 import { profileFrame } from '../../core/xp';
 import { getMission, CHAPTERS } from '../../core/content/campaign';
 import { homeMission, missionRewardPreview } from '../../core/progression';
-import { oddsPct } from './rewards';
+import { oddsPct, oddsModal } from './rewards';
 import { getWeapon, itemName, itemRarity, getHero } from '../../core/content/items';
 import { playMusic, sfx, buzz } from '../../game/audio';
 import * as saveCore from '../../core/save';
@@ -32,6 +31,8 @@ export function missionLabel(id: string): string {
   const m = getMission(id);
   return m ? `${m.chapter}-${m.index} · ${m.name}` : '';
 }
+
+goalHooks.odds = oddsModal;
 
 register('home', () => {
   const el = h('div', { class: 'home-screen' });
@@ -64,6 +65,7 @@ register('home', () => {
     v.placeHero(0.27, Math.max(80, (foot - ceiling - 6) / 1.04));
   };
 
+  const rerender = () => { shownSave = store.save; render(); };
   const render = () => {
     const s = store.save;
     const lo = s.loadout;
@@ -122,11 +124,16 @@ register('home', () => {
 
     play.classList.add('play-cta');
     const kids: Node[] = [card, play];
-    // One pill at most under Play: Victory Chests waiting. Everything else claimable sits behind the Rewards button.
+    // One row under Play: the chests waiting (with the Epic+ pity line) and the Today 1/3 chip. Everything claimable sits behind the
+    // Rewards button; the single best goal that is not "play the next mission" sits in the Next up card below.
     const chest = chestPill();
-    kids.push(h('div', { class: 'home-pills', 'data-n': chest ? '2' : '1' }, chest, masteryPill()));
-    // One quiet goal line (the next goal only); the three-tier detail lives in the Journal.
-    try { kids.push(goalRow(pursuitTiers(s).short)); } catch { /* a missing goal never blocks Home */ }
+    let topGoal: ReturnType<typeof goalsNow>[number] | undefined;
+    try { topGoal = goalsNow(true)[0]; } catch { topGoal = undefined; }
+    // the Today chip is dropped when the card below already is the Today goal
+    const today = topGoal?.id.startsWith('today.') ? null : todayPill(rerender);
+    const pills = [chest, today].filter(Boolean) as HTMLElement[];
+    if (pills.length) kids.push(h('div', { class: 'home-pills', 'data-n': String(pills.length) }, ...pills));
+    if (topGoal) kids.push(nextUpCard(topGoal, rerender));
     body.replaceChildren(...kids);
     stagger(body, { cap: 6 });
     requestAnimationFrame(() => placeHero());
@@ -152,6 +159,7 @@ register('home', () => {
     onShow: () => {
       playMusic('home');
       // Warm return with an unchanged save keeps the built card and strip (no rebuild per tab switch).
+      touchBoard();
       const fresh = shownSave !== store.save || !body.firstChild;
       const prevTokens = shownTokens;
       if (fresh) { shownSave = store.save; render(); }
@@ -168,18 +176,6 @@ register('home', () => {
     onHide: () => { window.removeEventListener('resize', onResize); window.clearInterval(tick); },
   };
 });
-
-/** The single "next goal" row under Play: label, title, count and a thin bar. Tap opens the Journal. */
-function goalRow(g: Goal): HTMLElement {
-  const [n, of] = g.progress;
-  const pct = of > 0 ? Math.round(Math.min(1, n / of) * 100) : 0;
-  const ready = g.action?.label === 'Claim';
-  const el = h('button', { class: 'home-goal' + (ready ? ' ready' : ''), type: 'button', 'aria-label': `Open journal. ${ready ? 'Ready' : 'Next goal'}: ${g.title}, ${goalCount(g)}` },
-    h('small', null, ready ? 'Ready' : 'Next'), h('b', null, g.title), h('span', { class: 'num' }, goalCount(g)),
-    h('span', { class: 'tier-bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${pct}%` } })));
-  el.addEventListener('click', () => { sfx('tap'); buzz(8); app.reset('journal', { tab: g.action?.params?.tab ?? 'pursuit' }); });
-  return el;
-}
 
 /**
  * One-time friendly panel when the save was damaged, restored from a backup, or comes from a newer build (G-10).

@@ -28,7 +28,7 @@
 
 /* god rays from the upper right, two layers breathing against each other */
 .ti-rays { position: absolute; left: -35%; top: -14%; width: 170%; height: 96%; pointer-events: none; opacity: 0.0; transform-origin: 66% 0; }
-.title-screen.playing .ti-rays, .title-screen.composed .ti-rays { opacity: 1; }
+.title-screen.playing .ti-rays, .title-screen.composed .ti-rays, .title-screen.mini .ti-rays { opacity: 1; }
 .ti-ray { position: absolute; inset: 0; transform-origin: 66% 0%;
   /* the fade-out mask sits on each (static, own-layer) ray so the rotating layers never need a masked parent surface */
   -webkit-mask-image: radial-gradient(ellipse 78% 92% at 66% 0%, #000 0%, rgba(0,0,0,.55) 45%, transparent 80%);
@@ -50,7 +50,7 @@
   background: radial-gradient(120% 82% at 50% 46%, rgba(20, 8, 38, 0) 52%, rgba(20, 8, 38, .5) 100%),
               linear-gradient(to top, rgba(26, 14, 44, .62), rgba(26, 14, 44, 0) 34%); }
 .ti-dim { position: absolute; inset: 0; background: #170f26; pointer-events: none; opacity: 0; }
-.title-screen:not(.playing):not(.composed) .ti-dim { opacity: 1; }
+.title-screen:not(.playing):not(.composed):not(.mini) .ti-dim { opacity: 1; }
 .ti-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0;
   background: radial-gradient(60% 34% at 50% 13%, rgba(255, 246, 214, .95), rgba(255, 214, 140, .45) 45%, rgba(255, 190, 110, 0) 75%); }
 
@@ -70,7 +70,7 @@
 .ti-logo { position: relative; }
 .ti-logo-glow { position: absolute; left: -22%; right: -22%; top: -42%; bottom: -34%; pointer-events: none; opacity: 0;
   background: radial-gradient(closest-side, rgba(255, 214, 120, .5), rgba(255, 150, 190, .22) 52%, rgba(255, 150, 190, 0) 100%); }
-.title-screen.composed .ti-logo-glow, .title-screen.playing .ti-logo-glow { opacity: .85; }
+.title-screen.composed .ti-logo-glow, .title-screen.playing .ti-logo-glow, .title-screen.mini .ti-logo-glow { opacity: .85; }
 .ti-shine { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .ti-shine i { position: absolute; top: -12%; bottom: -12%; left: 0; width: 46%; opacity: 0;
@@ -93,26 +93,53 @@
 @media (max-width: 359px) { .ti-tag::before, .ti-tag::after { display: none; } .ti-tag { letter-spacing: .2em; } }
 
 /* ---------- controls ---------- */
-.title-screen:not(.playing):not(.composed) .logo-wrap,
-.title-screen:not(.playing):not(.composed) .continue,
-.title-screen:not(.playing):not(.composed) .settings,
-.title-screen:not(.playing):not(.composed) .ti-ver,
-.title-screen:not(.playing):not(.composed) .ti-cta-glow { opacity: 0; }
+.title-screen:not(.playing):not(.composed):not(.mini) .logo-wrap,
+.title-screen:not(.playing):not(.composed):not(.mini) .ti-cta,
+.title-screen:not(.playing):not(.composed):not(.mini) .ti-row,
+.title-screen:not(.playing):not(.composed):not(.mini) .ti-ver { opacity: 0; }
+.title-screen.mini:not(.playing):not(.composed) .logo-wrap,
+.title-screen.mini:not(.playing):not(.composed) .continue { opacity: 1; }
 .title-screen .loading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
 .title-screen .loading[hidden] { display: none; }
 .title-screen.retrying .loading { position: absolute; left: 50%; bottom: calc(10% + var(--safe-b)); translate: -50% 0; width: min(72%, 280px); height: auto; overflow: visible; clip-path: none; opacity: 1; z-index: 5; }
-.title-screen .continue { z-index: 3; }
-.ti-cta-glow { position: absolute; left: 50%; bottom: calc(9% + var(--safe-b)); translate: -50% 0; width: min(76%, 320px); height: 60px; border-radius: 999px; z-index: 2; pointer-events: none;
-  box-shadow: 0 0 34px 8px rgba(95, 240, 224, .5), 0 0 80px 18px rgba(150, 90, 230, .28); opacity: 0; }
+/* bottom dock: Play (with what it does), then a quiet row (Warden level, Save code, Settings) and the version. One column, so nothing overlaps at any width or text size. */
+.ti-dock { position: absolute; left: 0; right: 0; bottom: calc(10px + var(--safe-b)); z-index: 3; display: grid; justify-items: center; gap: 4px;
+  padding: 0 max(14px, env(safe-area-inset-left, 0px)) 0 max(14px, env(safe-area-inset-right, 0px)); pointer-events: none; }
+.ti-dock > * { pointer-events: auto; }
+.ti-cta { position: relative; width: min(84%, 340px); }
+.title-screen .ti-dock .continue { position: relative; left: auto; bottom: auto; translate: none; width: 100%; z-index: 1; flex-direction: column; gap: 2px; min-height: 68px; padding-block: 6px; }
+.title-screen .ti-dock .continue.long { font-size: clamp(1.1rem, 6vw, 1.35rem); letter-spacing: .03em; }
+.ti-sub { display: block; align-self: stretch; min-width: 0; text-align: center; font: 700 .75rem/1.15 var(--font-ui); letter-spacing: .03em; text-transform: none; color: rgba(255, 247, 224, .92);
+  text-shadow: 0 1px 2px rgba(6, 40, 44, .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ti-sub:empty { display: none; }
+.ti-live { display: inline-block; vertical-align: 1px; margin-right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #fff3c4; box-shadow: 0 0 0 2px rgba(255, 220, 130, .35), 0 0 8px 1px rgba(255, 220, 130, .8); }
+.ti-idle .continue.resuming .ti-live { animation: ti-live 1.6s ease-in-out infinite; }
+@keyframes ti-live { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .45; scale: .75; } }
+.ti-cta-glow, .ti-cta-ring { position: absolute; inset: 0; border-radius: 999px; pointer-events: none; opacity: 0; }
+.ti-cta-glow { z-index: 0; box-shadow: 0 0 34px 8px rgba(95, 240, 224, .5), 0 0 80px 18px rgba(150, 90, 230, .28); }
+.ti-cta-ring { z-index: 0; border: 2px solid rgba(150, 255, 240, .8); }
 .title-screen.can-continue .ti-cta-glow { opacity: .55; }
-.ti-cta-ring { position: absolute; left: 50%; bottom: calc(9% + var(--safe-b)); translate: -50% 0; width: min(76%, 320px); height: 60px; border-radius: 999px; z-index: 2; pointer-events: none; opacity: 0;
-  border: 2px solid rgba(150, 255, 240, .8); }
-.title-screen:not(.playing):not(.composed) .ti-cta-ring { opacity: 0; }
-.ti-ver { position: absolute; left: 14px; bottom: calc(20px + var(--safe-b)); z-index: 3; font: 700 .6875rem/1 var(--font-ui); letter-spacing: .08em; color: rgba(255, 240, 214, .5); text-shadow: 0 1px 2px rgba(20, 6, 30, .8); pointer-events: none; }
+.title-screen:not(.playing):not(.composed):not(.mini) .ti-cta-ring { opacity: 0; }
+.ti-row { display: flex; align-items: center; gap: 6px; width: min(94%, 372px); min-height: 48px; }
+.ti-gap { flex: 1 1 auto; min-width: 4px; }
+.title-screen .ti-row .settings { position: relative; right: auto; bottom: auto; flex: none; }
+.ti-link { flex: none; min-height: 48px; min-width: 48px; padding: 0 10px; border: 0; background: none; cursor: pointer; font: 700 .8125rem/1 var(--font-ui); letter-spacing: .05em; color: rgba(255, 240, 214, .82); text-decoration: underline; text-decoration-color: rgba(255, 224, 160, .35); text-underline-offset: 4px;
+  text-shadow: 0 1px 2px rgba(20, 6, 30, .9), 0 0 8px rgba(20, 6, 30, .7); }
+.ti-link[hidden], .ti-lv[hidden] { display: none; }
+.ti-lv { position: relative; flex: 0 1 auto; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 6px; border-radius: 999px; cursor: pointer; color: #fff0d2;
+  background: rgba(20, 10, 36, .66); border: 1px solid rgba(255, 224, 160, .3); box-shadow: 0 2px 10px rgba(6, 2, 14, .5); }
+.ti-lv.ready { border-color: rgba(255, 214, 120, .75); box-shadow: 0 2px 10px rgba(6, 2, 14, .5), 0 0 14px rgba(255, 200, 90, .35); }
+.ti-lvb { flex: none; }
+.ti-lv-t { display: grid; gap: 1px; min-width: 0; text-align: left; line-height: 1.1; }
+.ti-lv-t b { font: 800 .8125rem/1.1 var(--font-ui); letter-spacing: .02em; white-space: nowrap; }
+.ti-lv-t em { font: 700 .75rem/1.1 var(--font-ui); font-style: normal; color: rgba(255, 232, 190, .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
+.ti-lv.ready .ti-lv-t em { color: #ffd978; }
+.ti-lv-dot { position: absolute; right: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: #ff5a7a; border: 2px solid #1a0e2c; box-shadow: 0 0 8px rgba(255, 90, 122, .8); }
+.ti-idle .ti-lv-dot { animation: ti-live 1.8s ease-in-out infinite; }
+.ti-ver { display: block; font: 700 .75rem/1 var(--font-ui); letter-spacing: .08em; color: rgba(255, 240, 214, .55); text-shadow: 0 1px 2px rgba(20, 6, 30, .9); padding: 2px 0 0; }
 .title-screen .skip { left: 50%; right: auto; top: auto; bottom: calc(4.5% + var(--safe-b)); translate: -50% 0; min-width: 0; min-height: 44px; padding: 0 22px; z-index: 4; border-radius: 999px;
   background: rgba(14, 8, 24, .72); border: 1px solid rgba(255, 224, 160, .32); box-shadow: 0 2px 10px rgba(6, 2, 14, .55); color: #fff0d2; font: 700 .8125rem/1 var(--font-ui); letter-spacing: .2em; text-shadow: 0 1px 2px rgba(10, 4, 20, .9); }
 .title-screen .skip::after { content: ''; margin: 0; }
-.title-screen .settings { z-index: 3; }
 
 /* ---------- idle loops (start once composed) ---------- */
 .ti-idle .vl-ruins { animation: ti-drift-r 21s ease-in-out infinite alternate; }
@@ -127,9 +154,9 @@
 @keyframes ti-breathe-light { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }
 .ti-idle .ti-logo-glow { animation: ti-glow 4.4s ease-in-out infinite; }
 @keyframes ti-glow { 0%, 100% { opacity: .85; transform: scale(1); } 45% { opacity: 1; transform: scale(1.035); } }
-.ti-idle .ti-star { animation: ti-star 7.5s ease-out 1.9s infinite; }
+.ti-idle .ti-star { animation: ti-star 6s ease-out 1.9s infinite; }
 @keyframes ti-star { 0% { opacity: 0; transform: scale(.2) rotate(0); } 6% { opacity: 1; transform: scale(1) rotate(20deg); } 16%, 100% { opacity: 0; transform: scale(.3) rotate(60deg); } }
-.ti-idle .ti-shine i { animation: ti-shine 7.5s cubic-bezier(.4, 0, .2, 1) 1.6s infinite; }
+.ti-idle .ti-shine i { animation: ti-shine 6s cubic-bezier(.4, 0, .2, 1) 1.6s infinite; }
 @keyframes ti-shine { 0% { opacity: 1; transform: translateX(-140%) skewX(-18deg); } 16%, 100% { opacity: 1; transform: translateX(340%) skewX(-18deg); } }
 /* the button itself stays still (automation and screen readers treat a moving target as unstable); its aura breathes */
 .ti-idle.can-continue .ti-cta-ring { animation: ti-cta-ring 2.6s ease-out infinite; }

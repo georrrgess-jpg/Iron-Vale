@@ -14,7 +14,8 @@ import { mapKey } from './home';
 import {
   CHAPTERS, chapterMissions, getMission, isMissionCleared, isMissionUnlocked, highestUnlockedChapter, frontierMission, prevMission,
 } from '../../core/content/campaign';
-import { chapterStars, starFlags, selectMission, pursuitInfo, missionRewardPreview } from '../../core/progression';
+import { chapterStars, starFlags, selectMission, pursuitInfo, pursuitTiers, missionRewardPreview } from '../../core/progression';
+import { goalIcon } from '../goals';
 import { oddsPct } from './rewards';
 import { itemName, itemRarity } from '../../core/content/items';
 import type { MissionDef } from '../../core/types';
@@ -325,7 +326,7 @@ register('campaign', () => {
         const side = flagSide(m.index - 1) ?? 'r';
         const big = m.kind === 'boss' ? ' boss' : '';
         const open = m.id === selected;
-        const sub = !unlocked ? 'Locked' : isCur ? 'You are here' : KIND_LABEL[m.kind];
+        const sub = !unlocked ? 'Locked' : isCur ? 'Play next' : KIND_LABEL[m.kind];
         const body = [h('span', { class: 'nf-txt' }, h('small', null, sub), open ? h('b', null, m.name) : null),
           open ? h('span', { class: 'nf-go', 'aria-hidden': 'true' }, unlocked ? h('i', null) : svg(ICONS.lock, 'ico')) : null];
         const f = open && unlocked
@@ -427,9 +428,22 @@ register('campaign', () => {
     const action = unlocked
       ? button(cleared ? 'Replay' : 'Start', 'wide' + (cleared ? '' : ' glow'), () => app.push('preview', { missionId: m.id }))
       : h('div', { class: 'dr-locked' }, svg(ICONS.lock, 'ico'), h('span', null, lockText));
+    // What this mission pays, as a small icon row: the guaranteed weapon on a first clear, the chest, the chapter star reward, and the
+    // "Recommended next" mark on the mission Play opens.
+    const chips: HTMLElement[] = [];
+    const chip = (ic: HTMLElement, text: string, gold = false) => h('span', { class: 'mr-chip' + (gold ? ' gold' : '') }, ic, text);
+    if (unlocked && !cleared && m.id === frontierMission(store.save)) chips.push(h('span', { class: 'mr-rec' }, 'Recommended next'));
+    if (unlocked && rp.kind !== 'chest') chips.push(chip(goalIcon(`item:${rp.itemId}`, 24), `${itemName(rp.itemId)}, guaranteed`, true));
+    chips.push(chip(goalIcon('chest', 24), 'Victory Chest'));
+    try {
+      const sg = pursuitTiers(store.save).chapter;
+      if (unlocked && sg.unit === 'stars' && sg.reward && getMission(store.save.selectedMission)?.chapter === m.chapter) { const sc = chip(goalIcon('star', 24), `${sg.progress[0]}/${sg.progress[1]} stars: ${sg.reward}`); sc.classList.add('mr-star'); chips.push(sc); }
+    } catch { /* optional hint */ }
+    const rewards = h('div', { class: 'map-rewards', 'aria-label': 'Rewards' }, ...chips);
     dock.replaceChildren(
       chalBtn,
       head,
+      rewards,
       h('div', { class: 'dk-detail' }, foes, objectives, goal),
       action,
     );

@@ -45,9 +45,15 @@ import './ui/css/damage_help.css';
 import './ui/css/levelup.css';
 // persistent level surfaces (Home strip, Warden path, Settings plate) come last of all
 import './ui/css/level.css';
+import './ui/goals';
+import './ui/css/goals.css';
+// the Armory (hero stage, tabs, cards, detail sheet) loads last of all
+import './ui/css/armory.css';
 import { maybeCelebratePending } from './ui/levelup';
 
 store.init();
+const bootStep = (n: string) => { try { (window as unknown as { __ivBoot?: { step?: (n: string) => void } }).__ivBoot?.step?.(n); } catch { /* the splash never matters to the game */ } };
+bootStep('code');
 
 // Single-file build: the app starts while the parser is still reading the remaining (inert) art blocks. Swallow
 // taps for the few hundred ms until the document is complete so no screen asks for art that has not been parsed yet.
@@ -75,6 +81,7 @@ function fontsReady(ms = 1500): Promise<void> {
 }
 
 void fontsReady().then(() => {
+  bootStep('fonts');
   app.mount(root);
   installScrollStop();
   app.reset('title');

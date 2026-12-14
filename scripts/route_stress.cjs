@@ -288,12 +288,12 @@ async function run() {
 
   // ---------------- alias keeps filters
   await tapTab(page, 'armory'); await page.waitForTimeout(400);
-  await page.evaluate(() => document.querySelector('.col-filters .chip:nth-child(3)').click());
+  await page.evaluate(() => document.querySelector('.col-filters .chip[data-fam="twin"]').click());
   await page.waitForTimeout(200);
-  const fam = await page.evaluate(() => document.querySelector('.col-filters .chip.on')?.textContent);
+  const fam = await page.evaluate(() => document.querySelector('.col-filters .chip.on[data-fam]')?.textContent);
   await tapTab(page, 'home'); await page.waitForTimeout(300);
   await page.evaluate(() => window.__iv.app.reset('collection')); await page.waitForTimeout(400);
-  const al = await page.evaluate(() => ({ top: window.__iv.app.topName, fam: document.querySelector('.col-filters .chip.on')?.textContent, nav: document.querySelector('.navbar .nav-tab.on')?.dataset.tab }));
+  const al = await page.evaluate(() => ({ top: window.__iv.app.topName, fam: document.querySelector('.col-filters .chip.on[data-fam]')?.textContent, nav: document.querySelector('.navbar .nav-tab.on')?.dataset.tab }));
   check('alias', al.top === 'armory' && al.fam === fam && al.nav === 'armory', `collection -> ${al.top}, filter ${fam} -> ${al.fam}`);
 
   // ---------------- battle: hidden bar, return
@@ -352,6 +352,21 @@ async function run() {
   check('slow', slow.every(Number.isFinite) && st.visible === 1 && st.top === 'home', `boot to router ${bootMs} ms; cold switches with images still loading ${slow.map(r1).join(', ')} ms`);
   results.slow = { bootMs, switches: slow.map(r1) };
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+
+  // ---------------- title hand-off: cold boot -> splash gone -> Continue enabled -> tap reaches Home, nothing left over
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: false });
+  await page.goto(BASE, { waitUntil: 'commit' });
+  await page.waitForFunction(() => performance.getEntriesByName('iv:title-interactive').length > 0, null, { timeout: 30000 });
+  await page.waitForTimeout(900);
+  const tl = await page.evaluate(() => {
+    const c = document.querySelector('.title-screen .continue');
+    return { boot: !!document.getElementById('boot'), enabled: !!c && !c.disabled, label: c ? c.textContent.trim() : '', top: window.__iv.app.topName };
+  });
+  await page.evaluate(() => document.querySelector('.title-screen .continue').click());
+  await page.waitForFunction(() => window.__iv.app.topName !== 'title', null, { timeout: 6000 }).catch(() => undefined);
+  await page.waitForTimeout(1500);
+  const tl2 = await page.evaluate(() => ({ top: window.__iv.app.topName, leftovers: document.querySelectorAll('.ti-flood, .ti-iris, #boot').length, screens: [...document.querySelectorAll('#app > .screen')].filter((x) => x.style.display !== 'none').length }));
+  check('title hand-off', tl.top === 'title' && !tl.boot && tl.enabled && tl2.top === 'home' && tl2.leftovers === 0 && tl2.screens === 1, `splash gone ${!tl.boot}, Continue "${tl.label}" enabled ${tl.enabled}, -> ${tl2.top}, leftovers ${tl2.leftovers}`);
 
   check('page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
