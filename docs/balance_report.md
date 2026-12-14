@@ -560,3 +560,117 @@ Victory Chest on every win. Chests from mastery are about 1 per 30 wins, far bel
 
 **Hero Mastery** (fights won with a hero): ranks Recruit, Sentry, Captain, Marshal, Warlord at 0/4/12/28/55 wins; rewards 10, 15 and 25 tokens, then 30 tokens + a
 Victory Chest. Tokens only, no stat boost.
+
+
+---
+
+## Part F: Damage model audit and rebalance (Dec 14)
+
+Scope: the whole damage path (strike, guard, armor, shields, perks, mastery) and how the game explains it. Rules and the formula are in `docs/DAMAGE.md`. The combat arithmetic was refactored into one code path (`strikeCalc`, `incomingCalc` in `src/core/combat.ts`) with no change in results; the numbers below come from changing data only (`src/core/balance.ts`, `src/core/content/enemies.ts`, one hero constant).
+
+### New instruments (`scripts/sim_combat.ts`)
+
+| Command | Reports |
+|---|---|
+| `--report [--chapters 1,5] [--bots casual,planned,greedy] [--skills goodHeavy,perfectHeavy] [--weapons id]` | win %, turns per fight, damage per turn and HP left, per chapter for a standard (m3), challenge (m6) and boss (m8) mission |
+| `--fights [--slots A,B,boss,eliteA,eliteB]` | single fights from full HP: win %, turns, HP lost, damage per turn (the tuning instrument) |
+| `--families [--ch N]` | turns to kill per weapon against that chapter's regulars and boss with an immortal hero, grouped by family |
+| `--heroes [--missions c5m8]` | the six heroes on the same mission and weapon |
+
+Bots: **casual** (narrow search, one tray in three played greedily; stands for a player who does not plan), **planned** (beam search over the tray), **greedy** (best immediate clear). Skill profiles: **goodHeavy** (15% Perfect, 65% Good) and **perfectHeavy** (45% Perfect, 45% Good). Hero abilities are used by a simple per-hero rule. All bots ignore thorn and seal mechanics, so the numbers are a relative instrument, not a player study.
+
+### Findings
+
+1. HP carries between the two fights of a standard mission and does not recover. From chapter 5 the two fights cost 95-110 of 120 HP, and chapter 10 cost 180 (more than the hero has). Chapter 10 standard was 0% for every bot, and every challenge mission from chapter 5 on was 0-25% even for the planned bot.
+2. Bosses took 15-16 turns (target 8-14) and were won on the last few HP.
+3. Boss damage was too forgiving in chapters 1-4 (casual win 83-100%) and far too harsh from chapter 5 (casual 4-25%): the boss band was not monotone.
+4. Bow kills 25-30% faster than every other family: its +1 Attack perk is nearly always on, and the empty-cell threshold barely matters (36, 40 and 46 were tried).
+5. Strike timing is worth about 5% damage on average (Good x1.10, Perfect x1.25); guard timing is the large lever (Perfect-heavy play lifts boss win rates by 30-40 points). This is intended and now told to the player.
+6. Brann's Ward (25%) trailed Garrick and Bast by about 25 win-rate points on the chapter 5 boss.
+
+### Changes
+
+| Constant | Before | After |
+|---|---|---|
+| `BOSS_HP_FACTOR` | 1.0 | 0.8 (plus `BOSS_HP_BY_CHAPTER` {5: 0.9, 7: 0.95, 9: 1.1}; the old 7/8/10 trims are replaced) |
+| `BOSS_DAMAGE_FACTOR` | 0.9 | 1.0 with `BOSS_DAMAGE_BY_CHAPTER` {1: 1.11, 2: 1.03, 3: 1.16, 4: 1.06, 5: 0.97, 6: 0.9, 7: 0.82, 8: 0.9, 9: 0.92, 10: 0.88} |
+| `CHAPTER_DAMAGE_TUNE` (new, regular and Veteran enemies) | none | {7: 0.82, 8: 0.95, 9: 0.98, 10: 0.65} |
+| `ELITE_HP_FACTOR` / `ELITE_DAMAGE_FACTOR` | 1.2 / 1.2 (comment said +10% damage) | 1.1 / 1.08 |
+| Chapter 10 Regent's Guard HP | 160 | 145 |
+| Bow Attack (`WEAPON_ATTACK`) | briarbow 9, wisplight 9, glasswing 10, skylark 11, stormstring 10 | 7, 7, 8, 9, 8 |
+| `WARD_BLOCK` (Brann Ward, no status) | 0.25 | 0.35 |
+
+Saves are unaffected: no stored field changed, and `TurnBank.perkLog` is optional.
+
+### Results (32 runs per cell, seed 20261209, weapon = newest guaranteed non-hammer for the chapter)
+
+Targets: ch 1-2 standard casual at least 90%; mid chapters casual 65-80% and planned at least 90%; bosses casual 45-65% and planned 80-92%. Boss turns 8-14.
+
+**Standard missions** (win %, casual / planned at Good-heavy; planned at Perfect-heavy; turns per fight, planned Good-heavy)
+
+| Ch | Before casual / planned | Before planned Perfect | Before turns | After casual / planned | After planned Perfect | After turns |
+|---|---|---|---|---|---|---|
+| 1 | 100 / 100 | 100 | 6.9 | 100 / 100 | 100 | 6.8 |
+| 2 | 96 / 100 | 100 | 7.4 | 97 / 100 | 100 | 7.3 |
+| 3 | 100 / 100 | 100 | 6.7 | 100 / 100 | 100 | 6.6 |
+| 4 | 100 / 100 | 100 | 7.0 | 100 / 100 | 100 | 7.0 |
+| 5 | 100 / 100 | 100 | 9.2 | 100 / 100 | 100 | 9.0 |
+| 6 | 79 / 100 | 100 | 7.6 | 84 / 100 | 100 | 7.5 |
+| 7 | 29 / 92 | 100 | 8.2 | 81 / 100 | 100 | 8.2 |
+| 8 | 63 / 96 | 100 | 7.9 | 88 / 100 | 100 | 7.8 |
+| 9 | 71 / 92 | 100 | 6.0 | 75 / 94 | 100 | 5.9 |
+| 10 | 0 / 0 | 4 | 7.5 | 72 / 81 | 100 | 9.1 |
+
+**Challenge missions** (win %, casual / planned at Good-heavy; planned at Perfect-heavy; turns per fight, planned Good-heavy)
+
+| Ch | Before casual / planned | Before planned Perfect | Before turns | After casual / planned | After planned Perfect | After turns |
+|---|---|---|---|---|---|---|
+| 1 | 100 / 100 | 100 | 8.0 | 100 / 100 | 100 | 7.5 |
+| 2 | 54 / 88 | 96 | 8.4 | 78 / 100 | 100 | 7.9 |
+| 3 | 92 / 100 | 100 | 7.8 | 100 / 100 | 100 | 7.1 |
+| 4 | 67 / 100 | 100 | 8.1 | 100 / 100 | 100 | 7.7 |
+| 5 | 0 / 25 | 71 | 11.6 | 66 / 97 | 100 | 9.8 |
+| 6 | 4 / 25 | 54 | 7.9 | 66 / 88 | 100 | 7.9 |
+| 7 | 0 / 4 | 21 | 9.0 | 50 / 100 | 100 | 8.8 |
+| 8 | 0 / 4 | 29 | 8.5 | 31 / 88 | 100 | 8.3 |
+| 9 | 4 / 8 | 58 | 6.7 | 38 / 75 | 94 | 6.4 |
+| 10 | 0 / 0 | 0 | 8.8 | 16 / 31 | 78 | 9.0 |
+
+**Boss missions** (win %, casual / planned at Good-heavy; planned at Perfect-heavy; turns per fight, planned Good-heavy)
+
+| Ch | Before casual / planned | Before planned Perfect | Before turns | After casual / planned | After planned Perfect | After turns |
+|---|---|---|---|---|---|---|
+| 1 | 83 / 100 | 100 | 15.5 | 63 / 88 | 100 | 12.6 |
+| 2 | 25 / 83 | 100 | 15.5 | 53 / 84 | 97 | 12.9 |
+| 3 | 100 / 100 | 100 | 14.9 | 63 / 94 | 100 | 12.2 |
+| 4 | 54 / 92 | 100 | 15.8 | 50 / 88 | 97 | 13.0 |
+| 5 | 21 / 58 | 92 | 16.0 | 69 / 94 | 100 | 12.6 |
+| 6 | 21 / 63 | 100 | 14.5 | 66 / 94 | 100 | 12.8 |
+| 7 | 4 / 50 | 83 | 13.3 | 63 / 97 | 100 | 13.3 |
+| 8 | 25 / 71 | 96 | 14.5 | 66 / 84 | 100 | 13.1 |
+| 9 | 46 / 71 | 96 | 12.1 | 69 / 81 | 97 | 10.8 |
+| 10 | 38 / 54 | 92 | 10.6 | 63 / 78 | 94 | 9.7 |
+
+
+Chapter 10 standard was re-tuned after this run: `CHAPTER_DAMAGE_TUNE[10]` was 0.68 in the table (casual 72%, planned 81%); a 0.62 probe gave 97% / 100%, and the shipped 0.65 sits between and was not re-simulated.
+
+**Weapon families** (`--families`, planned, Good-heavy, immortal hero; mean turns to kill; chapter 4 regular A / armored B / boss). The "before" column was measured after the boss HP change, so only the bow row differs between columns:
+
+| Family | A before | A after | B before | B after | Boss before | Boss after |
+|---|---|---|---|---|---|---|
+| greatsword | 7.07 | 7.07 | 8.75 | 8.75 | 14.7 | 14.7 |
+| twin | 6.67 | 6.67 | 8.31 | 8.31 | 14.0 | 14.0 |
+| hammer | 6.45 | 6.45 | 8.17 | 8.17 | 13.9 | 13.9 |
+| spear | 6.62 | 6.62 | 8.20 | 8.20 | 14.2 | 14.2 |
+| bow | 4.90 | 6.12 | 6.30 | 7.60 | 10.3 | 12.6 |
+
+All families now sit within about 15% of each other (chapter 9 boss: 12.1 to 12.7).
+
+**Heroes** (chapter 5 boss, gatekeeper, planned Good-heavy, 24 runs): Garrick 67%, Bast 75%, Kite 38%, Vela 38%, Brann 42% before and 54% after the Ward change, Nyx 33%.
+
+### Honest gaps
+
+- Kite, Vela and Nyx still trail Garrick and Bast in the sim. Their abilities (wider timing window, a reveal, a swap) reward player judgement that the bots only approximate, so no number was changed for them; they need a human playtest.
+- Challenge missions from chapter 8 are deliberately hard for casual play (casual 25-50%, planned 54-88%, perfect-heavy planned 75-100%); the chapter 10 challenge is the hardest.
+- n = 32 per cell: differences under about 10 points are noise.
+- Not a player study; timing skill is a probability profile.

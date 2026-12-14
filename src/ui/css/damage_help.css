@@ -100,8 +100,8 @@
 @media (prefers-reduced-motion: reduce) { .modal-back.dh-back > .dh-sheet.modal { animation: none; } }
 
 /* Journal: five tabs (the Guide tab was added) fit a 320px row */
-.journal-screen .jr-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding-inline: 8px; }
-.journal-screen .jr-tab { font-size: max(12px, .8125rem); padding-inline: 2px; letter-spacing: 0; min-width: 0; }
+.journal-screen .jr-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-inline: 8px; font-size: max(12px, .8125rem); }
+.journal-screen .jr-tab { flex: 1 1 auto; font-size: 1em; padding-inline: 6px; letter-spacing: 0; min-width: 0; }
 
 /* Victory: one-line best strike */
 .vs-best { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 24px; font: 800 max(12px, .8125rem)/1.2 var(--font-ui); color: var(--gold-hi); }

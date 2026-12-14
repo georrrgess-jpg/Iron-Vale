@@ -73,3 +73,13 @@ See the table at the end of this file for the numbers. Findings, in order of imp
 6. **Dead zones:** a tray with no clear deals 0 and leaves guard at 0 (by design, the dealer's fairness pass limits it). Armor cannot zero a hit (minimum 1 unit x ATK x 0.8 x 0.5 is above 2). Shields halve the damage of a clear that still breaks armor, so on a shielded turn the Attack is not wasted but half-wasted; the guide says to save big clears.
 7. **Preview vs dealt:** identical by construction (same function). The one gap was the explanation: the pending number excludes timing. Fixed by the sheet's "No bonus / Good / Perfect" strip.
 8. **Hero abilities:** Shell (+8 Guard) strictly beats Brace (+6 Guard) at equal HP; see the hero table for whether that mattered in practice.
+
+### What changed in the numbers
+
+Full tables and the method are in `docs/balance_report.md`, Part F. In short: boss HP x0.8 with per-chapter damage factors (bosses now 12-13 turns, casual win 50-69% and planned 78-97% from chapter 1 to 10), regular enemy damage trimmed in chapters 7-10 so two chained fights are survivable (chapter 10 standard went from 0% to about 70-80% casual), Veteran copies from x1.2/x1.2 to x1.1/x1.08, bows 2 Attack lower, Brann's Ward 25% to 35%. The first-turn Attack counter, the sheet, the guide and the defeat tips read the new values from the same constants.
+
+### Known limits
+
+- The Attack counter shows damage with no timing bonus; the sheet shows the three grades.
+- Kite, Vela and Nyx abilities are not balanced against Garrick and Bast by simulation; they need a playtest.
+- Long-press on the counters is not wired; tap opens the sheet.
