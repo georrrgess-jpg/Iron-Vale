@@ -87,3 +87,9 @@ Target: gatekeeper, twin_fangs, cindermaul, riftbreaker, bellbreaker, dawnspike,
   unreachable. Tuning v2 pays tokens on every duplicate, which turns the catalog into a steady, visible route to a chosen item;
   the table above shows the size of that change. Whether the pace feels right is a playtest question, not settled here.
 - Chapter pools are cumulative, so per-item odds dilute in later chapters; owned chest skins drop out and the tier falls back to weapons.
+
+## Player level rewards (Warden levels)
+
+Level rewards are a second income stream on top of everything above (60 levels: tokens, a Victory Chest every 5, an Epic+ chest every 10, cosmetics, perks; no combat power).
+The before/after income for day-1, day-7 and day-30 personas (about 17-18% of token income as level tokens, +4% to +10% chests past day 1, Epic+ chests never touch the pity counter)
+is measured by `npx tsx scripts/sim_retention.ts` and written up with the pace table in `docs/LEVELING.md`. Nothing in the chest odds, prices or duplicate rules above changed.

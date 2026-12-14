@@ -18,7 +18,9 @@ import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
 import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
 import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIMIT, type ChestOdds } from '../../core/chest';
 import { createUnbox, artDecor, rarityBanner, type UnboxCtl, type ResultParts } from '../unbox';
-import { victoryMasteryBlock, rankUpMoment } from '../mastery';
+import { victoryMasteryBlock, rankUpMoment, rankCrest, tierTone } from '../mastery';
+import { createXpTally, type XpTally } from '../xp_tally';
+import { celebrateRank, celebrateXp, levelUpBusy } from '../levelup';
 import { masteryStatus } from '../../core/mastery';
 import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, homeMission, type CompletionSummary } from '../../core/progression';
 import { contractsForChapter, claimContract, rewardLabel } from '../../core/contracts';
@@ -29,6 +31,7 @@ import { attackCauseLine, defeatDamageTip, guardTip } from '../defeat_copy';
 import { fightRecords } from '../retention';
 import { bestStrikeLine } from '../../core/damage_explain';
 import type { ChestOutcome, Rarity, TimingGrade } from '../../core/types';
+import type { XpSummary } from '../../core/level';
 
 const RARITY_LABEL: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
 
@@ -240,6 +243,7 @@ register('victory', (params) => {
     if (skipped) return;
     skipped = true;
     timers.forEach(clearTimeout);
+    tally?.skip();
     // finish our WAAPI choreography at its final frame (CSS loops such as the chest bob keep running)
     el.getAnimations({ subtree: true }).forEach((a) => { if ((a as CSSAnimation).animationName === undefined) { try { a.finish(); } catch { a.cancel(); } } });
     skipBtn.remove();
@@ -247,9 +251,16 @@ register('victory', (params) => {
   skipBtn.addEventListener('click', () => { sfx('tap'); skip(); });
   scene.addEventListener('pointerdown', () => skip());
 
+  const tally = (card as (HTMLElement & { xpTally?: XpTally }) | null)?.xpTally;
+  const mstAward = summary?.mastery;
+  /** After the XP card (and a level-up celebration) is done, the mastery rank moments follow, so two overlays never fight. */
+  const afterTally = (fn: () => void, gap = 350) => {
+    if (!tally || tally.isDone()) { timers.push(window.setTimeout(fn, store.reduced ? 0 : gap)); return; }
+    void tally.finished.then(() => { timers.push(window.setTimeout(fn, store.reduced ? 0 : gap)); });
+  };
   const choreograph = () => {
     if (!card) return;
-    if (store.reduced) { skip(); return; }
+    if (store.reduced) { skip(); if (tally) { void tally.play(); } return; }
     // 0–260 ms: hero settle (drops in, small squash, recovers)
     anim(rig, [{ transform: 'translateY(-14px) scaleY(1.02)', opacity: 0.6 }, { transform: 'translateY(2px) scaleY(.97)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' });
     // 200–620 ms: crest flourish with a glint
@@ -287,9 +298,15 @@ register('victory', (params) => {
     const lvl = card.querySelector<HTMLElement>('.vs-mastery[data-levelup]');
     if (lvl) timers.push(window.setTimeout(() => banner('Mastery up!', lvl.dataset.levelup, { tone: 'epic' }), 1500));
     (card as HTMLElement & { mstPlay?: (t: number[]) => void }).mstPlay?.(timers);
+    if (tally) timers.push(window.setTimeout(() => void tally.play(), 1100));
     if (card.dataset.rankup) {
       const wid = card.dataset.rankup, from = Number(card.dataset.rankFrom), to = Number(card.dataset.rankTo);
-      timers.push(window.setTimeout(() => rankUpMoment(wid, from, to), store.reduced ? 700 : 2900));
+      if (tally) afterTally(() => rankUpMoment(wid, from, to), 450);
+      else timers.push(window.setTimeout(() => rankUpMoment(wid, from, to), store.reduced ? 700 : 2900));
+    } else if (mstAward && mstAward.heroRankAfter > mstAward.heroRankBefore) {
+      // hero rank without a weapon rank: the lighter rank moment
+      const heroName = getHero(mstAward.heroId ?? '')?.name ?? 'Hero';
+      afterTally(() => { if (!levelUpBusy()) celebrateRank({ title: 'HERO RANK UP', name: `${heroName} is now rank ${mstAward.heroRankAfter}`, rank: mstAward.heroRankAfter, crest: rankCrest(mstAward.heroRankAfter, { size: 64, glow: true }), ...tierTone(mstAward.heroRankAfter) }); }, 400);
     }
     if (chest) anim(chestImg, [{ transform: 'translateY(-30px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 420, delay: 380, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
     timers.push(window.setTimeout(() => skipBtn.remove(), 1300));
@@ -305,7 +322,7 @@ register('victory', (params) => {
       if (!chestOnly) { buzz(30); choreograph(); }
       else if (!store.reduced) anim(chestImg, [{ transform: 'translateY(-40px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 520, delay: 250, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
     },
-    onHide: () => { window.removeEventListener('resize', onResize); timers.forEach(clearTimeout); },
+    onHide: () => { window.removeEventListener('resize', onResize); timers.forEach(clearTimeout); tally?.destroy(); },
     onBack: () => { if (!chestOnly) { toCampaign(); return true; } return false; },
   };
 });
@@ -389,6 +406,13 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   if (fs?.damage) card.append(h('div', { class: 'vs-sec vs-best' }, svg(ICONS.swords, 'ico'), bestStrikeLine(fs.damage, fs.bestGrade ?? null, fs.bestUnits ?? 0)));
   if (records.length) card.append(h('div', { class: 'vs-sec vs-records' }, ...records.map((t, i) => h('span', { class: 'vs-record', style: `animation-delay:${600 + i * 160}ms` }, svg(ICONS.star, 'ico'), t))));
 
+  // XP: itemised rows with a rising tick, the level bar filling row by row, the level-up moment and the carrot (ui/xp_tally.ts)
+  if (summary.xp && summary.xp.total > 0) {
+    const t = createXpTally(summary.xp);
+    card.append(t.el);
+    (card as HTMLElement & { xpTally?: XpTally }).xpTally = t;
+  }
+
   // Loot, ordered by significance: new items first, then heroes and trophies, duplicates, currency last.
   const fixed = summary.fixedRewards.filter((r) => r.kind !== 'hero');
   const order = orderLoot(summary.fixedRewards, summary.heroesUnlocked, summary.trophies, summary.bountyTokens);
@@ -448,6 +472,7 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
         const r = claimContract(store.save, v.def.id);
         if (!r.ok) return;
         store.set(r.save); sfx('claim'); buzz([14, 22, 26]);
+        celebrateXp(r.xp, 1400);
         squash(claim);
         confetti(claim, { count: 22 }); rewardBurst(claim, { rarity: 'gold', count: 12 });
         gainTokens(claim, tokensBefore, store.save.tokens);
@@ -791,6 +816,9 @@ register('defeat', (params) => {
   const records = fightRecords(params, false);
   const cheer = records[0] ?? (canRetry ? 'So close. One more run.' : 'Every run teaches you something.');
 
+  // Consolation XP (core/recordLoss): one compact row, the bar nudging forward and a hopeful line; a level is celebrated only if one was gained.
+  const dxp = params?.xp as XpSummary | null | undefined;
+  const dTally = dxp && dxp.total > 0 ? createXpTally(dxp, { kind: 'defeat' }) : null;
   const retryBtn = canRetry ? button('Retry', 'gold big wide glow', () => app.replace('combat', { retry: true })) : null;
   const loadoutBtn = button('Change loadout', retryBtn ? 'plum wide' : 'gold wide glow', () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); });
   el.append(st.el, h('div', { class: 'rw-veil dark' }), h('div', { class: 'df-vignette' }),
@@ -802,7 +830,8 @@ register('defeat', (params) => {
       h('p', null, why),
       mercy > 0 ? h('p', { class: 'df-mercy' }, h('b', null, 'Mercy:'), ` enemy -${Math.round(mercy)}% HP next try`) : null,
       h('p', { class: 'df-tip' }, tip),
-      h('p', { class: 'df-cheer' + (records.length ? ' record' : '') }, cheer)),
+      h('p', { class: 'df-cheer' + (records.length ? ' record' : '') }, cheer),
+      dTally?.el),
     h('div', { class: 'df-actions' },
       retryBtn, loadoutBtn,
       h('div', { class: 'df-links' },
@@ -823,13 +852,14 @@ register('defeat', (params) => {
       playMusic('menu');
       requestAnimationFrame(() => { st.layout(); fitAll(); });
       later.push(window.setTimeout(fitAll, 450));
+      if (dTally) later.push(window.setTimeout(() => void dTally.play(), store.reduced ? 0 : 700));
       window.addEventListener('resize', onResize);
       if (!store.reduced) {
         anim(rig, [{ transform: 'translateY(-6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out', fill: 'backwards' });
         if (foe) anim(foe, [{ transform: 'translateX(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, delay: 120, easing: 'ease-out', fill: 'backwards' });
       }
     },
-    onHide: () => { window.removeEventListener('resize', onResize); later.forEach(clearTimeout); },
+    onHide: () => { window.removeEventListener('resize', onResize); later.forEach(clearTimeout); dTally?.destroy(); },
     onBack: () => { abandon(); app.reset('home'); return true; },
   };
 });

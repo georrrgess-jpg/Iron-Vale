@@ -21,6 +21,7 @@ import type { ChestOutcome, HeroId, Rarity, SaveState } from './types';
 import { SKINS, WEAPONS, getSkin, getWeapon, itemKind, itemRarity, tokenPrice } from './content/items';
 import { bossMissionId, highestUnlockedChapter, isMissionCleared } from './content/campaign';
 import { createPrng, mixSeed } from './prng';
+import { awardXp, summaryOf, xpForChest, type XpSummary } from './xp';
 import {
   NORMAL_WEIGHTS, PITY_WEIGHTS, PITY_LIMIT, MASTERY_POINTS, MASTERY_THRESHOLDS, MASTERY_MULTIPLIERS, MASTERY_MAX,
   DUPLICATE_TOKEN_RATE, MASTERED_TOKEN_RATE, MASTERY_XP_CAP,
@@ -230,6 +231,8 @@ export interface OpenResult {
   outcome: ChestOutcome | null;
   /** true when the returned outcome is a previously committed pending reveal (no new roll). */
   resumed: boolean;
+  /** player-level XP paid for opening (absent on a resumed reveal) */
+  xp?: XpSummary;
   error?: 'no_such_chest' | 'empty_pool';
 }
 
@@ -287,7 +290,9 @@ export function openChest(save: SaveState, chestId: string, seed: number = chest
     pityBefore: save.pity,
     pityAfter,
   };
-  return { save: { ...award.save, pendingReveal: outcome }, outcome, resumed: false };
+  // Player-level XP for opening (the chest is consumed above, so a reload or a second call cannot pay twice).
+  const xp = awardXp({ ...award.save, pendingReveal: outcome }, xpForChest());
+  return { save: xp.save, outcome, resumed: false, xp: summaryOf(xp) };
 }
 
 /** Reveal finished (or skipped to the end): clear the pending outcome. */

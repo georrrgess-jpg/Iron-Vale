@@ -13,6 +13,7 @@
 import type { HeroId, SaveState } from './types';
 import { getWeapon, HEROES } from './content/items';
 import { makeChest } from './chest';
+import { awardXp, summaryOf, xpForHeroRanks, xpForMasteryRanks, type XpSummary } from './xp';
 import {
   MASTERY_BONUS, MASTERY_MAX, MASTERY_MAX_RANK, MASTERY_OPENING_GUARD, MASTERY_OPENING_UNITS, MASTERY_RANK_NAMES, MASTERY_RANK_XP,
   MASTERY_REWARDS, MASTERY_XP_CAP, HERO_RANK_NAMES, HERO_RANK_WINS, HERO_REWARDS, type MasteryRewardDef, type MasteryTrim,
@@ -209,7 +210,7 @@ export function applyWinMastery(save: SaveState, weaponId: string, heroId: strin
 
 // ---------------------------------------------------------------- claiming
 
-export interface MasteryClaim { save: SaveState; ok: boolean; tokens: number; chests: string[]; ranks: number[] }
+export interface MasteryClaim { save: SaveState; ok: boolean; tokens: number; chests: string[]; ranks: number[]; /** player-level XP paid for the claimed ranks */ xp?: XpSummary }
 const noClaim = (save: SaveState): MasteryClaim => ({ save, ok: false, tokens: 0, chests: [], ranks: [] });
 
 function payOut(save: SaveState, key: string, r: MasteryRewardDef, chapter: number): { save: SaveState; tokens: number; chest: string | null } {
@@ -243,7 +244,8 @@ export function claimWeaponReward(save: SaveState, weaponId: string, chapter: nu
     mask += bit(r);
   }
   s = { ...s, masteryClaims: { ...(s.masteryClaims ?? {}), [weaponId]: mask } };
-  return { save: s, ok: true, tokens, chests, ranks };
+  const xa = awardXp(s, xpForMasteryRanks(ranks));
+  return { save: xa.save, ok: true, tokens, chests, ranks, xp: summaryOf(xa) };
 }
 
 // ---------------------------------------------------------------- hero mastery
@@ -283,7 +285,8 @@ export function claimHeroReward(save: SaveState, heroId: string, chapter: number
     mask += bit(r);
   }
   s = { ...s, heroClaims: { ...(s.heroClaims ?? {}), [heroId]: mask } };
-  return { save: s, ok: true, tokens, chests, ranks: st.claimable };
+  const xa = awardXp(s, xpForHeroRanks(st.claimable));
+  return { save: xa.save, ok: true, tokens, chests, ranks: st.claimable, xp: summaryOf(xa) };
 }
 
 // ---------------------------------------------------------------- account summary

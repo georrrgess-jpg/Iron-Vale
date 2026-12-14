@@ -28,6 +28,7 @@ import { MISSIONS } from './content/campaign';
 import { addMastery, makeChest } from './chest';
 import { masteryInfo, currentChestChapter, pursuitInfo, pursuitTiers } from './progression';
 import { MASTERY_THRESHOLDS } from './chest';
+import { awardXp, freeChestInterval, summaryOf, xpForDaily, xpForRecord, type XpSummary } from './xp';
 import { DAILY_REWARDS, FREE_CHEST_INTERVAL_MS, RECORD_MILESTONES, SHIELD_SPARE_TOKENS, type DailyRewardDef, type RecordMilestoneDef } from './balance';
 
 export type DailyReward = DailyRewardDef;
@@ -222,7 +223,7 @@ function payReward(save: SaveState, def: DailyReward, chestKey: string, shieldHe
  * with `claimed: false` and the reward that was paid today. Missing exactly one day spends the Streak
  * Shield (if held) and keeps the streak; otherwise the streak restarts at day 1 (the best streak is kept).
  */
-export function claimDaily(save: SaveState, nowMs: number): { save: SaveState; reward: DailyReward; claimed: boolean } {
+export function claimDaily(save: SaveState, nowMs: number): { save: SaveState; reward: DailyReward; claimed: boolean; /** player-level XP of this claim (daily visit + streak) */ xp?: XpSummary } {
   const plan = planDaily(save, nowMs);
   const d = readDaily(save);
   if (!plan.canClaim) {
@@ -240,7 +241,8 @@ export function claimDaily(save: SaveState, nowMs: number): { save: SaveState; r
     best: Math.max(d?.best ?? 0, plan.nextStreak),
     shield: gotShield ? 1 : shieldAfterMiss,
   };
-  return { save: { ...paid.save, daily, clockHigh: Math.max(plan.at, clockHigh(save)) } as SaveState, reward: paid.reward, claimed: true };
+  const xa = awardXp({ ...paid.save, daily, clockHigh: Math.max(plan.at, clockHigh(save)) } as SaveState, xpForDaily(plan.nextStreak));
+  return { save: xa.save, reward: paid.reward, claimed: true, xp: summaryOf(xa) };
 }
 
 // ---------------------------------------------------------------- free chest
@@ -277,8 +279,9 @@ function freeChestElapsed(save: SaveState, nowMs: number): number {
 export function freeChestStatus(save: SaveState, nowMs: number): FreeChestStatus {
   if (!tutorialChestOpened(save)) return { ready: false, msLeft: 0, progress: 0, locked: true };
   const elapsed = freeChestElapsed(save, nowMs);
-  if (elapsed >= FREE_CHEST_INTERVAL_MS) return { ready: true, msLeft: 0, progress: 1 };
-  return { ready: false, msLeft: Math.ceil(FREE_CHEST_INTERVAL_MS - elapsed), progress: elapsed / FREE_CHEST_INTERVAL_MS };
+  const interval = freeChestInterval(save, FREE_CHEST_INTERVAL_MS); // Hourglass perks (player level) shorten it
+  if (elapsed >= interval) return { ready: true, msLeft: 0, progress: 1 };
+  return { ready: false, msLeft: Math.ceil(interval - elapsed), progress: elapsed / interval };
 }
 
 /**
@@ -388,13 +391,14 @@ export function pendingMilestones(save: SaveState): MilestoneInfo[] {
 }
 
 /** Pay a reached milestone once (tokens). Idempotent: claiming again changes nothing. */
-export function claimMilestone(save: SaveState, id: string): { save: SaveState; reward: DailyReward | null; ok: boolean; error?: 'unknown' | 'not_reached' | 'already_claimed' } {
+export function claimMilestone(save: SaveState, id: string): { save: SaveState; reward: DailyReward | null; ok: boolean; xp?: XpSummary; error?: 'unknown' | 'not_reached' | 'already_claimed' } {
   const m = RECORD_MILESTONES.find((x) => x.id === id);
   if (!m) return { save, reward: null, ok: false, error: 'unknown' };
   const ent = save.entitlements ?? [];
   if (ent.includes(milestoneEntitlement(id))) return { save, reward: null, ok: false, error: 'already_claimed' };
   if (trackValue(bestStats(save), m.track) < m.target) return { save, reward: null, ok: false, error: 'not_reached' };
-  return { save: { ...save, tokens: save.tokens + m.tokens, entitlements: [...ent, milestoneEntitlement(id)] }, reward: milestoneReward(m), ok: true };
+  const xa = awardXp({ ...save, tokens: save.tokens + m.tokens, entitlements: [...ent, milestoneEntitlement(id)] }, xpForRecord());
+  return { save: xa.save, reward: milestoneReward(m), ok: true, xp: summaryOf(xa) };
 }
 
 // ---------------------------------------------------------------- near-miss "almost there"

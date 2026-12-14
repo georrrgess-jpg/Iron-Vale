@@ -10,6 +10,7 @@ import { createStrikeSession, frame, tap, timingView, eventTime, isFinished } fr
 import { openModal, closeModal } from '../app/app';
 import { buildSweepScale } from './sweep_scale';
 import { progressSection } from './save_ui';
+import { levelPlate } from './level_home';
 
 export { countUp, flyTo, rewardBurst, confetti, checkBadge, squash, glint, fillBar, banner, stagger, bump, markNew, gainTokens } from './juice';
 
@@ -196,6 +197,7 @@ export function openSettings(onClose?: () => void): void {
   const plus = h('button', { class: 'chip', 'aria-label': 'More offset', onclick: () => adj(10) }, '+');
   const sec = (title: string, ...rows: Child[]) => h('section', { class: 'set-sec' }, h('h3', null, title), ...rows);
   const body = h('div', { class: 'set-body scroll-y' },
+    sec('Warden level', levelPlate(() => closeModal())),
     sec('Audio',
       toggle('Sound', 'speaker', !store.muted, (v) => store.toggleMute(!v)),
       slider('Music', 'music', s.music, (v) => store.setSettings({ music: v })),

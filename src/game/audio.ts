@@ -38,6 +38,8 @@ type Sfx =
   | 'streakFlame' | 'dailyClaim' | 'chestShake' | 'pageFlip' | 'confetti' | 'menuOpen' | 'menuClose' | 'toggleOn' | 'toggleOff'
   // chest unboxing: drop thud, charge (rattle + riser + tell), lid creak, tiered burst, name-plate stamp
   | 'ubDrop' | 'ubCharge' | 'ubCreak' | 'ubBurst' | 'ubStamp'
+  // player level: XP tally tick ladder, bar-fill sweep, badge pop, level-up fanfare and the bigger band ceremony
+  | 'xpTick' | 'xpFill' | 'xpPop' | 'levelFanfare' | 'levelBand'
   // damage pop sounds (layered by tier: tick, thwack, thump, boom; Perfect bell; tally ticks; heal chime)
   | 'dmgTick' | 'dmgThwack' | 'dmgThump' | 'dmgBoom' | 'dmgBell' | 'dmgTally' | 'dmgHeal';
 export type Weapon = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
@@ -1013,6 +1015,67 @@ function dmgHeal(): void {
   [659.25, 987.77, 1318.5].forEach((f, i) => pv(f, 0.3, 'sine', 0.06, i * 0.07, undefined, 0.3, 0.01));
 }
 
+// ---------------- player level (XP tally + level-up) ----------------
+/** XP row tick: n climbs a major-pentatonic ladder (about two octaves, then holds), so a tally audibly rises. */
+function xpTick(n: number): void {
+  const k = Math.max(0, Math.min(11, Math.round(n)));
+  const f = Math.min(2600, semis(784, MAJ[k % 8] + 12 * Math.floor(k / 8)));
+  pv(f, 0.1, 'triangle', 0.42, 0, undefined, 0.15, 0.003);
+  pv(f * 2, 0.2, 'sine', 0.2, 0.004, undefined, 0.3, 0.003);
+  burst(0, 0.02, 0.1, 'highpass', 5200, 5200, 1, false, 0.05);
+}
+/** Bar fill: a soft rising sweep with a faint shimmer; p (0..1) is how far up the bar it is, so it climbs per row. */
+function xpFill(p: number): void {
+  const k = Math.max(0, Math.min(1, p));
+  const f0 = 330 + k * 330;
+  pv(f0, 0.34, 'sine', 0.06, 0, f0 * 1.9, 0.3, 0.14);
+  pv(f0 * 2, 0.3, 'triangle', 0.02, 0.03, f0 * 3.6, 0.35, 0.14);
+  burst(0.04, 0.28, 0.02, 'highpass', 4200, 8200, 1, false, 0.3);
+}
+/** Level badge pop: a round knock under a bright bell. */
+function xpPop(): void {
+  thump(0, 190, 0.2, 0.5, 0.45);
+  ring(0.005, 1318.5, 0.12, 0.7, [1, 2.76, 4.1]);
+  pv(2637, 0.22, 'sine', 0.05, 0.02, undefined, 0.35);
+}
+/** Level-up fanfare: a bright brass and bell arpeggio that lands on a held chord; `sig` (0..3) adds weight and sparkle. */
+function levelFanfare(sig: number): void {
+  const k = Math.max(0, Math.min(3, Math.round(sig)));
+  const root = 523.25;
+  const arp = [0, 4, 7, 12, 16, 19];
+  arp.forEach((st, i) => {
+    const f = semis(root, st), at = i * 0.07;
+    pv(f, 0.34 + i * 0.03, 'sawtooth', 0.035, at, undefined, 0.2, 0.012);   // brass body
+    pv(f, 0.4 + i * 0.04, 'triangle', 0.09, at, undefined, 0.25, 0.01);
+    pv(f * 2, 0.3, 'sine', 0.03, at + 0.01, undefined, 0.35, 0.01);
+  });
+  const t = arp.length * 0.07 + 0.03;
+  [0, 4, 7, 12].forEach((st) => { pv(semis(root, st), 1.1 + k * 0.2, 'triangle', 0.07, t, undefined, 0.3, 0.02); pv(semis(root, st + 12), 1.0, 'sawtooth', 0.02, t, undefined, 0.3, 0.03); });
+  ring(t, 1046.5, 0.12 + k * 0.02, 1.4, [1, 2, 3, 4.2]);
+  thump(t, 135, 0.3, 0.38 + k * 0.05, 0.45);
+  burst(t + 0.02, 0.8, 0.07, 'highpass', 4200, 9500, 1.1, false, 0.45);
+  for (let i = 0; i < 3 + k * 2; i++) pv(semis(2093, MAJ[(i * 3) % 8]), 0.3, 'sine', 0.035, t + 0.08 + i * 0.06, undefined, 0.45);
+  duck(1.4, -7);
+}
+/** Band ceremony: a bigger two-chord brass rise with a choir pad (soft detuned voices), a deep boom and a long shimmer. */
+function levelBand(): void {
+  levelFanfare(3);
+  const t = 0.62, root = 261.63;
+  // choir pad: open C major (C3 G3 C4 E4 G4), slow swell, each voice a pair of slightly detuned sines + a soft triangle breath
+  [0, 7, 12, 16, 19].forEach((st, i) => {
+    const f = semis(root, st);
+    pv(f * 0.997, 2.4, 'sine', 0.05, t, undefined, 0.5, 0.5 + i * 0.04);
+    pv(f * 1.004, 2.4, 'sine', 0.05, t, undefined, 0.5, 0.55 + i * 0.04);
+    pv(f * 2, 2.2, 'triangle', 0.016, t + 0.05, undefined, 0.5, 0.6);
+  });
+  burst(t, 1.6, 0.03, 'bandpass', 900, 1500, 2.2, false, 0.55);   // airy "ahh" breath
+  thump(0.02, 80, 0.7, 0.7, 0.4);
+  ring(t + 0.05, 783.99, 0.1, 2.2, [1, 2, 3, 5.4]);
+  [0, 7, 12, 16].forEach((st, i) => pv(semis(1046.5, st), 0.9, 'sine', 0.045, t + 0.1 + i * 0.12, undefined, 0.5, 0.01));
+  burst(t + 0.2, 1.6, 0.06, 'highpass', 5000, 10500, 1.1, false, 0.55);
+  duck(2.6, -9);
+}
+
 let clearStep = 0;
 export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon | string; rarity?: string } = {}): void {
   if (!ctx) return;
@@ -1112,6 +1175,11 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'coinTick': coinTick(opt.n ?? 0); break;
     case 'claim': claimSfx(); break;
     case 'levelUp': levelUp(); break;
+    case 'xpTick': xpTick(opt.n ?? 0); break;
+    case 'xpFill': xpFill(opt.n ?? 0); break;
+    case 'xpPop': xpPop(); break;
+    case 'levelFanfare': levelFanfare(opt.n ?? 0); break;
+    case 'levelBand': levelBand(); break;
     case 'streakFlame': streakFlame(opt.n ?? 1); break;
     case 'dailyClaim': dailyClaim(); break;
     case 'chestShake': chestShake(); break;

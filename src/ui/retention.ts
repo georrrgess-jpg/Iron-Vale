@@ -17,6 +17,9 @@ import type { SaveState } from '../core/types';
 import { claimableCount, masteryStatus } from '../core/mastery';
 import { getWeapon } from '../core/content/items';
 import { rankCrest, openMastery } from './mastery';
+import { levelBadge, celebrateXp } from './levelup';
+import { claimCount as levelClaimCount, levelClaimText } from './level_home';
+import { levelStatus } from '../core/level';
 import { recordBest, dailyStatus, claimDaily, freeChestStatus, claimFreeChest, pendingMilestones, claimMilestone, nextUnlockHint as nextHint, type DailyReward, type DailyStatus } from '../core/daily';
 
 // ---------------------------------------------------------------- core (src/core/daily.ts)
@@ -51,6 +54,8 @@ export function homeClaimText(s: SaveState): string | null {
   if (f?.ready && f.locked !== true) parts.push('free chest ready');
   const m = safe(() => core.pendingMilestones(s));
   if (m && m.length) parts.push(`${m.length} milestone reward${m.length > 1 ? 's' : ''}`);
+  const lc = safe(() => levelClaimText(s));
+  if (lc) parts.push(lc);
   const mc = safe(() => claimableCount(s));
   if (mc) parts.push(`${mc} mastery reward${mc > 1 ? 's' : ''}`);
   return parts.length ? parts.join(', ') : null;
@@ -75,7 +80,7 @@ const freeLocked = (f: { locked?: boolean } | null) => !!f && f.locked === true;
 /** How many things wait in the Rewards hub: the daily gift, a ready free chest, and each claimable milestone. */
 export function rewardsCount(): number {
   const d = dailyNow(), f = freeNow();
-  return (d?.canClaim ? 1 : 0) + (f && !freeLocked(f) && f.ready ? 1 : 0) + milestonesNow().length + (safe(() => claimableCount(store.save)) ?? 0);
+  return (d?.canClaim ? 1 : 0) + (f && !freeLocked(f) && f.ready ? 1 : 0) + milestonesNow().length + (safe(() => claimableCount(store.save)) ?? 0) + ((safe(() => levelClaimCount(store.save)) ?? 0) > 0 ? 1 : 0);
 }
 
 /** Claim the ready free chest and play the normal reveal (shared by the Rewards hub). */
@@ -158,6 +163,7 @@ export function openRewards(onChange?: () => void): void {
     freeRow = row('free', ring.el, 'Free chest', () => { const was = !!freeNow()?.ready; claimFreeAndOpen(ring.el); if (was) closeModal(); });
     freeRow.ring = ring;
   }
+  row('level', levelBadge(levelStatus(store.save).level, { size: 40 }), 'Warden level', () => { closeModal(); app.push('level'); });
   row('mastery', rankCrest(masteryStatus(store.save, store.save.loadout.weapon).rank, { size: 40 }), 'Mastery', () => { closeModal(); openMastery(store.save.loadout.weapon); });
   if (milestonesNow().length) row('ms', h('span', { class: 'rwh-ico', html: TROPHY }), 'Milestones', () => openMilestones());
 
@@ -172,6 +178,10 @@ export function openRewards(onChange?: () => void): void {
         ready = f.ready; chip = ready ? 'Open' : 'Soon';
         sub = ready ? 'Ready to open' : `Ready in ${clock(f.msLeft)}`;
         r.ring?.set(f.progress, f.ready);
+      } else if (r.id === 'level') {
+        const ls = levelStatus(store.save);
+        ready = ls.claimable.length > 0; chip = ready ? 'Claim' : 'View';
+        sub = ready ? `${ls.claimable.length} reward${ls.claimable.length > 1 ? 's' : ''} ready` : ls.maxed ? `${ls.title}, max level` : `${ls.title}, ${ls.xpToNext} XP to level ${ls.level + 1}`;
       } else if (r.id === 'mastery') {
         const n = safe(() => claimableCount(store.save)) ?? 0;
         const st = masteryStatus(store.save, store.save.loadout.weapon);
@@ -292,6 +302,7 @@ export function openDaily(onChange?: () => void): void {
     const r = core.claimDaily(store.save, Date.now());
     if (!r.claimed) { paint(); return; }
     store.set(r.save);
+    celebrateXp(r.xp, 2000);
     onChange?.();
     sfx('dailyClaim'); buzz([16, 30, 22]);
     squash(btn);
@@ -338,6 +349,7 @@ export function openMilestones(): void {
         const r = safe(() => core.claimMilestone(store.save, id));
         if (!r || !r.ok) { draw(); return; }
         store.set(r.save);
+        celebrateXp(r.xp, 1400);
         sfx('claim'); squash(btn); confetti(row, { count: 20 }); rewardBurst(row, { rarity: 'epic', count: 14 });
         row.classList.add('claimed');
         gainTokens(row, before, store.save.tokens);

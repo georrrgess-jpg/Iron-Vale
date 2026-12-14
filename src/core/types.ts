@@ -442,6 +442,11 @@ export interface SaveState {
   heroClaims?: Record<string, number>;
   /** UTC day index of the last first-win-of-the-day mastery bonus */
   masteryDay?: number;
+  /** Player level (Warden, see core/level.ts): total XP (capped), claimed-level bitmask words (30 levels each), per-day XP caps, chosen profile frame. All optional and additive. */
+  xp?: number;
+  levelClaims?: number[];
+  xpDay?: { day: number; rep: number; def: number; defM: Record<string, number>; win: boolean; last?: string };
+  profileFrame?: string;
   /** Saving: persisted-change counter (+1 per committed change) and the monotonic time of the last one. Optional: old saves have neither. */
   rev?: number;
   savedAt?: number;

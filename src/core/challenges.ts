@@ -22,6 +22,7 @@ import { CHALLENGE_CROSS_UNITS, CHALLENGE_FIRST_CLEAR_TOKENS, CHALLENGE_TUNING }
 import { CHAPTERS, bossMissionId, getMission, isMissionCleared } from './content/campaign';
 import { DEFAULT_SKIN, getCrest, getHero, getSkin, getWeapon } from './content/items';
 import { awardItem, makeChest } from './chest';
+import { awardXp, summaryOf, xpForChallenge, type XpSummary } from './xp';
 import { boardFromCells } from './board';
 import { EMPTY_RUN_STATS } from './trials';
 
@@ -301,6 +302,8 @@ export interface ChallengeCompletion {
   rewards: Reward[];
   /** this winning run improved the best turns or best HP */
   personalBest: boolean;
+  /** player-level XP: first clear and mastery goal only (replays pay nothing) */
+  xp?: XpSummary;
   error?: 'unknown_challenge' | 'locked';
 }
 
@@ -379,7 +382,8 @@ export function completeChallenge(save: SaveState, id: string, result: Challenge
 
   s = { ...s, challenges: { ...s.challenges, [id]: rec } };
   s = { ...s, entitlements: [...ent] };
-  return { save: s, firstClear, mastery, rewards, personalBest };
+  const xa = awardXp(s, xpForChallenge(c.chapter, mastery, firstClear));
+  return { save: xa.save, firstClear, mastery, rewards, personalBest, ...(xa.total > 0 ? { xp: summaryOf(xa) } : {}) };
 }
 
 /** Player-facing reward list, e.g. "Oathblade + 25 tokens" or 'Victory Chest + 15 tokens'. */

@@ -17,6 +17,7 @@ import { sfx, buzz, unlockAudio } from '../game/audio';
 import { claimableContracts } from '../core/contracts';
 import type { SaveState } from '../core/types';
 import { CHALLENGE_LIST, challengeUnlocked, challengeRecord } from './core_adapters';
+import { levelClaimText } from './level_home';
 
 /**
  * Tab-level "seen" marks (UI-only, kept in localStorage). Visiting Armory clears its dot for the weapons new at
@@ -51,6 +52,8 @@ export const TABS: Array<{ id: Tab; label: string; icon: NavIcon }> = [
   { id: 'journal', label: 'Journal', icon: 'journal' },
 ];
 
+const levelText = (s: SaveState): string | null => { try { return levelClaimText(s); } catch { return null; } };
+
 /** Actionable, unclaimed items per tab. A dot never marks something the player cannot act on. */
 export function navDots(s: SaveState, seen: Seen = loadSeen()): Record<Tab, string | null> {
   const newWeapons = newWeaponIds(s).filter((i) => !seen.armory.includes(i)).length;
@@ -60,7 +63,7 @@ export function navDots(s: SaveState, seen: Seen = loadSeen()): Record<Tab, stri
   let claim = 0;
   try { claim = claimableContracts(s).length; } catch { claim = 0; }
   return {
-    home: s.chests.length ? `${s.chests.length} chest${s.chests.length > 1 ? 's' : ''} to open` : null,
+    home: [s.chests.length ? `${s.chests.length} chest${s.chests.length > 1 ? 's' : ''} to open` : null, levelText(s)].filter(Boolean).join(', ') || null,
     campaign: newChal ? `${newChal} new Boss Challenge${newChal > 1 ? 's' : ''}` : null,
     armory: newWeapons ? `${newWeapons} new weapon${newWeapons > 1 ? 's' : ''}` : null,
     heroes: newHeroStuff ? `${newHeroStuff} new` : null,

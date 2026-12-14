@@ -704,3 +704,25 @@ These come back from the exported APIs and are shown as-is by the UI. Edit them 
 | Save could not be read / Your saved game was damaged, so a new game was started. The damaged data was kept on this device in case it can be recovered. | `NOTICES.reset_corrupt` in `src/core/save.ts` (via `consumeSaveNotice()`) | new — shown once at boot by the UI |
 | Save restored / Your latest save was damaged, so the previous backup was restored. A few recent minutes may be missing. | `NOTICES.recovered_backup` | new |
 | Update the app / This device holds progress from a newer version of Ironvale. It has been left untouched; please update the app to continue it. Meanwhile you are playing a separate temporary game. | `NOTICES.future_version` | new — the newer save is never overwritten |
+
+## Player level strings returned by core (`src/core/xp.ts`, `src/core/level.ts`, `src/core/balance.ts`; listed for the UI owners)
+
+Returned by the exported APIs and shown as-is. Edit them in the files named, not in the screens. Design and numbers: `docs/LEVELING.md`.
+
+| String | Where | Status / note |
+| --- | --- | --- |
+| Warden / {band} Warden (Ash, Salt, Slag, Glass, Storm, Crown) | `LEVEL_BANDS`, `levelTitle` | new — one concrete word per band (region materials), title = band + "Warden" |
+| Mission cleared / First clear / New star / {n} new stars / Boss felled | `planWinXp` row labels | new |
+| Perfect strikes / Perfect guards / Multi-line clear / Triple clear / No damage taken / First win today | `planWinXp` row labels | new — "Perfect strikes" and "Perfect guards" match Mastery |
+| Replay cleared / Replay (daily limit) | `planWinXp` row labels | new — the second shows after 6 paid replays in a day |
+| Hard fought | `awardDefeatXp` row label | new — defeat consolation |
+| Daily visit / {n}-day streak | `xpForDaily` | new |
+| Contract done / Trial passed / Challenge cleared / Challenge mastery | `xpForContract`, `xpForTrial`, `xpForChallenge` | new |
+| Mastery rank claimed / Mastery ranks claimed / Hero rank claimed / Hero ranks claimed | `xpForMasteryRanks`, `xpForHeroRanks` | new |
+| Chest opened / Record reached | `xpForChest`, `xpForRecord` | new |
+| {n} tokens / Victory Chest / Epic+ Chest / {skin} armor / {frame} frame / {band} Warden title / {perk}: {text} | `rewardForLevel` labels | new — "Epic+ Chest" and "armor" follow Mastery and Challenge copy |
+| {n} tokens ({skin} is already yours) | `claimLevelReward` skin fallback | new |
+| Rivet / Brass / Gilt / Glass / Onyx | `LEVEL_FRAMES` names | new — profile frames, data only |
+| Hourglass: Your free chest is ready every 7 hours. / Long Hourglass: ... every 6 hours. / Hearth: The first win of each day pays a bigger XP bonus. | `LEVEL_PERKS` | new |
+| {n} XP to Level {n} | `xpToNextLine` | new — victory and defeat screens |
+| Clear a mission / First clear / Stars / Boss kill / Perfect strikes and guards / Big clears / No damage / First win today / Daily visit / Contracts / Boss Challenges / Trials / Mastery ranks / Open a chest / Hard fights / Replays, with their one-line texts and "{a} to {b} XP" amounts | `xpGuide()` | new — the "How to earn XP" card; numbers come from `balance.ts` |

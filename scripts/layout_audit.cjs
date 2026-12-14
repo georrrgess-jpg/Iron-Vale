@@ -61,12 +61,12 @@ const ALLOW = [
 const STATES = {
   fresh: [
     'title', 'home', 'campaign-c1', 'campaign-locked', 'collection', 'collection-locked', 'collection-catalog',
-    'heroes', 'heroes-locked', 'skins', 'preview', 'settings', 'settings-progress', 'save-code', 'save-import', 'save-reset', 'save-note', 'pause', 'armory', 'journal-tab', 'journal-crests', 'journal-guide', 'damage-sheet', 'damage-sheet-guard', 'damage-guide', 'mastery',
+    'heroes', 'heroes-locked', 'skins', 'preview', 'settings', 'settings-progress', 'save-code', 'save-import', 'save-reset', 'save-note', 'pause', 'armory', 'journal-tab', 'journal-crests', 'journal-guide', 'damage-sheet', 'damage-sheet-guard', 'damage-guide', 'mastery', 'level-top', 'level-guide',
   ],
   stress: [
     'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail',
     'collection-catalog', 'heroes', 'skins', 'skins-locked', 'preview-boss', 'settings', 'settings-progress', 'save-code', 'pause', 'journal', 'victory',
-    'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end', 'mastery', 'mastery-rankup', 'victory-mastery',
+    'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end', 'mastery', 'mastery-rankup', 'victory-mastery', 'victory-xp', 'levelup', 'levelup-band', 'defeat-xp', 'level-top', 'level-mid', 'level-guide', 'level-max', 'level-end',
   ],
 };
 /** Screens owned by other workstreams: findings are reported for their owners, not fixed here. */
@@ -78,7 +78,7 @@ function pageAudit(allow) {
   const vp = app.getBoundingClientRect();
   const W = Math.min(vp.right, innerWidth), H = Math.min(vp.bottom, innerHeight);
   const view = { left: Math.max(0, vp.left), top: Math.max(0, vp.top), right: W, bottom: H };
-  const modal = app.querySelector(':scope > .modal-back');
+  const modal = app.querySelector(':scope > .modal-back, :scope > .lvu');
   const screens = [...app.querySelectorAll(':scope > .screen')].filter((s) => s.style.display !== 'none' && !s.classList.contains('screen-exit'));
   const scope = modal || screens[screens.length - 1] || app;
   // The shared bottom bar lives beside the screens: it is audited with the visible screen (not under a modal).
@@ -320,8 +320,9 @@ async function mod(page, file) {
 async function buildStress(page) {
   const items = await mod(page, '/src/core/content/items.ts');
   const camp = await mod(page, '/src/core/content/campaign.ts');
-  await page.evaluate(async ({ items, camp }) => {
-    const I = await import(items); const C = await import(camp);
+  const bal = await mod(page, '/src/core/balance.ts');
+  await page.evaluate(async ({ items, camp, bal }) => {
+    const I = await import(items); const C = await import(camp); const B = await import(bal);
     const { store } = window.__iv;
     const s = JSON.parse(JSON.stringify(store.save));
     const progress = {};
@@ -340,9 +341,16 @@ async function buildStress(page) {
     s.challenges = { chal_bell: { cleared: true, mastered: true, bestTurns: 9, bestHp: 61 }, chal_briar: { cleared: true, mastered: false, bestTurns: 14, bestHp: 22 } };
     s.loadout = { ...s.loadout, weapon: 'riftbreaker' };
     s.flags.saveNoteSeen = true;
+    // Player level 22 with levels 2..20 claimed: Home shows the Claim gem, the Warden path has claimable and big-reward nodes.
+    const xpFloor = B.LEVEL_XP[21] + 200;
+    s.xp = xpFloor;
+    const words = [0, 0];
+    for (let l = 2; l <= 20; l++) words[Math.floor((l - 1) / 30)] += 2 ** ((l - 1) % 30);
+    s.levelClaims = words;
+    s.flags.levelWelcome = true; s.flags.levelSeen = true;
     for (const k of Object.keys(s.flags)) if (/^star:|^stars?_/.test(k)) delete s.flags[k];
     store.set(s);
-  }, { items, camp });
+  }, { items, camp, bal });
 }
 
 async function longNames(page) {
@@ -419,6 +427,18 @@ async function gotoState(page, name) {
       await ev(async () => { const { store, app } = window.__iv; const p = await import('/src/core/progression.ts'); const t = p.allocateTx(store.save);
         const r = p.completeMission(t.save, 'c1m1', { txId: t.txId, hpFraction: 0.9, stats: { perfectStrikes: 3, perfectGuards: 2, maxLinesOneTray: 3, maxLinesOnePlacement: 2, damageTaken: 5, turns: 6 }, weapon: 'gatekeeper', nowMs: Date.now() });
         store.set(r.save); app.push('victory', { missionId: 'c1m1', summary: r.summary, hp: 80, maxHp: 100, weapon: 'gatekeeper', contractsBefore: {}, fightStats: null }); }); return settle(page, 5200);
+    case 'victory-xp': await reset('home'); await settle(page, 300);
+      await ev(async () => { const { store, app } = window.__iv; const p = await import('/src/core/progression.ts'); const lv = await import('/src/core/level.ts');
+        store.set({ ...store.save, xp: lv.levelXpFloor(12) + 40 }); const t = p.allocateTx(store.save);
+        const r = p.completeMission(t.save, 'c1m1', { txId: t.txId, hpFraction: 0.9, stats: { perfectStrikes: 3, perfectGuards: 2, maxLinesOnePlacement: 3, damageTaken: 0, turns: 6 }, weapon: 'gatekeeper', nowMs: Date.now() });
+        store.set(r.save); app.push('victory', { missionId: 'c1m1', summary: r.summary, hp: 80, maxHp: 100, weapon: 'gatekeeper', contractsBefore: {}, fightStats: null }); });
+      await settle(page, 4600); await ev(() => document.querySelector('.lvu-later')?.click()); return settle(page, 1400);
+    case 'levelup': await reset('home'); await settle(page, 300); await ev(() => window.__lvl.up(4, 5)); return settle(page, 2600);
+    case 'levelup-band': await reset('home'); await settle(page, 300); await ev(() => window.__lvl.up(9, 11)); return settle(page, 3600);
+    case 'defeat-xp': await reset('home'); await settle(page, 300);
+      await ev(async () => { const { store, app } = window.__iv; const p = await import('/src/core/progression.ts'); const lv = await import('/src/core/level.ts');
+        store.set({ ...store.save, xp: lv.levelXpFloor(6) + 30 }); const r = p.recordLoss(store.save, 'c1m1', Date.now()); store.set(r.save);
+        app.replace('defeat', { missionId: 'c1m1', xp: r.xp, reason: 'hp', enemy: 'Cultist', cause: 'Cleave', causeKind: 'attack' }); }); return settle(page, 2600);
     case 'journal-tab': await reset('journal'); return settle(page, 600);
     case 'journal-contracts': await reset('journal', { tab: 'contracts' }); return settle(page, 600);
     case 'journal-crests': await reset('journal', { tab: 'crests' }); return settle(page, 600);
@@ -426,6 +446,14 @@ async function gotoState(page, name) {
     case 'challenges': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.bc-chip'); return settle(page, 500);
     case 'challenges-end': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.bc-chip'); await settle(page, 400);
       await ev(() => { const m = document.querySelector('.modal'); m.scrollTop = m.scrollHeight; }); return settle(page);
+    case 'level-top': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('level')); await settle(page, 700); await ev(() => { document.querySelector('.lv-scroll').scrollTop = 0; }); return settle(page, 300);
+    case 'level-guide': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('level')); await settle(page, 700);
+      await ev(() => { const sc = document.querySelector('.lv-scroll'); sc.scrollTop = 0; const t = document.querySelector('.lvg-toggle'); if (t.getAttribute('aria-expanded') !== 'true') t.click(); }); return settle(page, 400);
+    case 'level-mid': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('level', { focus: 22 })); return settle(page, 900);
+    case 'level-max': case 'level-end': await reset('home'); await settle(page, 300);
+      await ev(async () => { const { store } = window.__iv; const m = await import('/src/core/balance.ts'); store.set({ ...store.save, xp: m.LEVEL_XP[m.LEVEL_MAX - 1], levelClaims: [2 ** 30 - 1, 2 ** 30 - 1] }); });
+      await ev(() => window.__iv.app.push('level')); await settle(page, 700);
+      await ev((end) => { const sc = document.querySelector('.lv-scroll'); sc.scrollTop = end ? sc.scrollHeight : 0; }, name === 'level-end'); return settle(page, 400);
     case 'journal': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('journal')); return settle(page, 600);
     case 'victory': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('victory', { chestOnly: true })); return settle(page, 900);
     default: throw new Error('unknown state ' + name);

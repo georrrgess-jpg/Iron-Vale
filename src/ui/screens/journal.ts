@@ -31,6 +31,7 @@ import type { Rarity } from '../../core/types';
 import { img } from '../../game/assets';
 import { guideStack } from '../damage_help';
 import { pursuitTiers, CHALLENGE_LIST, challengeUnlocked, challengeLockText, challengeRecord, type Goal } from '../core_adapters';
+import { celebrateXp } from '../levelup';
 
 type Tab = 'pursuit' | 'contracts' | 'trials' | 'crests' | 'guide';
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -255,6 +256,7 @@ register('journal', (params) => {
         const r = claimContract(store.save, v.def.id);
         if (!r.ok) return;
         store.set(r.save);
+        celebrateXp(r.xp, 1400);
         sfx('claim'); buzz([14, 22, 26]);
         squash(claimBtn);
         confetti(origin, { count: 26 }); rewardBurst(origin, { rarity: 'gold', count: 14 });

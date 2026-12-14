@@ -272,3 +272,106 @@ export const HERO_REWARDS: readonly MasteryRewardDef[] = [
   { tokens: 25 },
   { tokens: 30, chest: 'normal' },
 ];
+
+// ---------------------------------------------------------------- Player level (Warden)
+
+/** Highest player level. Levels run 1..LEVEL_MAX; level 1 is the start, every level 2..LEVEL_MAX has one reward. */
+export const LEVEL_MAX = 60;
+/** XP cost of going from level n to n + 1: round5(70 + 9n + 0.07n^2). ~80 at level 1, ~280 at 20, ~540 at 40, ~845 at 59. */
+export const LEVEL_COST_BASE = 70;
+export const LEVEL_COST_LINEAR = 8;
+export const LEVEL_COST_QUAD = 0.18;
+const levelCost = (n: number): number => Math.round((LEVEL_COST_BASE + LEVEL_COST_LINEAR * n + LEVEL_COST_QUAD * n * n) / 5) * 5;
+/** Cumulative XP to reach level 1..LEVEL_MAX (index = level - 1). */
+export const LEVEL_XP: readonly number[] = (() => {
+  const out = [0];
+  for (let n = 1; n < LEVEL_MAX; n++) out.push(out[n - 1] + levelCost(n));
+  return out;
+})();
+/** XP held is capped at the last level's floor (a full bar at the top; later XP is dropped). */
+export const LEVEL_XP_CAP = LEVEL_XP[LEVEL_MAX - 1];
+
+/** Rank bands (single concrete words, region materials): title is "<band> Warden". Level ranges: 1-10, 11-20 ... 51-60. */
+export const LEVEL_BANDS: readonly string[] = ['Ash', 'Salt', 'Slag', 'Glass', 'Storm', 'Crown'];
+export const LEVEL_BAND_SIZE = 10;
+export const LEVEL_TITLE_SUFFIX = 'Warden';
+
+/** Profile frames (cosmetic, data only): id, name, and the level whose reward unlocks it. */
+export interface LevelFrameDef { id: string; name: string }
+export const LEVEL_FRAMES: readonly LevelFrameDef[] = [
+  { id: 'frame_rivet', name: 'Rivet' }, { id: 'frame_brass', name: 'Brass' }, { id: 'frame_gilt', name: 'Gilt' },
+  { id: 'frame_glass', name: 'Glass' }, { id: 'frame_onyx', name: 'Onyx' },
+];
+/** Quality-of-life perks (no combat power). `quick_chest_*` shorten the free-chest timer, `hearth` raises the first-win-of-the-day XP cap. */
+export interface LevelPerkDef { id: string; name: string; text: string }
+export const LEVEL_PERKS: readonly LevelPerkDef[] = [
+  { id: 'hourglass_1', name: 'Hourglass', text: 'Your free chest is ready every 7 hours.' },
+  { id: 'hearth', name: 'Hearth', text: 'The first win of each day pays a bigger XP bonus.' },
+  { id: 'hourglass_2', name: 'Long Hourglass', text: 'Your free chest is ready every 6 hours.' },
+];
+/** Free-chest interval with each hourglass perk (replaces FREE_CHEST_INTERVAL_MS). */
+export const HOURGLASS_INTERVAL_MS: Readonly<Record<string, number>> = { hourglass_1: 7 * 3_600_000, hourglass_2: 6 * 3_600_000 };
+/** Hearth: the first-win-of-the-day bonus cap is multiplied by this. */
+export const HEARTH_CAP_FACTOR = 1.5;
+
+export type LevelRewardKind = 'tokens' | 'chest' | 'epicChest' | 'skin' | 'crest' | 'title' | 'frame' | 'perk';
+/** One reward per level; `id` names the frame, title (band), perk or skin. Cosmetics and perks add no combat power (total combat bonus from levels: 0). */
+export interface LevelRewardDef { kind: LevelRewardKind; amount?: number; id?: string }
+const T = (amount: number): LevelRewardDef => ({ kind: 'tokens', amount });
+const C: LevelRewardDef = { kind: 'chest' };
+const E: LevelRewardDef = { kind: 'epicChest' };
+const F = (id: string): LevelRewardDef => ({ kind: 'frame', id });
+const B = (band: string): LevelRewardDef => ({ kind: 'title', id: band });
+const P = (id: string): LevelRewardDef => ({ kind: 'perk', id });
+const S = (id: string): LevelRewardDef => ({ kind: 'skin', id });
+/**
+ * LEVEL_REWARDS[level - 2] is the reward of that level (levels 2..60, never empty). A Victory Chest every 5 levels, an Epic-or-better chest
+ * (pity untouched) every 10, a band title on the first level of each band, a frame about every 10, two skins and three QoL perks.
+ */
+export const LEVEL_REWARDS: readonly LevelRewardDef[] = [
+  /*  2 */ T(2), T(2), T(2), C, T(2), T(2), F('frame_rivet'), T(2), E,
+  /* 11 */ B('Salt'), T(2), T(2), T(3), C, T(3), P('hourglass_1'), F('frame_brass'), T(3), E,
+  /* 21 */ B('Slag'), T(3), T(3), T(3), C, T(4), P('hearth'), F('frame_gilt'), T(4), E,
+  /* 31 */ B('Glass'), T(4), T(4), T(4), C, S('garrick_wayfarer'), T(5), F('frame_glass'), T(5), E,
+  /* 41 */ B('Storm'), T(5), T(6), P('hourglass_2'), C, T(6), T(6), F('frame_onyx'), T(7), E,
+  /* 51 */ B('Crown'), T(7), T(7), T(8), C, S('garrick_duskguard'), T(8), T(8), T(8), E,
+];
+/** Tokens paid when a level skin is already owned (or the hero is locked). */
+export const LEVEL_SKIN_FALLBACK_TOKENS: Readonly<Record<string, number>> = { garrick_wayfarer: 30, garrick_duskguard: 60 };
+
+// ---- XP sources (all numbers here; chapter c = 1..10)
+/** Mission clear: first time / repeat. `base + perChapter * c`. */
+export const XP_CLEAR = { base: 30, perChapter: 4 } as const;
+export const XP_REPEAT_CLEAR = { base: 50, perChapter: 8 } as const;
+/** First clear of a mission, boss kill, each NEW star (stars pay again only when newly earned on a replay). */
+export const XP_FIRST_CLEAR = { base: 40, perChapter: 6 } as const;
+export const XP_BOSS = { base: 40, perChapter: 6 } as const;
+export const XP_STAR = { base: 10, perChapter: 1 } as const;
+/** Skill rows: 2 XP per Perfect strike / Perfect guard, at most `cap` XP each per mission; multi-line clears. */
+export const XP_PERFECT = { per: 2, cap: 16 } as const;
+export const XP_LINES = { two: 6, three: 12 } as const;
+/** No damage taken in the whole mission: `base + c`. */
+export const XP_FLAWLESS = { base: 12, perChapter: 1 } as const;
+/** First win of the local day: doubles the other rows, up to `base + perChapter * c` XP (Hearth: x HEARTH_CAP_FACTOR). */
+export const XP_FIRST_WIN = { base: 50, perChapter: 4 } as const;
+/** Repeat clears: this many replays per local day pay in full, later ones pay a flat trickle (anti-farm). */
+export const XP_REPEAT_FULL_PER_DAY = 6;
+export const XP_REPEAT_TAIL = 8;
+/** Defeat consolation: this share of the mission's clear + first-clear XP, first N defeats per mission per day, M per day in total. */
+export const XP_DEFEAT_SHARE = 0.35;
+export const XP_DEFEAT_PER_MISSION_DAY = 2;
+export const XP_DEFEAT_PER_DAY = 6;
+/** Fixed activity rows. */
+export const XP_ACTIVITY = {
+  login: 15, streakStep: 4, streakMax: 7,
+  contract: { base: 30, perChapter: 5 },
+  trial: 25,
+  challengeFirst: { base: 60, perChapter: 5 },
+  challengeMastery: 50,
+  masteryRank: { base: 10, perRank: 3 },
+  heroRank: { base: 15, perRank: 5 },
+  chest: 3,
+  record: 20,
+} as const;
+/** Backfill for saves that existed before player levels: capped so the last stretch is still earned. */
+export const LEVEL_BACKFILL_MAX_LEVEL = 40;

@@ -50,7 +50,7 @@ import { auraClass } from '../mastery';
 import { openDamageGuide, openDamageSheet } from '../damage_help';
 import { COACH } from '../../core/damage_explain';
 import { masteryStatus, perksForRank } from '../../core/mastery';
-import { allocateTx, completeMission, startPractice, masteryInfo, mercyPct, withMercy, MERCY_MAX_LOSSES } from '../../core/progression';
+import { allocateTx, completeMission, startPractice, masteryInfo, mercyPct, withMercy, recordLoss } from '../../core/progression';
 import type { CombatEvent, CombatState, EncounterDef, MissionDef, TimingGrade, StatusId, HeroId, SaveState, WeaponFamily } from '../../core/types';
 
 type Stats = CombatState['stats'];
@@ -2074,13 +2074,15 @@ register('combat', (params) => {
     if (challenge) { finishChallenge(false); return; }
     emitProgress(false);
     // Retry mercy: count this loss (boss and challenge missions; the retry keeps its active encounter).
-    { const id = mission!.id; const n = Math.min(MERCY_MAX_LOSSES, (store.save.mercy?.[id] ?? 0) + 1); store.set({ ...store.save, mercy: { ...(store.save.mercy ?? {}), [id]: n } }); }
+    // Also pays the small consolation XP (capped per mission and per day, see core/level.ts); `xp` goes to the defeat screen.
+    const loss = recordLoss(store.save, mission!.id, Date.now());
+    store.set(loss.save);
     persist();
     const reason = state.phase === 'defeat' && state.hp > 0 ? 'jam' : 'hp';
     // the actual cause: the killing attack, a burn tick or a thorn burst
     const cause = reason === 'jam' ? 'jam' : lastHit?.name ?? encounter.enemy.name;
     exiting = true;
-    app.replace('defeat', { missionId: mission!.id, reason, enemy: encounter.enemy.name, cause, causeKind: reason === 'jam' ? 'jam' : lastHit?.kind ?? 'attack', fightStats: fightStats(false) });
+    app.replace('defeat', { missionId: mission!.id, xp: loss.xp, reason, enemy: encounter.enemy.name, cause, causeKind: reason === 'jam' ? 'jam' : lastHit?.kind ?? 'attack', fightStats: fightStats(false) });
   };
 
   // ---------------------------------------------------------------- pause

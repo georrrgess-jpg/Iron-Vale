@@ -32,6 +32,8 @@ import { chapterPool } from './chest';
 import { emptyContractSave } from './contracts';
 import { reconcileMilestones } from './progression';
 import { initChallengeRecords } from './challenges';
+import { backfillXp } from './xp';
+import { LEVEL_XP_CAP } from './balance';
 
 export const SAVE_VERSION = 5;
 export const SAVE_KEY = 'ironvale.save';
@@ -85,6 +87,7 @@ export function createNewSave(now: number, seed: number): SaveState {
     contracts: emptyContractSave(),
     crests: [],
     challenges: initChallengeRecords(undefined),
+    xp: 0,
   };
 }
 
@@ -147,6 +150,13 @@ export function normalizeSave(s: SaveState): SaveState {
     ...(s.profileCrest !== undefined && (s.crests ?? []).includes(s.profileCrest) ? { profileCrest: s.profileCrest } : {}),
   };
   if (out.profileCrest === undefined) delete (out as Partial<SaveState>).profileCrest;
+  // Player level (optional, additive): a save from before levels, or with a damaged value, gets its XP backfilled ONCE here; its level
+  // rewards stay unclaimed ("welcome back"). Existing values are only clamped.
+  const xp = (s as { xp?: unknown }).xp;
+  out.xp = isNum(xp) && xp >= 0 ? Math.min(LEVEL_XP_CAP, Math.floor(xp)) : backfillXp(out);
+  const lc = (s as { levelClaims?: unknown }).levelClaims;
+  if (Array.isArray(lc) && lc.every((w) => isNum(w) && w >= 0 && w < 2 ** 30)) out.levelClaims = lc.map((w) => Math.floor(w as number));
+  else delete (out as Partial<SaveState>).levelClaims;
   return out;
 }
 

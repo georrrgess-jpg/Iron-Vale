@@ -25,6 +25,7 @@ import { TRIAL_REWARDS, type TrialReward } from './balance';
 import { TRIAL_ENEMIES } from './content/enemies';
 import { DEFAULT_SKIN, getHero, getWeapon } from './content/items';
 import { addMastery } from './chest';
+import { awardXp, summaryOf, xpForTrial, type XpSummary } from './xp';
 
 export type { RunStats };
 
@@ -277,6 +278,8 @@ export interface TrialCompletion {
   masteryGain: number;
   tokenGain: number;
   badge?: string;
+  /** player-level XP paid (first completion only) */
+  xp?: XpSummary;
 }
 
 /**
@@ -292,5 +295,6 @@ export function completeTrial(save: SaveState, id: string, runStats: RunStats): 
   if (!trialGoalMet(id, runStats)) return { save, ok: false, error: 'goal_not_met', ...none };
   const m = addMastery(save, t.weaponId, t.reward.mastery);
   const s: SaveState = { ...m.save, tokens: m.save.tokens + t.reward.tokens, entitlements: [...(save.entitlements ?? []), trialEntitlement(id)] };
-  return { save: s, ok: true, masteryGain: m.masteryGain, tokenGain: m.tokenGain + t.reward.tokens, badge: t.badge };
+  const xa = awardXp(s, xpForTrial());
+  return { save: xa.save, ok: true, masteryGain: m.masteryGain, tokenGain: m.tokenGain + t.reward.tokens, badge: t.badge, xp: summaryOf(xa) };
 }

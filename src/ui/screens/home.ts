@@ -14,6 +14,8 @@ import { vista } from './title';
 import { bodyThumb } from './preview';
 import { pursuitTiers, type Goal } from '../core_adapters';
 import { goalCount } from '../journal';
+import { levelStrip, welcomeBack } from '../level_home';
+import { levelStatus } from '../../core/level';
 import { getMission, CHAPTERS } from '../../core/content/campaign';
 import { homeMission, missionRewardPreview } from '../../core/progression';
 import { oddsPct } from './rewards';
@@ -34,9 +36,12 @@ register('home', () => {
   const el = h('div', { class: 'home-screen' });
   const v = vista();
   const top = h('div', { class: 'home-top' });
+  const lvSlot = h('div', { class: 'home-lvslot' });
+  let strip: ReturnType<typeof levelStrip> | null = null;
+  let shownLv: { level: number; progress: number } | null = null;
   const logo = h('img', { class: 'logo small', src: img('logo'), alt: 'Ironvale' });
   const body = h('div', { class: 'home-body' });
-  el.append(v.el, top, logo, body);
+  el.append(v.el, top, lvSlot, logo, body);
   let heroKey = '';
   let shownSave: unknown = null;
   let shownTokens: number | null = null;
@@ -52,7 +57,7 @@ register('home', () => {
     heroKey = key;
     const elTop = el.getBoundingClientRect().top;
     const foot = body.getBoundingClientRect().top - elTop + 10;
-    const ceiling = Math.max(top.getBoundingClientRect().bottom, logo.getBoundingClientRect().bottom) - elTop;
+    const ceiling = Math.max(top.getBoundingClientRect().bottom, lvSlot.getBoundingClientRect().bottom, logo.getBoundingClientRect().bottom) - elTop;
     v.layout(foot);
     // Leave a little sky between the logo and the helmet plume.
     v.placeHero(0.27, Math.max(80, (foot - ceiling - 6) / 1.04));
@@ -77,6 +82,13 @@ register('home', () => {
     if (rewards) tickers.push(rewards.update);
     top.replaceChildren(h('div', { class: 'home-id' }, equip),
       h('div', { class: 'home-tools' }, tokenChip, rewards?.el, iconBtn('gear', 'Settings', () => openSettings(), 'round')));
+    // Player level: badge, XP to the next level, the next reward as the carrot, and a Claim gem when rewards wait.
+    try {
+      strip = levelStrip({ from: shownLv ?? undefined });
+      lvSlot.replaceChildren(strip.el);
+      const ls = levelStatus(s);
+      shownLv = { level: ls.level, progress: ls.progress };
+    } catch { strip = null; lvSlot.replaceChildren(); /* a level surface never blocks Home */ }
 
     // The card always shows the mission Play/Resume will open: the encounter in progress first (F-09).
     const missionId = homeMission(s);
@@ -150,6 +162,7 @@ register('home', () => {
       // A committed chest result that was never shown resumes its reveal.
       if (store.save.pendingReveal) setTimeout(() => app.push('reveal', { resume: true }), 250);
       else if (!showSaveNotice() && store.migrationNotice) showMigrationNotice();
+      else try { welcomeBack(strip); } catch { /* optional moment */ }
     },
     onHide: () => { window.removeEventListener('resize', onResize); window.clearInterval(tick); },
   };

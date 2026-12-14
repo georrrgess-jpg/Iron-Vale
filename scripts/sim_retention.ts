@@ -75,3 +75,29 @@ for (const p of patterns) {
   const f = (n: number) => (n / 10 / W).toFixed(1);
   console.log(`| ${p.name} | ${f(acc.dailyTokens)} | ${f(acc.masteryPts)} | ${f(acc.dailyChests)} | ${f(acc.freeChests)} | ${f(acc.chestTokens)} | ${f(acc.chestMastery)} |`);
 }
+
+// ---------------------------------------------------------------- player level rewards: before / after income
+
+import { play, type Persona, type Income } from './sim_level';
+
+console.log('\n\nPlayer level rewards: income WITHOUT claiming level rewards (before) vs WITH (after), 40 seeds, real core.');
+console.log('Income = tokens in hand (incl. duplicate tokens from opened chests, daily, bounties, level tokens, nothing spent) and chests opened (mission, daily, free, level).\n');
+const personas: Persona[] = [
+  { name: 'day-1: one 12-mission session', days: 1, perDay: () => 12, visits: () => [20], claimLevels: false },
+  { name: 'day-7: 4 missions a day, two visits', days: 7, perDay: () => 4, visits: () => [9, 20], claimLevels: false },
+  { name: 'day-30: 3 missions a day, one visit', days: 30, perDay: () => 3, visits: () => [20], claimLevels: false },
+  { name: 'day-30 heavy: 8 missions a day, three visits', days: 30, perDay: () => 8, visits: () => [8, 13, 20], claimLevels: false },
+];
+const avg = (xs: Income[], k: keyof Income): number => xs.reduce((n, x) => n + (x[k] as number), 0) / xs.length;
+console.log('| Persona | Tokens before | Tokens after | Level tokens | Chests before | Chests after | Level chests (epic+) | Epic+ items before | Epic+ items after | Level reached | Missions |');
+console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+for (const p of personas) {
+  const before: Income[] = [], after: Income[] = [];
+  for (let i = 0; i < 40; i++) {
+    before.push(play({ ...p, claimLevels: false }, mixSeed(555, i)));
+    after.push(play({ ...p, claimLevels: true }, mixSeed(555, i)));
+  }
+  const f = (n: number, d = 1) => n.toFixed(d);
+  const tb = avg(before, 'tokens'), ta = avg(after, 'tokens'), cb = avg(before, 'chests'), ca = avg(after, 'chests');
+  console.log(`| ${p.name} | ${f(tb)} | ${f(ta)} (+${f((ta / tb - 1) * 100, 0)}%) | ${f(avg(after, 'levelTokens'))} | ${f(cb)} | ${f(ca)} (+${f((ca / cb - 1) * 100, 0)}%) | ${f(avg(after, 'levelChests'))} (${f(avg(after, 'levelEpic'))}) | ${f(avg(before, 'highItems'))} | ${f(avg(after, 'highItems'))} | L${f(avg(after, 'levelReached'), 0)} | ${f(avg(after, 'missions'), 0)} |`);
+}

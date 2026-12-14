@@ -33,6 +33,7 @@ import './ui/screens/preview';
 import './ui/screens/rewards';
 import './ui/screens/combat';
 import './ui/screens/mastery';
+import './ui/screens/level';
 // the block board's overrides must come after every screen module (combat.css is injected with the combat screen)
 import './ui/css/board2.css';
 import './ui/css/unbox.css';
@@ -40,6 +41,11 @@ import './ui/css/unbox.css';
 import './ui/css/damage_fx.css';
 // damage help (bottom sheet + guide cards) comes last
 import './ui/css/damage_help.css';
+// player level moments (XP tally, LEVEL UP, rank flourish) load last
+import './ui/css/levelup.css';
+// persistent level surfaces (Home strip, Warden path, Settings plate) come last of all
+import './ui/css/level.css';
+import { maybeCelebratePending } from './ui/levelup';
 
 store.init();
 
@@ -78,6 +84,9 @@ void fontsReady().then(() => {
   const boot = (window as unknown as { __ivBoot?: { done?: () => void } }).__ivBoot;
   const dismiss = window.setInterval(() => { if (app.topName && app.topName !== 'title') { boot?.done?.(); clearInterval(dismiss); } }, 120);
   window.setTimeout(() => { boot?.done?.(); clearInterval(dismiss); }, 9000);
+  // A level-up from an interrupted flow (the player left Victory before it played) replays on arrival at Home; a save flag per level stops repeats.
+  let lastTop = '';
+  window.setInterval(() => { const n = app.topName ?? ''; if (n === lastTop) return; lastTop = n; if (n === 'home') window.setTimeout(() => { if (app.topName === 'home') maybeCelebratePending(app); }, 800); }, 250);
   // Debug hooks for automated checks (no gameplay effect); set once the shell is mounted.
   (window as unknown as { __iv: unknown }).__iv = { store, app, audioState, cloud: cloud() };
 });

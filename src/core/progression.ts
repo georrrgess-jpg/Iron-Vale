@@ -16,6 +16,7 @@ import {
   isMissionCleared, isMissionUnlocked, nextMission,
 } from './content/campaign';
 import { applyWinMastery, type MasteryAward } from './mastery';
+import { awardDefeatXp, awardWinXp, summaryOf, type XpSummary } from './xp';
 import { awardItem, catalog, computeOdds, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_MAX, MASTERY_THRESHOLDS } from './chest';
 import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS } from './balance';
 import { abandonProgressEvents, contractsForChapter, currentContractChapter, nextContract, recordProgressEvents, rewardLabel } from './contracts';
@@ -193,7 +194,11 @@ export interface CompletionSummary {
   masteryLevelUp: boolean;
   /** full Mastery breakdown of this win (XP lines, ranks, hero rank); optional for old callers */
   mastery?: MasteryAward;
+  /** player-level XP of this win: itemised rows, the bar before/after and the levels gained (see core/level.ts) */
+  xp?: XpSummary;
 }
+/** The victory summary, under the name the level screens use. */
+export type MissionSummary = CompletionSummary;
 
 function emptySummary(over: Partial<CompletionSummary> = {}): CompletionSummary {
   return {
@@ -308,6 +313,13 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
     }
   }
 
+  // Player level XP (itemised; claimedTx above makes a reload or double call award nothing; replays and the first win of the day are capped in xp.ts).
+  {
+    const xa = awardWinXp(s, { chapter: mission.chapter, boss: mission.kind === 'boss', firstClear: summary.firstClear, frontierChapter: highestUnlockedChapter(s), newStars: summary.newStars, stats: result.stats, nowMs: result.nowMs });
+    s = xa.save;
+    summary.xp = summaryOf(xa);
+  }
+
   // Clear active encounter, select the next preview.
   if (s.activeEncounter && s.activeEncounter.missionId === missionId) s = { ...s, activeEncounter: null };
   summary.nextMission = nextMission(missionId);
@@ -352,6 +364,22 @@ export function recordDefeat(save: SaveState, missionId: string, txId: string): 
   const s = failMission(save, missionId, txId);
   const n = Math.min(MERCY_MAX_LOSSES, (s.mercy?.[missionId] ?? 0) + 1);
   return { ...s, mercy: { ...(s.mercy ?? {}), [missionId]: n } };
+}
+
+/**
+ * A lost fight inside a campaign mission (the retry keeps its active encounter, so this does NOT claim the tx): adds one consecutive loss for
+ * Veteran's mercy and pays the small consolation XP (about 35% of a clear, the first 2 defeats per mission per day, 6 per day; nothing for
+ * missions the player left). The same defeat (same attempt) called twice pays once. Returns the new save and the XP summary (null: none paid).
+ */
+export function recordLoss(save: SaveState, missionId: string, nowMs?: number): { save: SaveState; xp: XpSummary | null } {
+  const mission = getMission(missionId);
+  if (!mission) return { save, xp: null };
+  const ae = save.activeEncounter && save.activeEncounter.missionId === missionId ? save.activeEncounter : null;
+  const n = Math.min(MERCY_MAX_LOSSES, (save.mercy?.[missionId] ?? 0) + 1);
+  const s: SaveState = { ...save, mercy: { ...(save.mercy ?? {}), [missionId]: n } };
+  const key = ae ? `${ae.txId}:${ae.progressTally?.attempt ?? 0}:${ae.progressTally?.enc ?? ae.encounterIndex}` : undefined;
+  const xa = awardDefeatXp(s, { chapter: mission.chapter, missionId, cleared: isMissionCleared(s, missionId), nowMs, key });
+  return { save: xa.save, xp: xa.total > 0 ? summaryOf(xa) : null };
 }
 
 /** Loss / abandon: no chest, no XP (see header). Idempotent per txId. */

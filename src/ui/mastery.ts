@@ -9,10 +9,11 @@ import { store } from '../app/store';
 import { app, openModal, closeModal } from '../app/app';
 import { button, ribbon, itemArt } from './components';
 import { rewardBurst, confetti, squash, gainTokens, countUp } from './juice';
+import { celebrateRank, celebrateXp, radiate, levelUpBusy } from './levelup';
 import { getWeapon, getHero } from '../core/content/items';
 import { currentChestChapter } from '../core/progression';
 import {
-  claimHeroReward, claimWeaponReward, masteryStatus, rankName, rewardForRank, rewardText, trimForRank, type MasteryAward, type MasteryStatus,
+  claimHeroReward, claimWeaponReward, heroRankName, masteryStatus, rankName, rewardForRank, rewardText, trimForRank, type MasteryAward, type MasteryStatus,
 } from '../core/mastery';
 import type { MasteryRewardDef, MasteryTrim } from '../core/balance';
 
@@ -28,6 +29,12 @@ export function applyAura(el: Element, weaponId: string): void {
 }
 
 export const tierOf = (rank: number): 'steel' | MasteryTrim => trimForRank(rank) ?? 'steel';
+const TIER_TONE: Record<string, { tone: string; hi: string }> = {
+  steel: { tone: '#aab4c6', hi: '#e8eefc' }, bronze: { tone: '#c98a4b', hi: '#ffd9a8' }, silver: { tone: '#dfe6f2', hi: '#ffffff' },
+  gold: { tone: '#f5c45a', hi: '#fff3c4' }, prismatic: { tone: '#b98cff', hi: '#f0e0ff' },
+};
+/** Celebration colours of a rank's tier (the same palette as its crest). */
+export const tierTone = (rank: number) => TIER_TONE[tierOf(rank)] ?? TIER_TONE.steel;
 
 /** Round rank crest: a progress ring around a numbered disc. `progress` 0..1 fills the ring. */
 export function rankCrest(rank: number, o: { size?: number; progress?: number; label?: string; glow?: boolean } = {}): HTMLElement {
@@ -63,6 +70,9 @@ export function claimWeapon(weaponId: string, from: HTMLElement, rank?: number) 
   if (!r.ok) return r;
   store.set(r.save);
   celebrate(from, before, r.tokens, r.chests.length);
+  const top = r.ranks.length ? Math.max(...r.ranks) : 0;
+  if (top >= 2) celebrateRank({ title: 'RANK REWARD', name: `${getWeapon(weaponId)?.name ?? ''} · ${rankName(top)}`, rank: top, crest: rankCrest(top, { size: 60, glow: true }), ...tierTone(top), ms: 1500, passive: true });
+  celebrateXp(r.xp, 1700);
   return r;
 }
 export function claimHero(heroId: string, from: HTMLElement) {
@@ -71,6 +81,9 @@ export function claimHero(heroId: string, from: HTMLElement) {
   if (!r.ok) return r;
   store.set(r.save);
   celebrate(from, before, r.tokens, r.chests.length);
+  const top = r.ranks.length ? Math.max(...r.ranks) : 0;
+  if (top >= 2) celebrateRank({ title: 'HERO RANK', name: `${getHero(heroId)?.name ?? 'Hero'} · ${heroRankName(top)}`, rank: top, crest: rankCrest(top, { size: 60, glow: true }), ...tierTone(top), ms: 1500, passive: true });
+  celebrateXp(r.xp, 1700);
   return r;
 }
 function celebrate(from: HTMLElement, tokensBefore: number, tokens: number, chests: number): void {
@@ -114,8 +127,11 @@ export function rankUpMoment(weaponId: string, rankBefore: number, rankAfter: nu
     h('div', { class: 'mst-ru-art' }, itemArt(weaponId, 56)),
     list, claim, later);
   openModal(box, { dismissable: false });
-  sfx('levelUp'); buzz([20, 30, 40]);
-  window.setTimeout(() => { rewardBurst(crest, { rarity: 'legendary', count: 30, radius: 130 }); confetti(crest, { count: 36, spread: 150 }); sfx('rarityBurst', { rarity: 'epic' }); }, store.reduced ? 0 : 260);
+  sfx('levelFanfare', { n: 1 }); buzz([20, 30, 40]);
+  // the same radiance as the level-up moment (rays, ring, sparks) behind the crest, tinted by the rank's tier
+  const tone = tierTone(rankAfter);
+  radiate(box.querySelector<HTMLElement>('.mst-ru-stage') ?? box, { tone: tone.tone, hi: tone.hi, big: true });
+  window.setTimeout(() => { rewardBurst(crest, { rarity: 'legendary', count: 22, radius: 130 }); confetti(crest, { count: 30, spread: 150 }); }, store.reduced ? 0 : 260);
 }
 
 /** Victory-card mastery block: crest, XP bar that fills with count-up, bonus lines, hero rank. */

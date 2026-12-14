@@ -20,7 +20,7 @@ const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v)
 export const revOf = (s: SaveState): number => Math.floor(num((s as Stamped).rev));
 export const savedAtOf = (s: SaveState): number => num((s as Stamped).savedAt);
 
-/** Campaign stars + mastery points + inventory size. A rough "how far along" number used only as a tiebreak. */
+/** Campaign stars + mastery points + inventory size + player level. A rough "how far along" number used only as a tiebreak. */
 export function progressScore(s: SaveState): number {
   let stars = 0;
   for (const p of Object.values(s.progress ?? {})) stars += num((p as { stars?: number })?.stars);
@@ -28,8 +28,11 @@ export function progressScore(s: SaveState): number {
   for (const v of Object.values(s.mastery ?? {})) mastery += num(v);
   for (const v of Object.values(s.masteryExtra ?? {})) mastery += num(v);
   const inventory = (s.ownedWeapons?.length ?? 0) + (s.ownedSkins?.length ?? 0) + (s.unlockedHeroes?.length ?? 0) + (s.crests?.length ?? 0);
-  return stars + mastery + inventory;
+  // player level: 1 point per 20 XP (a save that is further up the ladder is further along), and every claimed level reward counts
+  const levels = Math.floor(num(s.xp) / 20) + (s.levelClaims ?? []).reduce((n, w) => n + popcount(num(w)), 0);
+  return stars + mastery + inventory + levels;
 }
+const popcount = (w: number): number => { let n = 0; for (let x = Math.floor(w); x > 0; x = Math.floor(x / 2)) n += x % 2; return n; };
 
 /** Zero rev and nothing earned beyond the starter kit: not worth pushing, never worth keeping as a conflict. */
 export function isPristine(s: SaveState): boolean {

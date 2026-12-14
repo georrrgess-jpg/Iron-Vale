@@ -28,6 +28,7 @@ import { CONTRACT_REWARDS, SEEN_TX_KEEP, type ContractReward } from './balance';
 import { getMission, highestUnlockedChapter, chapterOf, frontierMission } from './content/campaign';
 import { getSkin, getWeapon } from './content/items';
 import { awardItem, makeChest } from './chest';
+import { awardXp, summaryOf, xpForContract, type XpSummary } from './xp';
 
 export type ProgressEventKind =
   | 'encounter_won'
@@ -333,6 +334,8 @@ export interface ClaimResult {
   error?: 'unknown_contract' | 'not_complete' | 'already_claimed';
   /** what was granted */
   granted?: { kind: 'tokens'; amount: number } | { kind: 'chest'; chestId: string } | { kind: 'skin'; id: string } ;
+  /** player-level XP paid for the claim (once: the claim entitlement makes a second claim a no-op) */
+  xp?: XpSummary;
 }
 
 /** Claim a completed contract's one-time reward. Idempotent: a second claim changes nothing. */
@@ -362,7 +365,8 @@ export function claimContract(save: SaveState, id: string): ClaimResult {
       granted = { kind: 'tokens', amount: r.fallbackTokens };
     }
   }
-  return { save: s, ok: true, granted };
+  const xa = awardXp(s, xpForContract(v.def.chapter));
+  return { save: xa.save, ok: true, granted, xp: summaryOf(xa) };
 }
 
 /** Player-facing reward label, e.g. 'Victory Chest', '15 tokens', 'Wayfarer skin'. */
