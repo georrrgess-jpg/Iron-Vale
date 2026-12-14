@@ -125,3 +125,11 @@
   .today-pill .td-dots { display: none; }
   .home-pills .pill-btn b { font-size: .875rem; }
 }
+
+/* very short screens (320x568 at large text): the Today chip steps aside, Today stays one tap away in the Rewards hub */
+@media (max-height: 600px) {
+  .home-pills .today-pill { display: none; }
+  .home-pills:not(:has(.pill-btn:not(.today-pill))) { display: none; }
+  /* waiting chests keep their pill (the only Home way to open them); the Next up card returns once none wait */
+  .home-pills:has(.open-chest) ~ .nextup { display: none; }
+}
