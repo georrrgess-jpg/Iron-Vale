@@ -9,7 +9,7 @@ import { store } from '../app/store';
 import { app, openModal, closeModal } from '../app/app';
 import { button, ribbon, itemArt } from './components';
 import { rewardBurst, confetti, squash, gainTokens, countUp } from './juice';
-import { celebrateRank, celebrateXp, radiate, levelUpBusy } from './levelup';
+import { celebrateRank, celebrateXp, radiate } from './levelup';
 import { getWeapon, getHero } from '../core/content/items';
 import { currentChestChapter } from '../core/progression';
 import {

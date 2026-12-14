@@ -221,6 +221,11 @@ register('level', (params) => {
       const b = h('button', { class: 'lv-claim-btn open', type: 'button', 'aria-label': `Open the level ${level} chest` }, 'Open');
       b.addEventListener('click', () => openChest(level));
       card.append(b);
+    } else if (claimed && r.kind === 'frame' && r.id) {
+      const on = profileFrame(s) === r.id;
+      const b = h('button', { class: `lv-claim-btn equip${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on), 'aria-label': on ? `${txt.title} is your profile frame` : `Use the ${txt.title}` }, on ? 'In use' : 'Use');
+      b.addEventListener('click', () => { if (on) return; sfx('tap'); buzz(8); store.set(setProfileFrame(store.save, r.id!)); shownSave = store.save; renderAll(false); });
+      card.append(b);
     } else if (claimed) card.append(h('span', { class: 'lv-state', 'aria-hidden': 'true' }, svg(ICONS.check, 'ico')));
     else card.append(h('span', { class: 'lv-state lock', 'aria-hidden': 'true' }, lockIc()));
     const row = h('li', { class: `lv-row s-${state} k-${r.kind}${big ? ' big' : ''} rar-${rar}`, 'data-level': String(level),

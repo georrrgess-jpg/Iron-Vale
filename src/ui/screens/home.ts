@@ -16,6 +16,7 @@ import { pursuitTiers, type Goal } from '../core_adapters';
 import { goalCount } from '../journal';
 import { levelStrip, welcomeBack } from '../level_home';
 import { levelStatus } from '../../core/level';
+import { profileFrame } from '../../core/xp';
 import { getMission, CHAPTERS } from '../../core/content/campaign';
 import { homeMission, missionRewardPreview } from '../../core/progression';
 import { oddsPct } from './rewards';
@@ -69,7 +70,7 @@ register('home', () => {
     const w = getWeapon(lo.weapon);
     // Player plate: hero portrait medallion (with the profile crest as a small badge) + hero and weapon names.
     const crestSrc = s.profileCrest ? img(s.profileCrest) : '';
-    const avatar = h('span', { class: 'hm-avatar', 'aria-hidden': 'true' }, h('img', { src: img(bodyThumb(lo.hero, lo.skin)), alt: '' }),
+    const avatar = h('span', { class: 'hm-avatar', 'aria-hidden': 'true', 'data-frame': profileFrame(s) ?? undefined }, h('img', { src: img(bodyThumb(lo.hero, lo.skin)), alt: '' }),
       crestSrc ? h('img', { class: 'hm-crest', src: crestSrc, alt: '' }) : null);
     const equip = h('button', { class: 'equip-chip', type: 'button', 'aria-label': `Equipped: ${getHero(lo.hero)?.name ?? ''} with ${w?.name ?? ''}. Change hero`, onclick: () => app.reset('heroes') },
       avatar, h('span', { class: 'hm-names' }, h('b', null, getHero(lo.hero)?.name ?? ''), h('span', null, w ? w.name : '')));

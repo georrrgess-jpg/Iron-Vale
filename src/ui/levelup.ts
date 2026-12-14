@@ -9,7 +9,7 @@
  * settings are honoured, sound and haptics go through the shared audio helpers. Tap the dim backdrop to fast-forward.
  */
 import { h, svg } from './dom';
-import { app } from '../app/app';
+import { app, closeModal } from '../app/app';
 import { store } from '../app/store';
 import { sfx, buzz } from '../game/audio';
 import { img } from '../game/assets';
@@ -225,21 +225,20 @@ export function celebrateLevelUp(o: LevelUpOpts): LevelUpCtl {
 
   let closeResolve: () => void = () => undefined;
   const done = new Promise<void>((res) => { closeResolve = res; });
-  const finish = () => {
+  const finish = (instant = false) => {
     if (closed) return;
     closed = true;
     fastForward();
     budget.stop(); em.clear();
-    window.removeEventListener('keydown', onKey);
     if (app.modalLayer === root) { app.modalLayer = null; app.syncHistory(); }
     if (active === ctl) active = null;
     const out = () => { root.remove(); o.onClose?.(); closeResolve(); };
-    if (calm) out();
+    if (calm || instant) out();
     else { const a = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); a.onfinish = out; }
   };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); finish(); } };
-  (root as HTMLElement & { _onClose?: () => void })._onClose = () => { closed = false; finish(); };
-  const ctl: LevelUpCtl = { done, close: finish, fast: fastForward, el: root };
+  // Back / Escape / the browser back gesture reach us through app.back() -> closeModal() (we sit in app.modalLayer): they act as Later
+  (root as HTMLElement & { _onClose?: () => void })._onClose = () => finish(true);
+  const ctl: LevelUpCtl = { done, close: () => finish(), fast: fastForward, el: root };
   active = ctl;
 
   // rewards: plain tokens merge into one card; everything else is its own card (big ones get the large frame)
@@ -285,10 +284,10 @@ export function celebrateLevelUp(o: LevelUpOpts): LevelUpCtl {
   actions.append(later);
 
   // overlay plumbing: behaves like a modal (Back / Escape = Later) without the generic modal chrome
+  if (app.modalLayer) closeModal();
   app.modalLayer = root;
   app.root.appendChild(root);
   app.syncHistory();
-  window.addEventListener('keydown', onKey);
   dim.addEventListener('pointerdown', () => { if (!ready) fastForward(); });
   root.addEventListener('pointerdown', (e) => { if (!ready && !(e.target as Element).closest('button')) fastForward(); });
   if (calm) root.classList.add('on');
@@ -318,7 +317,7 @@ export function celebrateLevelUp(o: LevelUpOpts): LevelUpCtl {
     banner.style.opacity = '1';
     an(banner, [{ transform: 'scale(2.3)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.55 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.3,.9,.4,1)' });
     an(sweep, [{ transform: 'translateX(-130%) skewX(-20deg)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'translateX(330%) skewX(-20deg)', opacity: 0 }], { duration: 700, delay: 260, easing: 'ease-in-out' });
-    if (!isFast) sfx(newBand ? 'levelBand' : 'levelFanfare', { n: sig });
+    sfx(newBand ? 'levelBand' : 'levelFanfare', { n: sig });   // always heard, even when the player fast-forwarded to it
     buzz(sig >= 3 ? [20, 30, 50, 40, 80] : sig >= 2 ? [16, 24, 40] : [14, 20, 28]);
     shockwave(ringEl, newBand ? 4 : 3, 700);
     burst(newBand ? 40 : sig >= 2 ? 30 : 22, newBand);

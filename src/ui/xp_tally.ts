@@ -88,8 +88,9 @@ export function createXpTally(xp: XpSummary, o: XpTallyOpts = {}): XpTally {
   const setBarVars = (l: number) => { for (const [k, v] of Object.entries(bandVarsOf(l))) root.style.setProperty(k, v); };
   setBarVars(before.level);
 
-  const budget = watchFrameBudget();
-  const em = createEmitter(parts, { max: 14, low: budget.low });
+  // the frame watcher only runs while the card plays
+  let budget: ReturnType<typeof watchFrameBudget> | null = null;
+  const em = createEmitter(parts, { max: 14, low: () => budget?.low() ?? false });
 
   // ---- playback state -------------------------------------------------------------------------------------------------------
   let fast = false, played = false, destroyed = false, done = false, cel: LevelUpCtl | null = null;
@@ -278,13 +279,15 @@ export function createXpTally(xp: XpSummary, o: XpTallyOpts = {}): XpTally {
     await sleep(300);
   }
 
+  // flagged up front: if the player leaves before the celebration plays, Home replays it (cleared once it has been seen)
+  if (gained.length && !o.preview) markPending(before.level, after.level);
   const complete = () => { if (done) return; done = true; o.onDone?.(); finishRes(); };
   const tally: XpTally = {
     el: root,
     play: async () => {
       if (played || destroyed) return;
       played = true;
-      if (gained.length && !o.preview) markPending(before.level, after.level);
+      budget = watchFrameBudget();
       try { await run(); } finally { budget.stop(); em.clear(); }
       if (!destroyed) { finishFinal(); if (carrot.classList.contains('pre')) { fast = true; showCarrot(); } }
       complete();
@@ -302,7 +305,7 @@ export function createXpTally(xp: XpSummary, o: XpTallyOpts = {}): XpTally {
       if (destroyed) return;
       destroyed = true;
       for (const w of Array.from(waiters)) w();
-      budget.stop(); em.clear();
+      budget?.stop(); em.clear();
       if (cel) cel.close();
       complete();
     },
