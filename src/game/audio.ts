@@ -951,16 +951,16 @@ function ubCharge(ms: number, rarity: string, part: number): void {
  */
 function ubBeat(k: number, rarity: string): void {
   const tier = UB_TIER[rarity] ?? 0;
-  thump(0, 92 + 26 * k, 0.13, 0.2 + 0.28 * k, 0.45);
+  thump(0, 92 + 26 * k, 0.13, (0.2 + 0.28 * k) * (1 + 0.12 * tier), 0.45);
   thump(0.085 - 0.03 * k, 74 + 20 * k, 0.1, 0.12 + 0.22 * k, 0.45);
-  if (k > 0.55 && tier >= 1) ring(0.01, 1320 + 520 * k, 0.014 + 0.012 * tier, 0.22, [1, 2.76]);
-  if (tier >= 2 && k > 0.3) thump(0, 46, 0.22, 0.1 + 0.12 * k, 0.7);
+  // the weight of the higher tiers rides on the first thump's level instead of extra voices (this fires every beat)
+  void tier;
 }
 /** A chain link or padlock giving way: metallic crack, a short ring and a dull clank (`n` = piece 0..4, the padlock is the last). */
 function ubSnap(n: number, rarity: string): void {
   const tier = UB_TIER[rarity] ?? 0, last = n >= 4;
   burst(0, 0.05, 0.22, 'highpass', 3200, 3200, 1, true, 0.1);
-  ring(0.005, 1500 + n * 170, 0.07 + 0.02 * tier, 0.34, [1, 2.76, 5.4]);
+  ring(0.005, 1500 + n * 170, 0.07 + 0.02 * tier, 0.34, [1, 2.76]);
   thump(0.01, 140 - n * 8, 0.12, 0.3 + 0.07 * n, 0.5);
   if (last) { thump(0.02, 80, 0.3, 0.5, 0.4); ring(0.03, 700, 0.1, 0.7, [1, 2.76]); }
 }

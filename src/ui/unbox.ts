@@ -402,7 +402,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     A(beam, [{ opacity: 0, transform: 'translate(-50%,-100%) scaleY(.1)' }, { opacity: 0.9, transform: 'translate(-50%,-100%) scaleY(1)', offset: 0.35 }, { opacity: 0, transform: 'translate(-50%,-100%) scaleY(1)' }], { duration: tHold + hold_ * 0.6 + 200, delay: 40, easing: 'ease-out' });
     // halo behind the hovering item
     if (tier >= 1) {
-      const hp = heroPx * 2.3, hd = tHold + hold_ + 260 - D0;
+      const hp = heroPx * 1.8, hd = tHold + hold_ + 260 - D0;
       const halo = h('i', { class: 'ub-halo', style: `left:${hx}px;top:${hy}px;width:${hp}px;height:${hp}px` });
       root.insertBefore(halo, clone);
       A(halo, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.3)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: outMs / hd }, { opacity: 0.9, transform: 'translate(-50%,-50%) scale(1.08)', offset: (outMs + hold_) / hd }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }], { duration: hd, delay: D0, easing: 'ease-out' });
