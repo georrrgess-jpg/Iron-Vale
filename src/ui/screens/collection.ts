@@ -566,7 +566,7 @@ register('armory', (params) => {
     const have = (s.crests ?? []).includes(c.id);
     if (!have) return { label: 'How to earn', cls: 'plum sm', run: () => openSheet(), sub: `${c.boss} Boss Challenge` };
     const shown = s.profileCrest === c.id;
-    return { label: shown ? 'Hide from profile' : 'Show on profile', cls: shown ? 'sm plum' : 'sm glow', run: () => showCrest(c.id), sub: shown ? 'Shown on your profile' : 'Decoration only' };
+    return { label: shown ? 'Hide crest' : 'Show crest', cls: shown ? 'sm plum' : 'sm glow', run: () => showCrest(c.id), sub: shown ? 'Shown on your profile' : 'Decoration only' };
   };
 
   const renderDock = () => {

@@ -389,7 +389,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     const outMs = rise * 0.46, settle = rise * 0.54;
     const tHold = D0 + outMs, tLand = tHold + hold_ + settle, tArr = tLand;
     // chest steps back and dims
-    A(chestBtn, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6%) scale(.78)' }], { duration: 520, delay: 60, easing: 'ease-in' });
+    A(chestBtn, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6%) scale(.78)' }], { duration: 420, delay: 30, easing: 'ease-in' });
     A(prompt, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 });
     A(room, [{ opacity: 0.3 + tier * 0.1 }, { opacity: 0 }], { duration: tLand + 400, easing: 'ease-out' });
     // the item is lit by its own light: the charge-time darkness lifts while it hovers

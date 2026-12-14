@@ -282,7 +282,7 @@
 @media (max-height: 700px) {
   .armory-screen { --ar-h: clamp(150px, 27vh, 190px); --ar-dock: 64px; }
   .ar-plate { gap: 3px; top: 6px; bottom: 6px; }
-  .ar-pname { -webkit-line-clamp: 1; font-size: 1.0625rem; }
+  .ar-pname { display: block; white-space: nowrap; text-overflow: ellipsis; font-size: 1.0625rem; }
   .ar-atk b { font-size: 1.375rem; }
   .ar-fl .ar-fam { display: none; }
   .ar-tabs { margin-top: 6px; }
