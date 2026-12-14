@@ -121,20 +121,24 @@ export const TRIAL_REWARDS: Readonly<Record<string, TrialReward>> = {
 export const ENEMY_HP_PER_CHAPTER = 0.02;
 export const ENEMY_DAMAGE_PER_CHAPTER = 0.03;
 /** Challenge-mission ("Veteran") copies. */
-export const ELITE_HP_FACTOR = 1.12;
-export const ELITE_DAMAGE_FACTOR = 1.1;
+export const ELITE_HP_FACTOR = 1.1;
+export const ELITE_DAMAGE_FACTOR = 1.08;
 /** Applied to every chapter boss's authored HP and intent damage (tuned with scripts/sim_combat.ts). */
 export const BOSS_HP_FACTOR = 0.8;
-export const BOSS_DAMAGE_FACTOR = 0.9;
-/** Extra per-chapter boss HP multiplier for bosses whose mechanics the sims found too punishing. */
-export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 7: 0.95, 8: 1, 10: 1 };
+export const BOSS_DAMAGE_FACTOR = 1;
+/** Extra per-chapter boss damage multiplier (1 when absent). */
+export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.11, 2: 1.03, 3: 1.16, 4: 1.06, 5: 0.97, 6: 0.9, 7: 0.82, 8: 0.9, 9: 0.92, 10: 0.88 };
+/** Extra per-chapter boss HP multiplier on top of BOSS_HP_FACTOR (shield and twin-weapon chapters). */
+export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 7: 0.95, 9: 1.1 };
 /**
- * Per-chapter multiplier on every enemy intent's damage (regulars, elites and bosses), on top of ENEMY_DAMAGE_PER_CHAPTER.
+ * Per-chapter multiplier on every regular (and Veteran) enemy intent's damage, on top of ENEMY_DAMAGE_PER_CHAPTER.
  * Found with `scripts/sim_combat.ts --fights`: two chained fights with no heal cost too much HP from chapter 6 on.
  */
-export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 6: 0.92, 7: 0.88, 8: 0.85, 9: 0.82, 10: 0.7 };
+export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 7: 0.82, 8: 0.95, 9: 0.98, 10: 0.65 };
 /** Weapon base attack overrides by id (tuning; the authored value in content/items.ts is the default). */
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
+  // bows: the open-board perk fires almost every tray, so their Attack sits 2 below the other families
+  briarbow: 7, wisplight: 7, glasswing: 8, skylark: 9, stormstring: 8,
   cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,
   // master update sidegrades (see docs/balance_report.md, "Master update")
   bastion_lance: 11, keystone_maul: 10, wardens_edge: 9,

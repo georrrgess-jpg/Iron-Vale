@@ -2322,7 +2322,7 @@ register('combat', (params) => {
       x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, lane.bankMid));
       // on the HUD strip (the intent chip steps aside for the moment): the arena floor and the sprites stay clear
       const sr = localRect(strip);
-      y = sr.top + (sr.height - hh) / 2;
+      y = Math.max(sr.top + (sr.height - hh) / 2, sr.top + 1); // a label taller than the strip hangs below it, never up into the HUD plates above
       holdStrip(reduced() ? 700 : 1300);
     } else {
       // hero/enemy labels: over their sprite, clamped inside the arena and below the HP plates
@@ -2353,7 +2353,7 @@ register('combat', (params) => {
       impact: side === 'foe' ? { x: fr.left + fr.width / 2, y: fr.top + fr.height * 0.45 } : { x: hr.left + hr.width * 0.6, y: hr.top + hr.height * 0.45 },
       lane,
       // faces count most, bodies a little: the popup rests beside them, never on them
-      avoid: [{ rect: part(fr, 0.25, 0.75, 0.04, 0.38), weight: 10 }, { rect: part(hr, 0.2, 0.8, 0.02, 0.36), weight: 10 }, { rect: part(fr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }, { rect: part(hr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }],
+      avoid: [{ rect: part(fr, 0.25, 0.75, 0.04, 0.38), weight: 30 }, { rect: part(hr, 0.2, 0.8, 0.02, 0.36), weight: 30 }, { rect: part(fr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }, { rect: part(hr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }],
     };
   };
   const dmgFx = new DamageFx({ layer: fxa, reduced, low: () => fxLow, geo: dmgGeo });

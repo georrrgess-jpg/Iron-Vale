@@ -445,7 +445,8 @@ if (isMain) {
       const ro = ROSTER[ch - 1];
       const slots: Array<[string, EncounterDef]> = [['A', { enemy: ro.regulars[0], startCells: [] }], ['B', { enemy: ro.regulars[1], startCells: [] }], ['boss', { enemy: ro.boss, startCells: [] }],
         ['eliteA', { enemy: elite(ro.regulars[0]), startCells: [] }], ['eliteB', { enemy: elite(ro.regulars[1]), startCells: [] }]];
-      for (const [slot, enc] of slots) for (const bot of bots) for (const skill of skills) {
+      const slotFilter = args.includes('--slots') ? args[args.indexOf('--slots') + 1].split(',') : null;
+      for (const [slot, enc] of slots) if (!slotFilter || slotFilter.includes(slot)) for (const bot of bots) for (const skill of skills) {
         let wins = 0, turns = 0, taken = 0, dealt = 0, dturns = 0;
         for (let i = 0; i < n; i++) {
           const seed = mixSeed(seedBase, i * 7919 + 13);

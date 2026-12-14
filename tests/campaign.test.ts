@@ -1,4 +1,4 @@
-import { BOSS_DAMAGE_FACTOR, BOSS_HP_FACTOR } from '../src/core/balance';
+import { BOSS_DAMAGE_BY_CHAPTER, BOSS_DAMAGE_FACTOR, BOSS_HP_FACTOR } from '../src/core/balance';
 import { describe, expect, it } from 'vitest';
 import {
   CHAPTERS, FIRST_MISSION, MISSIONS, TUTORIAL_SHAPES, TUTORIAL_SOLUTION, TUTORIAL_START, TUTORIAL_TRAYS,
@@ -133,7 +133,7 @@ describe('enemies', () => {
     expect(bt.boss!.thresholds).toEqual([0.6]);
     expect(bt.boss!.phases).toHaveLength(2);
     expect(bt.boss!.phases[1].notice.length).toBeGreaterThan(0);
-    expect(bt.boss!.phases[0].pattern.some((i) => i.interruptible && i.damage === Math.round(18 * BOSS_DAMAGE_FACTOR))).toBe(true);
+    expect(bt.boss!.phases[0].pattern.some((i) => i.interruptible && i.damage === Math.round(18 * BOSS_DAMAGE_FACTOR * (BOSS_DAMAGE_BY_CHAPTER[1] ?? 1)))).toBe(true);
   });
 
   it('later bosses have 3 phases at 60% / 25%', () => {

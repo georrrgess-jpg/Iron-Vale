@@ -31,7 +31,7 @@ All Strike math is `strikeCalc()` in `src/core/combat.ts`; `previewStrike`, `res
 ```
 Attack units   = sum of line units for every placement that cleared
                  (LINE_UNITS 0/1/3/5/8, 5+ lines: 8 + 3 per extra; board.ts)
-               + perks (weapon family, streak, stance, cross bonus, Oathblade bank; logged in bank.perkLog)
+               + perks (weapon family perks, the streak, the Oathblade bank; logged in bank.perkLog)
                + mastery opening units (turn 1)
                + 1 Deathknell bonus when the strike breaks armor
 base           = weapon ATK (balance.ts WEAPON_ATTACK / content/items.ts) x mastery multiplier (1 / 1.03 / 1.06 / 1.10)
@@ -39,7 +39,7 @@ Strike damage  = round( base x units x STRIKE_MULT[grade] x armorFactor x shield
 STRIKE_MULT    = miss 1.00, good 1.10, perfect 1.25         (timing.ts)
 armorFactor    = 0.8 while armor stands and this strike does not break it, else 1   (ARMOR_HP_FACTOR)
 shieldFactor   = 0.5 on a shielded turn                                           (SHIELDED_FACTOR)
-Armor break    = one point per Attack unit (+ greatsword x2/x3 on 2+ lines, Rampart +2 edge); armor persists across turns
+Armor break    = one point per Attack unit (greatsword x2, Ruin x3 on 2+ lines; lance edge +2); armor persists across turns
 ```
 
 Rounding happens once, at the end. `units > 0` is required to strike at all; with `units > 0` the smallest possible hit is 1 unit x ATK 6 x 0.8 x 0.5 = 2.4, so rounding never produces 0.
@@ -67,7 +67,7 @@ See the table at the end of this file for the numbers. Findings, in order of imp
 
 1. **Campaign difficulty collapsed from chapter 5 on.** Regular fights cost the player 40-60 HP each from chapter 5 and the elites about 70, while standard missions chain two fights with no recovery, so standard missions in chapters 7-10 and every challenge mission from chapter 5 were close to unwinnable for the planned bot (chapter 10 standard: 0%) while the bosses of the same chapters were at 50-70%.
 2. **Boss time-to-kill was 15-16 turns** (target 8-14) and bosses were won on the last HP (average 5-18% HP left).
-3. **Weapon families were not level.** Twin blades out-damaged every other family by 40% at equal ATK; greatsword and bow had no perk on unarmored foes.
+3. **Weapon families were not level.** With a planned bot against chapter 4 and 9 foes, bows killed 25-30% faster than every other family (their "+1 Attack with 32+ empty cells" perk fires on almost every tray, and raising the threshold to 36, 40 or 46 barely moved it), while greatsword was about 10% slower than the rest because its perk only pays against armor. Twin, hammer and spear sat within 5% of each other.
 4. **Strike timing was nearly irrelevant, guard timing decisive.** Perfect-heavy over Good-heavy play was worth +5% damage but cut damage taken by 13%. This is by design (guard is where timing matters), now stated in the guide.
 5. **Invisible modifiers:** armor x0.8, shield x0.5, mastery x1.03-1.10, streak +1, Oathblade bank, Deathknell +1 were applied without ever being shown. The number above the Attack counter (`dmg`) is "damage with no timing bonus", which was never said. Everything is now itemised in the sheet.
 6. **Dead zones:** a tray with no clear deals 0 and leaves guard at 0 (by design, the dealer's fairness pass limits it). Armor cannot zero a hit (minimum 1 unit x ATK x 0.8 x 0.5 is above 2). Shields halve the damage of a clear that still breaks armor, so on a shielded turn the Attack is not wasted but half-wasted; the guide says to save big clears.

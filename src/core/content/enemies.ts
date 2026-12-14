@@ -16,7 +16,7 @@
  * Challenge missions use `elite()` copies (id suffix `_elite`); art can key off `baseEnemyId()`.
  */
 import type { EnemyDef, EncounterMechanic, Intent, StatusId } from '../types';
-import { BOSS_DAMAGE_FACTOR, CHAPTER_DAMAGE_TUNE, BOSS_HP_BY_CHAPTER, BOSS_HP_FACTOR, ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
+import { BOSS_DAMAGE_BY_CHAPTER, BOSS_DAMAGE_FACTOR, CHAPTER_DAMAGE_TUNE, BOSS_HP_BY_CHAPTER, BOSS_HP_FACTOR, ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
 
 const hpScale = (ch: number) => 1 + ENEMY_HP_PER_CHAPTER * (ch - 1);
 const dmgScale = (ch: number) => 1 + ENEMY_DAMAGE_PER_CHAPTER * (ch - 1);
@@ -30,7 +30,7 @@ interface IntentOpts {
 
 function mk(ch: number) {
   return (name: string, damage: number, o: IntentOpts = {}): Intent => {
-    const it: Intent = { name, damage: Math.round(damage * dmgScale(ch) * (CHAPTER_DAMAGE_TUNE[ch] ?? 1)), hits: o.hits ?? 1 };
+    const it: Intent = { name, damage: Math.round(damage * dmgScale(ch)), hits: o.hits ?? 1 };
     if (o.interruptible) it.interruptible = true;
     if (o.status) it.status = o.status;
     if (o.tempo !== undefined) it.tempo = o.tempo;
@@ -41,7 +41,8 @@ function mk(ch: number) {
 function regular(
   ch: number, id: string, name: string, hp: number, armor: number, pattern: Intent[], mechanics?: EncounterMechanic[],
 ): EnemyDef {
-  const e: EnemyDef = { id, name, maxHp: Math.round(hp * hpScale(ch)), armor, pattern };
+  const tune = CHAPTER_DAMAGE_TUNE[ch] ?? 1;
+  const e: EnemyDef = { id, name, maxHp: Math.round(hp * hpScale(ch)), armor, pattern: pattern.map((i) => ({ ...i, damage: Math.round(i.damage * tune) })) };
   if (mechanics?.length) e.mechanics = mechanics;
   return e;
 }
@@ -51,7 +52,7 @@ function boss(
   phases: NonNullable<EnemyDef['boss']>['phases'], mechanics?: EncounterMechanic[],
 ): EnemyDef {
   const thresholds = phases.length >= 3 ? [0.6, 0.25] : [0.6];
-  const scaled = phases.map((ph) => ({ ...ph, pattern: ph.pattern.map((i) => ({ ...i, damage: Math.round(i.damage * BOSS_DAMAGE_FACTOR) })) }));
+  const scaled = phases.map((ph) => ({ ...ph, pattern: ph.pattern.map((i) => ({ ...i, damage: Math.round(i.damage * BOSS_DAMAGE_FACTOR * (BOSS_DAMAGE_BY_CHAPTER[ch] ?? 1)) })) }));
   phases = scaled;
   const e: EnemyDef = {
     id, name, maxHp: Math.round(hp * hpScale(ch) * BOSS_HP_FACTOR * (BOSS_HP_BY_CHAPTER[ch] ?? 1)), armor, pattern: phases[0].pattern,
@@ -197,7 +198,7 @@ const i10 = mk(10);
 const C10_A = regular(10, 'c10_crown_revenant', 'Revenant', 135, 0, [
   i10('Grave Slash', 12), i10('Echo Strike', 16, { hits: 2 }),
 ], [thorns(3, 2, 10)]);
-const C10_B = regular(10, 'c10_regent_guard', 'Regent\'s Guard', 160, 4, [
+const C10_B = regular(10, 'c10_regent_guard', 'Regent\'s Guard', 145, 4, [
   i10('Halberd Sweep', 13, { tempo: SLOW }), i10('Cursed Pommel', 12, { status: 'weaken' }), i10('Execution', 18, { interruptible: true }),
 ], [shielded]);
 const C10_BOSS = boss(10, 'c10_dread_regent', 'The Hollow King', 300, 6, [
@@ -225,7 +226,7 @@ export const ROSTER: readonly ChapterRoster[] = [
   { chapter: 10, regulars: [C10_A, C10_B], boss: C10_BOSS },
 ];
 
-/** Tougher copy for challenge missions: +12% HP, +10% damage, same pattern shape. */
+/** Tougher copy for challenge missions: +10% HP, +8% damage, same pattern shape. */
 export function elite(e: EnemyDef): EnemyDef {
   const scale = (p: Intent[]) => p.map((i) => ({ ...i, damage: Math.round(i.damage * ELITE_DAMAGE_FACTOR) }));
   return {

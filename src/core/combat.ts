@@ -70,7 +70,7 @@ export const HAMMER_MAX_CHARGES = 1;
 export const BOW_MIN_EMPTY = 32;
 export const DAWN_HEAL = 2;
 /** Brann's Ward on an attack with no status: this share of its damage is prevented. */
-export const WARD_BLOCK = 0.25;
+export const WARD_BLOCK = 0.35;
 /** Placement streak: every `every`-th consecutive tray finished with a clear (3rd, 6th, ...) adds +`bonus` Attack. */
 export const STREAK = { every: 4, bonus: 1 };
 

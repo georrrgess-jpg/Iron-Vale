@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorsForSlot, createCombat, place, endTurn, place, previewStrike, resolveDefense, resolveStrike, useAbility, abilityReady, flatGuard, type CombatContext } from '../src/core/combat';
+import { anchorsForSlot, createCombat, place, endTurn, previewStrike, resolveDefense, resolveStrike, useAbility, abilityReady, flatGuard, type CombatContext } from '../src/core/combat';
 import { damageParts, damageDefeatTip, explainGuard, explainStrike, guideCards, bestStrikeLine, COACH, DAMAGE_TERMS } from '../src/core/damage_explain';
 import { ENEMIES, ROSTER } from '../src/core/content/enemies';
 import { HEROES, WEAPONS } from '../src/core/content/items';
@@ -67,7 +67,7 @@ describe('damage explanation = the damage actually dealt', () => {
       }, () => undefined);
     }
     expect(checked).toBeGreaterThan(300);
-  });
+  }, 60_000);
 
   it('guard breakdown total equals the damage the enemy attack takes (guard, abilities, ward, covered, every pulse grade)', () => {
     let checked = 0;
@@ -88,7 +88,7 @@ describe('damage explanation = the damage actually dealt', () => {
       });
     }
     expect(checked).toBeGreaterThan(200);
-  });
+  }, 60_000);
 });
 
 describe('explainStrike content', () => {

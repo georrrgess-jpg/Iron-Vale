@@ -557,16 +557,16 @@ describe('hero abilities', () => {
     expect(s.statuses).toEqual([]);
     expect(s.hp).toBe(96);
     const br2 = setup({ hero: 'brann' });
-    // nothing to cancel: Ward still helps (25% off the next attack)
+    // nothing to cancel: Ward still helps (35% off the next attack)
     const hit: Intent = { name: 'Smash', damage: 20, hits: 1 };
     const br3 = setup({ hero: 'brann', enemy: enemy({ pattern: [hit] }), board: [], tray: ['M1', 'M1', 'M1'] });
     expect(abilityReady(br3.state)).toBe(true);
     let w = ok(useAbility(br3.state, br3.ctx)).state;
-    expect(w.wardBlock).toBe(0.25);
+    expect(w.wardBlock).toBe(combatMod.WARD_BLOCK);
     expect(w.abilityCooldown).toBeGreaterThan(0);
     w = placeAll(w, br3.ctx, [[0, 0], [1, 9], [2, 18]]).state;
     w = ok(resolveDefense(w, br3.ctx, ['miss'])).state;
-    expect(w.hp).toBe(100 - 15);
+    expect(w.hp).toBe(100 - Math.round(20 * (1 - combatMod.WARD_BLOCK)));
     expect(w.wardBlock).toBe(0);
     expect(br2.state.wardBlock).toBeUndefined();
 

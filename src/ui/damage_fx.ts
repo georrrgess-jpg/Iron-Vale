@@ -290,6 +290,8 @@ export class DamageFx {
 
     // ---- tags
     c.tags.replaceChildren();
+    // one row of tags whenever the lane is wide enough (a shorter cluster rests lower, clear of the face); on a short arena they wrap into two rows instead
+    c.tags.style.maxWidth = laneH >= 150 ? `${Math.max(150, Math.round(laneW - 16))}px` : '';
     const tag = (cls: string, text: string, icon?: string) => { const t = h('span', { class: `dfx-tag ${cls}` }, icon ? svg(icon, 'dfx-ico') : null, text); c.tags.appendChild(t); return t; };
     if (spec.kind === 'strike') {
       if (grade === 'perfect') tag('perfect', 'PERFECT!', ICONS.star);
@@ -328,7 +330,10 @@ export class DamageFx {
     // the chips hang under the box for a moment: reserve their row so it stays inside the lane too
     const reserve = nChips ? 22 : 0;
     // a very short arena (small phones): shrink the type until the whole cluster fits, rather than spilling over the arena's edge
-    const fit = (laneH - 8) / (hh + reserve);
+    // ... and, where the arena allows, small enough to rest entirely below the fighters' faces
+    const faceBottom = Math.max(-1e9, ...geo.avoid.filter((a) => a.weight >= 10).map((a) => a.rect.top + a.rect.height));
+    const cap = Math.min(laneH - 8, Math.max(geo.lane.bottom - 2 - faceBottom, laneH * 0.5));
+    const fit = cap / (hh + reserve);
     if (fit < 1) {
       const f = Math.max(0.62, fit);
       c.el.style.setProperty('--fs', `${Math.round(fs * f)}px`);
@@ -358,7 +363,8 @@ export class DamageFx {
     const rg = centerRange(geo.lane, w, hh + reserve);
     const sx = clamp(geo.impact.x, rg.x0, rg.x1), sy = clamp(geo.impact.y, rg.y0 - reserve / 2, rg.y1 - reserve / 2);
     const dx0 = sx - rest.x, dy0 = sy - rest.y;
-    const t0 = 90 * plan.slow, arcMs = (tier >= 3 ? 360 : 300) * plan.slow;
+    const fk = Math.min(plan.slow, 1.1); // a kill lingers longer, but the number still clears the face quickly
+    const t0 = 70 * fk, arcMs = (tier >= 3 ? 280 : 250) * fk;
     const roomUp = Math.max(0, Math.min(rest.y, sy) - (rg.y0 - reserve / 2));
     const apexLift = clamp(14 + tier * 6, 0, roomUp / 0.95);
     const fadeLift = Math.min(12, roomUp);
