@@ -2491,9 +2491,16 @@ register('combat', (params) => {
       const now = performance.now();
       perkStack = now - perkStack.at < 700 ? { n: perkStack.n + 1, at: now } : { n: 0, at: now };
       f.classList.add('lane');
-      fitLine(Math.min(lane.right - lane.left, Math.max(150, (lane.right - lane.left) * 0.62)));
+      // in the gap between the two fighters' bodies (on a narrow phone the arena centre is only that gap)
+      const hr = localRect(heroBox), fr = localRect(foeImg);
+      const gL = hr.left + hr.width * 0.78, gR = fr.left + fr.width * 0.22;
+      const gap = gR - gL > 60 ? { l: gL, r: gR } : null;
+      const room = gap ? Math.max(60, gap.r - gap.l - 4) : Math.min(lane.right - lane.left, Math.max(150, (lane.right - lane.left) * 0.62));
+      fitLine(room);
+      // still too wide at the smallest type: two short lines in the gap rather than one over a fighter
+      if (gap && f.offsetWidth > room) Object.assign(f.style, { whiteSpace: 'normal', width: `${room}px`, textAlign: 'center', lineHeight: '1.05' });
       const w = f.offsetWidth, hh = f.offsetHeight;
-      x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, lane.bankMid));
+      x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, gap ? (gap.l + gap.r) / 2 : lane.bankMid));
       y = floorY(hh);
     } else {
       // hero / enemy labels ('No damage', 'Burn!'): at their own feet, clamped inside the arena

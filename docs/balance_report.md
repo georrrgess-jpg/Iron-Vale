@@ -754,3 +754,55 @@ Data-only change in `src/core/content/enemies.ts` and `src/core/content/campaign
 | c1m6, c1m7, c1m8 | unchanged | unchanged | unchanged |
 
 Per fight (casual median turns): tutorial fights 1-1 and 1-2 now take 4-6 turns each (were 6-8), so total tutorial HP is about 30% lower. Missions 1-3 to 1-5 keep their length, but every fight now has a different foe or intent pattern.
+
+## Part I: Economy pass (Dec 15): rarity step, Warden path, Belfry payout and difficulty
+
+### What changed
+
+- **Rarity step (critic P1-9)**: Wolffangs 10 -> 11, Riftbreaker 10 -> 11, Bellbreaker 10 -> 11, Dawnspike 10 -> 12 Attack (`WEAPON_ATTACK`). Inside a family and region a rarer weapon never has less Attack than a commoner one (test `econ_fixes.test.ts`). The armory shows Attack deltas only against the equipped weapon's own family (a cross-family number hides the perk difference).
+- **Chapter 1-2 bosses** re-tuned for the stronger early weapons: `BOSS_DAMAGE_BY_CHAPTER` 1: 1.28 -> 1.38, 2: 1.16 -> 1.19.
+- **Chapter 10 boss** (Part G gap: planned 77% vs casual 71%): HP x0.85 (`BOSS_HP_BY_CHAPTER[10]`) and damage 1.0 -> 1.13: a shorter fight with harder hits, where guarding the big turns and interrupting matter more.
+- **Warden path (P1-13)**: curve `0.18 n^2` -> `0.1 n^2` (L60 at 25,325 XP), ladder reshaped (see `docs/LEVELING.md` and `docs/economy_simulation.md`).
+- **Belfry (P1-15, P1-16, P1-33)**: 30 XP a floor and 30 an act (cap 450 a day, was 6 / 20 / 90), token cap 6 a day (was 4); elites heal 15% of max HP when beaten (`CLIMB_ELITE_HEAL`), elite and boss nodes show a danger tag (Fair / Risky / Deadly and the hardest hit, `nodeDanger()`), `CLIMB_ELITE` dmg 1.1 -> 1.08, `CLIMB_BOSS` HP / damage 0.85 / 0.95 -> 0.9 / 1.03; Razor and Blood Oath are never offered when they would leave the hero under 20% of max HP (`CLIMB_COST_BOON_MIN_HP`), and every HP-cost card shows the HP the pick would leave.
+
+### Weapon families, chapter 4 time to kill (`sim_combat.ts 24 --families --weapons ...`, planned bot, Good timing; before = same run with the four weapons at Attack 10)
+
+| Weapon (rarity) | Attack | Regular | Armored | Boss |
+|---|---|---|---|---|
+| Gatekeeper (common, reference) | 10 | 7.63 | 8.88 | 15.17 |
+| Wolffangs (rare twin) | 10 -> 11 | 7.08 -> 6.54 | 8.33 -> 7.71 | 14.21 -> 13.33 |
+| Riftbreaker (rare greatsword) | 10 -> 11 | 7.63 -> 7.04 | 8.88 -> 8.38 | 15.17 -> 14.17 |
+| Bellbreaker (epic greatsword) | 10 -> 11 | 7.63 -> 7.04 | 8.42 -> 7.88 | 14.50 -> 13.54 |
+| Dawnspike (epic spear) | 10 -> 12 | 6.88 -> 5.83 | 8.29 -> 7.13 | 14.50 -> 12.42 |
+
+All four now sit between the family commons and the legendaries (Kingsforge / Anchorfall 12.0 boss turns); every weapon's boss time stays inside 10.75-16.0 turns (mean 13.95).
+
+### Bosses (`sim_combat.ts N --report --skills goodHeavy --bots casual,planned`; before = Part G)
+
+| Boss | n | Casual win | Planned win | Casual turns | Planned turns |
+|---|---|---|---|---|---|
+| c1m8 (Wolffangs) | 48 | 71 -> 75% | 96 -> 90% | 12.0 -> 11.2 | 11.3 -> 10.3 |
+| c2m8 (Bellbreaker) | 48 | 54 -> 60% | 83 -> 96% | 12.8 -> 12.1 | 11.5 -> 11.0 |
+| c10m8 | 72 | 71 -> 68% | 77 -> 85% | 9.9 -> 8.5 | 9.5 -> 8.3 |
+
+Chapter 10 boss sweep (n = 48-72, HP x / damage x -> casual / planned): 1.0 / 1.0 -> 71 / 77; 1.15 / 0.95 -> 42 / 65; 0.85 / 1.12 -> 75 / 85;
+0.85 / 1.15 -> 64 / 79; 0.85 / 1.2 -> 63 / 75; 0.8 / 1.25 -> 50 / 73. Longer, softer fights hurt planned more than casual; shorter, harder ones open the gap.
+Chapter 1-2 standard and challenge missions are unchanged at 100% for both bots.
+
+### Belfry (`sim_climb.ts 40 --only 0` / `--only 1`; before = this morning's tree)
+
+| Profile | Toll | Act 1 | Act 2 | Full run | Median floors | Median min |
+|---|---|---|---|---|---|---|
+| fresh, Good timing | 0 | 88 -> 93% | 48 -> 45% | 38 -> 28% | 7 -> 7 | 15 -> 15 |
+| fresh, Good timing | 1 | 78 -> 88% | 33 -> 33% | 18 -> 15% | 7 -> 7 | 13 -> 14 |
+| fresh casual (mixed timing) | 0 | 55 -> 48% | 15 -> 8% | 3 -> 3% | 4 -> 3 | 10 -> 9 |
+
+Target fresh Good-timing Toll 0 full run 25-40%: 28%. The elite heal means a floor-2 elite no longer ends the run on the spot (act 1 93%), while the
+act bosses carry the difficulty. Full-run rates on the way there (all with the heal): elite damage x1.0 58% and x1.05 (boss 0.85 / 1.0) 50%, too easy;
+elite x1.1 with boss 0.9 / 1.05 23%, too hard; shipped elite x1.08, boss 0.9 / 1.03: 28%.
+
+### Honest gaps
+
+- n = 40-72 per cell: differences under about 10 points are noise. Chapter 10 now sits in both bands (68 / 85%), but its boss fight is short (8.3-8.5 turns, under the 10-13 target): the price of opening the planning gap.
+- The casual Belfry player (mixed timing) rarely clears act 2 (8%); that was 15% before. The danger tag on elite nodes is the intended help.
+- c1 casual boss win reads 75% (target ~50-70%); the stronger Wolffangs make the first boss a little friendlier on purpose.

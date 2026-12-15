@@ -42,7 +42,9 @@
 .victory-screen.vs-grouped { scroll-padding-bottom: 180px; }
 /* primary Open chest (a chest from this win) and the secondary Next mission */
 .vs-grouped .vc-actions .vs-open-primary { min-height: 58px; justify-content: center; gap: 10px; }
-.vs-grouped .vc-actions .vs-open-primary .ik-cta-t b { font-size: 1.25rem; }
+/* the label scales to the room beside the chest art, so the count is never cut at 320px or larger text */
+.vs-grouped .vc-actions .vs-open-primary .ik-cta-t { flex: 0 1 15em; min-width: 0; container-type: inline-size; }
+.vs-grouped .vc-actions .vs-open-primary .ik-cta-t b { font-size: min(1.25rem, 9.6cqi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .vs-grouped .vc-actions .vs-next-sec { flex: 1 1 auto; min-width: 0; min-height: var(--hit, 48px); }
 /* chest odds: beside the chest (left of it, on the ground line), never on its art */
 .vs-grouped .vs-odds-side { position: absolute; z-index: 3; bottom: 4px; right: calc(2% + min(40%, 180px, 25vh) + 2px); left: auto; top: auto; }

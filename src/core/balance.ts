@@ -127,10 +127,11 @@ export const ELITE_DAMAGE_FACTOR = 1.08;
 export const BOSS_HP_FACTOR = 0.8;
 export const BOSS_DAMAGE_FACTOR = 1;
 /** Extra per-chapter boss damage multiplier (1 when absent). Raised with the board specials update (gems, combos, board clears and mechanic moves made bosses ~25 points easier).
- * Chapters 1-2 raised again with the rarity step (Wolffangs 11 / Bellbreaker 11 Attack, docs/balance_report.md "Part H"). */
-export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.38, 2: 1.19, 3: 1.31, 4: 1.13, 5: 1.14, 6: 1.06, 7: 0.97, 8: 1.02, 9: 1.0, 10: 1.0 };
+ * Chapter 10: shorter, harder-hitting final boss (HP x0.85, damage x1.13) so planning shows (planned ~80-85% vs casual ~65-75%).
+ * Chapters 1-2 raised again with the rarity step (Wolffangs 11 / Bellbreaker 11 Attack, docs/balance_report.md "Part I"). */
+export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.38, 2: 1.19, 3: 1.31, 4: 1.13, 5: 1.14, 6: 1.06, 7: 0.97, 8: 1.02, 9: 1.0, 10: 1.13 };
 /** Extra per-chapter boss HP multiplier on top of BOSS_HP_FACTOR (shield and twin-weapon chapters). */
-export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 6: 0.92, 7: 0.87, 9: 1.1 };
+export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 6: 0.92, 7: 0.87, 9: 1.1, 10: 0.85 };
 /**
  * Per-chapter multiplier on every regular (and Veteran) enemy intent's damage, on top of ENEMY_DAMAGE_PER_CHAPTER.
  * Found with `scripts/sim_combat.ts --fights`: two chained fights with no heal cost too much HP from chapter 6 on.
@@ -144,7 +145,7 @@ export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   // master update sidegrades (see docs/balance_report.md, "Master update")
   bastion_lance: 11, keystone_maul: 10, wardens_edge: 9,
   // rarity step (critic P1-9): inside a family a higher rarity of the same or an earlier region never trails a lower one, and the
-  // first Rare / Epic / Legendary of a family sits +1 / +1 / +2 over its Common (docs/balance_report.md, "Part H")
+  // first Rare / Epic / Legendary of a family sits +1 / +1 / +2 over its Common (docs/balance_report.md, "Part I")
   twin_fangs: 11, riftbreaker: 11, bellbreaker: 11, dawnspike: 12,
 };
 
@@ -403,7 +404,7 @@ export const CLIMB_HP = { base: 0.8, perFloor: 0.075 } as const;
 export const CLIMB_DMG = { base: 0.8, perFloor: 0.05 } as const;
 /** Elite and boss multipliers on top of the floor curve. */
 export const CLIMB_ELITE = { hp: 1.25, dmg: 1.08 } as const;
-export const CLIMB_BOSS = { hp: 0.88, dmg: 1.02 } as const;
+export const CLIMB_BOSS = { hp: 0.9, dmg: 1.03 } as const;
 /** Healing: rest floor (share of max HP), after an act boss, and the Toll 3+ rest. */
 export const CLIMB_REST_HEAL = 0.3;
 export const CLIMB_REST_HEAL_TOLL = 0.2;

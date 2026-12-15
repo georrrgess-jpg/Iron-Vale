@@ -325,4 +325,7 @@ html.reduced .bf-node.live .bf-node-disc::after { display: none; }
 .bf-cost-warn { justify-self: start; font: 700 .75rem/1.3 var(--font-ui); color: var(--ivory-dim); }
 .bf-cost-warn.big { color: #ffb3b3; }
 /* narrow phones: the count stays, the hint goes (the tray itself is the button) */
-@media (max-width: 359px) { .bf-tray-lbl small { display: none; } .bf-tray { gap: 6px; } }
+@media (max-width: 359px) {
+  .bf-tray-lbl small { display: none; } .bf-tray { gap: 6px; }
+  .bf-hp-pill { padding: 0 8px 0 6px; gap: 3px; } .bf-hp-pill .ico { width: 18px; height: 18px; } .bf-hp-pill-txt b { font-size: .8125rem; }
+}

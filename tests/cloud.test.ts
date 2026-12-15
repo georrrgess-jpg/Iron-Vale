@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createNewSave, loadSave, parseSave, serializeSave, writeSave, SAVE_KEY, BACKUP_KEY, PREIMPORT_KEY, type StorageAdapter } from '../src/core/save';
+import { createNewSave, loadSave, normalizeSave, parseSave, serializeSave, writeSave, SAVE_KEY, BACKUP_KEY, PREIMPORT_KEY, type StorageAdapter } from '../src/core/save';
 import {
   CLOUD_MAX_BYTES, compareStamps, decodeCloudDoc, decodeSaveCode, encodeCloudDoc, encodeSaveCode, fnv1a, isPristine, progressScore, revOf, stampOf, stampSave,
 } from '../src/core/savesync';
@@ -22,7 +22,8 @@ function game(createdAt: number, rev: number, stars = 0, extra: Partial<SaveStat
   const s = createNewSave(createdAt, 7);
   const progress: SaveState['progress'] = {};
   for (let i = 0; i < stars; i++) progress[`c1m${i + 1}`] = { cleared: true, stars: 1 };
-  return { ...s, progress, rev, savedAt: createdAt + rev * 1000, ...extra } as SaveState;
+  // normalized like a loaded save (heroes are reconciled from cleared missions since critic P2-46: 8+ stars clear c1m8 -> Bast)
+  return normalizeSave({ ...s, progress, rev, savedAt: createdAt + rev * 1000, ...extra } as SaveState);
 }
 
 interface FakeDoc { data: object | undefined; fromCache: boolean; getDelayMs: number; getNever: boolean; getFails: boolean; setFails: boolean; sets: Array<Record<string, unknown>>; deletes: number; setDelayMs: number }
