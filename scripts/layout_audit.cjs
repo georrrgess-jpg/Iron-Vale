@@ -52,6 +52,7 @@ const VPS = arg('vp', '') ? ALL_VP.filter((v) => arg('vp').split(',').includes(`
  */
 const ALLOW = [
   { kind: '*', sel: '.toast', reason: 'transient status toast floats above content by design' },
+  { kind: '*', sel: '.ik-toast', reason: 'transient reward toast (ui/itemkit.ts) floats above content by design and never takes taps (pointer-events: none)' },
   { kind: '*', sel: '.ft-toast', reason: 'feat-complete toast: transient, non-blocking, auto-dismisses after 2.6 s (tap opens Feats)' },
   { kind: 'small-target', sel: '.toggle', reason: 'switch hit area is extended to 48 px by its ::before box' },
   { kind: 'clipped-text', sel: '.title-screen .logo-wrap', reason: 'logo crest art' },

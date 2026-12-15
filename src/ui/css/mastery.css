@@ -168,7 +168,7 @@ html.reduced-anim .mst-ru-stage .mst-crest, html.reduced-anim .mst-flash { anima
 .mp-card .ar-gem { top: 6px; left: 6px; }
 .mp-card .ar-art { grid-row: 1 / span 2; width: 46px; height: 46px; margin: 0; }
 .mp-card .ar-art::before { width: 50px; height: 50px; }
-.mp-card .ar-name { min-height: 0; font-size: .8125rem; -webkit-line-clamp: 1; overflow-wrap: normal; word-break: normal; align-self: end; }
+.mp-card .ar-name { display: block; max-width: 100%; min-height: 0; max-height: none; font-size: .8125rem; line-height: 1.25; padding-block: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; overflow-wrap: normal; word-break: normal; align-self: end; }
 .mp-card-rk { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: .75rem; font-weight: 800; color: var(--gold-hi); align-self: start; }
 .mp-card-rk small { font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-card .ar-dot.claim { position: absolute; top: 8px; right: 8px; width: 12px; height: 12px; border-radius: 50%; }
