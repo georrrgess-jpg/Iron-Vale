@@ -138,3 +138,4 @@
   .he-kv.cmp { grid-template-columns: minmax(56px, .7fr) minmax(0, 1fr) minmax(0, 1fr); font-size: .875rem; }
   .he-path li { height: 28px; font-size: .75rem; }
 }
+.he-head .icon-btn { width: var(--hit); height: var(--hit); }

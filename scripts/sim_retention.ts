@@ -141,3 +141,57 @@ for (const p of personas) {
   const share = weeks > 0 ? `${f((wa / wb - 1) * 100, 1)}% (+${f(wa - wb)} / week)` : 'n/a (one day)';
   console.log(`| ${p.name} | ${f(tb)} | ${f(ta)} (+${f((ta / tb - 1) * 100, 1)}%) | ${f(avg(after, 'featTokens'))} | ${f(avg(after, 'featChests'))} | ${f(avg(after, 'featTiers'))} | ${f(d1b)} / ${f(d1a)} | ${weeks > 0 ? f(wb) : 'n/a'} | ${share} |`);
 }
+
+// ---------------------------------------------------------------- Belfry (core/run.ts): income on top of everything above
+
+import { startRun, claimRunRewards } from '../src/core/run';
+import { CLIMB_REWARD } from '../src/core/balance';
+import { createPrng } from '../src/core/prng';
+
+/** Floors cleared per run, from scripts/sim_climb.ts (fresh player, Toll 0): 17% fall in act 1, 41% in act 2, 4% in act 3, 38% clear. */
+function belfryFloors(r: () => number): number {
+  const x = r();
+  if (x < 0.17) return Math.floor(r() * 4);
+  if (x < 0.58) return 4 + Math.floor(r() * 4);
+  if (x < 0.62) return 8 + Math.floor(r() * 4);
+  return 12;
+}
+function belfryIncome(days: number, runsPerDay: number, seed: number): { tokens: number; xp: number; chests: number; runs: number } {
+  const rand = createPrng(seed);
+  const r = (): number => rand.next();
+  let s: SaveState = createNewSave(START, seed);
+  const progress: SaveState['progress'] = {};
+  for (let m = 1; m <= 8; m++) progress[`c1m${m}`] = { cleared: true, stars: 2 } as SaveState['progress'][string];
+  s = { ...s, progress };
+  const t0 = s.tokens, x0 = s.xp ?? 0;
+  let chests = 0, runs = 0;
+  for (let d = 0; d < days; d++) for (let k = 0; k < runsPerDay; k++) {
+    const now = START + d * 24 * HOUR + (10 + k) * HOUR;
+    const st = startRun(s, { hero: s.unlockedHeroes[0], weapon: s.ownedWeapons[0], nowMs: now, seed: mixSeed(seed, d * 10 + k) });
+    if (st.error) throw new Error(st.error);
+    s = st.save;
+    const run = s.climb!.run!;
+    const floor = belfryFloors(r);
+    run.floor = floor; run.stage = 'end'; run.end = { won: floor >= 12, reason: floor >= 12 ? 'win' : 'fall', floor };
+    run.stats = { kills: floor, elites: Math.floor(floor / 4), bosses: Math.floor(floor / 4), perfects: floor * 2, noHit: 0, damage: 0, turns: floor * 4 };
+    const res = claimRunRewards(s, now);
+    s = res.save; chests += res.summary?.chests.length ?? 0; runs++;
+  }
+  return { tokens: s.tokens - t0, xp: (s.xp ?? 0) - x0, chests, runs };
+}
+
+console.log('\n\nBelfry runs (core/run.ts claimRunRewards on synthetic finished runs; floors drawn from the sim_climb fresh-player distribution).');
+console.log(`Caps: ${CLIMB_REWARD.dailyTokenCap} tokens and ${CLIMB_REWARD.dailyXpCap} XP a day, ${CLIMB_REWARD.weeklyChestCap} chests a week. Share = Belfry income / income of the same persona above (levels, Today, feats claimed). 40 seeds.\n`);
+console.log('| Persona | Belfry runs | Belfry tokens | Tokens without Belfry | Token share | Belfry chests | Chests without | Chest share | Belfry XP |');
+console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+for (const [p, perDay] of [[personas[1], 1], [personas[2], 1], [personas[3], 3]] as Array<[Persona, number]>) {
+  const base: Income[] = [], bel: Array<ReturnType<typeof belfryIncome>> = [];
+  for (let i = 0; i < 40; i++) {
+    base.push(play({ ...p, claimLevels: true, claimToday: true, featEvents: true, claimFeats: true }, mixSeed(555, i)));
+    bel.push(belfryIncome(p.days, perDay, mixSeed(777, i)));
+  }
+  const f = (n: number, d = 1) => n.toFixed(d);
+  const b = (k: 'tokens' | 'xp' | 'chests' | 'runs') => bel.reduce((n, x) => n + x[k], 0) / bel.length;
+  const tb = avg(base, 'tokens'), cb = avg(base, 'chests');
+  console.log(`| ${p.name}, ${perDay} run${perDay > 1 ? 's' : ''}/day | ${f(b('runs'), 0)} | ${f(b('tokens'))} | ${f(tb)} | +${f((b('tokens') / tb) * 100, 1)}% | ${f(b('chests'))} | ${f(cb)} | +${f((b('chests') / cb) * 100, 1)}% | ${f(b('xp'), 0)} |`);
+}

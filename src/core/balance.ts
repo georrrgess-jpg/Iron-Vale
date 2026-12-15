@@ -126,10 +126,10 @@ export const ELITE_DAMAGE_FACTOR = 1.08;
 /** Applied to every chapter boss's authored HP and intent damage (tuned with scripts/sim_combat.ts). */
 export const BOSS_HP_FACTOR = 0.8;
 export const BOSS_DAMAGE_FACTOR = 1;
-/** Extra per-chapter boss damage multiplier (1 when absent). */
-export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.11, 2: 1.03, 3: 1.16, 4: 1.06, 5: 0.97, 6: 0.9, 7: 0.82, 8: 0.9, 9: 0.92, 10: 0.88 };
+/** Extra per-chapter boss damage multiplier (1 when absent). Raised with the board specials update (gems, combos, board clears and mechanic moves made bosses ~25 points easier). */
+export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.25, 2: 1.16, 3: 1.31, 4: 1.13, 5: 1.09, 6: 1.02, 7: 0.97, 8: 1.02, 9: 1.04, 10: 0.99 };
 /** Extra per-chapter boss HP multiplier on top of BOSS_HP_FACTOR (shield and twin-weapon chapters). */
-export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 7: 0.95, 9: 1.1 };
+export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 7: 0.87, 9: 1.1 };
 /**
  * Per-chapter multiplier on every regular (and Veteran) enemy intent's damage, on top of ENEMY_DAMAGE_PER_CHAPTER.
  * Found with `scripts/sim_combat.ts --fights`: two chained fights with no heal cost too much HP from chapter 6 on.

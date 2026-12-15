@@ -495,7 +495,6 @@ register('combat', (params) => {
     if (e.shielded) extras.push(h('span', { class: 'tag shield' }, svg(ICONS.shield, 'ico'), 'Shielded −50%'));
     if (e.stance) extras.push(h('span', { class: 'tag stance' }, `Favors ${e.stance}`));
     if (e.enraged) extras.push(h('span', { class: 'tag enraged' }, svg(ICONS.skull, 'ico'), 'Enraged'));
-    if (state.hexRow != null && state.phase === 'placement') extras.push(h('span', { class: 'tag hexed' }, svg(ICONS.eye, 'ico'), `Row ${state.hexRow + 1} hexed`));
     floorTags.replaceChildren(...extras);
     renderIntent();
     coachScan();

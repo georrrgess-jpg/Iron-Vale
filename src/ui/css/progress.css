@@ -277,7 +277,7 @@
 
 /* Journal tab row (screens/journal.ts): one scrolling row; a gold underline slides to the selected tab. Extra tabs
    registered by other features (registerJournalTab) join the row without layout changes. */
-.journal-screen .jr-tabs.jr-scroll { position: relative; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 6px 8px 10px; scroll-padding-inline: 8px; }
+.journal-screen .jr-tabs.jr-scroll { position: relative; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; padding: 6px 8px 10px; scroll-padding-inline: 8px; }
 .journal-screen .jr-tabs.jr-scroll::-webkit-scrollbar { display: none; }
 .journal-screen .jr-tabs.jr-scroll .jr-tab { flex: 1 0 auto; min-width: 64px; padding-inline: 10px; white-space: nowrap; }
 .journal-screen .jr-tabs.jr-scroll.many .jr-tab { flex: 0 0 auto; }

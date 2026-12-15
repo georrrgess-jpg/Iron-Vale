@@ -458,7 +458,7 @@ if (isMain) {
       const gear = guaranteedWeapons(bossMissionId(ch));
       const nonHammer = gear.filter((g) => getWeapon(g)!.family !== 'hammer');
       const weapon = weaponList?.[0] ?? nonHammer[nonHammer.length - 1];
-      for (const mid of [`c${ch}m3`, `c${ch}m6`, bossMissionId(ch)]) for (const bot of bots) for (const skill of skills) {
+      for (const mid of [`c${ch}m3`, `c${ch}m6`, bossMissionId(ch)].filter((m) => !only || only.includes(m))) for (const bot of bots) for (const skill of skills) {
         const r = reportMission(mid, 'garrick', weapon, bot, skill, n, seedBase);
         rows.push(r);
         console.log(`${mid.padEnd(6)} ${r.kind.padEnd(9)} ${weapon.padEnd(14)} ${bot.padEnd(8)} ${skill.padEnd(12)} win ${(100 * r.win).toFixed(0).padStart(3)}%  turns/fight ${r.turnsPerFight.toFixed(1).padStart(5)}  dmg/turn ${r.dmgPerTurn.toFixed(1).padStart(5)}  hp ${(r.hpWin * 100).toFixed(0)}%`);

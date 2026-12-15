@@ -370,5 +370,12 @@
 .combat-screen .phase-banner .pb-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .combat-screen .phase-banner .pb-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 800 0.75rem/1.2 var(--font-ui); color: #ffd36a; }
 .cell.nearpulse { animation: nearpulse .5s ease-out; }
-@keyframes nearpulse { 35% { transform: scale(.86); box-shadow: inset 0 0 0 2px #ffe08a; } }
+@keyframes nearpulse { 35% { transform: scale(.84); } 70% { transform: scale(1.06); } }
 .reduced .cell.nearpulse, .reduced .cell.stone.drop, .reduced .cell.stone.crack, .reduced .cell.gotgem { animation: none; }
+/* a third chip in the bank (combo, charge, chain...): the Attack / Guard words drop (their gems say it) so everything fits on a phone */
+.combat-screen .cb-bank:has(> :nth-child(3)) .pill.atk > span, .combat-screen .cb-bank:has(> :nth-child(3)) .pill.grd > span { display: none; }
+@container (max-width: 400px) { .combat-screen .pill.mini.combo .lbl { display: none; } }
+.combat-screen .board .cell .gem { inset: 12%; }
+/* the phase banner carries one more short line (the new move): a little taller, tighter line gap */
+.combat-screen .phase-banner:has(.pb-next) { max-height: 68px; }
+.combat-screen .phase-banner:has(.pb-next) .pb-text { gap: 1px; }

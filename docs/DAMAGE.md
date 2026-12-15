@@ -18,6 +18,9 @@ and the **How your damage is built** sheet (tap the Attack or Guard counter whil
 5. **Guard the hit.** Each line you clear adds 3 Guard (max 9 per turn). Guard is taken off the foe's attack once; your timing then cuts what is left (Good -25%, Perfect -50%). If Guard covers the whole attack there is nothing to time.
 6. **Small bonuses.** Finish a tray with a clear 4 trays in a row for +1 Attack. Brace and Shell add Guard above the cap. Every weapon family adds its own perk.
 
+7. **Board specials (campaign, from 1-3).** A **Gem** on the board adds +1 Attack when you clear a line through it; a **Heart** (when you are below 75% HP, from chapter 3) heals 6 HP instead. Clear with all three pieces of one tray for a **Combo** (+1 Attack on the third). Empty the whole board for a **Board clear** (+3 Attack).
+8. **Foe moves.** **Barrier N** takes N off your next strike, unless that strike breaks the armor (then it shatters). **Stones** drop grey blocks that need two clears (the first cracks them). **Hex** seals your fullest row for one tray. **Mend** heals the foe on its turn (interrupt it by breaking armor if it is marked interruptible). **Windup** deals nothing now and a heavy hit next turn. Some foes **Enrage** at half HP: their moves hit 25% harder from then on.
+
 **Biggest lever:** clear 2 or more lines with one piece (3 Attack instead of 2), then land Perfect.
 
 ---
@@ -35,7 +38,11 @@ Attack units   = sum of line units for every placement that cleared
                + mastery opening units (turn 1)
                + 1 Deathknell bonus when the strike breaks armor
 base           = weapon ATK (balance.ts WEAPON_ATTACK / content/items.ts) x mastery multiplier (1 / 1.03 / 1.06 / 1.10)
-Strike damage  = round( base x units x STRIKE_MULT[grade] x armorFactor x shieldFactor )
+               + board specials (campaign encounters with `combo` / `gems`): Gem +1 (GEM_UNITS), Combo x3 +1 (COMBO_UNITS),
+                 Board clear +3 (BOARD_CLEAR_UNITS); all logged as perks, so the sheet itemises them
+before         = base x units x STRIKE_MULT[grade] x armorFactor x shieldFactor x boonFactor (climb boons)
+absorbed       = barrier > 0 and this strike does not break armor ? min(before, barrier) : 0      (intent.barrier)
+Strike damage  = round( before - absorbed )
 STRIKE_MULT    = miss 1.00, good 1.10, perfect 1.25         (timing.ts)
 armorFactor    = 0.8 while armor stands and this strike does not break it, else 1   (ARMOR_HP_FACTOR)
 shieldFactor   = 0.5 on a shielded turn                                           (SHIELDED_FACTOR)
@@ -43,6 +50,12 @@ Armor break    = one point per Attack unit (greatsword x2, Ruin x3 on 2+ lines; 
 ```
 
 Rounding happens once, at the end. `units > 0` is required to strike at all; with `units > 0` the smallest possible hit is 1 unit x ATK 6 x 0.8 x 0.5 = 2.4, so rounding never produces 0.
+
+Barrier is subtracted after every multiplier and before rounding, so it is the "Barrier" row in the sheet (op `add`, value
+minus the absorbed amount) and the preview still equals the dealt damage. Enrage (`EnemyDef.enrage`, at 50% HP) scales the
+foe's intent damage by `mult` (1.25) from the next intent on; the Next chip shows the scaled number. Hearts heal
+`HEART_HEAL` (6) HP, capped at max HP. Stones (`state.stones`) are occupied cells that crack on the first clear through
+them and clear on the second; the dealer's solver (`findSequence(..., sticky)`) models them exactly, so trays stay solvable.
 
 Incoming damage is `incomingCalc()`:
 
