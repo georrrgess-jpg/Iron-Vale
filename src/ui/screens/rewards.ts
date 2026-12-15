@@ -190,7 +190,7 @@ register('victory', (params) => {
     return h('button', { class: 'vc-hint', type: 'button', 'aria-label': 'View chest odds', onclick: () => oddsModal(odds!) },
       chestArt(chest!.epicPlus || odds!.guaranteedDraw ? 'epic' : 'victory', 30),
       chest!.tutorial || odds!.guaranteedDraw ? h('span', null, chest!.tutorial ? 'Guaranteed new weapon' : 'Epic or better inside!')
-        : h('span', { class: 'ik-cta-t' }, h('b', null, 'Weapon or skin inside'), h('small', null, (() => { const l = (() => { try { return pityStatus(store.save).left; } catch { return 10; } })(); return l <= 1 ? 'Next one is Epic+' : `Epic+ within ${l} chests`; })())),
+        : h('span', { class: 'ik-cta-t' }, h('b', null, 'Weapon or skin inside'), h('small', null, (() => { const l = (() => { try { return pityStatus(store.save).left; } catch { return 10; } })(); return l <= 1 ? 'Next one is Epic+' : `Epic+ within ${l}`; })())),
       h('i', { class: 'vc-odds' }, 'Odds'));
   };
   let card: HTMLElement | null = null;

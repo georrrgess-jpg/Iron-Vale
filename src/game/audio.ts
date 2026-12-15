@@ -43,7 +43,9 @@ type Sfx =
   // player level: XP tally tick ladder, bar-fill sweep, badge pop, level-up fanfare and the bigger band ceremony
   | 'xpTick' | 'xpFill' | 'xpPop' | 'levelFanfare' | 'levelBand'
   // damage pop sounds (layered by tier: tick, thwack, thump, boom; Perfect bell; tally ticks; heal chime)
-  | 'dmgTick' | 'dmgThwack' | 'dmgThump' | 'dmgBoom' | 'dmgBell' | 'dmgTally' | 'dmgHeal';
+  | 'dmgTick' | 'dmgThwack' | 'dmgThump' | 'dmgBoom' | 'dmgBell' | 'dmgTally' | 'dmgHeal'
+  // board specials and foe mechanics: gem payout, stone crack / drop, hex seal, barrier hit, enrage roar, combo payout, near miss
+  | 'gemPop' | 'stoneCrack' | 'stoneDrop' | 'hexSeal' | 'barrierHit' | 'enrage' | 'comboPay' | 'nearMiss';
 export type Weapon = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
 export type MusicCue = 'title' | 'home' | 'battle' | 'battle_action' | 'boss' | 'boss_p2';
 export type Stinger = 'victory' | 'defeat' | 'discovery' | 'logo';
@@ -828,6 +830,23 @@ function turnStart(): void {
   burst(0, 0.14, 0.05, 'bandpass', 800, 2400, 1, false, 0.1);
 }
 /** Next-piece chip sliding in: a tiny tick. */
+/** Gem cleared: two bright glassy pings. */
+function gemPop(): void { pv(jitter(1760), 0.18, 'sine', 0.09, 0, undefined, 0.3); pv(2637, 0.22, 'sine', 0.06, 0.06, undefined, 0.3); burst(0, 0.05, 0.05, 'highpass', 5000, 8000, 1, false, 0.1); }
+/** Stone cracked by a clear: a gritty snap over a dull knock. */
+function stoneCrack(): void { burst(0, 0.12, 0.16, 'bandpass', 1800, 700, 1.6, false, 0.05); thump(0, 140, 0.12, 0.3, 0.2); }
+/** Stones dropped onto the board: heavy low knocks. */
+function stoneDrop(): void { thump(0, 80, 0.3, 0.5, 0.3); burst(0.02, 0.14, 0.12, 'lowpass', 900, 300, 1, false, 0.1); thump(0.09, 95, 0.2, 0.35, 0.2); }
+/** Row hexed: a falling, wavering violet tone. */
+function hexSeal(): void { pv(659.25, 0.5, 'triangle', 0.07, 0, 392, 0.25, 0.02); pv(698.46, 0.5, 'sine', 0.05, 0.02, 415.3, 0.25, 0.02); }
+/** Strike hits a barrier: a dull glassy thunk. */
+function barrierHit(): void { pv(330, 0.2, 'triangle', 0.1, 0, 247, 0.15); burst(0, 0.08, 0.08, 'bandpass', 2600, 1800, 2, false, 0.1); }
+/** Foe enrages: a low growl swell. */
+function enrageRoar(): void { pv(82.4, 0.6, 'sawtooth', 0.08, 0, 110, 0.2, 0.03); burst(0, 0.5, 0.12, 'lowpass', 500, 1400, 1, false, 0.3); duck(0.6, -6); }
+/** Combo x3 payout: a quick rising triad. */
+function comboPay(): void { [783.99, 987.77, 1174.66].forEach((f, i) => pv(f, 0.16, 'triangle', 0.08, i * 0.05, undefined, 0.2)); }
+/** Near miss: a short soft falling blip. */
+function nearMiss(): void { pv(523.25, 0.12, 'sine', 0.05, 0, 440, 0.1); }
+
 function nextChip(): void {
   pv(920, 0.07, 'sine', 0.42, 0, 1380, 0.08, 0.004);
   burst(0, 0.025, 0.14, 'highpass', 4000, 4000, 1, false, 0);
@@ -1238,6 +1257,14 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'xpTick': xpTick(opt.n ?? 0); break;
     case 'xpFill': xpFill(opt.n ?? 0); break;
     case 'xpPop': xpPop(); break;
+    case 'gemPop': gemPop(); break;
+    case 'stoneCrack': stoneCrack(); break;
+    case 'stoneDrop': stoneDrop(); break;
+    case 'hexSeal': hexSeal(); break;
+    case 'barrierHit': barrierHit(); break;
+    case 'enrage': enrageRoar(); break;
+    case 'comboPay': comboPay(); break;
+    case 'nearMiss': nearMiss(); break;
     case 'levelFanfare': levelFanfare(opt.n ?? 0); break;
     case 'levelBand': levelBand(); break;
     case 'streakFlame': streakFlame(opt.n ?? 1); break;

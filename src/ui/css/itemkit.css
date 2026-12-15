@@ -269,3 +269,6 @@
   .odds-tier .ik-ot { flex-direction: column; gap: 2px; }
 }
 .vc-hint > .ik-chest { margin: -4px 0; }
+.vc-hint .ik-cta-t { flex: 1 1 auto; min-width: 0; }
+.vc-hint .ik-cta-t b { white-space: normal; font-weight: 700; }
+.vc-hint .vc-odds { flex: none; }

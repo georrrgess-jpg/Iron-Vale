@@ -49,11 +49,16 @@ export function boonGlyph(id: string, size = 28): HTMLElement {
   return el;
 }
 
+/** Glyph sized by the medal's --m (so CSS can resize medals in trays). */
+function medalGlyph(id: string): HTMLElement { const g = boonGlyph(id); g.style.removeProperty('width'); g.style.removeProperty('height'); return g; }
+
 /** A boon medallion: rarity ring, family tint, glyph; optional stack count. */
 export function boonMedal(id: string, size = 44, count = 0): HTMLElement {
   const b = getBoon(id)!;
-  return h('span', { class: `bf-medal r-${b.rarity} f-${b.family}`, style: { '--m': `${size}px` } as unknown as Partial<CSSStyleDeclaration>, 'aria-hidden': 'true' },
-    boonGlyph(id, Math.round(size * 0.58)), count > 1 ? h('b', { class: 'num bf-stack' }, `×${count}`) : null);
+  const el = h('span', { class: `bf-medal r-${b.rarity} f-${b.family}`, 'aria-hidden': 'true' },
+    medalGlyph(id), count > 1 ? h('b', { class: 'num bf-stack' }, `×${count}`) : null);
+  el.style.setProperty('--m', `${size}px`);
+  return el;
 }
 
 function hpBar(hp: number, max: number, cls = ''): HTMLElement {
@@ -103,7 +108,7 @@ export function climbTray(run: ClimbRun): HTMLElement {
   const shown = stacks.slice(0, 5);
   const more = stacks.length - shown.length;
   const tray = h('button', { class: 'bf-tray', type: 'button', 'aria-label': `${run.boons.length} boons. Show boons` },
-    ...shown.map(({ id, n }) => boonMedal(id, 26, n)), more > 0 ? h('b', { class: 'num bf-more' }, `+${more}`) : null);
+    ...shown.map(({ id, n }) => boonMedal(id, 34, n)), more > 0 ? h('b', { class: 'num bf-more' }, `+${more}`) : null);
   if (!stacks.length) tray.hidden = true;
   tray.addEventListener('click', (e) => { e.stopPropagation(); sfx('tap'); openBoonSheet(run); });
   return tray;
@@ -436,7 +441,7 @@ register('climbrun', (params) => {
     const counts = familyCounts(run);
     let selected: string | null = null;
     const title = offer.source === 'treasure' ? 'Treasure' : offer.source === 'boss' ? 'Boss spoils' : offer.source === 'elite' ? 'Elite spoils' : offer.source === 'train' ? 'Training' : 'Victory';
-    const takeBtn = button('Choose a boon', 'gold big wide bf-take', () => { if (selected) void take(selected); });
+    const takeBtn = button('Pick a boon', 'gold big wide bf-take', () => { if (selected) void take(selected); });
     takeBtn.disabled = true;
     const cards = offer.ids.map((id, i) => {
       const b = getBoon(id)!;
@@ -551,7 +556,7 @@ register('climbrun', (params) => {
     body.replaceChildren(
       h('div', { class: 'bf-end scroll-y' }, ...kids),
       h('div', { class: 'bf-foot two' },
-        button('Done', 'plum wide', () => app.reset('climb')),
+        button('Done', 'plum wide', () => app.reset('home')),
         button('Climb again', 'gold wide glow', () => app.reset('climb'))));
     if (fresh) {
       if (sum.won) { sfx('victory'); window.setTimeout(() => confetti(scoreNum, { count: 36 }), 500); } else climbSfx('climbFall');
@@ -630,14 +635,14 @@ function announce(): void {
   openModal(panel);
 }
 
-let announceTimer = 0;
-let lastTop = '';
+// Waits until Home or Campaign has been on screen, with no modal, for ~1.8 s (other first-run sheets go first).
+let calm = 0;
 window.setInterval(() => {
   const n = app.topName ?? '';
-  if (n === lastTop) return;
-  lastTop = n;
-  window.clearTimeout(announceTimer);
-  if (n === 'home' || n === 'campaign') announceTimer = window.setTimeout(() => { if (app.topName === n) announce(); }, 1800);
+  const s = store.save;
+  if (s.flags['climb:announced'] || (n !== 'home' && n !== 'campaign') || app.modalLayer || s.pendingReveal || !climbUnlocked(s)) { calm = 0; return; }
+  calm += 400;
+  if (calm >= 1800) { calm = 0; announce(); }
 }, 400);
 
 // ---------------------------------------------------------------- debug helpers (audits and screenshots)

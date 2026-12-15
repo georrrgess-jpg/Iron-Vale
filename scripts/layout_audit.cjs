@@ -70,6 +70,7 @@ const STATES = {
     'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end', 'mastery', 'mastery-ladder', 'mastery-rankup', 'victory-mastery', 'victory-xp', 'victory-next', 'home-goals', 'today-sheet', 'rewards-hub', 'campaign-rewards', 'levelup', 'levelup-band', 'defeat-xp', 'level-top', 'level-mid', 'level-guide', 'level-max', 'level-end',
     'title-resume', 'feats-top', 'feats-claimable', 'feats-detail', 'feat-toast',
     'victory-loot', 'reward-toast', 'chest-odds', 'buy-confirm',
+    'climb-hub', 'climb-map', 'climb-draft', 'climb-end',
   ],
 };
 /** Screens owned by other workstreams: findings are reported for their owners, not fixed here. */
@@ -507,6 +508,24 @@ async function gotoState(page, name) {
       await ev(async () => { const r = await import('/src/ui/screens/rewards.ts'); const c = await import('/src/core/chest.ts'); const { store } = window.__iv; r.oddsModal(c.computeOdds(store.save, c.makeChest(store.save, 'probe', 3, 'probe'))); }); return settle(page, 600);
     case 'buy-confirm': await reset('armory'); await settle(page, 500);
       await ev(async () => { const c = await import('/src/ui/screens/collection.ts'); c.confirmBuy('crownfall', 900, () => undefined); }); return settle(page, 600);
+    case 'climb-hub': case 'climb-map': case 'climb-draft': case 'climb-end': {
+      // Belfry run states are built straight in the save through the run core (no fights played)
+      await ev(async (st) => {
+        const R = await import('/src/core/run.ts'); const { store } = window.__iv;
+        let s = { ...store.save, flags: { ...store.save.flags, 'climb:announced': true } };
+        if (s.climb) s = { ...s, climb: { ...s.climb, run: null } };
+        if (st !== 'climb-hub') {
+          s = R.startRun(s, { hero: s.unlockedHeroes[0], weapon: s.ownedWeapons[0], nowMs: Date.now(), seed: 7 }).save;
+          const run = s.climb.run; run.floor = 5; run.path = R.floorPlan(run.seed).slice(0, 5).map((o) => o[0]);
+          run.boons = ['whetstone', 'cleaver', 'buckler', 'tuning', 'chime', 'flask', 'oath'];
+          run.stats = { kills: 5, elites: 1, bosses: 1, perfects: 12, noHit: 2, damage: 800, turns: 26 };
+          if (st === 'climb-draft') { run.stage = 'draft'; run.offer = { ids: R.offerFor(run, 'elite'), source: 'elite', floor: 5 }; }
+          if (st === 'climb-end') { run.stage = 'end'; run.end = { won: false, reason: 'fall', floor: 5 }; }
+        }
+        store.set(s);
+      }, name);
+      await reset(name === 'climb-hub' ? 'climb' : 'climbrun'); return settle(page, name === 'climb-end' ? 2600 : 900);
+    }
     default: throw new Error('unknown state ' + name);
   }
 }

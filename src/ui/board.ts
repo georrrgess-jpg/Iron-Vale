@@ -158,11 +158,24 @@ export class BoardView {
   render(s: CombatState, glyphs: boolean): void {
     const thornAt = new Map(s.thorns.map((t) => [t.index, t.deadline]));
     const near = nearComplete(s.board, s.reserved);
+    const gemAt = new Map((s.gems ?? []).map((g) => [g.index, g.kind]));
+    const stoneAt = new Map((s.stones ?? []).map((t) => [t.index, t.hp]));
+    const hexRow = s.hexRow ?? null;
     for (let i = 0; i < 64; i++) {
       const c = this.cells[i];
       const v = s.board[i];
-      c.className = 'cell' + (v ? ` tile c${v}` : '') + (s.reserved.includes(i) ? ' reserved' : near.has(i) ? ' near' : '');
-      c.textContent = v && glyphs ? GLYPH[v] : '';
+      const st = stoneAt.get(i);
+      const hexed = hexRow !== null && Math.floor(i / 8) === hexRow && s.reserved.includes(i);
+      const res = s.reserved.includes(i) ? (hexed ? ' reserved hexed' : ' reserved') : near.has(i) ? ' near' : '';
+      c.className = 'cell' + (st ? ` stone${st === 1 ? ' cracked' : ''}` : v ? ` tile c${v}` : '') + res;
+      c.textContent = v && glyphs && !st ? GLYPH[v] : '';
+      const g = gemAt.get(i);
+      if (g && !v) {
+        c.appendChild(h('span', { class: `gem ${g}` }));
+        c.setAttribute('aria-label', g === 'heart' ? 'heart cell: clear its line to heal' : 'gem cell: clear its line for +1 Attack');
+        continue;
+      }
+      if (st) { c.setAttribute('aria-label', st === 2 ? 'stone: needs two clears' : 'cracked stone: one more clear'); continue; }
       const d = thornAt.get(i);
       if (d !== undefined) {
         const left = d - s.turn + 1;

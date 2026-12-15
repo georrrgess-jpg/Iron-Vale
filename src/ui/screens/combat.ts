@@ -34,7 +34,7 @@ import { battleBgKey } from './preview';
 import { climbFight, climbSave, climbFinish, climbFightTray } from './climb';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
-  resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, flatGuard, stanceForTurn, jamRisk, legalPlacements, type CombatContext, type PlacementPreview,
+  resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, BOARD_CLEAR_UNITS, flatGuard, stanceForTurn, jamRisk, legalPlacements, type CombatContext, type PlacementPreview,
 } from '../../core/combat';
 import {
   createStrikeSession, createDefenseSession, frame, tap, isFinished, eventTime, pause as pauseSess, resume as resumeSess, timingView, sessionGrades, restorePulseGrades,
@@ -165,7 +165,12 @@ register('combat', (params) => {
   const heroDef = getHero(heroId)!;
   const skin = climb ? climb.loadout.skin : challenge ? challenge.sess.loadout.skin : heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
   /** Mastery opening perks (campaign fights only; never practice, trials or Boss Challenges) */
-  const mpOpening = () => { const p = perksForRank(masteryStatus(store.save, weapon.id).rank); return { openingGuard: p.guard, openingUnits: p.units }; };
+  const mpOpening = () => {
+    const p = perksForRank(masteryStatus(store.save, weapon.id).rank);
+    // fairer deals after losses on this mission (a third more help per consecutive loss, full at three)
+    const losses = mission ? store.save.mercy?.[mission.id] ?? 0 : 0;
+    return { openingGuard: p.guard, openingUnits: p.units, dealHelp: Math.min(1, losses / 3) };
+  };
   const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier, ...(climb ? { mods: climb.mods } : {}) });
 
   if (practice) {
@@ -239,6 +244,27 @@ register('combat', (params) => {
   /** Battle notices (toasts) share the title-row strip with the phase banner: one at a time, never over the Pause button. */
   const note = (msg: string) => {
     lanes.push('banner', { pri: 10, hold: Math.round(Math.min(5000, Math.max(2700, 1200 + msg.length * 45))), maxWait: 3500, key: 'note', run: () => { toast(msg); const t = document.querySelector('#app > .toast') as HTMLElement | null; t?.classList.add('in-battle'); return t ?? undefined; } });
+  };
+  /** First sighting of a board special or a foe mechanic: one short notice, then a save flag so it never repeats. */
+  const coachOnce = (key: keyof typeof COACH, msg: string) => {
+    const k = `coach:${key}`;
+    if (store.save.flags[k] || coachSeen.has(k)) return;
+    coachSeen.add(k);
+    store.setFlag(k);
+    note(msg);
+  };
+  const coachSeen = new Set<string>();
+  const coachScan = () => {
+    if (state.phase !== 'placement' || state.enemy.hp <= 0) return;
+    for (const g of state.gems ?? []) coachOnce(g.kind, COACH[g.kind]);
+    if ((state.stones ?? []).length) coachOnce('stone', COACH.stone);
+    if (state.hexRow != null) coachOnce('hex', COACH.hex);
+    const it = state.enemy.intent;
+    if (it.barrier) coachOnce('barrier', COACH.barrier);
+    if (it.heal) coachOnce('mend', COACH.mend);
+    if (it.windup) coachOnce('windup', COACH.windup);
+    if (state.enemy.enraged) coachOnce('enrage', COACH.enrage);
+    if (encounter.combo && state.turn === 1 && !(state.gems ?? []).length) coachOnce('combo', COACH.combo);
   };
   /** The one popup coordinator: at most one transient popup per lane is visible (see combat_lanes.ts). */
   const lanes = new FxLanes(() => reduced());
@@ -432,11 +458,17 @@ register('combat', (params) => {
     if (it.status) tags.push(h('span', { class: `tag st-${it.status}` }, STATUS_LABEL[it.status]));
     if ((it.tempo ?? 1) > 1.05) tags.push(h('span', { class: 'tag' }, 'Slow'));
     if ((it.tempo ?? 1) < 0.95) tags.push(h('span', { class: 'tag' }, 'Fast'));
+    // foe mechanics: each tag has its own glyph so it reads without colour
+    if (it.barrier) tags.push(h('span', { class: 'tag mech m-barrier', title: 'Barrier: absorbs part of your next strike unless you break armor' }, svg(ICONS.shield, 'ico'), `Barrier ${it.barrier}`));
+    if (it.stones) tags.push(h('span', { class: 'tag mech m-stone', title: 'Drops stones that need two clears' }, '▣', ` Stones ×${it.stones}`));
+    if (it.hex) tags.push(h('span', { class: 'tag mech m-hex', title: 'Hexes your fullest row next tray' }, svg(ICONS.eye, 'ico'), 'Hex'));
+    if (it.heal) tags.push(h('span', { class: 'tag mech m-mend', title: 'Heals itself unless interrupted' }, svg(ICONS.heart, 'ico'), `Mend ${it.heal}`));
+    if (it.windup) tags.push(h('span', { class: 'tag mech m-windup', title: 'Charging a big hit for next turn' }, svg(ICONS.hourglass, 'ico'), 'Windup'));
     // icon language: sword = a plain hit, claw = a flurry, skull = a crushing or cursing blow, shield = a guarded stance, hourglass = it only charges
     const danger = it.damage > 0 && (it.damage >= state.maxHp * 0.3 || it.damage >= state.hp);
-    const kind = it.damage <= 0 ? (it.status ? 'skull' : (it.name.toLowerCase().match(/guard|brace|shield|ward/) ? 'ward' : 'charge')) : danger ? 'skull' : it.hits > 1 ? 'claw' : 'sword';
+    const kind = it.damage <= 0 ? (it.status ? 'skull' : (it.name.toLowerCase().match(/guard|brace|shield|ward/) || it.barrier ? 'ward' : 'charge')) : danger ? 'skull' : it.hits > 1 ? 'claw' : 'sword';
     intentEl.className = (danger ? 'danger ' : '') + 'intent' + (it.damage <= 0 ? ' calm' : '') + (heavy ? ' heavy' : '') + (it.interruptible ? ' interruptible' : '') + (state.enemy.hp <= 0 ? ' gone' : '');
-    intentEl.setAttribute('aria-label', `Enemy intent: ${it.name}, ${intentText}${it.interruptible ? ', interruptible' : ''}`);
+    intentEl.setAttribute('aria-label', `Enemy intent: ${it.name}, ${intentText}${it.interruptible ? ', interruptible' : ''}${it.barrier ? `, barrier ${it.barrier}` : ''}${it.stones ? `, drops ${it.stones} stones` : ''}${it.hex ? ', hexes a row' : ''}${it.heal ? `, heals ${it.heal}` : ''}${it.windup ? ', winding up' : ''}`);
     // 'Next:' what the foe will do after this attack (core provides it); a short tick when it changes
     const nx = state.enemy.nextIntent;
     const nextText = nx ? `Next: ${nx.name}${nx.damage > 0 ? ` ${nx.damage}${nx.hits > 1 ? `×${nx.hits}` : ''}` : ''}` : '';
@@ -462,8 +494,11 @@ register('combat', (params) => {
     const extras: Node[] = [];
     if (e.shielded) extras.push(h('span', { class: 'tag shield' }, svg(ICONS.shield, 'ico'), 'Shielded −50%'));
     if (e.stance) extras.push(h('span', { class: 'tag stance' }, `Favors ${e.stance}`));
+    if (e.enraged) extras.push(h('span', { class: 'tag enraged' }, svg(ICONS.skull, 'ico'), 'Enraged'));
+    if (state.hexRow != null && state.phase === 'placement') extras.push(h('span', { class: 'tag hexed' }, svg(ICONS.eye, 'ico'), `Row ${state.hexRow + 1} hexed`));
     floorTags.replaceChildren(...extras);
     renderIntent();
+    coachScan();
     if (foeImg.getAttribute('src')) foeImg.style.height = foeHeight();
   };
 
@@ -568,7 +603,13 @@ register('combat', (params) => {
       if (weapon.family === 'twin' && b.chain > 0) kids.push(chip('', `Chain ${b.chain}: clear on back-to-back placements; the 2nd and 3rd clears add +1 Attack each.`, h('span', null, 'Chain'), h('b', { class: 'num' }, String(b.chain))));
       if (weapon.family === 'spear') kids.push(chip(b.spearAwarded ? 'done' : '', `Clear a row and a column in one tray for +1 Attack.${b.spearAwarded ? ' Earned this tray.' : ''}`, h('span', null, `${b.spearRow ? '✓' : '–'}Row ${b.spearCol ? '✓' : '–'}Col`)));
       // streak: only from the second clearing placement in a row; its glow escalates
-      if (streak >= 2) {
+      if (encounter.combo && streak >= 1) {
+        // combo meter: three pips, one per clearing piece of this tray; the third pays +1 Attack
+        const n = Math.min(3, streak);
+        streakChip = chip(`combo s${n}${n >= 3 ? ' paid' : ''}`, n >= 3 ? 'Combo ×3: every piece of this tray cleared a line, +1 Attack.' : `Combo ×${n}: clear a line with every piece of this tray for +1 Attack.`,
+          h('span', { class: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((k) => h('i', { class: k <= n ? 'on' : '' }))), h('b', { class: 'num' }, `×${n}`), lbl(n >= 3 ? '+1' : 'combo'));
+        kids.push(streakChip);
+      } else if (streak >= 2) {
         streakChip = h('div', { class: `pill mini streak s${Math.min(streak, 5)}`, role: 'status', 'aria-label': `Streak of ${streak} clearing placements` }, h('span', { class: 'flame', 'aria-hidden': 'true' }), h('b', { class: 'num' }, `×${streak}`), lbl('streak'));
         kids.push(streakChip);
       }
@@ -985,6 +1026,7 @@ register('combat', (params) => {
     }
     const wardenUsed = res.events.some((e) => e.type === 'perk' && perkKind(e) === 'warden_use');
     if (wardenUsed) wardenFly();
+    specialsFx(res.events, placed?.cells ?? [], clears.length > 0, geo);
     renderBank(); renderTray(); renderFoot(); renderPlates(); renderTop(); updateCoach();
     if (clears.length) updatePending(reduced() ? 0 : 340); // the readout ticks as the arcs land
     committing = false;
@@ -993,6 +1035,44 @@ register('combat', (params) => {
       busy = true;
       renderFoot();
       void wait(reduced() ? 40 : clears.length ? T.clear - 70 : T.handoff).then(() => { busy = false; void afterAction(); });
+    }
+  };
+
+  /**
+   * Board specials after a placement: gem / heart payouts fly from their cell, stones shake as they crack, the
+   * combo meter pays out with a rising triad, and a placement that leaves a line one socket short gets a soft blip.
+   */
+  const specialsFx = (events: CombatEvent[], placedCells: number[], cleared: boolean, geo: { atk: Rect; grd: Rect; board: Rect; foe: Rect } | null) => {
+    const red = reduced();
+    for (const e of events) {
+      if (e.type === 'gem') {
+        sfx('gemPop');
+        if (e.kind === 'heart' && e.heal > 0) dmgPop({ kind: 'heal', amount: e.heal, max: state.maxHp }, 'hero');
+        else if (geo && !red) sparkTo([e.index, e.index], geo.atk, geo.board, fxLow ? 1 : 4, 'multi');
+      }
+      if (e.type === 'stoneCrack') {
+        sfx('stoneCrack'); buzz(15);
+        if (!red) for (const i of e.cells) { const c = board.cells[i]; c.classList.remove('crack'); void c.offsetWidth; c.classList.add('crack'); }
+      }
+      if (e.type === 'combo' && e.units > 0) window.setTimeout(() => sfx('comboPay'), 200);
+      if (e.type === 'boardClear') coachOnce('boardClear', COACH.boardClear);
+    }
+    if (!cleared && placedCells.length) {
+      // near miss: the piece left a row or column one socket short
+      const b = state.board, res = state.reserved;
+      const short: number[] = [];
+      const lines = new Set<string>();
+      for (const i of placedCells) { lines.add(`r${Math.floor(i / 8)}`); lines.add(`c${i % 8}`); }
+      for (const l of lines) {
+        const k = Number(l.slice(1));
+        const idx = Array.from({ length: 8 }, (_, j) => (l[0] === 'r' ? k * 8 + j : j * 8 + k));
+        const empty = idx.filter((i) => !b[i] || res.includes(i));
+        if (empty.length === 1 && !res.includes(empty[0])) short.push(empty[0]);
+      }
+      if (short.length) {
+        sfx('nearMiss');
+        if (!red) for (const i of short) { const c = board.cells[i]; c.classList.remove('nearpulse'); void c.offsetWidth; c.classList.add('nearpulse'); }
+      }
     }
   };
 
@@ -1024,7 +1104,7 @@ register('combat', (params) => {
       // perfect clear: nothing left on the board (presentation only; the core is unchanged)
       board.perfectFx({ reduced: red, lowFx: fxLow, flash: store.save.settings.flash });
       window.setTimeout(() => sfx('blockPerfect'), 150);
-      if (geo && !red) callout(4, [27, 28, 35, 36], geo.board, 'PERFECT CLEAR');
+      if (geo && !red) callout(4, [27, 28, 35, 36], geo.board, encounter.combo ? `BOARD CLEAR +${BOARD_CLEAR_UNITS}` : 'PERFECT CLEAR');
     }
     if (red) return;
     board.nudge(total, !store.save.settings.shake);
@@ -1540,6 +1620,9 @@ register('combat', (params) => {
     for (const e of events) {
       if (e.type === 'heal') dmgPop({ kind: 'heal', amount: e.amount, max: state.maxHp }, 'hero', ['foe']); // after the strike number: the two never fight over the gap between the fighters
       if (e.type === 'phaseQueued') note(e.notice);
+      if (e.type === 'barrier' && e.absorbed > 0) { sfx('barrierHit'); floatText(`Barrier −${e.absorbed}`, foeBox, 'block'); }
+      if (e.type === 'barrier' && e.shattered) floatText('Barrier shattered', foeBox, 'int');
+      if (e.type === 'enrage') { sfx('enrage'); buzz([20, 30, 40]); foeBox.classList.add('enraged'); floatText('Enraged!', foeBox, 'int'); if (!red) shake(foeBox, 1.2); }
     }
     if (strikeDrain > 0) window.setTimeout(() => { if (!exiting) renderPlates(); }, strikeDrain); else renderPlates();
     if (s && state.enemy.hp <= 0) await koFlourish();
@@ -1588,6 +1671,7 @@ register('combat', (params) => {
     state = res.state;
     pendingTiming = null;
     track(res.events);
+    foeMoveFx(res.events);
     tally.guards.push(...(state.guardGrades.length ? state.guardGrades : grades));
     if (!full && !store.save.flags['tut:defense'] && !sandbox) store.setFlag('tut:defense');
     persist();
@@ -1671,14 +1755,29 @@ register('combat', (params) => {
     drawHero('battle');
   };
 
+  /** Foe moves that change the board or its HP: stones fall into the board, mends heal the foe. */
+  const foeMoveFx = (events: CombatEvent[]) => {
+    for (const e of events) {
+      if (e.type === 'enemyHeal' && e.amount > 0) { dmgPop({ kind: 'heal', amount: e.amount, max: state.enemy.maxHp }, 'foe'); sfx('dmgHeal'); }
+      if (e.type === 'stonesDrop' && e.cells.length) {
+        board.render(state, glyphs());
+        sfx('stoneDrop'); buzz(25);
+        if (!reduced()) for (const i of e.cells) board.cells[i]?.classList.add('drop');
+        if (!reduced() && store.save.settings.shake) shake(board.el, 0.5);
+      }
+    }
+  };
   const runEnemyResolve = async () => {
     busy = true;
+    const prevIntentWindup = !!state.enemy.intent.windup;
     const res = resolveDefense(state, ctx, []);
     if (res.error) { busy = false; return; }
     state = res.state;
     persist();
     const a = res.events.find((e) => e.type === 'enemyAttack') as Extract<CombatEvent, { type: 'enemyAttack' }> | undefined;
-    floatText(a && a.status ? `${STATUS_LABEL[a.status]}!` : 'No damage', foeBox, 'int');
+    const wind = res.events.length && state.enemy.hp > 0 && prevIntentWindup;
+    floatText(a && a.status ? `${STATUS_LABEL[a.status]}!` : wind ? 'Winding up…' : 'No damage', foeBox, 'int');
+    foeMoveFx(res.events);
     renderPlates();
     await wait(reduced() ? 40 : 260);
     busy = false;
@@ -1703,6 +1802,11 @@ register('combat', (params) => {
     if (prev.enemy.phase !== state.enemy.phase) drawFoe();
     streak = 0; setCombo(); spendPending();
     renderAll();
+    for (const e of res.events) {
+      if (e.type === 'gemSpawn' && !reduced()) { const c = board.cells[e.index]; c?.classList.add('gotgem'); window.setTimeout(() => c?.classList.remove('gotgem'), 500); }
+      if (e.type === 'gemSpawn') sfx('glint');
+      if (e.type === 'hex') sfx('hexSeal');
+    }
     if (state.phase === 'placement' && trial && !goalLostOffered && trialGoalStatus(trial.id, runStats, state.turn)?.impossible) {
       goalLostOffered = true;
       busy = false;
@@ -1717,7 +1821,8 @@ register('combat', (params) => {
       const notices: string[] = [];
       if (stanceForTurn(encounter, state.turn) && stanceForTurn(encounter, state.turn) !== stanceForTurn(encounter, state.turn - 1)) notices.push(`Stance: clearing ${state.enemy.stance} adds +1 Attack`);
       if (state.enemy.shielded && !prev.enemy.shielded) notices.push('Shielded turn: damage halved. Save big clears!');
-      if (state.reserved.length) notices.push('Marked sockets are reserved this tray');
+      if (state.hexRow != null) notices.push(`Row ${state.hexRow + 1} is hexed this tray`);
+      if (state.reserved.some((i) => state.hexRow == null || Math.floor(i / 8) !== state.hexRow)) notices.push('Marked sockets are reserved this tray');
       if (notices.length) note(notices.join(' · '));
     }
     busy = false;
@@ -1733,7 +1838,7 @@ register('combat', (params) => {
     const b = h('div', { class: 'phase-banner', role: 'status' },
       h('b', { class: 'display' }, `Phase ${ROMAN[phase + 1] ?? phase + 1}`),
       h('span', { class: 'pb-text' }, h('span', { class: 'pb-notice' }, notice),
-        armorRestored ? h('em', null, 'Armor restored') : null, skippable ? h('small', { class: 'pb-skip' }, 'Tap to continue') : null));
+        h('span', { class: 'pb-row' }, armorRestored ? h('em', null, 'Armor restored') : null, h('small', { class: 'pb-next' }, `Next: ${state.enemy.intent.name}`)), skippable ? h('small', { class: 'pb-skip' }, 'Tap to continue') : null));
     // hit-stop: the whole arena holds for a beat, with a flash, before the foe rears up
     if (!red) {
       if (store.save.settings.flash) screenFlash('perf');
@@ -2681,6 +2786,8 @@ register('combat', (params) => {
       devNote: (msg = 'Shielded turn: damage halved. Save big clears!') => note(msg),
       /** test hook (block audit): replace the board cells and tray pieces ({cells:[r,c][], color}) to stage a clear */
       devBoard: (cells: number[], tray?: Array<{ cells: Array<[number, number]>; color: number } | null>) => { state = { ...state, board: cells.slice() as typeof state.board, tray: tray ? (tray as unknown as typeof state.tray) : state.tray }; renderAll(); },
+      /** test hook (specials captures): merge a partial state (gems, stones, hexRow, reserved, enemy fields) and redraw */
+      devState: (patch: Partial<CombatState> & { enemy?: Partial<CombatState['enemy']> }) => { state = { ...state, ...patch, enemy: { ...state.enemy, ...(patch.enemy ?? {}) } } as CombatState; drawFoe(); renderAll(); },
       devFoeHp: (hp: number) => { state = { ...state, enemy: { ...state.enemy, hp, armor: 0, armorBroken: true } }; renderAll(); },
       /** test hook (damage popup captures): show one damage popup, e.g. devDmg({ kind: 'strike', amount: 40, max: 100, grade: 'perfect' }, 'foe') */
       devDmg: (spec: DmgSpec, side: 'foe' | 'hero' = 'foe') => dmgPop(spec, side),

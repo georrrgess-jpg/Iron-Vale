@@ -350,3 +350,25 @@
 .combat-screen .phase-banner { top: calc(var(--safe-t, 0px) + 2px); min-height: 40px; max-height: 50px; padding-top: 3px; padding-bottom: 4px; }
 .combat-screen .phase-banner b { font-size: clamp(1.125rem, 5.4vw, 1.5rem); }
 .combat-screen.short .phase-banner { max-height: 40px; }
+/* Combo meter (campaign boards): three pips fill per clearing piece of a tray; the third pays +1 Attack. */
+.combat-screen .pill.mini.combo { gap: 5px; border-color: #ffb86b; background: linear-gradient(#5a3420, #3e2214); color: #ffe3b5; }
+.combat-screen .pill.mini.combo .pips { display: flex; gap: 3px; }
+.combat-screen .pill.mini.combo .pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1.5px solid #ffcf7a; background: transparent; }
+.combat-screen .pill.mini.combo .pips i.on { background: #ffcf7a; box-shadow: 0 0 6px rgba(255,190,80,.9); }
+.combat-screen .pill.mini.combo.s2 { box-shadow: 0 0 8px rgba(255,170,70,.55); }
+.combat-screen .pill.mini.combo.s3 { border-color: #fff0a8; background: linear-gradient(#8a4a1c, #5a2c10); box-shadow: 0 0 16px rgba(255,200,80,.95); animation: streakpulse 700ms ease-in-out 2; }
+.combat-screen .pill.mini.combo .num { color: #fff3d0; }
+.reduced .combat-screen .pill.mini.combo { animation: none; }
+/* Foe mechanic tags on the intent chip and floor strip (glyph + word, colour is secondary). */
+.combat-screen .tag.mech.m-barrier { border-color: #8fd0ff; color: #cfeaff; }
+.combat-screen .tag.mech.m-stone { border-color: #b5aec0; color: #e6e1ee; }
+.combat-screen .tag.mech.m-hex, .combat-screen .tag.hexed { border-color: #c58bff; color: #e6ccff; }
+.combat-screen .tag.mech.m-mend { border-color: #ff8aa0; color: #ffd0da; }
+.combat-screen .tag.mech.m-windup { border-color: #ffcf7a; color: #ffe8b8; }
+.combat-screen .tag.enraged { border-color: #ff6b5a; color: #ffc2b8; background: rgba(70,16,12,.9); }
+.cb-foe.enraged .foe-img { filter: drop-shadow(0 0 8px rgba(255,70,50,.85)) drop-shadow(0 6px 6px rgba(0,0,0,.45)) saturate(1.25); }
+.combat-screen .phase-banner .pb-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.combat-screen .phase-banner .pb-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 800 0.75rem/1.2 var(--font-ui); color: #ffd36a; }
+.cell.nearpulse { animation: nearpulse .5s ease-out; }
+@keyframes nearpulse { 35% { transform: scale(.86); box-shadow: inset 0 0 0 2px #ffe08a; } }
+.reduced .cell.nearpulse, .reduced .cell.stone.drop, .reduced .cell.stone.crack, .reduced .cell.gotgem { animation: none; }

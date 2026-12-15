@@ -417,6 +417,7 @@ export const COACH = {
   barrier: `${DAMAGE_TERMS.barrier}: it absorbs part of your strike. Break the armor to shatter it.`,
   mend: 'Mend: the foe heals on its turn. Break its armor this turn to cancel it.',
   enrage: 'Enraged: its next moves hit 25% harder. Finish it fast or bank Guard.',
-  windup: 'Windup: no attack now, a big hit next turn. Strike hard, or break armor to cancel it.',
+  windup: 'Windup: no attack now, a big hit next turn. Bank Guard for it, or break armor if it is interruptible.',
+  boardClear: `${DAMAGE_TERMS.boardClear}: empty the whole board for +${BOARD_CLEAR_UNITS} ${DAMAGE_TERMS.attack}.`,
   combo: `${DAMAGE_TERMS.combo}: clear with all three pieces of a tray for +${COMBO_UNITS[comboAt()]} ${DAMAGE_TERMS.attack}.`,
 } as const;
