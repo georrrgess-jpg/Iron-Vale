@@ -23,6 +23,7 @@ import { getWeapon, itemName, itemRarity, getHero } from '../../core/content/ite
 import { playMusic, sfx, buzz } from '../../game/audio';
 import * as saveCore from '../../core/save';
 import { flyToCounter } from '../itemkit';
+import { climbHomePill } from './climb';
 
 export function mapKey(chapter: number): string {
   return img(`bg_map_c${chapter}`) ? `bg_map_c${chapter}` : 'bg_map_c1';
@@ -132,7 +133,10 @@ register('home', () => {
     try { topGoal = goalsNow(true)[0]; } catch { topGoal = undefined; }
     // the Today chip is dropped when the card below already is the Today goal
     const today = topGoal?.id.startsWith('today.') ? null : todayPill(rerender);
-    const pills = [chest, today].filter(Boolean) as HTMLElement[];
+    // the Belfry pill: a live run ranks right after waiting chests; idle, it only fills a free slot (two pills at most)
+    const belfry = climbHomePill();
+    const live = belfry?.classList.contains('live');
+    const pills = (live ? [chest, belfry, today] : [chest, today, belfry]).filter(Boolean).slice(0, 2) as HTMLElement[];
     if (pills.length) kids.push(h('div', { class: 'home-pills', 'data-n': String(pills.length) }, ...pills));
     if (topGoal) kids.push(nextUpCard(topGoal, rerender));
     body.replaceChildren(...kids);

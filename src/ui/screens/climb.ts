@@ -616,6 +616,21 @@ export function climbChip(): HTMLButtonElement {
   return b;
 }
 
+/** Home pill (in the row under Play) once the mode is unlocked: a run in progress, else the weekly best. */
+export function climbHomePill(): HTMLButtonElement | null {
+  const s = store.save;
+  if (!climbUnlocked(s)) return null;
+  const run = activeRun(s);
+  const wk = weeklyBest(s, Date.now());
+  const title = run ? `${CLIMB_NAME} ${Math.min(FLOORS, run.floor + 1)}/${FLOORS}` : CLIMB_NAME;
+  const sub = run ? (run.stage === 'fight' ? 'Fight in progress' : 'Run in progress') : wk.best > 0 ? `Week best ${wk.best.toLocaleString('en-US')}` : 'Climb the tower';
+  const b = h('button', { class: 'pill-btn bf-home-pill' + (run ? ' live' : ''), type: 'button', 'aria-label': `${title}: ${sub}. Open` },
+    h('span', { class: 'pb-ico', 'aria-hidden': 'true' }, svg(TOLL_ICON, 'ico')),
+    h('span', { class: 'pb-txt' }, h('b', null, title), h('small', null, sub)));
+  b.addEventListener('click', () => { sfx('tap'); buzz(8); app.push(run ? 'climbrun' : 'climb'); });
+  return b;
+}
+
 /** "New mode unlocked" moment, once, the first time Home or Campaign shows after the chapter 1 boss falls. */
 function announce(): void {
   const s = store.save;

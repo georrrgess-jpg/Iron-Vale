@@ -374,3 +374,9 @@
 .combat-screen .cb-bank:has(> :nth-child(3)) .pill.atk > span, .combat-screen .cb-bank:has(> :nth-child(3)) .pill.grd > span { display: none; }
 @container (max-width: 400px) { .combat-screen .pill.mini.combo .lbl { display: none; } }
 .combat-screen .board .cell .gem { inset: 12%; }
+/* a live damage preview widens the Attack pill: with a third chip in the row, the chips drop their words and the row tightens */
+.combat-screen .cb-bank:has(.pend.on):has(> :nth-child(3)) { gap: 6px; }
+.combat-screen .cb-bank:has(.pend.on):has(> :nth-child(3)) .pill.mini .lbl,
+.combat-screen .cb-bank:has(.pend.on):has(> :nth-child(3)) .pill.mini .when { display: none; }
+/* Belfry fights keep their boon tray in the top bar's left slot: in-fight notices start after it */
+#app:has(.combat-screen .bf-ftray) > .toast.in-battle { left: 60px; }

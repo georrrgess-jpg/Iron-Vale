@@ -34,6 +34,7 @@ import { getWeapon } from '../../core/content/items';
 import { highestUnlockedChapter, getMission } from '../../core/content/campaign';
 import { homeMission } from '../../core/progression';
 import { levelStatus } from '../../core/level';
+import { activeRun, fightTitle } from '../../core/run';
 import { levelBadge } from '../levelup';
 import { openSaveCode } from '../save_ui';
 import { sfx, unlockAudio, playMusic, audioUnlocked, playIntroSting, cancelSting } from '../../game/audio';
@@ -244,19 +245,27 @@ register('title', () => {
   skip.hidden = true;
 
   /** What Play will do, in words: first run, continue the campaign, or resume the fight in progress. */
+  /** The Belfry fight in progress (its HUD title), or null. */
+  const belfryFight = (): string | null => {
+    try { const run = activeRun(store.save); return run && run.stage === 'fight' && run.combat ? fightTitle(run) : null; } catch { return null; }
+  };
   const refreshMenu = () => {
     const s = store.save;
     const progress = hasProgress();
     const id = homeMission(s), m = getMission(id), ae = s.activeEncounter;
-    const resuming = !!ae && !ae.practice && ae.missionId === id && !!m;
+    const campaignFight = !!ae && !ae.practice && ae.missionId === id && !!m;
+    // a Belfry fight in progress is resumed the same way (the campaign fight wins if both exist)
+    const climb = !campaignFight ? belfryFight() : null;
+    const resuming = campaignFight || !!climb;
     const label = cont.querySelector('span');
     if (label) label.textContent = resuming ? 'Resume fight' : progress ? 'Continue' : 'Play';
     cont.classList.toggle('long', resuming);
     cont.classList.toggle('resuming', resuming);
-    const fight = resuming && m && m.encounters.length > 1 ? ` \u00b7 Fight ${ae!.encounterIndex + 1}/${m.encounters.length}` : '';
+    const fight = campaignFight && m && m.encounters.length > 1 ? ` \u00b7 Fight ${ae!.encounterIndex + 1}/${m.encounters.length}` : '';
     contSub.replaceChildren(...(resuming ? [h('i', { class: 'ti-live', 'aria-hidden': 'true' })] : []),
-      document.createTextNode(m ? (resuming ? `${m.chapter}-${m.index} ${m.name}${fight}` : `Chapter ${m.chapter} \u00b7 ${m.chapter}-${m.index} ${m.name}`) : ''));
-    cont.setAttribute('aria-label', `${label?.textContent ?? 'Play'}${m ? `. ${resuming ? 'Fight in progress' : 'Next'}: chapter ${m.chapter}, ${m.chapter}-${m.index} ${m.name}` : ''}`);
+      document.createTextNode(climb ? climb : m ? (resuming ? `${m.chapter}-${m.index} ${m.name}${fight}` : `Chapter ${m.chapter} \u00b7 ${m.chapter}-${m.index} ${m.name}`) : ''));
+    if (climb) cont.setAttribute('aria-label', `Resume fight. In progress: ${climb}`);
+    else cont.setAttribute('aria-label', `${label?.textContent ?? 'Play'}${m ? `. ${resuming ? 'Fight in progress' : 'Next'}: chapter ${m.chapter}, ${m.chapter}-${m.index} ${m.name}` : ''}`);
     row.classList.toggle('first', !progress);
     try {
       const st = levelStatus(s), n = st.claimable.length;
@@ -613,10 +622,12 @@ register('title', () => {
   const enterGame = (dest?: 'level') => {
     const ae = store.save.activeEncounter;
     const resume = !dest && !!ae && !ae.practice && ae.missionId === homeMission(store.save);
+    const climb = !dest && !resume && !!belfryFight();
     app.reset('home');
     // a fight in progress is resumed in one tap (Home's own Resume does the same push); the level chip opens the Warden path
     if (dest === 'level') app.push('level');
     else if (resume) app.push('combat', { resume: true });
+    else if (climb) app.push('combat', { climb: true });
   };
   const launch = (dest?: 'level') => {
     if (leaving) return;

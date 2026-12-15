@@ -303,3 +303,9 @@
 html.reduced .bf-ann-bell, html.reduced .bf-node.live .bf-node-disc::after, html.reduced .bf-boon-foil { animation: none; }
 html.reduced .bf-node.live .bf-node-disc::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .bf-ann-bell, .bf-boon-foil, .bf-node.live .bf-node-disc::after { animation: none; } }
+
+/* Home pill (row under Play) */
+.bf-home-pill .pb-ico { width: 28px; height: 28px; }
+.bf-home-pill .pb-ico .ico { width: 100%; height: 100%; }
+.bf-home-pill.live { border-color: #d9b45a; }
+.bf-home-pill.live small { color: var(--gold-hi); }

@@ -53,6 +53,8 @@
 .reduced .screen-enter.pop-enter { animation: none; }
 .reduced .screen-exit, .reduced .screen-exit.exit-pop, .reduced .screen-exit.exit-push { animation: none; opacity: 0; }
 @keyframes m-fade { from { opacity: 0; } }
+/* the fight lays itself out as it mounts: opacity only, so nothing it measures is scaled or shifted */
+.screen.flat-enter.screen-enter, .screen.flat-enter.screen-enter.push-enter.from-src { animation: m-fade 200ms linear both; }
 
 /* ------------------------------------------------------------------ bottom bar: slides away instead of vanishing */
 .navbar.hidden.leaving { display: block; pointer-events: none; animation: m-nav-out 180ms var(--m-ease-exit) both; }

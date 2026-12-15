@@ -52,6 +52,7 @@ export const TAB_ROUTES: string[] = ['home', 'campaign', 'armory', 'heroes', 'jo
  * The screen underneath always stays opaque until it is covered: no dip to dark, no double exposure.
  */
 type Enter = 'tab' | 'push' | 'pop' | 'plain' | 'zoom' | 'none';
+const FLAT_ENTER = new Set(['combat']);
 const ENTER_CLASSES = ['screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'zoom-enter', 'from-src'];
 
 class App {
@@ -98,6 +99,8 @@ class App {
     if (!f) throw new Error('no screen ' + name);
     const s = f(params);
     s.el.classList.add('screen');
+    // The fight measures its board and HUD as it mounts: it arrives with a plain fade, never a scale or slide.
+    if (FLAT_ENTER.has(name)) s.el.classList.add('flat-enter');
     return s;
   }
 
