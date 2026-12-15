@@ -409,15 +409,15 @@ export const COACH = {
   openSheet: `Tap the ${DAMAGE_TERMS.attack} counter to see how damage is built.`,
   /** first armored fight */
   armor: `${DAMAGE_TERMS.armor} cuts damage ${Math.round((1 - ARMOR_HP_FACTOR) * 100)}%. Each ${DAMAGE_TERMS.attack} breaks 1 point.`,
-  /** first time each special cell or foe move appears (one line, then a flag) */
-  gem: `${DAMAGE_TERMS.gem}: clear the line through it for +${GEM_UNITS} ${DAMAGE_TERMS.attack}.`,
-  heart: `${DAMAGE_TERMS.heart}: clear the line through it to heal ${HEART_HEAL} HP.`,
-  stone: `${DAMAGE_TERMS.stone}s need two clears: the first only cracks them.`,
-  hex: `${DAMAGE_TERMS.hex}: your fullest row is sealed this tray. Finish lines the other way.`,
-  barrier: `${DAMAGE_TERMS.barrier}: it absorbs part of your strike. Break the armor to shatter it.`,
-  mend: 'Mend: the foe heals on its turn. Break its armor this turn to cancel it.',
-  enrage: 'Enraged: its next moves hit 25% harder. Finish it fast or bank Guard.',
-  windup: 'Windup: no attack now, a big hit next turn. Bank Guard for it, or break armor if it is interruptible.',
-  boardClear: `${DAMAGE_TERMS.boardClear}: empty the whole board for +${BOARD_CLEAR_UNITS} ${DAMAGE_TERMS.attack}.`,
-  combo: `${DAMAGE_TERMS.combo}: clear with all three pieces of a tray for +${COMBO_UNITS[comboAt()]} ${DAMAGE_TERMS.attack}.`,
+  /** first time each special cell or foe move appears (one short line, fits one toast row on a 320 px phone; then a flag) */
+  gem: `${DAMAGE_TERMS.gem}: clear its line for +${GEM_UNITS} ${DAMAGE_TERMS.attack}`,
+  heart: `${DAMAGE_TERMS.heart}: clear its line to heal ${HEART_HEAL}`,
+  stone: `${DAMAGE_TERMS.stone}s need two clears to break`,
+  hex: `${DAMAGE_TERMS.hex}: your fullest row is sealed`,
+  barrier: `${DAMAGE_TERMS.barrier}: break armor to shatter it`,
+  mend: 'Mend: the foe heals on its turn',
+  enrage: 'Enraged: its hits are 25% harder',
+  windup: 'Windup: a big hit comes next turn',
+  combo: `${DAMAGE_TERMS.combo}: clear with all 3 for +${COMBO_UNITS[comboAt()]} ${DAMAGE_TERMS.attack}`,
+  boardClear: `Empty the board: +${BOARD_CLEAR_UNITS} ${DAMAGE_TERMS.attack}`,
 } as const;

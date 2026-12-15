@@ -255,7 +255,7 @@ register('combat', (params) => {
   };
   const coachSeen = new Set<string>();
   const coachScan = () => {
-    if (state.phase !== 'placement' || state.enemy.hp <= 0) return;
+    if (state.phase !== 'placement' || state.enemy.hp <= 0 || encounter.tutorial) return;
     for (const g of state.gems ?? []) coachOnce(g.kind, COACH[g.kind]);
     if ((state.stones ?? []).length) coachOnce('stone', COACH.stone);
     if (state.hexRow != null) coachOnce('hex', COACH.hex);
@@ -264,7 +264,6 @@ register('combat', (params) => {
     if (it.heal) coachOnce('mend', COACH.mend);
     if (it.windup) coachOnce('windup', COACH.windup);
     if (state.enemy.enraged) coachOnce('enrage', COACH.enrage);
-    if (encounter.combo && state.turn === 1 && !(state.gems ?? []).length) coachOnce('combo', COACH.combo);
   };
   /** The one popup coordinator: at most one transient popup per lane is visible (see combat_lanes.ts). */
   const lanes = new FxLanes(() => reduced());
@@ -1054,6 +1053,7 @@ register('combat', (params) => {
         if (!red) for (const i of e.cells) { const c = board.cells[i]; c.classList.remove('crack'); void c.offsetWidth; c.classList.add('crack'); }
       }
       if (e.type === 'combo' && e.units > 0) window.setTimeout(() => sfx('comboPay'), 200);
+      if (e.type === 'combo' && e.n === 2 && !encounter.tutorial) coachOnce('combo', COACH.combo);
       if (e.type === 'boardClear') coachOnce('boardClear', COACH.boardClear);
     }
     if (!cleared && placedCells.length) {
@@ -1837,7 +1837,7 @@ register('combat', (params) => {
     const b = h('div', { class: 'phase-banner', role: 'status' },
       h('b', { class: 'display' }, `Phase ${ROMAN[phase + 1] ?? phase + 1}`),
       h('span', { class: 'pb-text' }, h('span', { class: 'pb-notice' }, notice),
-        h('span', { class: 'pb-row' }, armorRestored ? h('em', null, 'Armor restored') : null, h('small', { class: 'pb-next' }, `Next: ${state.enemy.intent.name}`)), skippable ? h('small', { class: 'pb-skip' }, 'Tap to continue') : null));
+        armorRestored ? h('em', null, 'Armor restored') : null, skippable ? h('small', { class: 'pb-skip' }, 'Tap to continue') : null));
     // hit-stop: the whole arena holds for a beat, with a flash, before the foe rears up
     if (!red) {
       if (store.save.settings.flash) screenFlash('perf');
@@ -1862,6 +1862,9 @@ register('combat', (params) => {
     await a.finished.catch(() => undefined);
     b.remove();
     lanes.release('banner');
+    // the new pattern's first move: the intent chip redraws and pops once, so the change of rhythm reads after the banner
+    renderIntent();
+    if (!red) void anim(intentEl, [{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
     if (!skippable) store.setFlag(flag);
   };
 

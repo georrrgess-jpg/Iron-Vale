@@ -674,3 +674,56 @@ All families now sit within about 15% of each other (chapter 9 boss: 12.1 to 12.
 - Challenge missions from chapter 8 are deliberately hard for casual play (casual 25-50%, planned 54-88%, perfect-heavy planned 75-100%); the chapter 10 challenge is the hardest.
 - n = 32 per cell: differences under about 10 points are noise.
 - Not a player study; timing skill is a probability profile.
+
+
+## Part G: Board specials and foe mechanics (Dec 15)
+
+### What changed in play
+
+- **Board specials** (campaign, every mission from 1-3 on; `boardRules()` in `content/campaign.ts`): a **Gem** spawns on turn 1 and then every 3 turns on an empty socket of a 3-6 full line (`+1 Attack` when its line clears); from chapter 3 it is a **Heart** (heal 6) while you are under 75% HP; up to 2 at once from chapter 6. **Combo**: three clearing pieces in one tray, `+1 Attack` on the third (`COMBO_UNITS`). **Board clear**: empty the whole board, `+3 Attack`.
+- **Foe mechanics** (intent flags, `content/enemies.ts`): Barrier (absorbs N of the next strike unless it breaks armor), Stones (2 two-clear blocks dropped on safe sockets, at most 6 per line, only with 24+ empty cells), Hex (fullest row sealed for one tray, dropped if it would make the tray unsolvable), Mend (foe heals, interruptible on some), Windup (0-damage turn before a heavy hit; Veteran orderings keep the windup before its hit), Enrage (x1.25 intent damage under 50% HP). Each chapter's two regulars and boss use a different mix, and every boss phase change now brings a new move, not just bigger numbers.
+- **Dealer fairness**: the first tray of a fight always contains a clearing piece when one exists; after losses on a mission (`save.mercy`) the dealer helps more (pity one tray sooner, more mercy, crowded-board guarantee earlier), on top of Veteran's mercy HP.
+- **Retune**: mechanic moves carry roughly the damage of the move they replaced; boss damage per chapter raised (`BOSS_DAMAGE_BY_CHAPTER` 1.28 / 1.16 / 1.31 / 1.13 / 1.14 / 1.06 / 0.97 / 1.02 / 1.00 / 1.00), chapter 6 and 7 boss HP trimmed (x0.92, x0.87) so they end in 12-13 turns. The climb divides these factors out, so climb bosses are unchanged.
+
+### Results (`npx tsx scripts/sim_combat.ts 24 --report --bots casual,planned --skills goodHeavy`; boss rows for chapters 5 and 10 at n = 48 after the last retune; before = Part F values)
+
+| Mission | Kind | Casual win | Planned win | Casual turns/fight | Planned turns/fight | Casual HP left |
+|---|---|---|---|---|---|---|
+| c1m3 | standard | 100 -> 100% | 100 -> 100% | 7.6 -> 6.8 | 6.8 -> 6.1 | 50 -> 57% |
+| c1m6 | challenge | 100 -> 100% | 100 -> 100% | 8.2 -> 7.3 | 7.5 -> 6.8 | 39 -> 46% |
+| c1m8 | boss | 63 -> 71% | 88 -> 96% | 13.3 -> 12.0 | 12.6 -> 11.3 | 11 -> 21% |
+| c2m3 | standard | 97 -> 100% | 100 -> 100% | 8.4 -> 7.9 | 7.3 -> 6.8 | 29 -> 40% |
+| c2m6 | challenge | 78 -> 100% | 100 -> 100% | 8.8 -> 9.0 | 7.9 -> 7.4 | 24 -> 32% |
+| c2m8 | boss | 53 -> 54% | 84 -> 83% | 14.1 -> 12.8 | 12.9 -> 11.5 | 14 -> 11% |
+| c3m3 | standard | 100 -> 100% | 100 -> 100% | 7.7 -> 6.8 | 6.6 -> 5.6 | 47 -> 55% |
+| c3m6 | challenge | 100 -> 100% | 100 -> 100% | 8.2 -> 7.7 | 7.1 -> 6.4 | 34 -> 49% |
+| c3m8 | boss | 63 -> 50% | 94 -> 83% | 13.3 -> 12.1 | 12.2 -> 11.1 | 11 -> 18% |
+| c4m3 | standard | 100 -> 100% | 100 -> 100% | 8.1 -> 7.6 | 7.0 -> 6.4 | 39 -> 51% |
+| c4m6 | challenge | 100 -> 100% | 100 -> 100% | 8.7 -> 8.4 | 7.7 -> 7.0 | 24 -> 36% |
+| c4m8 | boss | 50 -> 54% | 88 -> 96% | 13.9 -> 13.2 | 13.0 -> 12.2 | 12 -> 16% |
+| c5m3 | standard | 100 -> 100% | 100 -> 100% | 10.4 -> 9.8 | 9.0 -> 8.3 | 22 -> 39% |
+| c5m6 | challenge | 66 -> 96% | 97 -> 100% | 11.3 -> 10.5 | 9.8 -> 9.1 | 8 -> 28% |
+| c5m8 | boss | 69 -> 52% | 94 -> 88% | 13.8 -> 12.4 | 12.6 -> 11.1 | 14 -> 13% |
+| c6m3 | standard | 84 -> 92% | 100 -> 100% | 8.4 -> 8.7 | 7.5 -> 7.3 | 22 -> 31% |
+| c6m6 | challenge | 66 -> 71% | 88 -> 100% | 8.6 -> 9.2 | 7.9 -> 8.2 | 11 -> 17% |
+| c6m8 | boss | 66 -> 50% | 94 -> 92% | 14.0 -> 12.5 | 12.8 -> 11.2 | 14 -> 13% |
+| c7m3 | standard | 81 -> 100% | 100 -> 100% | 9.5 -> 9.5 | 8.2 -> 8.2 | 15 -> 39% |
+| c7m6 | challenge | 50 -> 88% | 100 -> 100% | 9.8 -> 10.7 | 8.8 -> 9.3 | 7 -> 23% |
+| c7m8 | boss | 63 -> 63% | 97 -> 96% | 15.2 -> 12.8 | 13.3 -> 11.9 | 10 -> 20% |
+| c8m3 | standard | 88 -> 100% | 100 -> 100% | 8.4 -> 7.6 | 7.8 -> 7.1 | 19 -> 38% |
+| c8m6 | challenge | 31 -> 88% | 88 -> 100% | 8.6 -> 8.7 | 8.3 -> 7.6 | 11 -> 24% |
+| c8m8 | boss | 66 -> 67% | 84 -> 92% | 13.9 -> 13.3 | 13.1 -> 13.1 | 12 -> 17% |
+| c9m3 | standard | 75 -> 96% | 94 -> 100% | 6.6 -> 6.9 | 5.9 -> 6.3 | 17 -> 26% |
+| c9m6 | challenge | 38 -> 50% | 75 -> 88% | 6.8 -> 7.0 | 6.4 -> 6.7 | 10 -> 12% |
+| c9m8 | boss | 69 -> 67% | 81 -> 92% | 11.1 -> 10.8 | 10.8 -> 10.3 | 16 -> 19% |
+| c10m3 | standard | 81 -> 100% | 84 -> 100% | 10.0 -> 9.2 | 9.2 -> 8.8 | 15 -> 43% |
+| c10m6 | challenge | 22 -> 83% | 63 -> 100% | 9.7 -> 10.2 | 9.6 -> 9.5 | 10 -> 21% |
+| c10m8 | boss | 63 -> 71% | 78 -> 77% | 10.4 -> 9.9 | 9.7 -> 9.5 | 16 -> 19% |
+Bands: chapters 1-2 casual standard 100% (target >= 90%); bosses casual 50-71% (target ~50-70%), planned 77-96% (target ~80-95%); standard fights 5.6-9.8 turns (target 6-9), bosses 9.5-13.3 (target 10-13).
+
+### Honest gaps
+
+- Standard and challenge missions got easier (hearts, gems, combos and the opening-clear guarantee add up): chapter 7-10 challenge casual win went from 22-50% to 50-88%. That is intended (playability), but challenge missions no longer feel like a wall; if they should, raise `CHAPTER_DAMAGE_TUNE` for chapters 8-10 by about 5%.
+- Chapter 5 and 7 standard fights sit at 9.5-10.5 casual turns (shield chapter; was 10.4 before), a little above 9.
+- The chapter 10 boss gives the planned bot almost no edge over casual (77% vs 71%, n = 48; at n = 24 planned even read lower). Planned sits just under its band; the cause was not isolated.
+- n = 24-48 per cell: differences under about 10 points are noise.

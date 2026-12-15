@@ -367,8 +367,6 @@
 .combat-screen .tag.mech.m-windup { border-color: #ffcf7a; color: #ffe8b8; }
 .combat-screen .tag.enraged { border-color: #ff6b5a; color: #ffc2b8; background: rgba(70,16,12,.9); }
 .cb-foe.enraged .foe-img { filter: drop-shadow(0 0 8px rgba(255,70,50,.85)) drop-shadow(0 6px 6px rgba(0,0,0,.45)) saturate(1.25); }
-.combat-screen .phase-banner .pb-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
-.combat-screen .phase-banner .pb-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 800 0.75rem/1.2 var(--font-ui); color: #ffd36a; }
 .cell.nearpulse { animation: nearpulse .5s ease-out; }
 @keyframes nearpulse { 35% { transform: scale(.84); } 70% { transform: scale(1.06); } }
 .reduced .cell.nearpulse, .reduced .cell.stone.drop, .reduced .cell.stone.crack, .reduced .cell.gotgem { animation: none; }
@@ -376,6 +374,3 @@
 .combat-screen .cb-bank:has(> :nth-child(3)) .pill.atk > span, .combat-screen .cb-bank:has(> :nth-child(3)) .pill.grd > span { display: none; }
 @container (max-width: 400px) { .combat-screen .pill.mini.combo .lbl { display: none; } }
 .combat-screen .board .cell .gem { inset: 12%; }
-/* the phase banner carries one more short line (the new move): a little taller, tighter line gap */
-.combat-screen .phase-banner:has(.pb-next) { max-height: 68px; }
-.combat-screen .phase-banner:has(.pb-next) .pb-text { gap: 1px; }
