@@ -428,7 +428,7 @@ function lootRow(entries: LootEntry[], summary: CompletionSummary): { el: HTMLEl
     } else if (e.kind === 'dup') {
       rar = itemRarity(e.id) ?? 'common';
       const tok = summary.fixedRewards.find((r) => r.id === e.id && r.duplicate)?.tokenGain ?? 0;
-      el = itemTile(e.id, { size: 'md', tag: 'Duplicate', sub: h('span', { class: 'ik-conv' }, h('span', null, rewardIcon({ kind: 'mastery' }, 16), h('b', { class: 'num' }, fmtGain(e.mastery))), tok > 0 ? h('span', null, rewardIcon({ kind: 'tokens', amount: tok }, 16), h('b', { class: 'num' }, fmtGain(tok))) : null) });
+      el = itemTile(e.id, { size: 'md', tag: 'Dupe', sub: h('span', { class: 'ik-conv' }, h('span', null, rewardIcon({ kind: 'mastery' }, 16), h('b', { class: 'num' }, fmtGain(e.mastery))), tok > 0 ? h('span', null, rewardIcon({ kind: 'tokens', amount: tok }, 16), h('b', { class: 'num' }, fmtGain(tok))) : null) });
       el.setAttribute('aria-label', `Duplicate ${itemName(e.id)}: +${e.mastery} mastery${tok > 0 ? `, +${tok} tokens` : ''}`);
       tokens = tok;
     } else {

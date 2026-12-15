@@ -192,3 +192,4 @@ html.reduced-anim .mst-ru-stage .mst-crest, html.reduced-anim .mst-flash { anima
 .mp-open.icon-btn { width: 48px; height: 48px; } .mp-open .chev { width: 22px; height: 22px; } .mp-open .chev svg { transform: rotate(180deg); }
 html.reduced .mp-row.stamp, html.reduced .mp-ladder::after { animation: none; transition: none; }
 @media (max-height: 700px) { .mp-card.ar-card { min-height: 56px; } }
+.mp-card.ar-card { padding-right: 24px; }
