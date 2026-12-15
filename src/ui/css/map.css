@@ -164,3 +164,7 @@
 .cp-ok { color: #8ef0a8; } .cp-lk { color: var(--ivory-dim); }
 
 .nd-flag[hidden] { display: none; }
+/* node feel (motion pass): a lift under a hovering pointer, a springy press */
+@media (hover: hover) { .node:not(.locked):hover .nd-float { scale: 1.06; } .node.sel:hover .nd-float { scale: 1.14; } }
+.node .nd-float { transition: scale 320ms var(--m-spring, cubic-bezier(.34, 1.56, .64, 1)); }
+.node:active .nd-float { scale: .9; transition-duration: 70ms; }

@@ -302,8 +302,11 @@ export function markNew(el: Element): void { el.classList.add('fx-new'); }
  * Transient balance chip for token gains on screens without a currency counter (results, claims): it drops in at the
  * top-right, coins fly from `from` into it while the total counts up, then it fades out.
  */
+/** Optional router (ui/itemkit.ts): land the coins in a visible token counter instead of the transient chip. */
+export const gainHook: { land?: (from: Element | { x: number; y: number }, before: number, after: number) => boolean } = {};
 export function gainTokens(from: Element | { x: number; y: number }, before: number, after: number): void {
   if (after <= before) return;
+  try { if (gainHook.land?.(from, before, after)) return; } catch { /* fall back to the chip */ }
   const num = h('b', { class: 'num fx-num' }, String(before));
   const chip = h('div', { class: 'fx-balance', 'data-fly': 'tokens' }, h('i', { class: 'coin' }), num);
   fxLayer().appendChild(chip);

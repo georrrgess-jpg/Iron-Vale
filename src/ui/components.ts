@@ -11,6 +11,7 @@ import { openModal, closeModal } from '../app/app';
 import { buildSweepScale } from './sweep_scale';
 import { progressSection } from './save_ui';
 import { levelPlate } from './level_home';
+import { featsPlate } from './feat_badge';
 
 export { countUp, flyTo, rewardBurst, confetti, checkBadge, squash, glint, fillBar, banner, stagger, bump, markNew, gainTokens } from './juice';
 
@@ -197,7 +198,7 @@ export function openSettings(onClose?: () => void): void {
   const plus = h('button', { class: 'chip', 'aria-label': 'More offset', onclick: () => adj(10) }, '+');
   const sec = (title: string, ...rows: Child[]) => h('section', { class: 'set-sec' }, h('h3', null, title), ...rows);
   const body = h('div', { class: 'set-body scroll-y' },
-    sec('Warden level', levelPlate(() => closeModal())),
+    sec('Warden level', levelPlate(() => closeModal()), featsPlate(() => closeModal())),
     sec('Audio',
       toggle('Sound', 'speaker', !store.muted, (v) => store.toggleMute(!v)),
       slider('Music', 'music', s.music, (v) => store.setSettings({ music: v })),
@@ -360,4 +361,31 @@ export function calibrate(done: () => void): void {
   tapBtn.addEventListener('pointerdown', (e) => onTap(e));
   tapBtn.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) onTap(e); });
   requestAnimationFrame(() => { measure(); raf = requestAnimationFrame(loop); });
+}
+
+/**
+ * Segmented tab strip with one sliding indicator (css/motion.css `.tab-strip`). Equal-width tabs, so the indicator moves
+ * by transform only and never measures. Tap sound and a light haptic are built in; `set` moves the indicator without a
+ * rebuild. Items may carry a small caption (`sub`) and a notification dot.
+ */
+export function tabStrip<T extends string>(items: Array<{ id: T; label: string; sub?: string; dot?: boolean; aria?: string }>, active: T,
+  onPick: (id: T) => void, cls = ''): { el: HTMLElement; set: (id: T, animate?: boolean) => void } {
+  const ind = h('i', { class: 'ts-ind', 'aria-hidden': 'true' });
+  const el = h('div', { class: 'tab-strip snap ' + cls, role: 'tablist', style: `--ts-n:${items.length}` }, ind);
+  const btns = items.map((it) => {
+    const b = h('button', { class: 'ts-tab', type: 'button', role: 'tab', 'data-id': it.id, 'aria-label': it.aria ?? null },
+      h('b', null, it.label), it.sub ? h('small', { class: 'num' }, it.sub) : null, it.dot ? h('i', { class: 'ts-dot', 'aria-hidden': 'true' }) : null);
+    b.addEventListener('click', () => { if (b.getAttribute('aria-selected') === 'true') return; unlockAudio(); sfx('tap'); buzz(6); set(it.id); onPick(it.id); });
+    el.appendChild(b);
+    return b;
+  });
+  const set = (id: T, animate = true) => {
+    el.classList.toggle('snap', !animate);
+    el.style.setProperty('--ts-i', String(Math.max(0, items.findIndex((x) => x.id === id))));
+    btns.forEach((b, i) => b.setAttribute('aria-selected', String(items[i].id === id)));
+  };
+  set(active, false);
+  // first paint without a slide; later changes glide
+  requestAnimationFrame(() => el.classList.remove('snap'));
+  return { el, set };
 }

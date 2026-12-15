@@ -27,6 +27,7 @@ import { rankCrest, openMastery } from '../mastery';
 import { CHALLENGE_LIST, challengeRecord } from '../core_adapters';
 import { bodyThumb } from './preview';
 import { skinProgress } from './heroes';
+import { rarityGem, itemTile, coinIcon, fmtNum, rewardIcon as kitIcon } from '../itemkit';
 
 type Tab = 'weapons' | 'skins' | 'crests';
 type Sort = 'rarity' | 'attack' | 'mastery' | 'newest';
@@ -93,7 +94,7 @@ function shortSkinSource(source: string, text: string): string {
 }
 
 /** Rarity shape (not only colour): circle, diamond, hexagon, star. */
-const gem = (r: Rarity) => h('i', { class: `ar-gem g-${r}`, 'aria-hidden': 'true' });
+const gem = (r: Rarity) => rarityGem(r, 'ar-gem');
 /** Ten ranks as nine steps; the step being worked on shows partial fill. */
 function rankBar(weaponId: string): HTMLElement {
   const st = masteryStatus(store.save, weaponId);
@@ -748,19 +749,25 @@ register('armory', (params) => {
 });
 
 export function confirmBuy(id: string, price: number, done: () => void): void {
-  const box = h('div', { class: 'panel', style: { display: 'grid', gap: '12px', justifyItems: 'center', textAlign: 'center' } },
+  const have = store.save.tokens;
+  const short = have < price;
+  const buyBtn = button(h('span', { class: 'ik-price' }, h('span', null, 'Buy'), coinIcon(22), h('b', { class: 'num' }, fmtNum(price))), 'gold sm', () => {
+    const r = buy(store.save, id);
+    closeModal();
+    if (r.ok) { store.set(r.save); sfx('coin'); buzz(25); toast(`${itemName(id)} added to your collection`); done(); }
+    else toast('Not enough tokens');
+  });
+  buyBtn.setAttribute('aria-label', `Buy for ${price} tokens`);
+  const box = h('div', { class: 'panel ik-buy', style: { display: 'grid', gap: '12px', justifyItems: 'center', textAlign: 'center' } },
     ribbon('Token catalog', true),
-    itemArt(id, 120),
-    h('div', null, h('b', { class: 'display', style: { fontSize: '22px' } }, itemName(id)), ' ', rarityTag(itemRarity(id)!)),
-    h('p', { style: { margin: '0' } }, `Spend ${price} tokens? You have ${store.save.tokens}.`),
+    itemTile(id, { size: 'lg', cls: 'ik-buy-tile' }),
+    h('div', { class: 'ik-ledger' + (short ? ' short' : '') },
+      h('span', null, h('small', null, 'Price'), h('b', { class: 'num' }, coinIcon(18), fmtNum(price))),
+      h('span', null, h('small', null, 'You have'), h('b', { class: 'num' }, coinIcon(18), fmtNum(have))),
+      h('span', null, h('small', null, short ? 'Still need' : 'After'), h('b', { class: 'num' }, coinIcon(18), fmtNum(Math.abs(have - price))))),
     h('div', { style: { display: 'flex', gap: '10px' } },
       button('Cancel', 'plum sm', () => closeModal()),
-      button(`Buy • ${price}`, 'gold sm', () => {
-        const r = buy(store.save, id);
-        closeModal();
-        if (r.ok) { store.set(r.save); sfx('coin'); buzz(25); toast(`${itemName(id)} added to your collection`); done(); }
-        else toast('Not enough tokens');
-      })));
+      buyBtn));
   openModal(box);
 }
 
@@ -769,15 +776,15 @@ export function openCatalog(done: () => void): void {
   const entries = catalog(s).filter((e) => e.reason !== 'region_locked' && e.reason !== 'owned');
   const list = h('div', { class: 'cat-list' }, ...(entries.length ? entries.map((e) => {
     const row = h('div', { class: 'cat-row' },
-      h('div', { class: `cat-art r-${e.rarity}` }, itemArt(e.id, 52)),
+      h('div', { class: 'cat-art ik-host' }, kitIcon({ kind: 'item', id: e.id }, 56)),
       h('div', { class: 'cat-text' }, h('b', null, itemName(e.id)), h('span', null, e.kind === 'skin' ? `${getSkin(e.id)?.hero ?? ''} skin` : familyLabel(getWeapon(e.id)!.family)),
         e.reason === 'not_in_pool' ? h('small', null, 'Unlocks after its boss') : e.reason === 'hero_locked' ? h('small', null, 'Unlock the hero first') : null),
-      button(`${e.price}`, 'gold sm' + (e.purchasable ? '' : ' disabled'), () => { closeModal(); confirmBuy(e.id, e.price, done); }));
+      button(h('span', { class: 'ik-price' }, coinIcon(18), h('b', { class: 'num' }, fmtNum(e.price))), 'gold sm' + (e.purchasable ? '' : ' disabled'), () => { closeModal(); confirmBuy(e.id, e.price, done); }));
     return row;
   }) : [h('p', null, 'Everything in your discovered regions is owned. Discover new regions to expand the catalog.')]));
   const box = h('div', { class: 'panel cat', style: { display: 'grid', gap: '10px' } },
     ribbon('Token catalog', true),
-    h('div', { class: 'cat-balance' }, h('span', { class: 'coin' }), h('b', { class: 'num' }, `${s.tokens} tokens`)),
+    h('div', { class: 'cat-balance', 'data-fly': 'tokens' }, coinIcon(22), h('b', { class: 'num' }, `${fmtNum(s.tokens)} tokens`)),
     h('p', { class: 'cat-note' }, TOKEN_RATE_TEXT),
     list,
     button('Close', 'plum sm', () => closeModal()));

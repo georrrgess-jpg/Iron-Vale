@@ -14,6 +14,7 @@ import { levelStatus, estimateMissionsToLevel, type LevelReward, type LevelStatu
 import { perkDef, frameName } from '../core/xp';
 import { getSkin } from '../core/content/items';
 import { LEVEL_MAX } from '../core/balance';
+import { pinsRow } from './feat_badge';
 
 export { bandName, bandVars };
 /** A level's band colours as an inline style string (custom properties cannot be set through the style object). */
@@ -92,7 +93,7 @@ export function levelStrip(o: { from?: { level: number; progress: number } } = {
     'aria-label': st.maxed ? `Level ${st.level}, ${st.title}, maximum level. Open the Warden path`
       : `Level ${st.level}, ${st.title}. ${fmt(st.xpToNext)} XP to Level ${st.level + 1}.${n ? ` ${n} reward${n > 1 ? 's' : ''} to claim.` : ''} Open the Warden path` },
     badge,
-    h('span', { class: 'lv-mid' }, h('span', { class: 'lv-row1' }, nextTxt, gem ?? band), bar),
+    h('span', { class: 'lv-mid' }, h('span', { class: 'lv-row1' }, nextTxt, gem ?? pinsRow(22) ?? band), bar),
     st.maxed ? null : carrotChip(st.nextReward, 26),
     levelDot() ? h('i', { class: 'lv-dot', 'aria-hidden': 'true' }) : null);
   el.addEventListener('click', openLevel);

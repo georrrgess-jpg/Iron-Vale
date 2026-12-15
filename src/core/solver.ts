@@ -62,6 +62,7 @@ export function findSequence(
   reserved: readonly number[],
   pieces: ReadonlyArray<Cells | null>,
   budget: number = DEFAULT_SOLVER_BUDGET,
+  sticky: readonly number[] = [],
 ): SolveResult {
   const masks: Mask[] = [];
   pieces.forEach((p, slot) => {
@@ -72,8 +73,10 @@ export function findSequence(
   const path: Array<[number, number]> = [];
   let nodes = 0;
   let exhausted = false;
+  // whole stone blocks: a clear through one only cracks it (the cell stays occupied once, then clears normally)
+  const stick0 = reservedBits(sticky);
 
-  const dfs = (occ: number[], remaining: Mask[]): boolean => {
+  const dfs = (occ: number[], remaining: Mask[], stick: number[] = stick0): boolean => {
     const seen = new Set<string>();
     for (let k = 0; k < remaining.length; k++) {
       const m = remaining[k];
@@ -108,13 +111,16 @@ export function findSequence(
             for (let rr = 0; rr < BOARD_SIZE; rr++) if (!(next[rr] & bit)) { full = false; break; }
             if (full) colMask |= bit;
           }
+          let nextStick = stick;
           if (clearRows || colMask) {
+            nextStick = stick.slice();
             for (let rr = 0; rr < BOARD_SIZE; rr++) {
-              if (clearRows & (1 << rr)) next[rr] = 0;
-              else next[rr] &= ~colMask & 0xff;
+              const gone = clearRows & (1 << rr) ? 0xff : colMask;
+              next[rr] = (next[rr] & ~gone & 0xff) | (stick[rr] & gone);
+              nextStick[rr] = stick[rr] & ~gone & 0xff;
             }
           }
-          if (dfs(next, rest)) return true;
+          if (dfs(next, rest, nextStick)) return true;
           path.pop();
           if (exhausted) return false;
         }
@@ -252,6 +258,10 @@ export interface DealInput {
   /** adaptive fair dealing (default) or the original weighted-random dealer ('classic', kept for A/B sims). */
   mode?: 'adaptive' | 'classic';
   memory?: DealMemory;
+  /** whole stone blocks (board indices): occupied, and a clear through one only cracks it (solver models it exactly) */
+  sticky?: readonly number[];
+  /** 0..1 extra help after consecutive losses: clearing pieces come more often and sooner */
+  help?: number;
 }
 
 export interface DealResult {
@@ -493,7 +503,7 @@ function dealClassic(input: DealInput, s0: number, budget: number, attempts: num
   for (let a = 0; a < attempts; a++) {
     let ids: string[];
     [ids, s] = drawShapes(s);
-    const sol = findSequence(input.board, input.reserved, ids.map((id) => getShape(id).cells), budget);
+    const sol = findSequence(input.board, input.reserved, ids.map((id) => getShape(id).cells), budget, input.sticky);
     if (sol.ok) {
       let tray: Tray;
       [tray, s] = makeTray(ids, input.turn, s);
@@ -506,7 +516,7 @@ function dealClassic(input: DealInput, s0: number, budget: number, attempts: num
 function dealFallback(input: DealInput, s0: number, budget: number): DealResult {
   let s = s0;
   const fb = [FALLBACK_SHAPE_ID, FALLBACK_SHAPE_ID, FALLBACK_SHAPE_ID];
-  const sol = findSequence(input.board, input.reserved, fb.map((id) => getShape(id).cells), budget);
+  const sol = findSequence(input.board, input.reserved, fb.map((id) => getShape(id).cells), budget, input.sticky);
   let tray: Tray;
   [tray, s] = makeTray(fb, input.turn, s);
   if (sol.ok) return { tray, witness: sol.witness, rngState: s, source: 'fallback', jam: false };
@@ -623,9 +633,12 @@ function dealAdaptive(input: DealInput, s0: number, budget: number, attempts: nu
   [roll, s] = nextFloat(s);
   let roll2: number;
   [roll2, s] = nextFloat(s);
-  const pity = dry >= PITY_AFTER && a.canClear;
-  const mercy = a.canClear && (roll < MERCY_BASE + 0.5 * crowd + (a.nearMiss > 0 ? 0.2 : 0));
-  const guaranteed = crowd >= 0.5 && a.canClear;
+  // help (0..1, after consecutive losses): pity one tray sooner, more mercy, the crowd guarantee from a roomier board
+  const help = Math.max(0, Math.min(1, input.help ?? 0));
+  const pity = dry >= (help >= 0.5 ? PITY_AFTER - 1 : PITY_AFTER) && a.canClear;
+  const mercy = a.canClear && (roll < MERCY_BASE + 0.3 * help + 0.5 * crowd + (a.nearMiss > 0 ? 0.2 : 0));
+  // a fight's first tray always offers a clear when the board has one (no dead opening turn)
+  const guaranteed = (crowd >= 0.5 - 0.2 * help || input.turn === 1) && a.canClear;
   const wantSetup = a.canMulti && crowd < 0.75 && roll2 < SETUP_CHANCE;
   const need: Need = { clear: pity || mercy || guaranteed, multi: wantSetup };
   // two near-complete lines whose gaps can be filled by 2-3 pieces: offer exactly those pieces (a Double on the last one)
@@ -661,7 +674,7 @@ function dealAdaptive(input: DealInput, s0: number, budget: number, attempts: nu
       const filler = picked.slice().sort((x, y) => (a.profiles[y].bestLines > 0 ? 1 : 0) - (a.profiles[x].bestLines > 0 ? 1 : 0)).map((i) => POOL[i].shapeId);
       ids = [...planIds!, ...filler].slice(0, 3);
     }
-    const sol = findSequence(input.board, input.reserved, ids.map((id) => getShape(id).cells), budget);
+    const sol = findSequence(input.board, input.reserved, ids.map((id) => getShape(id).cells), budget, input.sticky);
     if (!sol.ok) continue;
     let end = 0;
     if (playouts > 0) [end, s] = playoutRisk(input.board, input.reserved, ids, playouts, fillWeight, s);
@@ -692,7 +705,7 @@ export function dealTray(input: DealInput): DealResult {
 
   if (input.authored && input.authored.length === 3 && input.authored.every(hasShape)) {
     const ids = input.authored;
-    const sol = findSequence(input.board, input.reserved, ids.map((id) => getShape(id).cells), input.budget ?? DEFAULT_SOLVER_BUDGET);
+    const sol = findSequence(input.board, input.reserved, ids.map((id) => getShape(id).cells), input.budget ?? DEFAULT_SOLVER_BUDGET, input.sticky);
     if (sol.ok) {
       let tray: Tray;
       [tray, s] = makeTray(ids, input.turn, s);

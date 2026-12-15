@@ -49,7 +49,10 @@ export function anim(el: Element, frames: Keyframe[], opts: KeyframeAnimationOpt
 }
 
 let toastTimer: number | undefined;
+/** Optional router: a module (ui/itemkit.ts) can show reward announcements in the reward toast style instead. */
+export const toastHook: { reward?: (msg: string) => boolean } = {};
 export function toast(msg: string): void {
+  try { if (toastHook.reward?.(msg)) return; } catch { /* fall back to the plain toast */ }
   const app = document.getElementById('app')!;
   app.querySelectorAll('.toast').forEach((t) => t.remove());
   const t = h('div', { class: 'toast', role: 'status' }, msg);

@@ -22,9 +22,10 @@
  */
 import { writeFileSync } from 'node:fs';
 import {
-  breakout, breakoutOptions, createCombat, STREAK, endTurn, place, resolveDefense, resolveStrike, useAbility, abilityReady, jamRisk, legalPlacements, hasMove,
+  breakout, breakoutOptions, createCombat, STREAK, COMBO_UNITS, BOARD_CLEAR_UNITS, GEM_UNITS, HEART_HEAL, STONE_COLOR, endTurn, place, resolveDefense, resolveStrike, useAbility, abilityReady, jamRisk, legalPlacements, hasMove,
   type CombatContext,
 } from '../src/core/combat';
+import type { CombatMods } from '../src/core/mods';
 import { applyPlacement, canPlace, emptyCount, GUARD_CAP, GUARD_PER_LINE, LINE_UNITS } from '../src/core/board';
 import { MISSIONS, bossMissionId, getMission } from '../src/core/content/campaign';
 import { getHero, getWeapon, WEAPONS } from '../src/core/content/items';
@@ -58,7 +59,9 @@ function grade(rng: Prng, prof: { perfect: number; good: number }, widen = 0): T
 
 // ---------------------------------------------------------------- fast placement model
 
-interface SimBank { units: number; guardLines: number; chain: number; charges: number; spearRow: boolean; spearCol: boolean; spearDone: boolean; clears: number; breakExtra: number; maxLines: number; lanceDone?: boolean; bonusGuard?: number; cross?: number }
+interface SimBank { units: number; guardLines: number; chain: number; charges: number; spearRow: boolean; spearCol: boolean; spearDone: boolean; clears: number; breakExtra: number; maxLines: number; lanceDone?: boolean; bonusGuard?: number; cross?: number;
+  /** depth pass: combo count, whole stones (sticky), gems still out, hearts claimed (HP healed) */
+  combo?: number; stick?: number[]; gems?: number[]; hearts?: number[]; heal?: number }
 
 function stepPlacement(board: TileColor[], reserved: readonly number[], cells: ReadonlyArray<readonly [number, number]>, anchor: number, bank: SimBank, w: WeaponDef, armored: boolean): { board: TileColor[]; bank: SimBank; lines: number } | null {
   if (!canPlace(board, reserved, cells, anchor)) return null;
@@ -66,6 +69,27 @@ function stepPlacement(board: TileColor[], reserved: readonly number[], cells: R
   const b = { ...bank };
   const own = w.trait !== 'maul_two_line_guard' && w.trait !== 'lance_edge_break';
   if (r.lines > 0) {
+    // whole stones only crack (stay occupied, become plain cells for this plan)
+    if (b.stick?.length) {
+      const gone = new Set(r.clearedCells);
+      for (const i of b.stick) if (gone.has(i)) r.board[i] = STONE_COLOR;
+      b.stick = b.stick.filter((i) => !gone.has(i));
+    }
+    if (b.gems?.length) {
+      const gone = new Set(r.clearedCells);
+      for (const i of b.gems) if (gone.has(i)) b.units += GEM_UNITS;
+      b.gems = b.gems.filter((i) => !gone.has(i));
+    }
+    if (b.hearts?.length) {
+      const gone = new Set(r.clearedCells);
+      for (const i of b.hearts) if (gone.has(i)) b.heal = (b.heal ?? 0) + HEART_HEAL;
+      b.hearts = b.hearts.filter((i) => !gone.has(i));
+    }
+    if (simCombo) {
+      b.combo = (b.combo ?? 0) + 1;
+      b.units += COMBO_UNITS[b.combo] ?? 0;
+      if (r.board.every((v) => v === 0)) b.units += BOARD_CLEAR_UNITS;
+    }
     b.units += r.units;
     b.guardLines += r.lines;
     b.clears++;
@@ -84,6 +108,7 @@ function stepPlacement(board: TileColor[], reserved: readonly number[], cells: R
     if (w.trait === 'maul_two_line_guard' && r.lines === 2 && !b.bonusGuard) b.bonusGuard = 3;
     if (r.rows.length && r.cols.length && simCross > 0) { b.units += simCross; b.cross = (b.cross ?? 0) + 1; }
   } else {
+    b.combo = 0;
     if (w.family === 'twin') b.chain = 0;
     if (w.family === 'hammer' && own) b.charges = Math.min(2, b.charges + 1);
   }
@@ -92,6 +117,8 @@ function stepPlacement(board: TileColor[], reserved: readonly number[], cells: R
 
 /** cross-clear bonus of the encounter being simulated (Boss Challenge rule). */
 let simCross = 0;
+/** combo / board clear rules of the encounter being simulated (campaign fights). */
+let simCombo = false;
 
 function holes(board: TileColor[]): number {
   let n = 0;
@@ -122,21 +149,26 @@ function leafScore(policy: PolicyId, board: TileColor[], bank: SimBank, w: Weapo
   // Oathblade: a Perfect guard banks 1 Attack (2 with natural guard >= 6); the planner does not know its own
   // timing, so it values the jump to the 2-unit bank lightly. Guard grades themselves come from the timing profile.
   const wardenVal = w.trait === 'warden_bank' && !s.wardenBank && dmg > 0 && natural >= 6 ? 0.15 : 0;
+  // Barrier: a strike that does not break armor loses up to `barrier` damage, so its Attack is worth less this turn
+  const barrier = s.enemy.intent.barrier ?? 0;
+  if (barrier > 0 && !(armored && units + bank.breakExtra >= Math.max(0, s.enemy.armor))) units = Math.max(0, units - barrier / Math.max(1, w.baseAttack) * 0.8);
+  const healVal = Math.min(bank.heal ?? 0, s.maxHp - s.hp) * 0.12;
   const breakNeed = armored ? Math.max(0, s.enemy.armor) : 0;
   const breakVal = armored ? Math.min(breakNeed, units + bank.breakExtra) * 0.5 + (units + bank.breakExtra >= breakNeed ? (s.enemy.intent.interruptible ? 3 : 1.2) : 0) : 0;
   const open = emptyCount(board) * 0.06 - holes(board) * 0.45;
   const hammerBank = w.family === 'hammer' ? bank.charges * 0.6 : 0;
   if (policy === 'setup') {
-    return units * 0.85 + bank.maxLines * 0.9 + nearLines(board) * 0.55 + breakVal + Math.min(guard, dmg) * guardW * 0.6 + open + hammerBank + wardenVal;
+    return units * 0.85 + bank.maxLines * 0.9 + nearLines(board) * 0.55 + breakVal + Math.min(guard, dmg) * guardW * 0.6 + open + hammerBank + wardenVal + healVal;
   }
-  return units * 1.0 + breakVal + Math.min(guard, dmg) * guardW + open + hammerBank + nearLines(board) * 0.1 + wardenVal;
+  return units * 1.0 + breakVal + Math.min(guard, dmg) * guardW + open + hammerBank + nearLines(board) * 0.1 + wardenVal + healVal;
 }
 
 type Plan = Array<[number, number]>;
 
 function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
   const armored = s.enemy.maxArmor > 0 && !s.enemy.armorBroken && s.enemy.armor > 0;
-  const startBank: SimBank = { units: 0, guardLines: 0, chain: s.bank.chain, charges: s.hammerCharges, spearRow: s.bank.spearRow, spearCol: s.bank.spearCol, spearDone: s.bank.spearAwarded, clears: s.bank.clears.length, breakExtra: 0, maxLines: 0 };
+  const startBank: SimBank = { units: 0, guardLines: 0, chain: s.bank.chain, charges: s.hammerCharges, spearRow: s.bank.spearRow, spearCol: s.bank.spearCol, spearDone: s.bank.spearAwarded, clears: s.bank.clears.length, breakExtra: 0, maxLines: 0,
+    combo: s.bank.combo ?? 0, stick: (s.stones ?? []).filter((t) => t.hp === 2).map((t) => t.index), gems: (s.gems ?? []).filter((g) => g.kind === 'gem').map((g) => g.index), hearts: (s.gems ?? []).filter((g) => g.kind === 'heart').map((g) => g.index) };
   const slots = [0, 1, 2].filter((i) => s.tray[i] !== null);
   if (policy === 'greedy') {
     // one step at a time on the real board (re-planned after every placement by the caller)
@@ -146,7 +178,7 @@ function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
       for (let a = 0; a < 64; a++) {
         const r = stepPlacement(s.board, s.reserved, cells, a, startBank, w, armored);
         if (!r) continue;
-        const score = r.bank.units * 10 + Math.min(GUARD_CAP, r.bank.guardLines * GUARD_PER_LINE) * 0.5 + emptyCount(r.board) * 0.05 - holes(r.board) * 0.2;
+        const score = r.bank.units * 10 + Math.min(GUARD_CAP, r.bank.guardLines * GUARD_PER_LINE) * 0.5 + emptyCount(r.board) * 0.05 - holes(r.board) * 0.2 + (r.bank.heal ?? 0) * 0.5;
         if (!best || score > best.score) best = { score, slot, anchor: a };
       }
     }
@@ -184,11 +216,12 @@ function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
 export interface EncounterResult { interrupts?: number; cross?: number; armorBreaks?: number; goodGuards?: number; won: boolean; turns: number; hp: number; reason?: 'hp' | 'jam' | 'cap'; illegal: number; phases: number; jams: number; breakouts: number; diag: Diag }
 export interface Diag { trays: number; units: number; zeroTrays: number; dealt: number; taken: number; banks?: number; banksUsed?: number; banksExpired?: number }
 
-export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: number, seed: number, policy: PolicyId, timing: { perfect: number; good: number }, rng: Prng, opts: { attackMultiplier?: number; maxHp?: number } = {}): EncounterResult {
+export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: number, seed: number, policy: PolicyId, timing: { perfect: number; good: number }, rng: Prng, opts: { attackMultiplier?: number; maxHp?: number; mods?: CombatMods; openingGuard?: number; openingUnits?: number } = {}): EncounterResult {
   const h = getHero(hero)!;
-  const ctx: CombatContext = { encounter: enc, weapon: w, attackMultiplier: opts.attackMultiplier ?? 1 };
+  const ctx: CombatContext = { encounter: enc, weapon: w, attackMultiplier: opts.attackMultiplier ?? 1, mods: opts.mods };
   simCross = enc.crossBonus ?? 0;
-  let s = createCombat(enc, { hero, weapon: w, maxHp: opts.maxHp ?? h.maxHp, hp, seed });
+  simCombo = !!enc.combo;
+  let s = createCombat(enc, { hero, weapon: w, maxHp: opts.maxHp ?? h.maxHp, hp, seed, mods: opts.mods, openingGuard: opts.openingGuard, openingUnits: opts.openingUnits });
   let illegal = 0, phases = 0, jams = 0, breakouts = 0, abilities = 0, casualGreedy = false;
   const diag: Diag = { trays: 0, units: 0, zeroTrays: 0, dealt: 0, taken: 0, banks: 0, banksUsed: 0, banksExpired: 0 };
   const countBank = (evs: Array<{ type: string; label?: string }>) => {

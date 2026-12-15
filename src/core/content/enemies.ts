@@ -26,6 +26,12 @@ interface IntentOpts {
   interruptible?: boolean;
   status?: StatusId;
   tempo?: number;
+  /** depth pass (Dec 2026): Barrier absorb, Stones dropped, Hex row, Mend heal, Windup hint */
+  barrier?: number;
+  stones?: number;
+  hex?: boolean;
+  heal?: number;
+  windup?: boolean;
 }
 
 function mk(ch: number) {
@@ -34,18 +40,28 @@ function mk(ch: number) {
     if (o.interruptible) it.interruptible = true;
     if (o.status) it.status = o.status;
     if (o.tempo !== undefined) it.tempo = o.tempo;
+    // Barrier and Mend scale with the chapter like the foe's HP (they are HP-side numbers)
+    if (o.barrier) it.barrier = Math.round(o.barrier * hpScale(ch));
+    if (o.heal) it.heal = Math.round(o.heal * hpScale(ch));
+    if (o.stones) it.stones = o.stones;
+    if (o.hex) it.hex = true;
+    if (o.windup) it.windup = true;
     return it;
   };
 }
 
 function regular(
-  ch: number, id: string, name: string, hp: number, armor: number, pattern: Intent[], mechanics?: EncounterMechanic[],
+  ch: number, id: string, name: string, hp: number, armor: number, pattern: Intent[], mechanics?: EncounterMechanic[], extra: Pick<EnemyDef, 'enrage'> = {},
 ): EnemyDef {
   const tune = CHAPTER_DAMAGE_TUNE[ch] ?? 1;
   const e: EnemyDef = { id, name, maxHp: Math.round(hp * hpScale(ch)), armor, pattern: pattern.map((i) => ({ ...i, damage: Math.round(i.damage * tune) })) };
   if (mechanics?.length) e.mechanics = mechanics;
+  if (extra.enrage) e.enrage = extra.enrage;
   return e;
 }
+
+/** Enrage at half HP: the following moves hit 25% harder (announced on the HP bar and in the intent). */
+const ENRAGE = { at: 0.5, mult: 1.25 } as const;
 
 function boss(
   ch: number, id: string, name: string, hp: number, armor: number,
@@ -74,8 +90,9 @@ export const C1_NOVICE_CULTIST = regular(1, 'c1_ward_cultist_novice', 'Cultist',
 const C1_A = regular(1, 'c1_ward_cultist', 'Ward Cultist', 110, 0, [
   i1('Hex Bolt', 8), i1('Ash Lash', 10), i1('Hex Bolt', 8),
 ]);
+// Iron Sentry: the charger. It raises its axe for a turn (no attack), then Cleaves hard: break its armor to cancel it.
 const C1_B = regular(1, 'c1_iron_sentry', 'Iron Sentry', 140, 4, [
-  i1('Bash', 9), i1('Cleave', 14, { interruptible: true }), i1('Spear Thrust', 10),
+  i1('Bash', 10), i1('Raise Axe', 0, { windup: true }), i1('Cleave', 20, { interruptible: true }), i1('Spear Thrust', 12),
 ]);
 const C1_BOSS = boss(1, 'c1_bell_tyrant', 'Bell Tyrant', 300, 6, [
   {
@@ -87,7 +104,7 @@ const C1_BOSS = boss(1, 'c1_bell_tyrant', 'Bell Tyrant', 300, 6, [
     name: 'Cracked Bell',
     notice: 'The bell cracks! The Tyrant re-armors and swings harder.',
     restoreArmor: true,
-    pattern: [i1('Cleave', 18, { interruptible: true }), i1('Iron Toll', 20), i1('Bell Clap', 14)],
+    pattern: [i1('Cleave', 18, { interruptible: true }), i1('Raise Bell', 0, { windup: true }), i1('Iron Toll', 26, { interruptible: true }), i1('Bell Clap', 16)],
   },
 ]);
 
@@ -95,115 +112,131 @@ const C1_BOSS = boss(1, 'c1_bell_tyrant', 'Bell Tyrant', 300, 6, [
 const i2 = mk(2);
 const thorns = (every: number, deadline: number, damage: number): EncounterMechanic => ({ kind: 'thorns', every, deadline, damage });
 const C2_A = regular(2, 'c2_thornling', 'Bramble', 110, 0, [i2('Bramble Jab', 8), i2('Seed Spit', 10)], [thorns(3, 2, 8)]);
+// Briar Peddler: the healer. Rose Tonic mends it unless you break its armor that turn.
 const C2_B = regular(2, 'c2_briar_peddler', 'Briar Peddler', 140, 4, [
-  i2('Cart Shove', 9), i2('Thorn Toss', 11), i2('Heavy Basket', 14, { interruptible: true }),
+  i2('Cart Shove', 9), i2('Rose Tonic', 6, { heal: 14, interruptible: true }), i2('Thorn Toss', 11), i2('Heavy Basket', 14, { interruptible: true }),
 ], [thorns(3, 2, 8)]);
 const C2_BOSS = boss(2, 'c2_duchess_of_briars', 'Thornmother', 300, 6, [
   { name: 'Garden Court', notice: 'The Duchess plants thorns. Clear marked tiles before their deadline.', pattern: [i2('Rose Whip', 12), i2('Briar Lunge', 16, { interruptible: true })] },
   { name: 'Overgrowth', notice: 'Thorns spread faster!', pattern: [i2('Rose Whip', 13), i2('Thornmaw', 18, { interruptible: true }), i2('Rose Whip', 13)] },
-  { name: 'Wilted Crown', notice: 'The Duchess is desperate — every blow is heavy.', restoreArmor: true, pattern: [i2('Thornmaw', 18, { interruptible: true }), i2('Briar Storm', 20)] },
+  { name: 'Wilted Crown', notice: 'She drinks from her roses: Rose Tonic heals her unless you break her armor.', restoreArmor: true, pattern: [i2('Thornmaw', 18, { interruptible: true }), i2('Rose Tonic', 8, { heal: 18, interruptible: true }), i2('Briar Storm', 20)] },
 ], [thorns(3, 2, 6)]);
 
 // ---------------- Chapter 3: Saltgrave (slow / fast rhythm) ----------------
 const i3 = mk(3);
+// Drowned: enrages at half HP (hits 25% harder from then on). Burst it down, or guard up.
 const C3_A = regular(3, 'c3_drowned_dockhand', 'Drowned', 120, 0, [
   i3('Slow Haul', 12, { tempo: SLOW }), i3('Hook Swipe', 9), i3('Slow Haul', 12, { tempo: SLOW }),
-]);
+], undefined, { enrage: ENRAGE });
+// Gull Raider: circles for a turn, then dives (a big fast hit) that an armor break cancels.
 const C3_B = regular(3, 'c3_gull_harrier', 'Gull Raider', 125, 3, [
-  i3('Dive', 9, { tempo: FAST }), i3('Peck', 8), i3('Screeching Dive', 12, { tempo: FAST, interruptible: true }),
+  i3('Dive', 9, { tempo: FAST }), i3('Peck', 8), i3('Circle', 0, { windup: true }), i3('Screeching Dive', 20, { tempo: FAST, interruptible: true }),
 ]);
 const C3_BOSS = boss(3, 'c3_anchorjaw', 'Anchorjaw', 300, 6, [
   { name: 'Low Tide', notice: 'Anchorjaw swings slowly — wait for the mark.', pattern: [i3('Anchor Drag', 13, { tempo: SLOW }), i3('Chain Sweep', 15, { tempo: SLOW, interruptible: true })] },
-  { name: 'Riptide', notice: 'The tide turns! Anchorjaw strikes fast.', pattern: [i3('Snap Bite', 12, { tempo: FAST }), i3('Anchor Drag', 15, { tempo: SLOW }), i3('Snap Bite', 12, { tempo: FAST })] },
+  { name: 'Riptide', notice: 'The tide turns! Anchorjaw strikes fast, then hauls its anchor high for a crushing drop.', pattern: [i3('Snap Bite', 12, { tempo: FAST }), i3('Haul Anchor', 0, { windup: true }), i3('Anchor Drop', 25, { tempo: SLOW, interruptible: true }), i3('Snap Bite', 12, { tempo: FAST })] },
   { name: 'Undertow', notice: 'Anchorjaw mixes slow and fast blows. Read each windup.', restoreArmor: true, pattern: [i3('Dead Weight', 19, { tempo: SLOW, interruptible: true }), i3('Snap Bite', 14, { tempo: FAST })] },
 ]);
 
 // ---------------- Chapter 4: Lantern Marsh (reserved cells) ----------------
 const i4 = mk(4);
 const reserved = (count: 1 | 2, every: number): EncounterMechanic => ({ kind: 'reserved', count, every });
-const C4_A = regular(4, 'c4_bog_wisp', 'Bog Wisp', 115, 0, [i4('Will-o-Flicker', 9), i4('Marsh Glare', 11)], [reserved(2, 2)]);
+// Bog Wisp: the hexer. Marsh Glare seals your fullest row for the tray: finish lines the other way.
+const C4_A = regular(4, 'c4_bog_wisp', 'Bog Wisp', 115, 0, [i4('Will-o-Flicker', 9), i4('Marsh Glare', 11, { hex: true }), i4('Will-o-Flicker', 9)], [reserved(2, 3)]);
+// Mire Stalker: the summoner. Mire Call drops two stone blocks (two clears each) after its attack.
 const C4_B = regular(4, 'c4_mire_stalker', 'Mire Stalker', 145, 4, [
-  i4('Reed Lash', 10), i4('Ambush', 15, { interruptible: true }), i4('Reed Lash', 10),
-], [reserved(2, 2)]);
+  i4('Reed Lash', 10), i4('Mire Call', 9, { stones: 2 }), i4('Ambush', 15, { interruptible: true }), i4('Reed Lash', 10),
+], [reserved(2, 3)]);
 const C4_BOSS = boss(4, 'c4_lantern_eater', 'The Lantern Eater', 300, 6, [
   { name: 'Lurking Glow', notice: 'The Lantern Eater claims two cells for its next tray. Plan around the marked sockets.', pattern: [i4('Lure', 12), i4('Swallow Light', 16, { interruptible: true })] },
-  { name: 'Hungry Dark', notice: 'It grows hungrier — reserved cells every tray.', pattern: [i4('Gulp', 14), i4('Swallow Light', 17, { interruptible: true }), i4('Lure', 12)] },
-  { name: 'Last Lantern', notice: 'The last lantern flares! Armor restored.', restoreArmor: true, pattern: [i4('Devour', 21, { interruptible: true }), i4('Gulp', 15)] },
+  { name: 'Hungry Dark', notice: 'It spits mud: Mire Spit drops stone blocks on your board. Each needs two clears.', pattern: [i4('Gulp', 14), i4('Mire Spit', 11, { stones: 2 }), i4('Swallow Light', 17, { interruptible: true })] },
+  { name: 'Last Lantern', notice: 'The last lantern flares! Armor restored, and its glare seals your fullest row.', restoreArmor: true, pattern: [i4('Devour', 21, { interruptible: true }), i4('Lantern Glare', 15, { hex: true }), i4('Gulp', 15)] },
 ], [reserved(2, 1)]);
 
 // ---------------- Chapter 5: Foundry (shielded / exposed) ----------------
 const i5 = mk(5);
 const shielded: EncounterMechanic = { kind: 'shielded', every: 2 };
-const C5_A = regular(5, 'c5_slag_golem', 'Slag Golem', 150, 4, [i5('Slag Slam', 12), i5('Molten Fist', 10)], [shielded]);
+// Slag Golem: spills slag that sets into stone blocks.
+const C5_A = regular(5, 'c5_slag_golem', 'Slag Golem', 150, 4, [i5('Slag Slam', 12), i5('Slag Spill', 10, { stones: 2 }), i5('Molten Fist', 10)], [shielded]);
 const C5_B = regular(5, 'c5_bellows_imp', 'Bellows Imp', 110, 0, [i5('Spark Gust', 9), i5('Bellows Blast', 12, { interruptible: true })], [shielded]);
 const C5_BOSS = boss(5, 'c5_furnace_king', 'Furnace King', 250, 6, [
   { name: 'Banked Coals', notice: 'The Furnace King shields every other turn. Save big clears for exposed turns.', pattern: [i5('Coal Toss', 12), i5('Anvil Fall', 17, { interruptible: true })] },
   { name: 'White Heat', notice: 'The furnace roars hotter!', pattern: [i5('Slag Tide', 15), i5('Anvil Fall', 18, { interruptible: true }), i5('Coal Toss', 13)] },
-  { name: 'Wildfire', notice: 'The King re-armors in slag.', restoreArmor: true, pattern: [i5('Crown of Fire', 22, { interruptible: true }), i5('Slag Tide', 16)] },
+  { name: 'Wildfire', notice: 'The King re-armors in slag and floods your board with it.', restoreArmor: true, pattern: [i5('Crown of Fire', 22, { interruptible: true }), i5('Slag Tide', 14, { stones: 2 })] },
 ], [shielded]);
 
 // ---------------- Chapter 6: Glass Peaks (two-hit attacks) ----------------
 const i6 = mk(6);
-const C6_A = regular(6, 'c6_shard_wraith', 'Glasswraith', 120, 0, [i6('Twin Shards', 14, { hits: 2 }), i6('Glint', 9)]);
+// Glasswraith: gathers shards for a turn, then fires a heavy double volley.
+const C6_A = regular(6, 'c6_shard_wraith', 'Glasswraith', 120, 0, [i6('Glint', 9), i6('Gather Shards', 0, { windup: true }), i6('Shard Storm', 22, { hits: 2 }), i6('Twin Shards', 14, { hits: 2 })]);
+// Glass Sentinel: the shielder. Prism Wall absorbs your strike unless that strike breaks its armor.
 const C6_B = regular(6, 'c6_glass_sentinel', 'Glass Sentinel', 150, 4, [
-  i6('Prism Bash', 11), i6('Double Cleave', 16, { hits: 2, interruptible: true }),
+  i6('Prism Bash', 11), i6('Prism Wall', 10, { barrier: 14 }), i6('Double Cleave', 16, { hits: 2, interruptible: true }),
 ]);
 const C6_BOSS = boss(6, 'c6_mirror_knight', 'Mirror Knight', 300, 6, [
   { name: 'Reflection', notice: 'The Mirror Knight strikes twice. Guard each pulse separately.', pattern: [i6('Glass Cut', 12), i6('Echo', 16, { hits: 2 })] },
-  { name: 'Shattered Image', notice: 'Its reflection splits — more double strikes!', pattern: [i6('Echo', 17, { hits: 2 }), i6('Shard Thrust', 14, { interruptible: true })] },
+  { name: 'Shattered Image', notice: 'Its reflection splits! A Mirror Wall absorbs strikes that do not break its armor.', pattern: [i6('Echo', 17, { hits: 2 }), i6('Mirror Wall', 12, { barrier: 16 }), i6('Shard Thrust', 14, { interruptible: true })] },
   { name: 'True Edge', notice: 'The Knight re-forms its armor.', restoreArmor: true, pattern: [i6('Twin Verdict', 22, { hits: 2, interruptible: true }), i6('Glass Cut', 14)] },
 ]);
 
 // ---------------- Chapter 7: Menagerie (status attacks) ----------------
 const i7 = mk(7);
-const C7_A = regular(7, 'c7_gaolhound', 'Gaolhound', 125, 0, [i7('Snap', 10), i7('Fever Bite', 11, { status: 'burn' })]);
+// Gaolhound: enrages at half HP.
+const C7_A = regular(7, 'c7_gaolhound', 'Gaolhound', 125, 0, [i7('Snap', 10), i7('Fever Bite', 11, { status: 'burn' })], undefined, { enrage: ENRAGE });
+// Beastkeeper: the healer. Salve mends it unless an armor break cancels it.
 const C7_B = regular(7, 'c7_beastkeeper', 'Beastkeeper', 150, 4, [
-  i7('Whip Crack', 11), i7('Hobbling Net', 10, { status: 'weaken' }), i7('Prod', 14, { interruptible: true }),
+  i7('Whip Crack', 11), i7('Hobbling Net', 10, { status: 'weaken' }), i7('Salve', 8, { heal: 14, interruptible: true }), i7('Prod', 14, { interruptible: true }),
 ]);
 const C7_BOSS = boss(7, 'c7_crownmaw', 'Crownmaw', 300, 6, [
   { name: 'Caged Fury', notice: 'Crownmaw telegraphs a status bite. Save your ability for it.', pattern: [i7('Maul', 13), i7('Searing Bite', 14, { status: 'burn' })] },
-  { name: 'Broken Bars', notice: 'Crownmaw breaks loose!', pattern: [i7('Maul', 15), i7('Roar', 12, { status: 'seal' }), i7('Rend', 17, { interruptible: true })] },
+  { name: 'Broken Bars', notice: 'Crownmaw breaks loose and gorges to heal. Break its armor to stop the feast.', pattern: [i7('Maul', 15), i7('Roar', 12, { status: 'seal' }), i7('Gorge', 10, { heal: 20, interruptible: true }), i7('Rend', 17, { interruptible: true })] },
   { name: 'Crowned Beast', notice: 'Crownmaw dons its crown — armor restored.', restoreArmor: true, pattern: [i7('Weakening Howl', 15, { status: 'weaken' }), i7('Royal Rend', 21, { interruptible: true })] },
 ]);
 
 // ---------------- Chapter 8: Stormbell (alternating rhythm across phases) ----------------
 const i8 = mk(8);
+// Stormcaller: the hexer. Static Hex seals your fullest row for the tray.
 const C8_A = regular(8, 'c8_storm_acolyte', 'Stormcaller', 125, 0, [
-  i8('Crackle', 10, { tempo: FAST }), i8('Rolling Thunder', 13, { tempo: SLOW }),
+  i8('Crackle', 10, { tempo: FAST }), i8('Static Hex', 11, { hex: true }), i8('Rolling Thunder', 13, { tempo: SLOW }),
 ]);
+// Belfry Gargoyle: the summoner. Rubble Fall drops stone blocks.
 const C8_B = regular(8, 'c8_belfry_gargoyle', 'Belfry Gargoyle', 155, 4, [
-  i8('Stone Dive', 12, { tempo: SLOW }), i8('Wing Buffet', 14, { hits: 2 }), i8('Toll Crash', 15, { interruptible: true }),
+  i8('Stone Dive', 12, { tempo: SLOW }), i8('Rubble Fall', 11, { stones: 2 }), i8('Wing Buffet', 14, { hits: 2 }), i8('Toll Crash', 15, { interruptible: true }),
 ]);
 const C8_BOSS = boss(8, 'c8_thunder_choir', 'The Thunder Choir', 300, 6, [
   { name: 'Low Chorus', notice: 'The Choir sings slowly. Wait for each long note.', pattern: [i8('Low Hymn', 14, { tempo: SLOW }), i8('Bass Peal', 18, { tempo: SLOW, interruptible: true })] },
-  { name: 'Allegro', notice: 'The tempo jumps! Fast strikes now.', pattern: [i8('Quick Verse', 13, { tempo: FAST }), i8('Thunder Duet', 17, { hits: 2, tempo: FAST })] },
-  { name: 'Finale', notice: 'Slow and fast verses alternate. Armor restored.', restoreArmor: true, pattern: [i8('Low Hymn', 16, { tempo: SLOW }), i8('Quick Verse', 15, { tempo: FAST }), i8('Thunderclap', 23, { interruptible: true })] },
+  { name: 'Allegro', notice: 'The tempo jumps! Fast strikes, and a Static Chord that seals your fullest row.', pattern: [i8('Quick Verse', 13, { tempo: FAST }), i8('Static Chord', 14, { hex: true, tempo: FAST }), i8('Thunder Duet', 17, { hits: 2, tempo: FAST })] },
+  { name: 'Finale', notice: 'Armor restored. The Choir Wall absorbs strikes that do not break it.', restoreArmor: true, pattern: [i8('Low Hymn', 16, { tempo: SLOW }), i8('Choir Wall', 14, { barrier: 18 }), i8('Quick Verse', 15, { tempo: FAST }), i8('Thunderclap', 23, { interruptible: true })] },
 ]);
 
 // ---------------- Chapter 9: Pale Court (stance) ----------------
 const i9 = mk(9);
 const stance: EncounterMechanic = { kind: 'stance', every: 2 };
-const C9_A = regular(9, 'c9_pale_duelist', 'Pale Duelist', 130, 0, [i9('Riposte', 11), i9('Lunge', 14, { interruptible: true })], [stance]);
+// Pale Duelist: takes guard for a turn, then lunges.
+const C9_A = regular(9, 'c9_pale_duelist', 'Pale Duelist', 130, 0, [i9('Riposte', 12), i9('En Garde', 0, { windup: true }), i9('Lunge', 24)], [stance]);
+// Court Herald: the shielder. Gilded Wall absorbs your strike unless it breaks the Herald's armor.
 const C9_B = regular(9, 'c9_court_herald', 'Court Herald', 155, 4, [
-  i9('Decree', 12), i9('Gilded Mace', 15), i9('Heralding Blow', 17, { hits: 2 }),
+  i9('Decree', 12), i9('Gilded Wall', 12, { barrier: 16 }), i9('Gilded Mace', 15), i9('Heralding Blow', 17, { hits: 2 }),
 ], [stance]);
 const C9_BOSS = boss(9, 'c9_queen_of_knives', 'Queen of Knives', 300, 6, [
   { name: 'Courtly Stance', notice: 'The Queen announces her stance: clear rows or columns to match it.', pattern: [i9('Knife Fan', 14), i9('Royal Lunge', 18, { interruptible: true })] },
   { name: 'Dance of Blades', notice: 'Her stance shifts more often!', pattern: [i9('Twin Daggers', 18, { hits: 2 }), i9('Knife Fan', 15)] },
-  { name: 'Final Waltz', notice: 'The Queen draws her last knives. Armor restored.', restoreArmor: true, pattern: [i9('Thousand Cuts', 24, { hits: 2, interruptible: true }), i9('Royal Lunge', 18)] },
+  { name: 'Final Waltz', notice: 'Armor restored. Her Silk Wall absorbs strikes that do not break it.', restoreArmor: true, pattern: [i9('Thousand Cuts', 24, { hits: 2, interruptible: true }), i9('Silk Wall', 15, { barrier: 18 }), i9('Royal Lunge', 18)] },
 ], [stance]);
 
 // ---------------- Chapter 10: The Broken Crown (combination) ----------------
 const i10 = mk(10);
+// Revenant: enrages at half HP.
 const C10_A = regular(10, 'c10_crown_revenant', 'Revenant', 135, 0, [
   i10('Grave Slash', 12), i10('Echo Strike', 16, { hits: 2 }),
-], [thorns(3, 2, 10)]);
+], [thorns(3, 2, 10)], { enrage: ENRAGE });
+// Regent's Guard: raises its halberd (windup) before an Execution an armor break cancels.
 const C10_B = regular(10, 'c10_regent_guard', 'Regent\'s Guard', 145, 4, [
-  i10('Halberd Sweep', 13, { tempo: SLOW }), i10('Cursed Pommel', 12, { status: 'weaken' }), i10('Execution', 18, { interruptible: true }),
+  i10('Halberd Sweep', 14, { tempo: SLOW }), i10('Cursed Pommel', 12, { status: 'weaken' }), i10('Raise Halberd', 0, { windup: true }), i10('Execution', 26, { interruptible: true }),
 ], [shielded]);
 const C10_BOSS = boss(10, 'c10_dread_regent', 'The Hollow King', 300, 6, [
-  { name: 'Usurper\'s Court', notice: 'The Regent plants thorns and strikes on a slow beat.', pattern: [i10('Scepter Strike', 14, { tempo: SLOW }), i10('Thorned Decree', 16, { interruptible: true })] },
-  { name: 'Hollow Throne', notice: 'The Regent claims cells and attacks twice!', pattern: [i10('Twin Judgement', 18, { hits: 2 }), i10('Sealing Edict', 14, { status: 'seal' }), i10('Scepter Strike', 15, { tempo: FAST })] },
+  { name: 'Usurper\'s Court', notice: 'The Regent plants thorns, strikes on a slow beat and hexes your fullest row.', pattern: [i10('Scepter Strike', 14, { tempo: SLOW }), i10('Hollow Hex', 13, { hex: true }), i10('Thorned Decree', 16, { interruptible: true })] },
+  { name: 'Hollow Throne', notice: 'The throne crumbles onto your board as stone, and the Regent drinks its power back.', pattern: [i10('Twin Judgement', 18, { hits: 2 }), i10('Throne Rubble', 13, { stones: 2 }), i10('Sealing Edict', 14, { status: 'seal' }), i10('Usurp', 10, { heal: 22, interruptible: true })] },
   { name: 'Broken Crown', notice: 'The crown shatters — the Regent re-armors and shifts stance.', restoreArmor: true, pattern: [i10('Crown Breaker', 25, { hits: 2, interruptible: true }), i10('Pyre Edict', 16, { status: 'burn' }), i10('Swift Verdict', 15, { tempo: FAST })] },
 ], [thorns(3, 2, 10), reserved(1, 3), { kind: 'stance', every: 3 }]);
 

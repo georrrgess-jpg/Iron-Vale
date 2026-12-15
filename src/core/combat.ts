@@ -25,6 +25,7 @@ import {
   type CombatState,
   type EncounterDef,
   type EncounterMechanic,
+  type GemKind,
   type HeroId,
   type Intent,
   type TimingGrade,
@@ -49,6 +50,7 @@ import { getShape, NYX_BAR_SHAPE_ID } from './pieces';
 import { pick, seedState, shuffle } from './rng';
 import { GUARD_REDUCTION, STRIKE_MULT } from './timing';
 import { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_PERFECT_UNITS, WARDEN_STRONG_GUARD } from './balance';
+import { abilityCooldown, applyTurnMods, clearPerks, perfectGuardHealOf, perfectHealOf, strikeFactor, type CombatMods } from './mods';
 
 export { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_PERFECT_UNITS, WARDEN_STRONG_GUARD };
 
@@ -73,6 +75,17 @@ export const DAWN_HEAL = 2;
 export const WARD_BLOCK = 0.35;
 /** Placement streak: every `every`-th consecutive tray finished with a clear (3rd, 6th, ...) adds +`bonus` Attack. */
 export const STREAK = { every: 4, bonus: 1 };
+/** Combo: Attack added when the n-th consecutive placement of a tray clears (index = combo count). Any weapon. */
+export const COMBO_UNITS: number[] = [0, 0, 0, 1];
+/** Board clear: a placement that leaves all 64 cells empty adds this much Attack. */
+export const BOARD_CLEAR_UNITS = 3;
+/** Gem: +Attack when the line through it clears. Heart: HP healed. */
+export const GEM_UNITS = 1;
+export const HEART_HEAL = 6;
+/** A Heart (instead of a Gem) is offered only while the hero is below this share of max HP. */
+export const HEART_BELOW = 0.75;
+/** Stones never drop where they would leave a line with more than this many occupied cells. */
+export const STONE_LINE_MAX = 6;
 
 export interface CombatContext {
   encounter: EncounterDef;
@@ -80,6 +93,8 @@ export interface CombatContext {
   weapon: WeaponDef;
   /** mastery attack multiplier (1, 1.03, 1.06, 1.10); default 1 */
   attackMultiplier?: number;
+  /** run-only modifiers (Belfry boons, see mods.ts); absent in campaign fights */
+  mods?: CombatMods;
 }
 
 export interface CreateCombatOptions {
@@ -92,6 +107,10 @@ export interface CreateCombatOptions {
   /** Mastery opening perks (campaign fights only): bonus guard and banked Attack on turn 1 */
   openingGuard?: number;
   openingUnits?: number;
+  /** run-only modifiers applied to turn 1 (later turns read CombatContext.mods in endTurn) */
+  mods?: CombatMods;
+  /** dealer help 0..1 (consecutive losses on this mission): friendlier trays; stored on the state for resume */
+  dealHelp?: number;
 }
 
 export interface ActionResult {
@@ -144,6 +163,7 @@ export function freshBank(): TurnBank {
     bonusGuard: 0,
     lanceUsed: false,
     maulUsed: false,
+    combo: 0,
   };
 }
 
@@ -227,6 +247,24 @@ function removeThornsAt(s: CombatState, cells: number[]): void {
   s.thorns = s.thorns.filter((t) => !cells.includes(t.index));
 }
 
+/** Cells emptied by an ability or Breakout lose their stone (a gem stays in its socket). */
+function removeStonesAt(s: CombatState, cells: number[]): void {
+  if (!s.stones?.length || cells.length === 0) return;
+  s.stones = s.stones.filter((t) => !cells.includes(t.index));
+}
+
+/** Whole stones (hp 2): occupied cells a clear only cracks. Passed to the dealer so its solver models them exactly. */
+export function wholeStones(s: Pick<CombatState, 'stones'>): number[] {
+  return (s.stones ?? []).filter((t) => t.hp === 2).map((t) => t.index);
+}
+
+function lineCount(board: ArrayLike<number>, i: number): { row: number; col: number } {
+  const r = Math.floor(i / BOARD_SIZE), c = i % BOARD_SIZE;
+  let row = 0, col = 0;
+  for (let k = 0; k < BOARD_SIZE; k++) { if (board[r * BOARD_SIZE + k] !== 0) row++; if (board[k * BOARD_SIZE + c] !== 0) col++; }
+  return { row, col };
+}
+
 /** True if any unplaced piece fits somewhere on the board. */
 export function hasMove(s: CombatState): boolean {
   return s.tray.some((p) => p !== null && fitsAnywhere(s.board, s.reserved, p.cells));
@@ -298,30 +336,101 @@ function checkJam(s: CombatState, events: CombatEvent[]): void {
 type WithDealMemory = CombatState & { dealMemory?: DealMemory };
 const memoryOf = (s: CombatState): DealMemory | undefined => (s as WithDealMemory).dealMemory;
 
-function chooseReservedAndDeal(s: CombatState, enc: EncounterDef): { deal: DealResult; reserved: number[] } {
+/**
+ * Hex (intent): the fullest row that still has an empty socket is sealed for this tray (ties: the lower row).
+ * Returns the row and its empty sockets, or null when no row qualifies.
+ */
+export function hexTarget(board: ArrayLike<number>): { row: number; cells: number[] } | null {
+  let best: { row: number; cells: number[]; filled: number } | null = null;
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    const cells: number[] = [];
+    for (let c = 0; c < BOARD_SIZE; c++) if (board[r * BOARD_SIZE + c] === 0) cells.push(r * BOARD_SIZE + c);
+    const filled = BOARD_SIZE - cells.length;
+    if (cells.length === 0) continue;
+    if (!best || filled > best.filled) best = { row: r, cells, filled };
+  }
+  return best ? { row: best.row, cells: best.cells } : null;
+}
+
+function chooseReservedAndDeal(s: CombatState, enc: EncounterDef, hex: number[] = []): { deal: DealResult; reserved: number[]; hexed: boolean } {
   const memory = memoryOf(s);
   const mech = getMechanic(enc, 'reserved');
   const want = mech && s.turn % Math.max(1, mech.every) === 0 ? Math.min(RESERVED_CAP, mech.count) : 0;
   const authored = enc.authoredTrays?.[s.turn - 1];
+  const sticky = wholeStones(s);
+  const help = s.dealHelp ?? 0;
   let rng = s.rngState;
   // Hazard first, then deal under it; a hazard that would force an unsolvable (or fallback)
   // tray is re-rolled, then reduced, so it can never create an unavoidable unsolvable tray.
-  for (let count = want; count >= 1; count--) {
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const empties: number[] = [];
-      for (let i = 0; i < BOARD_CELLS; i++) if (s.board[i] === 0) empties.push(i);
-      if (empties.length < count + 3) break;
-      let order: number[];
-      [order, rng] = shuffle(rng, empties);
-      const reserved = order.slice(0, count).sort((a, b) => a - b);
-      const deal = dealTray({ board: s.board, reserved, rngState: rng, turn: s.turn, authored, memory });
-      rng = deal.rngState;
-      if (!deal.jam && deal.source !== 'fallback') return { deal, reserved };
+  // A hexed row is tried first with the reserved-cell hazard, then alone, then dropped.
+  for (const withHex of hex.length ? [true, false] : [false]) {
+    const base = withHex ? hex : [];
+    for (let count = want; count >= (withHex ? 0 : 1); count--) {
+      for (let attempt = 0; attempt < (count === 0 ? 1 : 6); attempt++) {
+        const empties: number[] = [];
+        for (let i = 0; i < BOARD_CELLS; i++) if (s.board[i] === 0 && !base.includes(i)) empties.push(i);
+        if (empties.length < count + 3) break;
+        let order: number[];
+        [order, rng] = shuffle(rng, empties);
+        const reserved = [...base, ...order.slice(0, count)].sort((a, b) => a - b);
+        const deal = dealTray({ board: s.board, reserved, rngState: rng, turn: s.turn, authored, memory, sticky, help });
+        rng = deal.rngState;
+        if (!deal.jam && deal.source !== 'fallback') return { deal, reserved, hexed: withHex };
+      }
     }
   }
-  const deal = dealTray({ board: s.board, reserved: [], rngState: rng, turn: s.turn, authored, memory });
-  return { deal, reserved: [] };
+  const deal = dealTray({ board: s.board, reserved: [], rngState: rng, turn: s.turn, authored, memory, sticky, help });
+  return { deal, reserved: [], hexed: false };
 }
+
+/** Gem spawn: an empty socket on a line that is 3-6 cells full (reachable, not trivial); fuller lines are likelier. */
+function spawnGem(s: CombatState, enc: EncounterDef, events: CombatEvent[]): void {
+  const cfg = enc.gems;
+  if (!cfg) return;
+  const gems = s.gems ?? [];
+  const n = s.gemCount ?? 0;
+  if (gems.length >= Math.max(1, cfg.max) || (s.turn - 1) % Math.max(1, cfg.every) !== 0) return;
+  const cand: number[] = [];
+  const stones = new Set((s.stones ?? []).map((t) => t.index));
+  for (let i = 0; i < BOARD_CELLS; i++) {
+    if (s.board[i] !== 0 || gems.some((g) => g.index === i) || stones.has(i)) continue;
+    const { row, col } = lineCount(s.board, i);
+    const best = Math.max(row >= 3 && row <= 6 ? row : 0, col >= 3 && col <= 6 ? col : 0);
+    // weight by fullness: a 6-full line is three times as likely as a 3-full one
+    for (let k = 0; k < best - 2; k++) cand.push(i);
+  }
+  if (cand.length === 0) return;
+  let idx: number;
+  [idx, s.rngState] = pick(s.rngState, cand);
+  const kind: GemKind = cfg.hearts && s.hp < s.maxHp * HEART_BELOW ? 'heart' : 'gem';
+  s.gems = [...gems, { index: idx, kind }];
+  s.gemCount = n + 1;
+  events.push({ type: 'gemSpawn', index: idx, kind });
+}
+
+/** Stones (intent): `count` whole stones on empty sockets whose row and column stay at most STONE_LINE_MAX full. */
+function dropStones(s: CombatState, count: number, events: CombatEvent[]): void {
+  const cells: number[] = [];
+  for (let k = 0; k < count; k++) {
+    const cand: number[] = [];
+    for (let i = 0; i < BOARD_CELLS; i++) {
+      if (s.board[i] !== 0 || (s.gems ?? []).some((g) => g.index === i)) continue;
+      const { row, col } = lineCount(s.board, i);
+      if (row + 1 > STONE_LINE_MAX || col + 1 > STONE_LINE_MAX) continue;
+      cand.push(i);
+    }
+    if (cand.length === 0 || emptyCount(s.board) < 24) break;
+    let idx: number;
+    [idx, s.rngState] = pick(s.rngState, cand);
+    s.board[idx] = STONE_COLOR;
+    cells.push(idx);
+  }
+  if (!cells.length) return;
+  s.stones = [...(s.stones ?? []), ...cells.map((index) => ({ index, hp: 2 as const }))];
+  events.push({ type: 'stonesDrop', cells });
+}
+/** Stones are occupied cells; their tile colour is never shown (the stone art replaces it). */
+export const STONE_COLOR = 4 as const;
 
 const memory0Dry = (s: CombatState): number => memoryOf(s)?.dry ?? 0;
 
@@ -341,9 +450,13 @@ function startTurn(s: CombatState, enc: EncounterDef, events: CombatEvent[]): vo
     }
   }
 
-  const { deal, reserved } = chooseReservedAndDeal(s, enc);
+  spawnGem(s, enc, events);
+  const hex = s.enemy.intent.hex ? hexTarget(s.board) : null;
+  const { deal, reserved, hexed } = chooseReservedAndDeal(s, enc, hex?.cells ?? []);
   s.rngState = deal.rngState;
   s.reserved = reserved;
+  s.hexRow = hexed && hex ? hex.row : null;
+  if (hexed && hex) events.push({ type: 'hex', row: hex.row, cells: hex.cells.slice() });
   s.tray = deal.tray;
   s.witness = deal.witness;
   (s as WithDealMemory).dealMemory = { last: deal.tray.map((p) => (p ? p.shapeId : '')), dry: memory0Dry(s) };
@@ -353,16 +466,19 @@ function startTurn(s: CombatState, enc: EncounterDef, events: CombatEvent[]): vo
   else checkJam(s, events);
 }
 
-function intentAt(enc: EncounterDef, phase: number, index: number): Intent {
+function intentAt(enc: EncounterDef, phase: number, index: number, enraged = false): Intent {
   const pat = currentPattern(enc, phase);
   if (pat.length === 0) return { name: 'Idle', damage: 0, hits: 1 };
-  return clone(pat[index % pat.length]);
+  const it = clone(pat[index % pat.length]);
+  const mult = enraged ? enc.enemy.enrage?.mult ?? 1 : 1;
+  if (mult !== 1 && it.damage > 0) it.damage = Math.round(it.damage * mult);
+  return it;
 }
 
 /** The intent that follows the current one: the queued boss phase's opener, else the next pattern step. */
-export function nextIntentFor(enc: EncounterDef, e: Pick<CombatState['enemy'], 'phase' | 'pendingPhase' | 'intentIndex'>): Intent {
-  if (e.pendingPhase !== null) return intentAt(enc, e.pendingPhase, 0);
-  return intentAt(enc, e.phase, e.intentIndex + 1);
+export function nextIntentFor(enc: EncounterDef, e: Pick<CombatState['enemy'], 'phase' | 'pendingPhase' | 'intentIndex' | 'enraged'>): Intent {
+  if (e.pendingPhase !== null) return intentAt(enc, e.pendingPhase, 0, !!e.enraged);
+  return intentAt(enc, e.phase, e.intentIndex + 1, !!e.enraged);
 }
 
 // ---------------------------------------------------------------- create
@@ -421,8 +537,10 @@ export function createCombat(encounter: EncounterDef, opts: CreateCombatOptions)
     stats: { perfectStrikes: 0, perfectGuards: 0, maxLinesOneTray: 0, maxLinesOnePlacement: 0, damageTaken: 0, turns: 1 },
     witness: null,
   };
+  if ((opts.dealHelp ?? 0) > 0) s.dealHelp = Math.min(1, opts.dealHelp!);
   s.enemy.nextIntent = nextIntentFor(encounter, s.enemy);
   startTurn(s, encounter, []);
+  applyTurnMods(s.bank, opts.mods);
   // Mastery opening perks: first turn only (the bank is rebuilt every turn)
   if ((opts.openingGuard ?? 0) > 0) s.bank.bonusGuard = Math.max(s.bank.bonusGuard ?? 0, opts.openingGuard!);
   if ((opts.openingUnits ?? 0) > 0) { addUnits(s, opts.openingUnits!); }
@@ -454,12 +572,25 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
   if (!canPlace(s.board, s.reserved, piece.cells, anchorIndex)) return 'piece does not fit there';
 
   const res = applyPlacement(s.board, s.reserved, piece.cells, anchorIndex, piece.color);
+  // stones: a whole stone in a cleared line only cracks (it stays on the board); a cracked one clears
+  const cracked: number[] = [];
+  if (res.lines > 0 && s.stones?.length) {
+    const gone = new Set(res.clearedCells);
+    const kept: NonNullable<CombatState['stones']> = [];
+    for (const st of s.stones) {
+      if (!gone.has(st.index)) kept.push(st);
+      else if (st.hp === 2) { kept.push({ index: st.index, hp: 1 }); res.board[st.index] = STONE_COLOR; cracked.push(st.index); }
+    }
+    s.stones = kept;
+    if (cracked.length) res.clearedCells = res.clearedCells.filter((i) => !cracked.includes(i));
+  }
   s.board = res.board;
   s.tray[slot] = null;
   const placementIndex = s.bank.placements;
   s.bank.placements++;
   events.push({ type: 'placed', slot, index: anchorIndex, cells: res.placed });
   removeThornsAt(s, res.clearedCells);
+  if (cracked.length) events.push({ type: 'stoneCrack', cells: cracked });
 
   const fam = family(ctx);
   // sidegrade traits that replace their family perk (Keystone Maul: no hammer charge; Rampart: no row+column)
@@ -530,7 +661,38 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
     // ---- ch9 stance (encounter rule, not a weapon perk)
     if (s.enemy.stance === 'rows' && res.rows.length > 0) addPerk(s, events, 'trait', res.rows.length, `Row stance: +${res.rows.length} Attack`);
     if (s.enemy.stance === 'cols' && res.cols.length > 0) addPerk(s, events, 'trait', res.cols.length, `Column stance: +${res.cols.length} Attack`);
+    // ---- special cells: a gem or heart in a cleared line pays out (depth pass)
+    if (s.gems?.length) {
+      const gone = new Set(res.clearedCells);
+      for (const g of s.gems.filter((x) => gone.has(x.index))) {
+        if (g.kind === 'gem') {
+          addPerk(s, events, 'trait', GEM_UNITS, `Gem: +${GEM_UNITS} Attack`);
+          events.push({ type: 'gem', index: g.index, kind: 'gem', units: GEM_UNITS, heal: 0 });
+        } else {
+          const heal = Math.min(HEART_HEAL, s.maxHp - s.hp);
+          s.hp += heal;
+          events.push({ type: 'gem', index: g.index, kind: 'heart', units: 0, heal });
+        }
+      }
+      s.gems = s.gems.filter((x) => !gone.has(x.index));
+    }
+    // ---- combo: consecutive clearing placements this tray (any weapon; campaign encounters)
+    s.bank.combo = (s.bank.combo ?? 0) + 1;
+    const comboUnits = ctx.encounter.combo ? COMBO_UNITS[s.bank.combo] ?? 0 : 0;
+    if (ctx.encounter.combo) events.push({ type: 'combo', n: s.bank.combo, units: comboUnits });
+    if (comboUnits > 0) addPerk(s, events, 'trait', comboUnits, `Combo ×${s.bank.combo}: +${comboUnits} Attack`);
+    // ---- board clear: nothing left on the board
+    if (ctx.encounter.combo && BOARD_CLEAR_UNITS > 0 && emptyCount(s.board) === BOARD_CELLS) {
+      addPerk(s, events, 'trait', BOARD_CLEAR_UNITS, `Board clear: +${BOARD_CLEAR_UNITS} Attack`);
+      events.push({ type: 'boardClear', units: BOARD_CLEAR_UNITS });
+    }
+    // ---- run-only boons (mods.ts)
+    for (const p of clearPerks(ctx.mods, res.lines, s.bank.clears.length === 1, isArmored(s))) {
+      if (p.breakPts > 0) { s.bank.armorBreak += p.breakPts; events.push({ type: 'perk', source: 'trait', units: 0, label: p.label }); }
+      if (p.units > 0) addPerk(s, events, 'trait', p.units, p.label);
+    }
   } else {
+    s.bank.combo = 0;
     if (fam === 'twin') s.bank.chain = 0;
     if (fam === 'hammer' && ownPerk) {
       s.hammerCharges = Math.min(HAMMER_MAX_CHARGES, s.hammerCharges + 1);
@@ -646,7 +808,7 @@ export function useAbility(state: CombatState, ctx: CombatContext, args: Ability
       s.bank.abilityGuard += SHELL_GUARD;
       break;
     case 'kite':
-      s.bank.timingWiden = KITE_TIMING_WIDEN;
+      s.bank.timingWiden = Math.max(0, s.bank.timingWiden) + KITE_TIMING_WIDEN;
       break;
     case 'vela': {
       const cells = Array.from(new Set(args.cells ?? []));
@@ -654,6 +816,7 @@ export function useAbility(state: CombatState, ctx: CombatContext, args: Ability
       if (!cells.every((c) => Number.isInteger(c) && c >= 0 && c < BOARD_CELLS && s.board[c] !== 0)) return reject(state, 'cells must be occupied');
       for (const c of cells) s.board[c] = 0;
       removeThornsAt(s, cells);
+      removeStonesAt(s, cells);
       break;
     }
     case 'brann':
@@ -669,7 +832,7 @@ export function useAbility(state: CombatState, ctx: CombatContext, args: Ability
       break;
     }
   }
-  s.abilityCooldown = ABILITY_COOLDOWN;
+  s.abilityCooldown = abilityCooldown(ABILITY_COOLDOWN, ctx.mods);
   events.push({ type: 'ability', hero: s.hero, label });
   if (s.phase === 'jam') {
     if (hasMove(s)) s.phase = 'placement';
@@ -705,6 +868,7 @@ export function breakout(state: CombatState, ctx: CombatContext, topLeft: number
   const removed = area.filter((c) => s.board[c] !== 0);
   for (const c of removed) s.board[c] = 0;
   removeThornsAt(s, removed);
+  removeStonesAt(s, removed);
   const before = s.hp;
   s.hp = Math.max(1, s.hp - breakoutCost(s));
   if (s.freeBreakoutUsed) s.breakoutUsed = true;
@@ -751,7 +915,13 @@ export interface StrikeCalc {
   armorFactor: number;
   /** SHIELDED_FACTOR on a shielded turn, else 1 */
   shieldFactor: number;
-  /** unrounded damage */
+  /** run-only boon multiplier (mods.ts), 1 in campaign fights */
+  boonFactor: number;
+  /** the foe's Barrier this turn (intent), 0 when none */
+  barrier: number;
+  /** damage the Barrier absorbs from this strike (0 when it is shattered by an armor break, or there is none) */
+  absorbed: number;
+  /** unrounded damage (after the Barrier) */
   raw: number;
   /** final damage (rounded once) */
   damage: number;
@@ -761,7 +931,7 @@ export interface StrikeCalc {
   interrupts: boolean;
 }
 
-export function strikeCalc(s: CombatState, ctx: Pick<CombatContext, 'weapon' | 'attackMultiplier'>, grade: TimingGrade): StrikeCalc {
+export function strikeCalc(s: CombatState, ctx: Pick<CombatContext, 'weapon' | 'attackMultiplier' | 'mods'>, grade: TimingGrade): StrikeCalc {
   const e = s.enemy;
   const armored = e.maxArmor > 0 && !e.armorBroken && e.armor > 0;
   const breakPts = armored ? s.bank.armorBreak : 0;
@@ -774,17 +944,22 @@ export function strikeCalc(s: CombatState, ctx: Pick<CombatContext, 'weapon' | '
   const gradeMult = STRIKE_MULT[grade];
   const armorFactor = armored && !breaks ? ARMOR_HP_FACTOR : 1;
   const shieldFactor = e.shielded ? SHIELDED_FACTOR : 1;
-  const raw = base * units * gradeMult * armorFactor * shieldFactor;
+  const boonFactor = strikeFactor(ctx.mods, grade, breaks);
+  const before = base * units * gradeMult * armorFactor * shieldFactor * boonFactor;
+  // Barrier: flat absorb after every multiplier; an armor-breaking strike shatters it
+  const barrier = Math.max(0, e.intent.barrier ?? 0);
+  const absorbed = barrier > 0 && !breaks ? Math.min(before, barrier) : 0;
+  const raw = before - absorbed;
   const damage = Math.max(0, Math.round(raw + 1e-9));
   return {
-    bankUnits, units, bell, weaponAttack: ctx.weapon.baseAttack, masteryMult, base, gradeMult, armorFactor, shieldFactor, raw, damage,
+    bankUnits, units, bell, weaponAttack: ctx.weapon.baseAttack, masteryMult, base, gradeMult, armorFactor, shieldFactor, boonFactor, barrier, absorbed, raw, damage,
     armored, breakPts, breaks, interrupts: breaks && !!e.intent.interruptible,
   };
 }
 
 function computeStrike(s: CombatState, ctx: CombatContext, grade: TimingGrade) {
   const c = strikeCalc(s, ctx, grade);
-  return { units: c.units, damage: c.damage, breakPts: c.breakPts, breaks: c.breaks, bell: c.bell, interrupts: c.interrupts };
+  return { units: c.units, damage: c.damage, breakPts: c.breakPts, breaks: c.breaks, bell: c.bell, interrupts: c.interrupts, barrier: c.barrier, absorbed: c.absorbed };
 }
 
 /** Damage preview for each grade (for strike UI labels). */
@@ -818,11 +993,17 @@ export function resolveStrike(state: CombatState, ctx: CombatContext, grade: Tim
   }
   if (r.interrupts) s.interruptedThisTurn = true;
   e.hp = Math.max(0, e.hp - r.damage);
+  if (r.barrier > 0 && r.units > 0) events.push({ type: 'barrier', absorbed: Math.round(r.absorbed), shattered: r.breaks });
   events.push({ type: 'strike', grade, damage: r.damage, armorBreak: r.breakPts, armorBroken: r.breaks, interrupted: r.interrupts });
 
   if (grade === 'perfect' && ctx.weapon.trait === 'dawn_perfect_heal' && !s.dawnHealUsed) {
     s.dawnHealUsed = true;
     const amount = Math.min(DAWN_HEAL, s.maxHp - s.hp);
+    s.hp += amount;
+    events.push({ type: 'heal', amount });
+  }
+  if (grade === 'perfect' && perfectHealOf(ctx.mods) > 0 && s.hp < s.maxHp) {
+    const amount = Math.min(perfectHealOf(ctx.mods), s.maxHp - s.hp);
     s.hp += amount;
     events.push({ type: 'heal', amount });
   }
@@ -832,6 +1013,14 @@ export function resolveStrike(state: CombatState, ctx: CombatContext, grade: Tim
     endEncounter(s);
     events.push({ type: 'enemyDefeated' });
     return { state: s, events };
+  }
+
+  // Enrage: the first strike that takes the foe to the threshold; the announced move keeps its number, the next ones hit harder
+  const rage = ctx.encounter.enemy.enrage;
+  if (rage && !e.enraged && e.hp <= rage.at * e.maxHp) {
+    e.enraged = true;
+    e.nextIntent = nextIntentFor(ctx.encounter, e);
+    events.push({ type: 'enrage', mult: rage.mult });
   }
 
   const boss = ctx.encounter.enemy.boss;
@@ -957,6 +1146,11 @@ export function resolveDefense(state: CombatState, ctx: CombatContext, grades: r
     endEncounter(s);
     events.push({ type: 'playerDefeated' });
   } else {
+    if (g.includes('perfect') && perfectGuardHealOf(ctx.mods) > 0 && s.hp < s.maxHp) {
+      const amount = Math.min(perfectGuardHealOf(ctx.mods), s.maxHp - s.hp);
+      s.hp += amount;
+      events.push({ type: 'heal', amount });
+    }
     // Oathblade: only after a nonlethal, non-interrupted response that had a guard prompt (an interrupted or
     // lethal strike never reaches here), and never while a bank is still pending.
     if (ctx.weapon.trait === 'warden_bank' && !s.wardenBank) {
@@ -966,6 +1160,12 @@ export function resolveDefense(state: CombatState, ctx: CombatContext, grades: r
         events.push({ type: 'perk', source: 'trait', units: 0, label: `Perfect guard: +${units} Attack next clear` });
       }
     }
+    // the foe's own move after its attack (an interrupt never reaches here): Mend, then Stones
+    if ((intent.heal ?? 0) > 0 && s.enemy.hp > 0) {
+      const amount = Math.min(intent.heal!, s.enemy.maxHp - s.enemy.hp);
+      if (amount > 0) { s.enemy.hp += amount; events.push({ type: 'enemyHeal', amount }); }
+    }
+    if ((intent.stones ?? 0) > 0) dropStones(s, intent.stones!, events);
     s.phase = 'transition';
   }
   return { state: s, events };
@@ -1030,6 +1230,7 @@ export function endTurn(state: CombatState, ctx: CombatContext): ActionResult {
   s.bellBonusUsed = false;
   s.dawnHealUsed = false;
   s.reserved = [];
+  s.hexRow = null;
 
   // queued boss phase
   const boss = enc.enemy.boss;
@@ -1051,11 +1252,12 @@ export function endTurn(state: CombatState, ctx: CombatContext): ActionResult {
   s.turn++;
   s.stats.turns = s.turn;
   s.enemy.intentIndex = phaseChanged ? 0 : s.enemy.intentIndex + 1;
-  s.enemy.intent = intentAt(enc, s.enemy.phase, s.enemy.intentIndex);
+  s.enemy.intent = intentAt(enc, s.enemy.phase, s.enemy.intentIndex, !!s.enemy.enraged);
   s.enemy.nextIntent = nextIntentFor(enc, s.enemy);
   s.wardBlock = 0;
 
   startTurn(s, enc, events);
+  applyTurnMods(s.bank, ctx.mods);
   return { state: s, events };
 }
 

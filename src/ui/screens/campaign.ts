@@ -25,7 +25,10 @@ import { getHero, getSkin, getWeapon, itemKind } from '../../core/content/items'
 import { turnsText } from '../../core/challenges';
 import { crestArt, crestName } from './journal';
 import { bodyThumb } from './preview';
+import { climbChip } from './climb';
 import { MAP_DEFS, frameFor, laurel, legPath, SWORDS_GLYPH, REGION_FX, type Pt } from './map_art';
+import { motion } from '../motion';
+import { rewardIcon as kitIcon } from '../itemkit';
 
 /** Node positions along the painted path, in painting fractions (shared map composition). */
 export const NODE_POS: Array<[number, number]> = [
@@ -57,6 +60,8 @@ register('campaign', () => {
   const goal = h('button', { class: 'dk-goal', type: 'button' });
   const dock = h('div', { class: 'cmp-dock' });
   const chalBtn = h('button', { class: 'bc-chip', type: 'button' });
+  /** Belfry (climb mode) entry, left of the dock; hidden until chapter 1 is cleared (screens/climb.ts). */
+  const climbBtn = climbChip() as HTMLButtonElement & { paint?: () => void };
   el.append(scroller, header, dock);
 
   // ---- map fit: the whole path (nodes 1..8) sits between the header and the collapsed dock ----
@@ -67,7 +72,7 @@ register('campaign', () => {
   /** Pixels of the screen covered from the bottom by the dock and its chip, right now. */
   const occupied = () => {
     const er = el.getBoundingClientRect(), dr = dock.getBoundingClientRect();
-    const chip = chalBtn.hidden ? 0 : chalBtn.offsetHeight + 8;
+    const chip = chalBtn.hidden && climbBtn.hidden ? 0 : Math.max(chalBtn.hidden ? 0 : chalBtn.offsetHeight, climbBtn.hidden ? 0 : climbBtn.offsetHeight) + 8;
     return Math.max(0, Math.round(er.bottom - dr.top + chip + 6));
   };
   const layoutMap = () => {
@@ -402,7 +407,7 @@ register('campaign', () => {
     const lockText = pm ? `Clear ${pm.chapter}-${pm.index} ${pm.name} to unlock` : 'Locked';
 
     const head = h('button', { class: 'dk-head', type: 'button', 'aria-expanded': String(detailOpen), 'aria-label': `${m.name}, details` },
-      h('span', { class: `dk-loot r-${r}` }, itemArt(rp.itemId, 40)),
+      h('span', { class: `dk-loot ik-host r-${r}` }, kitIcon({ kind: 'item', id: rp.itemId }, 44)),
       h('span', { class: 'dk-text' },
         h('b', { class: 'display dk-name' }, m.name),
         h('small', { class: 'dk-sub' }, h('i', { class: `kind k-${m.kind}` }, `${m.chapter}-${m.index} ${KIND_LABEL[m.kind]}`), unlocked ? h('span', null, rewardText) : h('span', null, 'Locked'))),
@@ -441,6 +446,7 @@ register('campaign', () => {
     } catch { /* optional hint */ }
     const rewards = h('div', { class: 'map-rewards', 'aria-label': 'Rewards' }, ...chips);
     dock.replaceChildren(
+      climbBtn,
       chalBtn,
       head,
       rewards,
@@ -450,14 +456,18 @@ register('campaign', () => {
   };
 
   const setChapter = (c: number) => {
+    const dir = c > chapter ? 1 : -1;
     chapter = c;
     sfx('whoosh');
+    // Chapter change: the new region slides in from the side of the arrow that was pressed (transform/opacity only).
+    motion(map, [{ opacity: 0.15, transform: `translateX(${dir * 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 320 });
     const bg = map.querySelector('img.map-bg') as HTMLImageElement;
     bg.src = img(mapKey(c));
     const inCh = chapterMissions(c);
     const target = getMission(store.save.selectedMission)?.chapter === c ? store.save.selectedMission
       : (inCh.find((m) => isMissionUnlocked(store.save, m.id) && !isMissionCleared(store.save, m.id)) ?? inCh[0]).id;
     renderHeader();
+    motion(header.querySelector('.cmp-region'), [{ opacity: 0, transform: `translateX(${dir * 20}px)` }, { opacity: 1, transform: 'none' }], { duration: 260 });
     selected = target;
     if (isMissionUnlocked(store.save, target)) store.set(selectMission(store.save, target));
     renderFx();
@@ -513,6 +523,7 @@ register('campaign', () => {
       renderHeader();
       renderGoal();
       renderChalBtn();
+      climbBtn.paint?.();
       renderFx();
       renderNodes(firstShow);
       renderDock();

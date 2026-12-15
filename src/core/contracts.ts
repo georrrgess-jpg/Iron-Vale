@@ -23,6 +23,7 @@
  *    encounter's `encounter_won` event arrives with the count at or above the target.
  *  - Rewards are one-time: claiming records the versioned entitlement `contract.<id>.v1`.
  */
+import { noteFeatProgress } from './feat_stats';
 import type { ContractSave, HeroId, RunStats, SaveState, WeaponFamily, WeaponId } from './types';
 import { CONTRACT_REWARDS, SEEN_TX_KEEP, type ContractReward } from './balance';
 import { getMission, highestUnlockedChapter, chapterOf, frontierMission } from './content/campaign';
@@ -258,7 +259,8 @@ export function recordProgressEvents(save: SaveState, events: readonly ProgressE
   for (const tx of closed.slice(SEEN_TX_KEEP)) delete seen[tx];
   for (const rk of Object.keys(runs)) if (save.claimedTx.includes(txOf(rk))) delete runs[rk];
 
-  return { ...save, contracts: { progress, runs, seen } };
+  // Feats lifetime counters (core/feat_stats.ts) take the same fresh, de-duplicated events.
+  return noteFeatProgress({ ...save, contracts: { progress, runs, seen } }, fresh);
 }
 
 /**

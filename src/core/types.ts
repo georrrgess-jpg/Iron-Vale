@@ -64,7 +64,23 @@ export interface Intent {
   status?: StatusId;
   /** defense rhythm: sweep duration multiplier (chapter 3/8 slow vs fast). 1 = normal. */
   tempo?: number;
+  /** Barrier: absorbs this much of this turn's Strike damage (after every multiplier); a strike that breaks armor shatters it. */
+  barrier?: number;
+  /** Stones: after this attack, N stone blocks drop on empty sockets (a stone needs two clears). */
+  stones?: number;
+  /** Hex: this turn's tray, the fullest unfinished row is sealed (its empty sockets take no tiles). */
+  hex?: boolean;
+  /** Mend: the foe heals this much on its turn (an interrupt cancels it, like any interruptible move). */
+  heal?: number;
+  /** Windup: no attack now; the next move is the big one (presentation hint; the damage is the next intent's). */
+  windup?: boolean;
 }
+
+/** Special board cells (gameplay depth pass, Dec 2026). Gems lie in sockets or on tiles; stones are occupied cells. */
+export type GemKind = 'gem' | 'heart';
+export interface BoardGem { index: number; kind: GemKind }
+/** A stone block: hp 2 = whole (the first clear through it only cracks it), hp 1 = cracked (clears normally). */
+export interface BoardStone { index: number; hp: 1 | 2 }
 
 /**
  * Named weapon traits (rules in combat.ts). Master update sidegrades:
@@ -134,6 +150,8 @@ export interface EnemyDef {
   };
   /** chapter mechanic flags active in this encounter. */
   mechanics?: EncounterMechanic[];
+  /** Enrage: at or below `at` of max HP the foe's following moves hit x`mult` (announced; the current move keeps its number). */
+  enrage?: { at: number; mult: number };
 }
 
 export type EncounterMechanic =
@@ -151,6 +169,10 @@ export interface EncounterDef {
   tutorial?: 'place' | 'strike' | 'defense' | 'twin';
   /** Boss Challenge rule: one placement clearing a row AND a column at the same time adds this many Attack. */
   crossBonus?: number;
+  /** Special cells on the board: a gem appears every `every` turns while fewer than `max` are out; `hearts` allows Heart gems (when hurt). */
+  gems?: { every: number; max: number; hearts?: boolean };
+  /** Combo (all three pieces of a tray clear) and Board clear bonuses are on in this encounter (campaign fights). */
+  combo?: boolean;
 }
 
 // ---------------- Combat state machine ----------------
@@ -204,6 +226,8 @@ export interface TurnBank {
   lanceUsed?: boolean;
   /** Keystone Maul two-line guard already used this tray. */
   maulUsed?: boolean;
+  /** Combo: consecutive clearing placements in this tray (any weapon; resets on a placement that clears nothing). Optional for old saves. */
+  combo?: number;
 }
 
 /**
@@ -246,6 +270,8 @@ export interface CombatState {
     nextIntent?: Intent;
     shielded: boolean;
     stance: 'rows' | 'cols' | null;
+    /** Enrage triggered (optional for old saves): later moves hit harder. */
+    enraged?: boolean;
   };
   bank: TurnBank;
   hammerCharges: number;
@@ -271,6 +297,15 @@ export interface CombatState {
   stats: { perfectStrikes: number; perfectGuards: number; maxLinesOneTray: number; maxLinesOnePlacement: number; damageTaken: number; turns: number };
   /** witness solution for the current tray (diagnostics): list of [slot, index]. */
   witness: Array<[number, number]> | null;
+  /** Special cells (all optional: states saved before the depth pass have none). */
+  gems?: BoardGem[];
+  stones?: BoardStone[];
+  /** Hexed row this tray (its empty sockets are in `reserved`), or null. */
+  hexRow?: number | null;
+  /** gems spawned this fight (deterministic spawn rhythm) */
+  gemCount?: number;
+  /** Dealer help 0..1 (raised after consecutive losses on the mission): friendlier trays. */
+  dealHelp?: number;
 }
 
 /** Events emitted by core functions, consumed by renderer/audio. Ordered. */
@@ -293,6 +328,17 @@ export type CombatEvent =
   | { type: 'newTray'; reserved: number[] }
   | { type: 'jam' }
   | { type: 'breakout'; cells: number[]; hpCost: number }
+  /** depth pass: special cells and enemy moves */
+  | { type: 'gemSpawn'; index: number; kind: GemKind }
+  | { type: 'gem'; index: number; kind: GemKind; units: number; heal: number }
+  | { type: 'stoneCrack'; cells: number[] }
+  | { type: 'stonesDrop'; cells: number[] }
+  | { type: 'hex'; row: number; cells: number[] }
+  | { type: 'enemyHeal'; amount: number }
+  | { type: 'enrage'; mult: number }
+  | { type: 'barrier'; absorbed: number; shattered: boolean }
+  | { type: 'combo'; n: number; units: number }
+  | { type: 'boardClear'; units: number }
   | { type: 'playerDefeated' };
 
 export interface TimingConfig {
@@ -450,6 +496,8 @@ export interface SaveState {
   /** Saving: persisted-change counter (+1 per committed change) and the monotonic time of the last one. Optional: old saves have neither. */
   rev?: number;
   savedAt?: number;
+  /** Belfry climb mode (src/core/run.ts): active run, records, income caps. Optional and additive. */
+  climb?: import('./run').ClimbSave;
   rngSeed: number;
 }
 

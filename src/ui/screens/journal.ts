@@ -32,12 +32,38 @@ import { img } from '../../game/assets';
 import { guideStack } from '../damage_help';
 import { pursuitTiers, CHALLENGE_LIST, challengeUnlocked, challengeLockText, challengeRecord, type Goal } from '../core_adapters';
 import { celebrateXp } from '../levelup';
+import { motion } from '../motion';
 
-type Tab = 'pursuit' | 'contracts' | 'trials' | 'crests' | 'guide';
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'pursuit', label: 'Pursuit' }, { id: 'contracts', label: 'Contracts' }, { id: 'trials', label: 'Trials' }, { id: 'crests', label: 'Crests' }, { id: 'guide', label: 'Guide' },
+type BuiltIn = 'pursuit' | 'contracts' | 'trials' | 'crests' | 'guide';
+/** Built-in tab ids plus any registered with `registerJournalTab` (e.g. Feats). */
+type Tab = BuiltIn | (string & { readonly __tab?: never });
+
+/**
+ * Extra Journal tabs. Another module registers a tab once at import time; the Journal shows it in the tab row (in
+ * `order`, built-ins are 10, 20, 30, 40, 50), routes `journal` with `{ tab: id }` to it and draws `view()` into the
+ * scrolling body on every render (re-rendered after store changes while visible). `dot` returns a count for the
+ * small notification dot (0 = none). `onLeave` runs when the player switches away or leaves the Journal.
+ */
+export interface JournalTabDef {
+  id: string;
+  label: string;
+  order?: number;
+  view: (ctx: { rerender: () => void }) => HTMLElement[];
+  dot?: () => number;
+  onLeave?: () => void;
+}
+const EXTRA_TABS: JournalTabDef[] = [];
+export function registerJournalTab(def: JournalTabDef): void {
+  const i = EXTRA_TABS.findIndex((t) => t.id === def.id);
+  if (i >= 0) EXTRA_TABS[i] = def; else EXTRA_TABS.push(def);
+}
+const BUILT_IN: Array<{ id: BuiltIn; label: string; order: number }> = [
+  { id: 'pursuit', label: 'Pursuit', order: 10 }, { id: 'contracts', label: 'Contracts', order: 20 }, { id: 'trials', label: 'Trials', order: 30 }, { id: 'crests', label: 'Crests', order: 40 }, { id: 'guide', label: 'Guide', order: 50 },
 ];
-const TAB_IDS = TABS.map((t) => t.id);
+const tabList = (): Array<{ id: Tab; label: string; extra?: JournalTabDef }> =>
+  [...BUILT_IN.map((t) => ({ id: t.id as Tab, label: t.label, order: t.order, extra: undefined as JournalTabDef | undefined })),
+    ...EXTRA_TABS.map((t) => ({ id: t.id as Tab, label: t.label, order: t.order ?? 60, extra: t }))].sort((a, b) => a.order - b.order);
+const isTab = (id: unknown): id is Tab => typeof id === 'string' && tabList().some((t) => t.id === id);
 const TIER_ICON: Record<string, keyof typeof ICONS> = { Next: 'bolt', 'This chapter': 'star', Collection: 'collection' };
 
 /** Crest art; renders nothing until the art is processed. */
@@ -57,7 +83,7 @@ function bar(value: number, max: number, label: string): HTMLElement {
 }
 
 register('journal', (params) => {
-  let tab: Tab = TAB_IDS.includes(params?.tab as Tab) ? params!.tab as Tab : 'pursuit';
+  let tab: Tab = isTab(params?.tab) ? params!.tab as Tab : 'pursuit';
   let picking = false;
   const justClaimed = new Set<string>();
   const el = h('div', { class: 'journal-screen' });
@@ -79,19 +105,41 @@ register('journal', (params) => {
       h('div', { class: 'ph-slot ph-r' }, tokenPill()));
   };
 
+  /** One gold underline slides to the selected tab (transform only; measured once per change). */
+  const ind = h('i', { class: 'jr-ind', 'aria-hidden': 'true' });
+  let indShown = false;
+  const moveInd = () => requestAnimationFrame(() => {
+    const on = tabs.querySelector<HTMLElement>('.jr-tab.on');
+    if (!on || !tabs.clientWidth) return;
+    tabs.classList.toggle('ind-snap', !indShown);
+    ind.style.setProperty('--x', `${on.offsetLeft}px`);
+    ind.style.setProperty('--w', String(on.offsetWidth / 100));
+    indShown = true;
+    // keep the selected tab in view when the row scrolls
+    if (on.offsetLeft < tabs.scrollLeft || on.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
+  });
+  const leaveExtra = () => tabList().find((t) => t.id === tab)?.extra?.onLeave?.();
   const renderTabs = () => {
     const claimable = claimableContracts(store.save).length;
-    tabs.replaceChildren(...TABS.map((t) => {
-      const b = h('button', { class: 'jr-tab' + (t.id === tab ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(t.id === tab) }, t.label);
-      if (t.id === 'contracts' && claimable) b.append(h('i', { class: 'jr-dot', 'aria-label': `${claimable} ready to claim` }));
+    const list = tabList();
+    tabs.classList.add('jr-scroll');
+    tabs.classList.toggle('many', list.length > 5);
+    tabs.replaceChildren(ind, ...list.map((t) => {
+      const b = h('button', { class: 'jr-tab' + (t.id === tab ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(t.id === tab), 'data-tab': t.id }, t.label);
+      const dots = t.id === 'contracts' ? claimable : t.extra?.dot?.() ?? 0;
+      if (dots) b.append(h('i', { class: 'jr-dot', 'aria-label': t.id === 'contracts' ? `${dots} ready to claim` : `${dots} new` }));
       b.addEventListener('click', () => {
         if (t.id === tab) return;
         scrollMemo[tab] = body.scrollTop;
+        leaveExtra();
+        const dir = list.findIndex((x) => x.id === t.id) > list.findIndex((x) => x.id === tab) ? 1 : -1;
         tab = t.id; picking = false; sfx('pageFlip'); buzz(5); render(true);
         body.scrollTop = scrollMemo[tab] ?? 0;
+        motion(body, [{ opacity: 0.3, transform: `translateX(${dir * 16}px)` }, { opacity: 1, transform: 'none' }], { duration: 200 });
       });
       return b;
     }));
+    moveInd();
   };
 
   // ------------------------------------------------------------ Pursuit
@@ -196,7 +244,7 @@ register('journal', (params) => {
           g.reward ? h('span', { class: 'jt-reward' }, h('i', { 'aria-hidden': 'true' }, '\u2192 '), g.reward) : null),
         h('div', { class: 'jt-prog' }, bar(n, of, `${g.title} progress`), h('span', { class: 'num' }, `${n} / ${of}${g.unit ? ` ${g.unit}` : ''}`)),
         act ? button(act.label, 'sm' + (act.label === 'Claim' ? ' gold' : ' plum'), () => {
-          if (act.route === 'journal') { const nt = act.params?.tab as Tab | undefined; if (nt && TAB_IDS.includes(nt) && nt !== tab) { tab = nt; picking = false; render(); body.scrollTop = 0; } }
+          if (act.route === 'journal') { const nt = act.params?.tab as Tab | undefined; if (nt && isTab(nt) && nt !== tab) { tab = nt; picking = false; render(); body.scrollTop = 0; } }
           else app.reset(act.route, act.params);
         }) : null);
     };
@@ -318,7 +366,8 @@ register('journal', (params) => {
   const render = (animate = false) => {
     renderHead();
     renderTabs();
-    body.replaceChildren(...(tab === 'pursuit' ? pursuitView() : tab === 'contracts' ? contractsView() : tab === 'crests' ? crestsView() : tab === 'guide' ? [guideStack()] : trialsView()));
+    const extra = tabList().find((t) => t.id === tab)?.extra;
+    body.replaceChildren(...(extra ? extra.view({ rerender: () => render() }) : tab === 'pursuit' ? pursuitView() : tab === 'contracts' ? contractsView() : tab === 'crests' ? crestsView() : tab === 'guide' ? [guideStack()] : trialsView()));
     justClaimed.clear();
     if (animate && !store.reduced) {
       // Entering a tab: cards rise in 40 ms apart and progress bars fill with a glint (a checklist that fills itself in).
@@ -332,8 +381,9 @@ register('journal', (params) => {
     tab: 'journal',
     onParams: (p) => {
       const nt = p.tab as Tab | undefined;
-      if (nt && TAB_IDS.includes(nt) && nt !== tab) { scrollMemo[tab] = body.scrollTop; tab = nt; picking = false; shownSave = null; }
+      if (nt && isTab(nt) && nt !== tab) { scrollMemo[tab] = body.scrollTop; leaveExtra(); tab = nt; picking = false; shownSave = null; }
     },
+    onHide: () => leaveExtra(),
     onShow: () => {
       playMusic('home');
       const key = `${app.stack.length > 1}`;

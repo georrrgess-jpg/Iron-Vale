@@ -19,6 +19,8 @@ import { preload } from '../game/assets';
 import { createNavBar, type NavBar, type Tab } from '../ui/navbar';
 import { store } from './store';
 import { watchClaimDots } from '../ui/retention';
+import { DUR } from '../ui/motion';
+import '../ui/css/motion.css';
 
 export interface Screen {
   el: HTMLElement;
@@ -43,7 +45,14 @@ export const ROUTE_ALIAS: Record<string, string> = { collection: 'armory' };
 const route = (name: string) => ROUTE_ALIAS[name] ?? name;
 export const TAB_ROUTES: string[] = ['home', 'campaign', 'armory', 'heroes', 'journal'];
 
-type Enter = 'tab' | 'push' | 'pop' | 'plain';
+/**
+ * How a screen arrives (css/motion.css): `push` slides in (or grows from the control that was tapped), `pop` reveals
+ * the screen underneath while the popped one slides off on top, `tab` is a short directional cross-fade over the old
+ * tab, `zoom` settles in over a flow screen (preview -> fight -> victory -> home), `plain` rises, `none` is instant.
+ * The screen underneath always stays opaque until it is covered: no dip to dark, no double exposure.
+ */
+type Enter = 'tab' | 'push' | 'pop' | 'plain' | 'zoom' | 'none';
+const ENTER_CLASSES = ['screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'zoom-enter', 'from-src'];
 
 class App {
   root!: HTMLElement;
@@ -69,6 +78,16 @@ class App {
     this.watchHistory();
     // iOS only applies :active (press compression) when a touch listener exists.
     document.addEventListener('touchstart', () => undefined, { passive: true });
+    // Where the last tap landed: a push that follows within a moment grows out of that control (zoom-from-source).
+    root.addEventListener('pointerdown', (e) => { this.lastTap = { x: e.clientX, y: e.clientY, t: performance.now() }; }, { capture: true, passive: true });
+    this.edgeSwipe(root);
+  }
+
+  private lastTap: { x: number; y: number; t: number } | null = null;
+  /** Tab order, for direction-aware tab cross-fades (-1 = from the left, 1 = from the right). */
+  private tabDir(from: string | undefined, to: string): number {
+    const a = TAB_ROUTES.indexOf(from ?? ''), b = TAB_ROUTES.indexOf(to);
+    return a < 0 || b < 0 || a === b ? 0 : b > a ? 1 : -1;
   }
 
   get top(): Screen | undefined { return this.stack[this.stack.length - 1]?.screen; }
@@ -96,6 +115,7 @@ class App {
       return;
     }
     const old = this.stack.slice();
+    const fromName = old[old.length - 1]?.name;
     this.stack = [];
     let s = this.cacheable(name, params) ? this.tabCache.get(name) : undefined;
     const reused = !!s;
@@ -105,7 +125,9 @@ class App {
     } else if (params) s.onParams?.(params);
     this.stack.push({ name, screen: s });
     const fromTab = old.length > 0 && old.every((o) => !!o.screen.tab);
-    this.show(s, old.map((o) => o.screen), fromTab || reused ? 'tab' : 'plain');
+    s.el.style.setProperty('--tab-dir', String(this.tabDir(fromName, name)));
+    // From a flow screen (fight, results, a pushed stack) back to a tab: settle in; between tabs: cross-fade.
+    this.show(s, old.map((o) => o.screen), fromTab ? 'tab' : old.length ? 'zoom' : reused ? 'tab' : 'plain');
   }
 
   push(name: string, params?: Record<string, unknown>): void {
@@ -114,6 +136,15 @@ class App {
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });
     if (prev) this.hide(prev, true);
+    // Grow out of the control that was just tapped (mission node, weapon tag, card) when the push follows a tap.
+    const tap = this.lastTap;
+    const fromSrc = !!tap && performance.now() - tap.t < 700;
+    s.el.classList.toggle('from-src', fromSrc);
+    if (fromSrc) {
+      const r = this.root.getBoundingClientRect();
+      s.el.style.setProperty('--from-x', `${Math.round(tap!.x - r.left)}px`);
+      s.el.style.setProperty('--from-y', `${Math.round(tap!.y - r.top)}px`);
+    }
     this.attach(s, 'push');
   }
 
@@ -123,14 +154,14 @@ class App {
     const old = this.stack.pop();
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });
-    this.show(s, old ? [old.screen] : [], 'plain');
+    this.show(s, old ? [old.screen] : [], 'zoom');
   }
 
-  pop(): void {
+  pop(instant = false): void {
     if (this.stack.length <= 1) return;
     const old = this.stack.pop()!;
-    this.exit(old.screen, true);
-    this.attach(this.top!, 'pop');
+    this.exit(old.screen, true, instant);
+    this.attach(this.top!, instant ? 'none' : 'pop');
   }
 
   back(): void {
@@ -297,9 +328,11 @@ class App {
     if (!s.el.isConnected) this.root.insertBefore(s.el, this.nav.el.isConnected ? this.nav.el : null);
     // No forced reflow: a parked screen comes back from display:none and a fading one swaps animation-name
     // (scr-out -> enter), so the enter animation always restarts on its own.
-    s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'screen-exit', 'exit-pop', 'exit-push');
-    s.el.classList.add('screen-enter');
-    if (how !== 'plain') s.el.classList.add(how + '-enter');
+    const src = how === 'push' && s.el.classList.contains('from-src');
+    s.el.classList.remove(...ENTER_CLASSES, 'screen-exit', 'exit-pop', 'exit-push', 'swiping', 'swipe-under', 'swipe-settle');
+    if (how !== 'none') s.el.classList.add('screen-enter');
+    if (how !== 'plain' && how !== 'none') s.el.classList.add(how + '-enter');
+    if (src) s.el.classList.add('from-src');
     // Tab roots show the shared bar with their tab selected; everything else (pushed screens, combat,
     // full-screen rewards) hides it, so a tab tap can never abandon an encounter.
     const isRoot = !!s.tab && !s.el.classList.contains('pushed') && this.stack.length === 1;
@@ -342,12 +375,13 @@ class App {
     this.saveScroll(s);
     s.el.inert = true;
     if (!slide || store.reduced) { s.el.style.display = 'none'; return; }
-    s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter');
+    s.el.classList.remove(...ENTER_CLASSES);
     s.el.classList.add('screen-exit', 'exit-push');
+    // It stays opaque under the incoming screen until that one has fully arrived, then it is parked.
     window.setTimeout(() => {
       if (this.top === s) return; // came back before the exit finished
       s.el.style.display = 'none'; s.el.classList.remove('screen-exit', 'exit-push');
-    }, 170);
+    }, DUR.page);
   }
 
   private show(s: Screen, olds: Screen[], how: Enter): void {
@@ -355,7 +389,7 @@ class App {
     this.attach(s, how);
   }
 
-  private exit(s: Screen, popped = false): void {
+  private exit(s: Screen, popped = false, instant = false): void {
     const cached = [...this.tabCache.values()].includes(s);
     if (s.el.style.display === 'none') {
       if (!cached) { s.onDestroy?.(); s.el.remove(); }
@@ -363,21 +397,81 @@ class App {
     }
     s.onHide?.();
     s.el.inert = true;
+    // Popped screens slide off on top; every other outgoing screen holds still under the incoming one.
+    const ms = instant || store.reduced ? 0 : popped ? 200 : DUR.page;
     if (cached) {
       this.saveScroll(s);
-      // Cross-fade out quickly, then park the screen hidden.
-      s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter');
+      s.el.classList.remove(...ENTER_CLASSES, 'swiping', 'swipe-under', 'swipe-settle');
       s.el.classList.add('screen-exit');
       if (popped) s.el.classList.add('exit-pop');
-      window.setTimeout(() => { if (!this.stack.some((x) => x.screen === s)) { s.el.style.display = 'none'; s.el.classList.remove('screen-exit', 'exit-pop'); } }, 150);
+      const park = () => { if (!this.stack.some((x) => x.screen === s)) { s.el.style.display = 'none'; s.el.classList.remove('screen-exit', 'exit-pop'); s.el.style.transform = ''; } };
+      if (ms) window.setTimeout(park, ms); else park();
       return;
     }
     s.onDestroy?.();
-    s.el.classList.remove('screen-enter', 'tab-enter', 'push-enter', 'pop-enter');
+    s.el.classList.remove(...ENTER_CLASSES);
     s.el.classList.add('screen-exit');
     if (popped) s.el.classList.add('exit-pop');
-    window.setTimeout(() => s.el.remove(), 150);
+    if (ms) window.setTimeout(() => s.el.remove(), ms); else s.el.remove();
   }
+
+  // ---------------- edge-swipe back ----------------
+  /**
+   * On a pushed screen, a drag that starts at the left edge pulls the screen to the right and reveals the one under it
+   * (iOS-style). Released past a third of the width (or flicked), it pops; otherwise it springs back. Fights, results and
+   * the title are excluded; a screen whose own Back handles the gesture (e.g. closes a sheet) springs back.
+   */
+  private edgeSwipe(root: HTMLElement): void {
+    const EDGE = 24, NO = new Set(['combat', 'victory', 'defeat', 'reveal', 'title', 'rewards']);
+    let g: { id: number; x0: number; y0: number; t0: number; dx: number; on: boolean; top: Screen; under: Screen; W: number } | null = null;
+    const end = (commit: boolean) => {
+      const st = g; g = null;
+      if (!st || !st.on) return;
+      const { top, under, W } = st;
+      this.swallowClick = performance.now() + 400;
+      const vel = st.dx / Math.max(1, performance.now() - st.t0);
+      const go = commit && (st.dx > W * 0.33 || vel > 0.6);
+      top.el.classList.add('swipe-settle');
+      const finish = () => {
+        top.el.classList.remove('swiping', 'swipe-settle'); top.el.style.transform = '';
+        under.el.classList.remove('swipe-under');
+        if (!go) { if (this.top !== under) { under.el.style.display = 'none'; under.el.inert = true; } return; }
+        if (this.top !== top) return;
+        if (top.onBack?.()) { if (this.top !== under) { under.el.style.display = 'none'; under.el.inert = true; } return; }
+        sfx('back');
+        this.pop(true);
+      };
+      top.el.style.transform = `translateX(${go ? W : 0}px)`;
+      window.setTimeout(finish, store.reduced ? 0 : 220);
+    };
+    root.addEventListener('pointerdown', (e) => {
+      if (g || this.modalLayer || this.stack.length < 2 || e.pointerType === 'mouse' && e.button !== 0) return;
+      const r = root.getBoundingClientRect();
+      if (e.clientX - r.left > EDGE || NO.has(this.topName ?? '')) return;
+      g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), dx: 0, on: false, top: this.top!, under: this.stack[this.stack.length - 2].screen, W: r.width };
+    }, { passive: true });
+    root.addEventListener('pointermove', (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      if (!g.on) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }
+        if (dx < 12) return;
+        if (this.top !== g.top) { g = null; return; }
+        g.on = true; g.t0 = performance.now();
+        g.under.el.style.display = ''; g.under.el.classList.add('swipe-under');
+        g.top.el.classList.remove(...ENTER_CLASSES);
+        g.top.el.classList.add('swiping');
+        try { root.setPointerCapture(e.pointerId); } catch { /* capture is a nicety */ }
+      }
+      g.dx = Math.max(0, dx);
+      g.top.el.style.transform = `translateX(${g.dx}px)`;
+    }, { passive: true });
+    root.addEventListener('pointerup', (e) => { if (g && e.pointerId === g.id) end(true); });
+    root.addEventListener('pointercancel', (e) => { if (g && e.pointerId === g.id) end(false); });
+    // A drag that became a swipe must not also click the control it started on.
+    root.addEventListener('click', (e) => { if (this.swallowClick > performance.now()) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  private swallowClick = 0;
 }
 
 export const app = new App();
@@ -408,7 +502,9 @@ export function closeModal(): void {
   const m = app.modalLayer as (HTMLElement & { _onClose?: () => void }) | null;
   if (!m) return;
   app.modalLayer = null;
-  m.remove();
+  // A short fade-out on a detached copy of the layer: input is free at once and audits see no live modal.
+  if (store.reduced) m.remove();
+  else { m.className = 'modal-back-out'; m.removeAttribute('role'); m.removeAttribute('aria-modal'); m.inert = true; window.setTimeout(() => m.remove(), 160); }
   sfx('menuClose');
   m._onClose?.();
   // onClose may have navigated (that already synced); otherwise drop or keep the guard for the new state.

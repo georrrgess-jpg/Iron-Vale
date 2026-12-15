@@ -31,6 +31,7 @@ import { explainStrike } from '../../core/damage_explain';
 import { GUARD_REDUCTION } from '../../core/timing';
 import { DamageFx, planDamage, tallyFromBreakdown, splitHits, type DmgSpec, type DmgPlan, type Geo } from '../damage_fx';
 import { battleBgKey } from './preview';
+import { climbFight, climbSave, climbFinish, climbFightTray } from './climb';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
   resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, flatGuard, stanceForTurn, jamRisk, legalPlacements, type CombatContext, type PlacementPreview,
@@ -131,10 +132,16 @@ register('combat', (params) => {
     return { el: stub, onShow: () => { toast('This challenge is not available yet'); setTimeout(() => app.back(), 0); } };
   }
   const challenge = challengeId && chalDef && chalSess ? { id: challengeId, def: chalDef, sess: chalSess } : null;
+  // Belfry run fight (src/core/run.ts, screens/climb.ts): loadout, HP, boons and the live state belong to the run, never to activeEncounter.
+  const climb = !practice && !trial && !challenge && params?.climb ? climbFight(store.save) : null;
+  if (params?.climb && !climb) {
+    const stub = h('div', { class: 'combat-screen' });
+    return { el: stub, onShow: () => { setTimeout(() => app.replace('climbrun'), 0); } };
+  }
   let runStats: RunStats = { ...EMPTY_RUN_STATS };
   /** Trials and challenges fold every combat-core event list into their run tally. */
   const track = (events: readonly CombatEvent[]) => { if (trial || challenge) runStats = tallyRunStats(runStats, events, state); };
-  const sandbox = !!practice || !!trial || !!challenge;
+  const sandbox = !!practice || !!trial || !!challenge || !!climb;
 
   let mission: MissionDef | undefined;
   let encIndex = 0;
@@ -150,16 +157,16 @@ register('combat', (params) => {
   /** Grades already committed in the open timing prompt; saved immediately so a reload never replays them. */
   type PendingTiming = NonNullable<ActiveEnc['pendingTiming']>;
   let pendingTiming: PendingTiming | null = null;
-  const lo = practice ? practice.loadout : trial ? trial.sess.loadout : challenge ? challenge.sess.loadout : store.save.loadout;
+  const lo = climb ? climb.loadout : practice ? practice.loadout : trial ? trial.sess.loadout : challenge ? challenge.sess.loadout : store.save.loadout;
   const resumeAe = (params?.resume || params?.retry) && store.save.activeEncounter && !sandbox ? (store.save.activeEncounter as ActiveEnc) : null;
   const weaponId = resumeAe ? resumeAe.combat.weapon : lo.weapon;
   const weapon = getWeapon(weaponId)!;
   const heroId: HeroId = resumeAe ? resumeAe.combat.hero : lo.hero;
   const heroDef = getHero(heroId)!;
-  const skin = challenge ? challenge.sess.loadout.skin : heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
+  const skin = climb ? climb.loadout.skin : challenge ? challenge.sess.loadout.skin : heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
   /** Mastery opening perks (campaign fights only; never practice, trials or Boss Challenges) */
   const mpOpening = () => { const p = perksForRank(masteryStatus(store.save, weapon.id).rank); return { openingGuard: p.guard, openingUnits: p.units }; };
-  const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier });
+  const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier, ...(climb ? { mods: climb.mods } : {}) });
 
   if (practice) {
     encounter = PRACTICE_ENCOUNTER;
@@ -170,6 +177,10 @@ register('combat', (params) => {
   } else if (challenge) {
     encounter = challenge.sess.encounter;
     state = createCombat(encounter, { hero: heroId, weapon, maxHp: challenge.sess.maxHp, seed: (Date.now() >>> 0) });
+  } else if (climb) {
+    encounter = climb.encounter;
+    state = climb.state;
+    pendingTiming = (climb.timing as PendingTiming | null) ?? null;
   } else if (resumeAe) {
     const ae = resumeAe;
     mission = getMission(ae.missionId)!;
@@ -199,6 +210,7 @@ register('combat', (params) => {
   if (mission) for (const v of contractsForChapter(store.save, mission.chapter)) contractsBefore[v.def.id] = Math.max(v.progress, v.runBest);
 
   const persist = () => {
+    if (climb) { climbSave(state, pendingTiming); return; }
     if (sandbox || !mission) return;
     const ae: ActiveEnc = { missionId: mission.id, encounterIndex: encIndex, combat: state, hpCarry, txId, prior, progressTally: tally };
     if (pendingTiming) ae.pendingTiming = pendingTiming;
@@ -234,7 +246,7 @@ register('combat', (params) => {
   const fxa = h('div', { class: 'fx-layer fx-arena' });
   el.append(fx, fxa);
 
-  const st = stage(battleBgKey(mission?.chapter ?? 1), 1280 / 850);
+  const st = stage(battleBgKey(mission?.chapter ?? climb?.chapter ?? 1), 1280 / 850);
   arena.appendChild(st.el);
   const heroBox = h('div', { class: 'cb-hero' });
   const foeBox = h('div', { class: 'cb-foe' });
@@ -265,7 +277,7 @@ register('combat', (params) => {
   const vig = h('div', { class: 'cb-vig', 'aria-hidden': 'true' });
   const motes = h('div', { class: 'cb-motes', 'aria-hidden': 'true' }, ...Array.from({ length: 4 }, (_, i) => h('i', { style: { left: `${12 + i * 24}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${9 + (i % 3) * 3}s` } })));
   const CH_TINT = ['#c98aff', '#7fd0a0', '#ffb36b', '#7fc6ff', '#ff8f7e', '#e6d27a', '#a6e3ff', '#ff9ad0'];
-  arena.style.setProperty('--rim', CH_TINT[((mission?.chapter ?? 1) - 1 + CH_TINT.length) % CH_TINT.length]);
+  arena.style.setProperty('--rim', CH_TINT[((mission?.chapter ?? climb?.chapter ?? 1) - 1 + CH_TINT.length) % CH_TINT.length]);
   arena.append(motes, heroBox, foeBox, vig, hud);
 
   let busy = false;
@@ -689,7 +701,7 @@ register('combat', (params) => {
 
   let topKey = '';
   const renderTop = () => {
-    const title = practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def.title}` : challenge ? `Challenge • ${challenge.def.title}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
+    const title = climb ? climb.title : practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def.title}` : challenge ? `Challenge • ${challenge.def.title}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
     const sub = !sandbox && mission && mission.encounters.length > 1 ? `Fight ${encIndex + 1}/${mission.encounters.length} • Turn ${state.turn}` : `Turn ${state.turn}`;
     // trials: a persistent goal chip (turn budget or counter) replaces the plain turn count
     const goal = trial ? trialGoalStatus(trial.id, runStats, state.turn) : null;
@@ -704,7 +716,7 @@ register('combat', (params) => {
       : cgoal
         ? h('small', { class: 'cb-sub' }, `Turn ${state.turn} `, h('span', { class: 'trial-goal' + (cgoal.done ? ' met' : ''), role: 'status', 'aria-label': `Mastery goal: ${challenge!.def.masteryGoal.text} ${cgoal.label}` }, cgoal.label))
         : h('small', { class: 'cb-sub' }, title, ' • ', sub);
-    top.replaceChildren(h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, line, coach), pauseBtn);
+    top.replaceChildren(climb ? climbFightTray(climb.run, () => !timing && !paused) : h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, line, coach), pauseBtn);
   };
 
   // ---------------------------------------------------------------- Perfect chain (feedback only: no damage bonus, balance unchanged)
@@ -1497,7 +1509,7 @@ register('combat', (params) => {
       // The damage number is one popup (src/ui/damage_fx.ts): the grade tag, the part chips that merge into the total and
       // the 'ARMOR BROKEN' tag all ride on it, in the foe's lane. It goes through the FX director so a K.O. stamp follows it.
       let tl: ReturnType<typeof tallyFromBreakdown> = { from: s.damage, steps: [], parts: [] };
-      try { tl = tallyFromBreakdown(explainStrike(before, weapon, heroId, grade, { attackMultiplier: ctx.attackMultiplier })); } catch { /* the number still shows, without chips */ }
+      try { tl = tallyFromBreakdown(explainStrike(before, weapon, heroId, grade, { attackMultiplier: ctx.attackMultiplier, mods: ctx.mods })); } catch { /* the number still shows, without chips */ }
       const brokeNow = s.armorBroken && !before.enemy.armorBroken;
       const armorHeld = before.enemy.maxArmor > 0 && !before.enemy.armorBroken && before.enemy.armor > 0 && !s.armorBroken;
       const spec: DmgSpec = {
@@ -1937,6 +1949,7 @@ register('combat', (params) => {
     }
     if (trial) { finishTrial(true); return; }
     if (challenge) { finishChallenge(true); return; }
+    if (climb) { await wait(reduced() ? 80 : 650); exiting = true; climbFinish(state); return; }
     if (encounter.tutorial && !store.save.flags[`tut:${encounter.tutorial}`]) store.setFlag(`tut:${encounter.tutorial}`);
     emitProgress(true);
     if (mission && encIndex < mission.encounters.length - 1) {
@@ -2072,6 +2085,7 @@ register('combat', (params) => {
     if (practice) { toast('Practice ended'); exiting = true; app.replace('combat', { practice: weapon.id }); return; }
     if (trial) { finishTrial(false); return; }
     if (challenge) { finishChallenge(false); return; }
+    if (climb) { await wait(reduced() ? 80 : 500); exiting = true; climbFinish(state); return; }
     emitProgress(false);
     // Retry mercy: count this loss (boss and challenge missions; the retry keeps its active encounter).
     // Also pays the small consolation XP (capped per mission and per day, see core/level.ts); `xp` goes to the defeat screen.
@@ -2107,7 +2121,7 @@ register('combat', (params) => {
       button('Resume', 'wide', () => closeModal()),
       button('Settings', 'plum wide', () => { keepPaused = true; closeModal(); openSettings(() => openPause(true)); }),
       button('Damage guide', 'plum wide', () => { keepPaused = true; closeModal(); openDamageGuide(() => openPause(true)); }),
-      button(sandbox ? (trial ? 'Exit trial' : challenge ? 'Exit challenge' : 'Exit practice') : 'Save and exit', 'plum wide', () => { closeModal(); exitCombat(); }),
+      button(sandbox && !climb ? (trial ? 'Exit trial' : challenge ? 'Exit challenge' : 'Exit practice') : 'Save and exit', 'plum wide', () => { closeModal(); exitCombat(); }),
       h('div', { class: 'pause-sep' }),
       toggle('Sound', 'sound', !store.muted, (v) => store.toggleMute(!v)),
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })));
@@ -2125,7 +2139,7 @@ register('combat', (params) => {
     cancelDrag();
     if (timing) { cancelAnimationFrame(timing.raf); timing = null; }
     persist();
-    if (sandbox) app.back(); else app.reset('home');
+    if (climb) app.replace('climbrun'); else if (sandbox) app.back(); else app.reset('home');
   };
 
   // ---------------------------------------------------------------- FX director

@@ -20,6 +20,7 @@ import { dailyStatus, claimDaily, freeChestStatus, claimFreeChest, pendingMilest
 import { D3_REWARD_LABEL, dailyBoard, ensureDaily3, markDaily3Claimed, D3_BONUS, D3_GOAL_XP, type DailyBoard } from './daily3';
 import { makeChest } from './chest';
 import { PITY_LIMIT } from './balance';
+import { almostFeat, featText, tierReward, rewardLabel as featReward, tierName, TIER_LABEL, featClaimableCount, claimFeats } from './feats';
 
 export type GoalKind = 'almost' | 'ready' | 'next' | 'collect';
 export interface GoalCta {
@@ -98,6 +99,19 @@ function contractGoal(save: SaveState): DirectorGoal | null {
     id: `contract.${c.def.id}`, kind: 'almost', title: c.def.title, detail: `${c.def.text} (${n}/${c.target})`,
     progress: n / c.target, reward: { icon: c.def.reward.kind === 'chest' ? 'chest' : c.def.reward.kind === 'tokens' ? 'tokens' : 'gift', label: contractReward(save, c.def.reward) },
     cta: missionCta(save, 'Fight on'), urgency: U.almost + 20 + (n / c.target) * 50,
+  };
+}
+
+/** Feats: the feat closest to its next tier (75%+ of the step). Ranked under the fight-sized "almost" goals. */
+function featGoal(save: SaveState): DirectorGoal | null {
+  const v = almostFeat(save);
+  if (!v || v.next === null) return null;
+  const f = v.def, t = f.targets[v.next];
+  const left = Math.max(1, t - v.value);
+  const r = tierReward(f, v.next);
+  return {
+    id: `feat.${f.id}.${v.next + 1}`, kind: 'almost', title: `${f.name} ${TIER_LABEL[tierName(f.targets.length, v.next)]}: ${left} to go`, detail: featText(f, v.next),
+    progress: v.progress, reward: { icon: r.chest ? 'chest' : r.tokens ? 'tokens' : 'xp', label: featReward(r) }, cta: { label: 'See feats', route: 'feats' }, urgency: U.almost - 20 + v.stepProgress * 20,
   };
 }
 
@@ -181,6 +195,8 @@ function collectGoals(save: SaveState, nowMs: number): DirectorGoal[] {
     reward: { icon: cs[0].def.reward.kind === 'chest' ? 'chest' : 'tokens', label: cs.length === 1 ? contractReward(save, cs[0].def.reward) : 'Contract rewards' }, cta: { label: 'Claim', route: 'journal', params: { tab: 'contracts' } }, urgency: U.collect + 25 });
   const pm = pendingMilestones(save);
   if (pm.length) out.push({ id: 'claim.milestone', kind: 'collect', title: `${plural(pm.length, 'milestone')} reached`, detail: pm[0].label, progress: 1, reward: { icon: 'tokens', label: pm[0].reward.label }, cta: { label: 'Claim', action: 'rewards' }, urgency: U.collect + 10 });
+  const fc = featClaimableCount(save);
+  if (fc) out.push({ id: 'claim.feats', kind: 'collect', title: `${plural(fc, 'feat reward')} to claim`, detail: 'Badges, XP and tokens', progress: 1, reward: { icon: 'xp', label: 'Feat rewards' }, cta: { label: 'Claim', route: 'feats' }, urgency: U.collect + 15 });
   void nowMs;
   return out;
 }
@@ -191,7 +207,7 @@ export function nextGoals(save: SaveState, nowMs: number): DirectorGoal[] {
   const add = (g: DirectorGoal | null) => { if (g) list.push(g); };
   try { add(todayGoal(dailyBoard(save, nowMs))); } catch { /* optional */ }
   for (const g of timeGoals(save, nowMs)) add(g);
-  for (const f of [levelGoal, masteryGoal, heroGoal, contractGoal, starGoal]) { try { add(f(save)); } catch { /* one goal never blocks the rest */ } }
+  for (const f of [levelGoal, masteryGoal, heroGoal, contractGoal, starGoal, featGoal]) { try { add(f(save)); } catch { /* one goal never blocks the rest */ } }
   list.push(nextStepGoal(save));
   try { for (const g of collectGoals(save, nowMs)) add(g); } catch { /* optional */ }
   return list.sort((a, b) => b.urgency - a.urgency || (a.id < b.id ? -1 : 1));
@@ -236,6 +252,8 @@ export function claimables(save: SaveState, nowMs: number): ClaimItem[] {
   for (const w of save.ownedWeapons) { const st = masteryStatus(save, w); if (st.claimable.length) out.push({ id: `weapon:${w}`, icon: 'rank', title: `${getWeapon(w)?.name ?? w} Mastery`, detail: plural(st.claimable.length, 'rank reward') }); }
   for (const h of save.unlockedHeroes) { const st = heroMasteryStatus(save, h); if (st.claimable.length) out.push({ id: `hero:${h}`, icon: 'rank', title: 'Hero Mastery', detail: plural(st.claimable.length, 'rank reward') }); }
   for (const m of pendingMilestones(save)) out.push({ id: `ms:${m.id}`, icon: 'tokens', title: m.label, detail: m.reward.label });
+  const fc = featClaimableCount(save);
+  if (fc) out.push({ id: 'feats', icon: 'xp', title: plural(fc, 'feat reward'), detail: 'Badges, XP and tokens' });
   const lv = levelStatus(save).claimable.length;
   if (lv) out.push({ id: 'levels', icon: 'level', title: `${plural(lv, 'Warden level reward')}`, detail: 'Tokens, chests, armor and perks' });
   return out;
@@ -260,9 +278,18 @@ export function claimEverything(save: SaveState, nowMs: number): ClaimAllResult 
     else if (it.id.startsWith('weapon:')) { const r = claimWeaponReward(s, it.id.slice(7), chapter); if (r.ok) { s = r.save; addXp(r.xp); claimed.push(it); } }
     else if (it.id.startsWith('hero:')) { const r = claimHeroReward(s, it.id.slice(5) as HeroId, chapter); if (r.ok) { s = r.save; addXp(r.xp); claimed.push(it); } }
     else if (it.id.startsWith('ms:')) { const r = claimMilestone(s, it.id.slice(3)); if (r.ok) { s = r.save; addXp(r.xp); claimed.push(it); } }
+    else if (it.id === 'feats') { const r = claimFeats(s); if (r.ok) { s = r.save; addXp(r.xp); claimed.push(it); } }
   }
   const lv = claimAllLevelRewards(s);
   if (lv.rewards.length) { s = lv.save; claimed.push(...items.filter((i) => i.id === 'levels')); }
+  // Level rewards (frames, levels) and feat XP can complete each other's next step: settle both, a few rounds at most.
+  for (let round = 0; round < 3; round++) {
+    const f = claimFeats(s);
+    if (f.ok) { s = f.save; addXp(f.xp); if (!claimed.some((c) => c.id === 'feats')) claimed.push({ id: 'feats', icon: 'xp', title: 'Feat rewards', detail: 'Badges, XP and tokens' }); }
+    const l2 = claimAllLevelRewards(s);
+    if (l2.rewards.length) { s = l2.save; if (!claimed.some((c) => c.id === 'levels')) claimed.push({ id: 'levels', icon: 'level', title: 'Warden level rewards', detail: '' }); }
+    if (!f.ok && !l2.rewards.length) break;
+  }
   return { save: s, claimed, tokens: s.tokens - tok0, chests: s.chests.length - ch0, xp, levelsGained };
 }
 

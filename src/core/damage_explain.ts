@@ -14,7 +14,8 @@
  *   DamageParts = { total, grade, parts: [{ label, text, tone }] }   and   damageParts(breakdown) -> DamageParts
  */
 import type { CombatState, HeroId, Intent, TimingGrade, WeaponDef } from './types';
-import { ARMOR_HP_FACTOR, BRACE_GUARD, SHELL_GUARD, SHIELDED_FACTOR, STREAK, applyWard, incomingCalc, strikeCalc, flatGuard, naturalGuard, HERO_ABILITY } from './combat';
+import type { CombatMods } from './mods';
+import { ARMOR_HP_FACTOR, BRACE_GUARD, SHELL_GUARD, SHIELDED_FACTOR, STREAK, COMBO_UNITS, BOARD_CLEAR_UNITS, GEM_UNITS, HEART_HEAL, applyWard, incomingCalc, strikeCalc, flatGuard, naturalGuard, HERO_ABILITY } from './combat';
 import { GUARD_CAP, GUARD_PER_LINE, LINE_UNITS, lineUnits } from './board';
 import { GUARD_REDUCTION, STRIKE_MULT } from './timing';
 import { MASTERY_MULTIPLIERS } from './balance';
@@ -38,6 +39,14 @@ export const DAMAGE_TERMS = {
   /** strike with no timing bonus (the number shown while placing) */
   noBonus: 'No bonus',
   shield: 'Shield',
+  /** the foe's flat absorb on a Barrier move */
+  barrier: 'Barrier',
+  gem: 'Gem',
+  heart: 'Heart',
+  stone: 'Stone',
+  hex: 'Hex',
+  combo: 'Combo',
+  boardClear: 'Board clear',
   line: 'line',
   lines: 'lines',
   readout: 'dmg',
@@ -48,7 +57,7 @@ export const DAMAGE_TERMS = {
 export type ExplainOp = 'base' | 'add' | 'mult' | 'cap' | 'armor';
 export type ExplainKey =
   | 'line' | 'perk' | 'opening' | 'bell' | 'bank'
-  | 'atk' | 'mastery' | 'grade' | 'armor' | 'shield' | 'break'
+  | 'atk' | 'mastery' | 'grade' | 'armor' | 'shield' | 'barrier' | 'break'
   | 'attack' | 'guardLines' | 'guardAbility' | 'guardBonus' | 'guardTotal' | 'pulse' | 'ward' | 'covered';
 
 export interface ExplainRow {
@@ -91,6 +100,8 @@ export interface DamageParts { total: number; grade: TimingGrade; parts: DamageP
 export interface ExplainOpts {
   /** mastery Attack multiplier (1, 1.03, 1.06, 1.10) */
   attackMultiplier?: number;
+  /** run-only modifiers (Belfry boons); shown as one "Boons" row */
+  mods?: CombatMods;
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -112,6 +123,7 @@ function strikeTip(state: CombatState, c: ReturnType<typeof strikeCalc>, grade: 
   const best = Math.max(0, ...clears.map((k) => k.rows.length + k.cols.length));
   if (c.units <= 0) return 'Clear a line to bank Attack. A tray with no clear deals no damage.';
   if (e.shielded) return `Shielded turns halve damage: save big clears for the exposed turn.`;
+  if (c.absorbed > 0) return c.armored ? `The ${DAMAGE_TERMS.barrier} absorbs ${Math.round(c.absorbed)}. Break the armor this strike to shatter it.` : `The ${DAMAGE_TERMS.barrier} absorbs ${Math.round(c.absorbed)}: bank ${DAMAGE_TERMS.guard} this turn, strike big next turn.`;
   if (c.armored && !c.breaks) return `${DAMAGE_TERMS.armor} cuts damage by ${Math.round((1 - ARMOR_HP_FACTOR) * 100)}%. Bank ${Math.max(1, e.armor - c.breakPts)} more Attack to break it.`;
   if (best < 2) return `Clear 2 lines with one piece: ${lineUnits(2)} Attack instead of ${LINE_UNITS[1] * 2}.`;
   if (grade !== 'perfect') return `Land ${DAMAGE_TERMS.perfect} for ×${fmt(STRIKE_MULT.perfect)} damage (${DAMAGE_TERMS.good} is ×${fmt(STRIKE_MULT.good)}).`;
@@ -125,7 +137,7 @@ function strikeTip(state: CombatState, c: ReturnType<typeof strikeCalc>, grade: 
  */
 export function explainStrike(state: CombatState, weapon: WeaponDef, hero: HeroId, grade: TimingGrade = 'miss', opts: ExplainOpts = {}): Breakdown {
   void hero;
-  const ctx = { weapon, attackMultiplier: opts.attackMultiplier ?? 1 };
+  const ctx = { weapon, attackMultiplier: opts.attackMultiplier ?? 1, mods: opts.mods };
   const c = strikeCalc(state, ctx, grade);
   const rows: ExplainRow[] = [];
   let run = 0;
@@ -167,6 +179,11 @@ export function explainStrike(state: CombatState, weapon: WeaponDef, hero: HeroI
   run *= c.gradeMult;
   const gradeNote = grade === 'perfect' ? `${DAMAGE_TERMS.perfect} timing: ${pct(c.gradeMult)} damage.` : grade === 'good' ? `${DAMAGE_TERMS.good} timing: ${pct(c.gradeMult)} damage.` : `Timing adds ${DAMAGE_TERMS.good} ${pct(STRIKE_MULT.good)} or ${DAMAGE_TERMS.perfect} ${pct(STRIKE_MULT.perfect)}.`;
   push({ key: 'grade', label: grade === 'miss' ? DAMAGE_TERMS.noBonus : `${gradeName(grade)} timing`, value: c.gradeMult, op: 'mult', note: gradeNote }, run);
+  if (c.boonFactor !== 1) {
+    // run-only boons ride the 'mastery' row kind (a bonus multiplier), so popups and chips treat them alike
+    run *= c.boonFactor;
+    push({ key: 'mastery', label: 'Boons', value: c.boonFactor, op: 'mult', note: `Your Belfry boons: ${pct(c.boonFactor)} damage.` }, run);
+  }
   if (c.armored) {
     run *= c.armorFactor;
     push({
@@ -177,6 +194,11 @@ export function explainStrike(state: CombatState, weapon: WeaponDef, hero: HeroI
   if (state.enemy.shielded) {
     run *= c.shieldFactor;
     push({ key: 'shield', label: `${DAMAGE_TERMS.shield}ed turn`, value: c.shieldFactor, op: 'armor', note: `The foe is shielded this turn: damage ×${fmt(SHIELDED_FACTOR)}.` }, run);
+  }
+  if (c.barrier > 0) {
+    run -= c.absorbed;
+    push({ key: 'barrier', label: c.breaks && c.armored ? `${DAMAGE_TERMS.barrier} shattered` : DAMAGE_TERMS.barrier, value: -Math.round(c.absorbed * 100) / 100, op: 'add',
+      note: c.breaks ? `This strike breaks the armor, so the ${DAMAGE_TERMS.barrier} (${c.barrier}) absorbs nothing.` : `The foe's ${DAMAGE_TERMS.barrier} absorbs up to ${c.barrier} damage of this strike. Breaking its armor shatters it.` }, run);
   }
   if (c.armored && c.breakPts > 0) {
     push({ key: 'break', label: DAMAGE_TERMS.armorBreak, value: c.breakPts, op: 'armor', note: `${c.breakPts} break points against ${state.enemy.armor} armor${c.breaks ? ': it breaks' : ''}${c.interrupts ? ' and cancels the attack' : ''}.` }, run);
@@ -281,6 +303,7 @@ export function damageParts(b: Breakdown): DamageParts {
       else if (r.key === 'grade' && r.value !== 1) parts.push({ label: r.label, text: pct(r.value), tone: b.grade === 'perfect' ? 'perfect' : 'bonus' });
       else if (r.key === 'armor' && r.value !== 1) parts.push({ label: r.label, text: pct(r.value), tone: 'armor' });
       else if (r.key === 'shield') parts.push({ label: r.label, text: pct(r.value), tone: 'penalty' });
+      else if (r.key === 'barrier' && r.value < 0) parts.push({ label: r.label, text: `−${Math.round(-r.value)}`, tone: 'armor' });
     }
   } else {
     const first = b.rows[0];
@@ -309,6 +332,9 @@ export interface GuideCard {
 
 const lineChip = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'} = ${lineUnits(n)}`;
 
+/** Combo count that first pays Attack (from COMBO_UNITS). */
+const comboAt = (): number => { const i = COMBO_UNITS.findIndex((u) => u > 0); return i > 0 ? i : COMBO_UNITS.length - 1; };
+
 /** The illustrated card stack shown in the Pause menu, the Journal and the bottom sheet's "Full guide". */
 export function guideCards(): GuideCard[] {
   const armorCut = Math.round((1 - ARMOR_HP_FACTOR) * 100);
@@ -326,6 +352,10 @@ export function guideCards(): GuideCard[] {
       text: `${DAMAGE_TERMS.guard} is taken off the attack once, then your timing cuts what is left. If ${DAMAGE_TERMS.guard} covers the whole attack there is nothing to time.` },
     { id: 'bonus', icon: 'bonus', title: 'Small bonuses', chips: [`Streak ×${STREAK.every}: +${STREAK.bonus}`, `Brace +${BRACE_GUARD}`, `Shell +${SHELL_GUARD}`],
       text: `Finish a tray with a clear ${STREAK.every} trays in a row for +${STREAK.bonus} ${DAMAGE_TERMS.attack}. Brace and Shell add ${DAMAGE_TERMS.guard} above the cap. Each weapon family adds its own perk.` },
+    { id: 'board', icon: 'lines', title: 'Gems, combos, board clears', chips: [`${DAMAGE_TERMS.gem} +${GEM_UNITS}`, `${DAMAGE_TERMS.heart} +${HEART_HEAL} HP`, `${DAMAGE_TERMS.combo} ×${comboAt()}: +${COMBO_UNITS[comboAt()]}`, `${DAMAGE_TERMS.boardClear} +${BOARD_CLEAR_UNITS}`],
+      text: `Clear the line through a ${DAMAGE_TERMS.gem} for +${GEM_UNITS} ${DAMAGE_TERMS.attack}, or through a ${DAMAGE_TERMS.heart} to heal. Clear with all three pieces of a tray for a ${DAMAGE_TERMS.combo}, and empty the whole board for a ${DAMAGE_TERMS.boardClear}.` },
+    { id: 'foes', icon: 'armor', title: 'Foe moves to read', chips: [DAMAGE_TERMS.barrier, DAMAGE_TERMS.stone, DAMAGE_TERMS.hex, 'Mend', 'Enrage', 'Windup'],
+      text: `A ${DAMAGE_TERMS.barrier} absorbs part of your strike unless it breaks armor. ${DAMAGE_TERMS.stone}s need two clears. ${DAMAGE_TERMS.hex} seals your fullest row for a tray. Mend heals the foe unless an armor break cancels it. Enraged foes hit harder; a Windup means a big hit next.` },
   ];
 }
 
@@ -379,4 +409,14 @@ export const COACH = {
   openSheet: `Tap the ${DAMAGE_TERMS.attack} counter to see how damage is built.`,
   /** first armored fight */
   armor: `${DAMAGE_TERMS.armor} cuts damage ${Math.round((1 - ARMOR_HP_FACTOR) * 100)}%. Each ${DAMAGE_TERMS.attack} breaks 1 point.`,
+  /** first time each special cell or foe move appears (one line, then a flag) */
+  gem: `${DAMAGE_TERMS.gem}: clear the line through it for +${GEM_UNITS} ${DAMAGE_TERMS.attack}.`,
+  heart: `${DAMAGE_TERMS.heart}: clear the line through it to heal ${HEART_HEAL} HP.`,
+  stone: `${DAMAGE_TERMS.stone}s need two clears: the first only cracks them.`,
+  hex: `${DAMAGE_TERMS.hex}: your fullest row is sealed this tray. Finish lines the other way.`,
+  barrier: `${DAMAGE_TERMS.barrier}: it absorbs part of your strike. Break the armor to shatter it.`,
+  mend: 'Mend: the foe heals on its turn. Break its armor this turn to cancel it.',
+  enrage: 'Enraged: its next moves hit 25% harder. Finish it fast or bank Guard.',
+  windup: 'Windup: no attack now, a big hit next turn. Strike hard, or break armor to cancel it.',
+  combo: `${DAMAGE_TERMS.combo}: clear with all three pieces of a tray for +${COMBO_UNITS[comboAt()]} ${DAMAGE_TERMS.attack}.`,
 } as const;

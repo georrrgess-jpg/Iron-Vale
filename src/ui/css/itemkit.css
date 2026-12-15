@@ -1,0 +1,271 @@
+/* Item & reward kit (ui/itemkit.ts). Loaded last so every older coin, rarity tag and counter takes the same look.
+   Tier language (identical to the Armory cards): common = steel plate + circle gem; rare = blue rim + four rivets + diamond gem;
+   epic = gilded corner brackets + hexagon gem + foil sheen; legendary = thick gold + sunburst + star gem + glint and twinkle.
+   Motion is transform/opacity only and runs only while on screen (.ik-on); none under reduced motion. */
+
+/* ---------------------------------------------------------------- the minted coin (every .coin in the game) */
+.coin {
+  border: 0 !important; border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='a' cx='.36' cy='.3' r='.78'%3E%3Cstop offset='0' stop-color='%23fff7cf'/%3E%3Cstop offset='.32' stop-color='%23ffd76a'/%3E%3Cstop offset='.74' stop-color='%23e39a2c'/%3E%3Cstop offset='1' stop-color='%23a05e14'/%3E%3C/radialGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffe596'/%3E%3Cstop offset='1' stop-color='%23c27a1e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='31' fill='%235e370b'/%3E%3Ccircle cx='32' cy='32' r='28' fill='url(%23a)'/%3E%3Ccircle cx='32' cy='32' r='26.4' fill='none' stroke='%23b06a18' stroke-width='2.2' stroke-dasharray='2.4 2.6' opacity='.7'/%3E%3Ccircle cx='32' cy='32' r='19.5' fill='url(%23b)' stroke='%238a5212' stroke-width='2.2'/%3E%3Cpath d='M21.5 38.5 19.5 25.5 26.5 30.5 32 21.5 37.5 30.5 44.5 25.5 42.5 38.5Z' fill='%23fff3bd' stroke='%237a4610' stroke-width='2' stroke-linejoin='round'/%3E%3Crect x='21.5' y='40' width='21' height='3.6' rx='1.4' fill='%237a4610'/%3E%3Cpath d='M13.5 22A21 21 0 0 1 27 11.5' stroke='%23fffbe8' stroke-width='3' fill='none' stroke-linecap='round' opacity='.85'/%3E%3C/svg%3E") center / 100% 100% no-repeat !important;
+  box-shadow: 0 1px 1.5px rgba(20, 10, 0, .55) !important;
+}
+.coin::after { display: none !important; }
+.fxp.coin, .ub-p.coin { box-shadow: 0 0 10px rgba(255, 205, 90, .65) !important; }
+
+/* ---------------------------------------------------------------- tier variables (same values as the Armory cards) */
+.ik-frame, .ik-tile, .ik-chip, .ik-toast, .ik-rlabel { --bd1: #aab1c2; --bd2: #6b7287; --cb1: #4b4363; --cb2: #33293f; --bw: 2px; --gl: rgba(184, 193, 207, .0); }
+.ik-frame.r-rare, .r-rare > .ik-frame, .ik-chip.r-rare, .ik-toast.r-rare { --bd1: #bfe4ff; --bd2: #2f74c4; --cb1: #34508a; --cb2: #222d58; --gl: rgba(77, 179, 255, .45); }
+.ik-frame.r-epic, .r-epic > .ik-frame, .ik-chip.r-epic, .ik-toast.r-epic { --bd1: #f6d98a; --bd2: #8d44d4; --cb1: #5b3585; --cb2: #301f4d; --bw: 2.5px; --gl: rgba(192, 124, 255, .55); }
+.ik-frame.r-legendary, .r-legendary > .ik-frame, .ik-chip.r-legendary, .ik-toast.r-legendary { --bd1: #fff3c4; --bd2: #e29a22; --cb1: #8e5d26; --cb2: #4b2b22; --bw: 3px; --gl: rgba(255, 189, 66, .65); }
+
+/* ---------------------------------------------------------------- gems: shape by tier */
+.ik-gem { display: inline-block; flex: none; width: 12px; height: 12px; background: linear-gradient(135deg, #fff 0%, var(--rc, #b8c1cf) 45%, var(--rcl, #4a4a5a) 100%); }
+.ik-gem.g-common { --rc: var(--rc-common); --rcl: var(--rc-common-lo); border-radius: 50%; }
+.ik-gem.g-rare { --rc: var(--rc-rare); --rcl: var(--rc-rare-lo); transform: rotate(45deg) scale(.82); border-radius: 2px; box-shadow: 0 0 5px var(--rg-rare); }
+.ik-gem.g-epic { --rc: var(--rc-epic); --rcl: var(--rc-epic-lo); clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.ik-gem.g-legendary { --rc: var(--rc-legendary); --rcl: var(--rc-legendary-lo); width: 15px; height: 15px; clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 81% 98%, 50% 76%, 19% 98%, 30% 60%, 0 38%, 38% 36%); }
+/* the older rarity tags and card labels take the same gem shapes */
+.rarity.rare::before, .card.r-rare .rlabel::before { border-radius: 2px; transform: rotate(45deg) scale(.82); }
+.rarity.common::before, .card.r-common .rlabel::before { border-radius: 50%; transform: none; }
+.rarity.epic::before, .card.r-epic .rlabel::before { border-radius: 0; transform: none; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.rarity.legendary::before, .card.r-legendary .rlabel::before { border-radius: 0; transform: none; width: 11px; height: 11px; clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 81% 98%, 50% 76%, 19% 98%, 30% 60%, 0 38%, 38% 36%); }
+
+/* ---------------------------------------------------------------- rarity word */
+.ik-rlabel { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font: 800 .75rem/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--rch, #e6ebf3); text-shadow: 0 1px 0 rgba(0, 0, 0, .6); white-space: nowrap; }
+.ik-rlabel .ik-gem { width: 9px; height: 9px; }
+.ik-rlabel .ik-gem.g-legendary { width: 12px; height: 12px; }
+.ik-rlabel.r-common { color: #d5dbe6; } .ik-rlabel.r-rare { color: #9fd6ff; } .ik-rlabel.r-epic { color: #e2c2ff; } .ik-rlabel.r-legendary { color: #ffd76a; }
+.ik-rlabel.kind { color: var(--gold-hi, #ffe2a0); }
+
+/* ---------------------------------------------------------------- the frame */
+.ik-frame {
+  position: relative; display: inline-grid; place-items: center; flex: none; width: var(--ik); height: var(--ik); isolation: isolate; overflow: hidden;
+  border-radius: calc(var(--ik) * .2); border: var(--bw) solid transparent;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--bd2) 45%, transparent), transparent) center / 82% 82% no-repeat padding-box,
+    linear-gradient(180deg, var(--cb1), var(--cb2)) padding-box, linear-gradient(145deg, var(--bd1), var(--bd2)) border-box;
+  box-shadow: 0 2px 0 rgba(10, 6, 20, .55), inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+.ik-frame.r-common { background: radial-gradient(closest-side, rgba(210, 215, 230, .22), transparent) center / 82% 82% no-repeat padding-box, linear-gradient(180deg, var(--cb1), var(--cb2)) padding-box, linear-gradient(145deg, var(--bd1), var(--bd2)) border-box; }
+.ik-frame.r-epic { box-shadow: 0 2px 0 rgba(10, 6, 20, .55), 0 0 10px rgba(192, 124, 255, .35); }
+.ik-frame.r-legendary { box-shadow: 0 2px 0 rgba(10, 6, 20, .55), 0 0 14px rgba(255, 189, 66, .45), inset 0 0 0 1px rgba(255, 240, 184, .35); }
+.ik-frame > .ik-art { position: relative; z-index: 1; display: grid; place-items: center; width: 100%; height: 100%; }
+.ik-frame > .ik-art > * { max-width: 92%; max-height: 92%; }
+.ik-frame > .ik-art .item-art { width: calc(var(--ik) * .84) !important; height: calc(var(--ik) * .84) !important; }
+.ik-frame > .ik-art .ik-img { width: 86%; height: 86%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
+.ik-frame > .ik-art .ik-img.hero { width: auto; height: 100%; object-position: 50% 0; }
+.ik-frame > .ik-gem { position: absolute; z-index: 3; top: calc(var(--ik) * .07); left: calc(var(--ik) * .07); }
+.ik-frame.sm > .ik-gem { width: 8px; height: 8px; } .ik-frame.sm > .ik-gem.g-legendary { width: 11px; height: 11px; }
+.ik-frame.locked > .ik-art > * { filter: grayscale(.6) brightness(.72); }
+/* rare: four rivets and an inner hairline */
+.ik-frame.r-rare::before { content: ''; position: absolute; inset: 3px; z-index: 2; pointer-events: none; border-radius: calc(var(--ik) * .16); border: 1px solid rgba(191, 228, 255, .26);
+  background: radial-gradient(circle, #d8eeff 0 1.4px, #2f74c4 1.6px 2.1px, transparent 2.4px) left top / 7px 7px no-repeat,
+    radial-gradient(circle, #d8eeff 0 1.4px, #2f74c4 1.6px 2.1px, transparent 2.4px) right top / 7px 7px no-repeat,
+    radial-gradient(circle, #d8eeff 0 1.4px, #2f74c4 1.6px 2.1px, transparent 2.4px) left bottom / 7px 7px no-repeat,
+    radial-gradient(circle, #d8eeff 0 1.4px, #2f74c4 1.6px 2.1px, transparent 2.4px) right bottom / 7px 7px no-repeat; }
+.ik-frame.r-rare.xs::before { display: none; }
+/* epic and legendary: gilded corner brackets */
+.ik-frame.r-epic::before, .ik-frame.r-legendary::before { content: ''; position: absolute; inset: 2px; z-index: 2; pointer-events: none; --bl: max(7px, calc(var(--ik) * .2)); --bc: #f6d98a;
+  background:
+    linear-gradient(var(--bc), var(--bc)) left top / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) left top / 2px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) right top / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) right top / 2px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) left bottom / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) left bottom / 2px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) right bottom / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) right bottom / 2px var(--bl) no-repeat; }
+.ik-frame.r-legendary::before { --bc: #fff0b8; }
+/* foil: a static iridescent wash plus a sweeping sheen (transform only) */
+.ik-foil { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; border-radius: inherit;
+  background: linear-gradient(118deg, transparent 22%, rgba(255, 170, 240, .13) 38%, rgba(150, 225, 255, .16) 50%, rgba(255, 240, 170, .14) 62%, transparent 78%); }
+.ik-foil::after { content: ''; position: absolute; top: -10%; bottom: -10%; left: 0; width: 45%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .42), transparent); transform: translateX(-170%) skewX(-18deg); }
+/* legendary: sunburst behind the art, and a twinkle */
+.ik-burst { position: absolute; left: 50%; top: 50%; z-index: 0; width: calc(var(--ik) * 1.7); height: calc(var(--ik) * 1.7); margin: calc(var(--ik) * -.85) 0 0 calc(var(--ik) * -.85); pointer-events: none; border-radius: 50%; opacity: .55;
+  background: repeating-conic-gradient(rgba(255, 232, 150, .6) 0 7deg, transparent 7deg 22deg); -webkit-mask-image: radial-gradient(closest-side, #000 12%, transparent 78%); mask-image: radial-gradient(closest-side, #000 12%, transparent 78%); }
+.ik-twinkle { position: absolute; z-index: 3; top: 9%; right: 10%; width: max(8px, calc(var(--ik) * .16)); aspect-ratio: 1; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #fff 0 18%, transparent 22%), linear-gradient(#fff, #fff) center / 14% 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 14% no-repeat;
+  filter: drop-shadow(0 0 3px #ffe08a); clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced) .ik-on .ik-foil::after, html:not(.reduced) .ik-on.ik-frame .ik-foil::after { animation: ik-sheen 7.5s ease-in-out infinite; }
+  html:not(.reduced) .ik-frame.r-legendary.ik-on .ik-foil::after { animation-duration: 5.2s; }
+  html:not(.reduced) .ik-frame.r-legendary.ik-on .ik-burst { animation: ik-spin 40s linear infinite; }
+  html:not(.reduced) .ik-frame.r-legendary.ik-on .ik-twinkle { animation: ik-twinkle 3.2s ease-in-out infinite; }
+  html:not(.reduced) .ik-glint-now .ik-foil::after { animation: ik-sheen-now 700ms ease-out 1 !important; }
+}
+@keyframes ik-sheen { 0%, 64% { transform: translateX(-170%) skewX(-18deg); } 100% { transform: translateX(330%) skewX(-18deg); } }
+@keyframes ik-sheen-now { from { transform: translateX(-170%) skewX(-18deg); } to { transform: translateX(330%) skewX(-18deg); } }
+@keyframes ik-spin { to { transform: rotate(360deg); } }
+@keyframes ik-twinkle { 0%, 62%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 74% { opacity: 1; transform: scale(1) rotate(45deg); } 86% { opacity: 0; transform: scale(.4) rotate(90deg); } }
+
+/* ---------------------------------------------------------------- the item tile */
+.ik-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; width: calc(var(--ik) + 12px); min-width: 0; text-align: center; }
+.ik-tile .ik-name { max-width: 100%; font: 700 .8125rem/1.12 var(--font-display); letter-spacing: 0; color: var(--ivory, #fff4e0); text-shadow: 0 1px 0 rgba(10, 6, 20, .7);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; hyphens: auto; }
+.ik-tile .ik-sub { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 3px 6px; font: 700 .75rem/1.2 var(--font-ui); color: var(--ivory-dim, #d9c9ea); }
+.ik-new { position: absolute; z-index: 4; top: 3px; right: 3px; padding: 1px 5px; border-radius: 5px; background: var(--new, #ff6a3d); color: #fff; border: 1.5px solid #ffd6a0; font: 800 .75rem/1.15 var(--font-ui); letter-spacing: .06em; }
+.ik-tag { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; padding: 1px 0 2px; background: linear-gradient(rgba(20, 12, 30, .55), rgba(20, 12, 30, .92)); color: #e9dcff; font: 800 .75rem/1.15 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.ik-tile.tagged .ik-art > * { filter: saturate(.75); }
+/* face down (before a flip): a plain bronze back with the Ironvale star; the rest of the tile waits */
+.ik-tile.face-down .ik-frame { --bd1: #e9c98a; --bd2: #7a5420; --cb1: #4a3660; --cb2: #2a1d38; --bw: 2px; box-shadow: 0 2px 0 rgba(10, 6, 20, .55); }
+.ik-tile.face-down .ik-frame > * { opacity: 0; }
+.ik-tile.face-down .ik-frame::before { content: ''; position: absolute; inset: 0; z-index: 2; border: 0; border-radius: 0;
+  background: radial-gradient(circle, rgba(255, 226, 150, .9) 0 9%, transparent 10%) center / 100% 100% no-repeat,
+    repeating-linear-gradient(45deg, rgba(255, 226, 150, .08) 0 4px, transparent 4px 9px), radial-gradient(circle, rgba(255, 210, 120, .22), transparent 70%); }
+.ik-tile.face-down .ik-frame::after { content: ''; position: absolute; z-index: 3; left: 50%; top: 50%; width: 46%; height: 46%; transform: translate(-50%, -50%); background: #f5d58c; opacity: .85;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.ik-tile.face-down > :not(.ik-frame) { visibility: hidden; }
+.ik-tile.charging .ik-frame { box-shadow: 0 0 0 2px var(--bd1), 0 0 22px var(--gl); }
+.ik-tile.charging.r-epic .ik-frame { box-shadow: 0 0 0 2px #c07cff, 0 0 22px rgba(192, 124, 255, .8); }
+.ik-tile.charging.r-legendary .ik-frame { box-shadow: 0 0 0 2px #ffc545, 0 0 28px rgba(255, 189, 66, .9); }
+.ik-tile.face-up > :not(.ik-frame) { animation: ik-rise 260ms var(--ease-out, ease-out) both; }
+@keyframes ik-rise { from { opacity: 0; transform: translateY(6px); } }
+.reduced .ik-tile.face-up > :not(.ik-frame) { animation: none; }
+
+/* ---------------------------------------------------------------- chests by tier */
+.ik-chest { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--ik); height: var(--ik); isolation: isolate; }
+.ik-chest::before { content: ''; position: absolute; inset: 4%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 205, 100, .55), transparent); }
+.ik-chest img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
+.ik-chest.t-epic::before { inset: -6%; background: radial-gradient(closest-side, rgba(200, 130, 255, .75), rgba(150, 80, 230, .25) 60%, transparent); }
+.ik-chest.t-epic img { filter: drop-shadow(0 0 4px rgba(210, 150, 255, .9)) drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
+.ik-chest.t-free::before { background: radial-gradient(closest-side, rgba(110, 240, 220, .5), transparent); }
+.ik-seal { position: absolute; right: -2%; bottom: 2%; display: grid; place-items: center; width: 40%; height: 40%; min-width: 12px; min-height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #6a3aa0, #2a1648); border: 1.5px solid #f6d98a; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+.ik-seal .ik-gem { width: 52%; height: 52%; }
+
+/* ---------------------------------------------------------------- reward icons */
+.ik-ico { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--ik); height: var(--ik); }
+.ik-ico.k-tokens .ik-coin2 { position: absolute; right: 4%; bottom: 6%; }
+.ik-ico.k-tokens .coin:first-child { transform: translate(-8%, -6%); }
+.ik-ico.k-tokens .coin:only-child { transform: none; }
+.ik-ico.k-xp .ik-xp, .ik-xp { display: inline-block; flex: none; }
+.ik-xp svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+.ik-ico.k-perk svg, .ik-ico.k-mastery svg { width: 78%; height: 78%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+.ik-ico.k-frame .ik-ring { width: 74%; height: 74%; border-radius: 50%; border: 3px solid #f5d58c; box-shadow: inset 0 0 0 2px #7a4a10, 0 0 0 2px #7a4a10, 0 0 8px rgba(255, 210, 110, .55); background: radial-gradient(circle, rgba(255, 220, 140, .2), transparent 70%); }
+.ik-ico.k-title .ico, .ik-ico.k-star .ico { width: 74%; height: 74%; color: var(--gold-hi, #ffe2a0); }
+.ik-ico.k-title .ico svg, .ik-ico.k-star .ico svg { width: 100%; height: 100%; }
+
+/* ---------------------------------------------------------------- reward chips */
+.ik-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; max-width: 100%; padding: 2px 10px 2px 3px; border-radius: 999px; flex: none;
+  background: linear-gradient(180deg, rgba(58, 40, 78, .95), rgba(30, 20, 44, .95)); border: 1.5px solid color-mix(in srgb, var(--bd1) 70%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 1px 0 rgba(10, 6, 20, .5); color: var(--ivory, #fff4e0); }
+.ik-chip > b { font: 800 .875rem/1.1 var(--font-ui); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ik-chip > b.num { font-weight: 900; color: #ffe9a8; text-shadow: 0 1px 0 rgba(60, 30, 0, .8), 0 0 6px rgba(255, 200, 90, .35); }
+.ik-chip.k-xp > b.num { color: #ffd6a8; }
+.ik-chip.k-tokens { border-color: rgba(245, 197, 90, .75); }
+.ik-chip.md { min-height: 40px; padding: 3px 12px 3px 4px; gap: 7px; }
+.ik-chip.md > b { font-size: 1rem; }
+
+/* ---------------------------------------------------------------- counters: premium plate, gain flash */
+.home-tokens, .token-pill, .dl-bal { position: relative; }
+.home-tokens, .page-head .token-pill, .token-pill {
+  background: linear-gradient(180deg, #3d2b52, #221732) padding-box, linear-gradient(160deg, #ffe7a0, #c08a2c 55%, #7a5220) border-box !important;
+  border: 2px solid transparent !important; box-shadow: 0 2px 0 rgba(12, 8, 20, .7), inset 0 1px 0 rgba(255, 255, 255, .14) !important; }
+.home-tokens .num, .token-pill .num { font-weight: 900; letter-spacing: .01em; color: #fff1c8; text-shadow: 0 1px 0 rgba(40, 20, 0, .9); }
+.home-tokens .coin, .token-pill .coin { filter: drop-shadow(0 0 3px rgba(255, 205, 90, .45)); }
+.ik-flash::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 2px #fff3c4, 0 0 18px 2px rgba(255, 210, 110, .9); opacity: 0; animation: ik-flash 850ms ease-out; }
+@keyframes ik-flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+.reduced .ik-flash::after { animation: none; }
+
+/* ---------------------------------------------------------------- particles (pooled) */
+.ik-layer { position: absolute; inset: 0; z-index: 91; pointer-events: none; overflow: hidden; contain: layout paint; }
+.ik-p { position: absolute; display: block; left: 0; top: 0; pointer-events: none; will-change: transform, opacity; }
+.ik-p.coin { width: 22px; height: 22px; box-shadow: 0 0 10px rgba(255, 205, 90, .7) !important; }
+.ik-p.xp { width: 22px; height: 24px; }
+.ik-p.xp svg { width: 100%; height: 100%; display: block; }
+.ik-p.ik-trail { width: 12px !important; height: 12px !important; border-radius: 50%; background: radial-gradient(circle, #fff6cf, rgba(255, 200, 80, .5) 55%, transparent 72%) !important; box-shadow: none !important; }
+.ik-p.ik-trail.xp { background: radial-gradient(circle, #ffe6c8, rgba(255, 150, 60, .5) 55%, transparent 72%) !important; }
+.ik-p.ik-float { font: 900 .9375rem/1 var(--font-ui); color: #ffe9a8; white-space: nowrap; text-shadow: 0 1px 0 #5a3000, 0 0 8px rgba(255, 200, 90, .7); font-variant-numeric: tabular-nums; }
+.ik-p.ik-float.big { font-size: 1.25rem; }
+
+/* ---------------------------------------------------------------- reward toast */
+.ik-toast { position: absolute; left: 50%; top: calc(12px + var(--safe-t, 0px)); z-index: 95; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  width: max-content; max-width: min(92%, 380px); min-height: 56px; padding: 6px 16px 6px 6px; border-radius: 16px; pointer-events: none;
+  border: 2px solid transparent; background: linear-gradient(180deg, #46305e, #241834) padding-box, linear-gradient(150deg, var(--bd1), var(--bd2)) border-box;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .5), 0 0 16px var(--gl); color: var(--ivory, #fff4e0); }
+.ik-toast.r-common { background: linear-gradient(180deg, #46305e, #241834) padding-box, linear-gradient(150deg, #ffe7a0, #b07a24) border-box; }
+.ik-t-ic { display: grid; place-items: center; flex: none; min-width: 40px; min-height: 40px; }
+.ik-t-txt { display: grid; gap: 2px; min-width: 0; }
+.ik-t-txt small { font: 800 .75rem/1.15 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-hi, #ffe2a0); }
+.ik-t-txt b { font: 700 1rem/1.15 var(--font-display); letter-spacing: .02em; overflow-wrap: anywhere; }
+.ik-t-txt b.num { font: 900 1.25rem/1 var(--font-ui); color: #ffe9a8; text-shadow: 0 1px 0 rgba(60, 30, 0, .8); }
+.ik-t-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+
+/* ---------------------------------------------------------------- reduced motion: nothing loops */
+.reduced .ik-foil::after, .reduced .ik-burst, .reduced .ik-twinkle { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .ik-foil::after, .ik-burst, .ik-twinkle { animation: none !important; } }
+
+/* ---------------------------------------------------------------- victory: loot row + open chest CTA */
+.vs-loot.ik-lootrow { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px 6px; padding: 6px 0 2px; overflow: visible; }
+.ik-lootrow .ik-tile { flex: 0 0 auto; width: calc(var(--ik) + 8px); }
+.ik-tile.k-tokens .ik-frame { --bd1: #fff3c4; --bd2: #c98a24; --cb1: #6a4422; --cb2: #3a2418; }
+.ik-tile .ik-amt { font: 900 1.125rem/1 var(--font-ui); letter-spacing: .01em; color: #ffe9a8; text-shadow: 0 1px 0 rgba(60, 30, 0, .85), 0 0 8px rgba(255, 200, 90, .45); -webkit-line-clamp: 1; }
+.ik-conv { display: inline-flex; align-items: center; gap: 6px; padding: 2px 7px 2px 4px; border-radius: 999px; background: rgba(20, 12, 30, .7); border: 1px solid rgba(245, 213, 140, .45); }
+.ik-conv > span { display: inline-flex; align-items: center; gap: 2px; }
+.ik-conv b { font: 900 .8125rem/1 var(--font-ui); color: #ffe9a8; text-shadow: 0 1px 0 rgba(60, 30, 0, .8); }
+.ik-chestcta { gap: 8px; padding-left: 6px; text-align: left; }
+.ik-chestcta .ik-chest { margin: -6px 0; }
+.ik-cta-t { display: grid; gap: 0; min-width: 0; line-height: 1.1; }
+.ik-cta-t b { font-weight: 800; white-space: nowrap; }
+.ik-cta-t small { font: 700 .75rem/1.15 var(--font-ui); letter-spacing: .02em; color: #e7d3ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; }
+@media (max-width: 359px) { .ik-lootrow { gap: 8px 6px; } }
+
+/* ---------------------------------------------------------------- level rewards (Warden path, level-up, carrot, gain chips) drawn with the kit */
+.rw-ic > .ik-frame, .rw-ic > .ik-ico, .rw-ic > .ik-chest { --ik: var(--s, 40px) !important; }
+.rw-ic > .ik-ico.k-chest .ik-chest { --ik: calc(var(--s, 40px) * .9) !important; }
+.rw-ic .ik-frame .ik-art .item-art { transform: none; }
+.lv-ico .rw-ic.k-tokens .coin { width: auto; height: auto; }
+.lv-gain-chip .rw-ic > .ik-frame { border-width: 1.5px; }
+
+/* ---------------------------------------------------------------- goal icons (Next up, Today, What's next, map reward chips) */
+.gi.gi-kit { background: none; border: 0; box-shadow: none; overflow: visible; border-radius: 0; }
+.gi-kit > .ik-frame, .gi-kit > .ik-ico, .gi-kit > .ik-chest { width: 100% !important; height: 100% !important; }
+.gi-kit img { max-width: 100%; max-height: 100%; }
+.gi-kit > .ik-xp { width: 80% !important; height: 80% !important; }
+.mr-chip .gi.gi-kit { border: 0; }
+.td-rw { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 2px; }
+
+/* ---------------------------------------------------------------- Rewards hub, free chest ring, chest pill, daily gift */
+.fc-ring > .ik-chest { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+.fc-ring > .ik-chest::before { inset: 14%; }
+.fc-ring .ik-chest img { position: absolute; left: 50%; top: 52%; width: 62%; height: auto; transform: translate(-50%, -50%); }
+.fc-ring.plain .ik-chest img { width: 100%; top: 50%; }
+.dl-tile .ik-chest.dl-ico, .dl-tile .ik-ico { margin: 2px auto; }
+.dl-tile > b.num { font-weight: 900; color: #ffe9a8; text-shadow: 0 1px 0 rgba(60, 30, 0, .85); }
+.dl-tile[data-kind='chest'] > b, .dl-tile[data-kind='shield'] > b { color: var(--ivory, #fff4e0); }
+.dl-tile small { font-size: .75rem; }
+
+/* ---------------------------------------------------------------- mission preview reward + map dock loot */
+.pv-load-art.ik-host, .dk-loot.ik-host { border: 0 !important; background: none !important; box-shadow: none !important; overflow: visible; }
+.pv-load-art.ik-host { width: auto; height: auto; }
+.dk-loot.ik-host > .ik-frame { --ik: 44px !important; }
+@media (max-height: 700px) { .dk-loot.ik-host > .ik-frame { --ik: 40px !important; } }
+.pv-chest-col .ik-chest.pv-chest { width: 52px; }
+.pv-chest-col .ik-chest.pv-chest { height: auto; aspect-ratio: 1; }
+
+/* ---------------------------------------------------------------- chest odds */
+.odds-tier .ik-ot { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.odds-row.ik-odds { gap: 10px; }
+.odds-row.ik-odds > .ik-frame { --ik: 40px; }
+.ik-pity { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 14px; background: rgba(20, 12, 30, .55); border: 1.5px solid rgba(192, 124, 255, .45); }
+.ik-pity-t { display: grid; gap: 3px; min-width: 0; }
+.ik-pity-t small { font: 800 .75rem/1.1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: #e2c2ff; }
+.ik-pity-t b { font: 800 .9375rem/1.15 var(--font-ui); }
+.ik-pity-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; height: 8px; }
+.ik-pity-bar i { border-radius: 3px; background: rgba(255, 255, 255, .14); }
+.ik-pity-bar i.on { background: linear-gradient(#e2c2ff, #8d44d4); box-shadow: 0 0 5px rgba(192, 124, 255, .6); }
+.ik-pity-bar i.goal { background: linear-gradient(#fff3c4, #e29a22); }
+
+/* ---------------------------------------------------------------- buy confirm + token catalog */
+.ik-buy .ik-buy-tile .ik-name { font-size: 1.25rem; }
+.ik-buy .ik-buy-tile { width: auto; max-width: 100%; gap: 5px; }
+.ik-ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.ik-ledger > span { display: grid; gap: 2px; justify-items: center; padding: 6px 4px; border-radius: 12px; background: rgba(20, 12, 30, .5); border: 1px solid rgba(245, 213, 140, .25); }
+.ik-ledger small { font: 800 .75rem/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--ivory-dim, #d9c9ea); }
+.ik-ledger b { display: inline-flex; align-items: center; gap: 4px; font: 900 1rem/1.1 var(--font-ui); color: #ffe9a8; }
+.ik-ledger.short > span:last-child b { color: #ff9a8a; }
+.ik-price { display: inline-flex; align-items: center; gap: 5px; }
+.ik-price b { font-weight: 900; }
+.cat-art.ik-host { border: 0 !important; background: none !important; box-shadow: none !important; width: auto; height: auto; }
+.cat-balance .num { font-weight: 900; color: #ffe9a8; }
+.lv-row.k-tokens .lv-txt2 > b { font-weight: 900; color: #ffe9a8; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 rgba(60, 30, 0, .8); }
+.pv-reward > .pv-load-art.ik-host > .ik-frame { --ik: 58px !important; }
+@media (max-width: 359px) {
+  .pv-reward > .pv-load-art.ik-host > .ik-frame { --ik: 48px !important; }
+  .odds-tier .ik-ot { flex-direction: column; gap: 2px; }
+}
+.vc-hint > .ik-chest { margin: -4px 0; }

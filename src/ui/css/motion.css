@@ -1,0 +1,118 @@
+/* Motion system (src/ui/motion.ts mirrors these tokens for WAAPI). One easing family, four durations, one spring.
+   Page transitions never fade both screens at once: the screen underneath stays opaque while the one on top moves,
+   so there is no dip to dark and no double exposure. Only transform and opacity animate. Reduced motion: fades only. */
+:root {
+  --m-instant: 90ms;
+  --m-fast: 140ms;
+  --m-page: 240ms;
+  --m-slow: 320ms;
+  --m-ease: cubic-bezier(.2, .8, .2, 1);          /* standard decelerate: things arriving */
+  --m-ease-exit: cubic-bezier(.4, 0, .9, .45);    /* accelerate: things leaving */
+  --m-ease-move: cubic-bezier(.45, 0, .2, 1);     /* on-screen moves (indicators, swaps) */
+  --m-spring: cubic-bezier(.34, 1.4, .64, 1);
+  --m-spring: linear(0, 0.068, 0.225, 0.413, 0.596, 0.753, 0.876, 0.962, 1.018, 1.048, 1.059, 1.059, 1.051, 1.04, 1.029, 1.018, 1.01, 1.004, 1, 0.998, 0.997, 0.996, 0.997, 0.997, 1);
+  --m-spring-soft: cubic-bezier(.3, 1.2, .6, 1);
+  --m-spring-soft: linear(0, 0.043, 0.146, 0.279, 0.42, 0.555, 0.675, 0.777, 0.858, 0.921, 0.967, 0.998, 1.018, 1.029, 1.034, 1.034, 1.031, 1.027, 1.023, 1.018, 1.013, 1.009, 1.006, 1.004, 1);
+  --m-press: .955;
+  /* legacy names keep their meaning but follow the system */
+  --dur-fast: var(--m-fast);
+  --dur-med: 180ms;
+  --dur-slow: var(--m-page);
+  --ease-out: var(--m-ease);
+}
+
+/* ------------------------------------------------------------------ pages */
+.screen-enter, .screen-exit { will-change: transform, opacity; }
+.screen-enter { z-index: 1; animation: m-rise var(--m-page) var(--m-ease) both; }
+/* push: slides in from the right (or grows from the tapped control), opaque within the first 40% */
+.screen-enter.push-enter { animation: m-push-in var(--m-page) var(--m-ease) both; }
+.screen-enter.push-enter.from-src { transform-origin: var(--from-x, 50%) var(--from-y, 50%); animation-name: m-zoom-src; }
+/* pop: the screen underneath is already opaque and drifts back into place; the popped one slides off on top */
+.screen-enter.pop-enter { z-index: 0; animation: m-pop-under var(--m-page) var(--m-ease) both; }
+/* tabs: a short directional cross-fade over the old tab, which stays opaque until it is covered */
+.screen-enter.tab-enter { animation: m-tab-in 200ms var(--m-ease) both; }
+/* replace / reset from a flow screen (preview -> fight, fight -> victory, victory -> home): zoom-settle */
+.screen-enter.zoom-enter { animation: m-zoom-in 260ms var(--m-ease) both; }
+
+.screen-exit { z-index: 0; pointer-events: none; animation: m-hold var(--m-page) linear both; }
+.screen-exit.exit-pop { z-index: 2; animation: m-pop-out 200ms var(--m-ease-exit) both; }
+.screen-exit.exit-push { animation: m-push-under var(--m-page) var(--m-ease) both; }
+
+@keyframes m-rise { from { opacity: 0; transform: translateY(12px); } 45% { opacity: 1; } }
+@keyframes m-push-in { from { opacity: 0; transform: translateX(56px); } 40% { opacity: 1; } }
+@keyframes m-zoom-src { from { opacity: 0; transform: scale(.9); } 45% { opacity: 1; } }
+@keyframes m-pop-under { from { transform: translateX(-28px); } }
+@keyframes m-pop-out { to { opacity: 0; transform: translateX(72px); } }
+@keyframes m-push-under { to { transform: translateX(-28px); } }
+@keyframes m-tab-in { from { opacity: 0; transform: translateX(calc(var(--tab-dir, 0) * 16px)); } }
+@keyframes m-zoom-in { from { opacity: 0; transform: scale(1.035); } 50% { opacity: 1; } }
+@keyframes m-hold { from { opacity: 1; } to { opacity: 1; } }
+
+/* reduced motion: a quick fade for arrivals, instant departures */
+.reduced .screen-enter, .reduced .screen-enter.push-enter, .reduced .screen-enter.tab-enter, .reduced .screen-enter.zoom-enter, .reduced .screen-enter.push-enter.from-src { animation: m-fade 120ms linear both; }
+.reduced .screen-enter.pop-enter { animation: none; }
+.reduced .screen-exit, .reduced .screen-exit.exit-pop, .reduced .screen-exit.exit-push { animation: none; opacity: 0; }
+@keyframes m-fade { from { opacity: 0; } }
+
+/* ------------------------------------------------------------------ bottom bar: slides away instead of vanishing */
+.navbar.hidden.leaving { display: block; pointer-events: none; animation: m-nav-out 180ms var(--m-ease-exit) both; }
+@keyframes m-nav-out { to { transform: translateY(100%); opacity: .4; } }
+.navbar:not(.hidden):not(.leaving) { animation: m-nav-in var(--m-page) var(--m-ease) both; }
+@keyframes m-nav-in { from { transform: translateY(100%); } }
+.reduced .navbar.hidden.leaving { display: none; }
+.reduced .navbar:not(.hidden) { animation: none; }
+
+/* ------------------------------------------------------------------ modals: spring in, quick fade out */
+.modal-back { animation: m-fade 180ms linear both; }
+.modal-back > .modal { animation: m-modal-in 420ms var(--m-spring) both; }
+@keyframes m-modal-in { from { opacity: 0; transform: translateY(18px) scale(.92); } 30% { opacity: 1; } }
+.modal-back-out { position: absolute; inset: 0; z-index: 49; display: grid; place-items: center; pointer-events: none;
+  padding: calc(12px + var(--safe-t)) 12px calc(12px + var(--safe-b)); background: rgba(15, 10, 25, .62);
+  animation: m-out 150ms var(--m-ease-exit) both; }
+.modal-back-out > .modal { animation: m-modal-out 150ms var(--m-ease-exit) both; }
+@keyframes m-out { to { opacity: 0; } }
+@keyframes m-modal-out { to { opacity: 0; transform: translateY(10px) scale(.96); } }
+.reduced .modal-back > .modal { animation: m-fade 120ms linear both; }
+.reduced .modal-back-out { display: none; }
+
+/* ------------------------------------------------------------------ press feedback: one feel for every control
+   `scale` (the individual property) composes with any transform a control already uses for placement. */
+:where(.icon-btn, .chip, .seg-b, .tab-strip [role=tab], .jr-tab, .ar-tab, .mp-w, .mp-claim-btn, .he-card, .he-skin, .token-pill, .link-btn, .ar-sortbtn) {
+  transition-property: transform, scale, box-shadow, background, border-color, filter, opacity, color;
+  transition-duration: var(--m-fast); transition-timing-function: var(--m-ease);
+}
+/* controls that had no press state get the shared one; the rest keep their own (lip compression or scale) */
+:where(.tab-strip [role=tab], .mp-w, .mp-claim-btn, .he-card, .he-skin, .token-pill, .link-btn, .ar-sortbtn):active { scale: var(--m-press); transition-duration: 60ms; }
+.toggle-row:active { scale: .985; transition-duration: 60ms; }
+.toggle { transition: background 180ms var(--m-ease), border-color 180ms var(--m-ease); }
+.toggle::after { transition: transform 300ms var(--m-spring); }
+.toggle-row:active .toggle::after { scale: 1.12 .92; }
+.reduced :where(*):active { scale: none; }
+
+/* ------------------------------------------------------------------ tab strip with a sliding indicator (components.tabStrip) */
+.tab-strip { position: relative; display: grid; grid-template-columns: repeat(var(--ts-n, 2), minmax(0, 1fr)); gap: 0; padding: 4px; border-radius: 16px;
+  background: rgba(24, 16, 36, .8); border: 2px solid #8c6a9f; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .35); isolation: isolate; }
+.tab-strip > .ts-ind { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--ts-n, 2)); border-radius: 12px;
+  background: linear-gradient(#ffe7a8, #e8b04c); box-shadow: 0 0 12px rgba(245, 185, 66, .4), inset 0 1px 0 #fff6dc, 0 2px 0 #8a5413;
+  transform: translateX(calc(var(--ts-i, 0) * 100%)); transition: transform 320ms var(--m-spring-soft); pointer-events: none; }
+.tab-strip.snap > .ts-ind { transition: none; }
+.tab-strip [role=tab] { position: relative; z-index: 1; min-height: 48px; display: grid; place-content: center; justify-items: center; padding: 2px 6px; border-radius: 12px;
+  color: var(--ivory-dim); font: 800 .9375rem/1.1 var(--font-ui); letter-spacing: .01em; transition: color 200ms var(--m-ease), scale var(--m-fast) var(--m-ease); }
+.tab-strip [role=tab] small { font-size: .75rem; font-weight: 700; opacity: .85; }
+.tab-strip [role=tab][aria-selected=true] { color: #3a1f2c; }
+.tab-strip .ts-dot { position: absolute; top: 6px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--new); border: 2px solid var(--ivory); }
+.reduced .tab-strip > .ts-ind { transition: none; }
+
+/* ------------------------------------------------------------------ list entrance (first visit only, components.enterList) */
+.m-enter { animation: m-item-in 300ms var(--m-ease) backwards; animation-delay: var(--m-d, 0ms); }
+@keyframes m-item-in { from { opacity: 0; transform: translateY(10px); } }
+.reduced .m-enter { animation: none; }
+
+/* ------------------------------------------------------------------ scrolling: keep overscroll inside each list */
+.scroll-y { overscroll-behavior-y: contain; }
+.scroll-x { overscroll-behavior-x: contain; }
+
+/* ------------------------------------------------------------------ edge-swipe back (app.ts): the screen follows the finger */
+.screen.swiping { transition: none !important; animation: none !important; z-index: 2; box-shadow: -12px 0 28px rgba(0, 0, 0, .45); }
+.screen.swipe-under { animation: none !important; z-index: 0; }
+.screen.swipe-settle { transition: transform 220ms var(--m-ease) !important; }

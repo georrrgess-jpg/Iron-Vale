@@ -150,8 +150,34 @@ function rotated(e: EnemyDef, k: number): EnemyDef {
 /** Elite variant: mission 6 starts a 3+ move loop one step in (2-move loops keep their order), mission 7 runs it in reverse (a distinct read of the same moves). */
 function eliteVariant(e: EnemyDef, idx: number): EnemyDef {
   const el = elite(e);
-  if (idx === 7 && el.pattern.length > 1) return { ...el, pattern: el.pattern.slice().reverse() };
-  return el.pattern.length > 2 ? rotated(el, 1) : el;
+  const m6 = el.pattern.length > 2 ? rotated(el, 1) : el;
+  if (idx === 7 && el.pattern.length > 1) {
+    // a distinct read of the same moves: reversed (windups stay before their move), shifted if that matches mission 6
+    let p = reversedKeepingWindups(el.pattern);
+    if (p.map((i) => i.name).join() === m6.pattern.map((i) => i.name).join()) p = [...p.slice(p[0].windup ? 2 : 1), ...p.slice(0, p[0].windup ? 2 : 1)];
+    return { ...el, pattern: p };
+  }
+  return m6;
+}
+
+/** Reverse a move loop, but keep each Windup right before the move it winds up for. */
+function reversedKeepingWindups(p: EnemyDef['pattern']): EnemyDef['pattern'] {
+  const units: Array<EnemyDef['pattern']> = [];
+  for (let i = 0; i < p.length; i++) {
+    if (p[i].windup && i + 1 < p.length) { units.push([p[i], p[i + 1]]); i++; } else units.push([p[i]]);
+  }
+  return units.reverse().flat();
+}
+
+/**
+ * Special cells on a curve (depth pass): Gems from 1-3 (1 out at a time, every 3 turns), Hearts join from chapter 3
+ * (offered only while you are hurt), two gems at a time from chapter 6. Combo and Board clear bonuses are on in every
+ * campaign fight. Stones and Hex come from enemy moves (content/enemies.ts), not from here.
+ */
+export function boardRules(ch: number, idx: number): Pick<EncounterDef, 'gems' | 'combo'> {
+  const out: Pick<EncounterDef, 'gems' | 'combo'> = { combo: true };
+  if (ch > 1 || idx >= 3) out.gems = { every: 3, max: ch >= 6 ? 2 : 1, ...(ch >= 3 ? { hearts: true } : {}) };
+  return out;
 }
 
 function buildMission(ch: number, idx: number): MissionDef {
@@ -198,6 +224,7 @@ function buildMission(ch: number, idx: number): MissionDef {
   if (ch === 1 && idx === 2) {
     m.encounters = [{ enemy: A, startCells: [], tutorial: 'twin' }, { enemy: B, startCells: [], tutorial: 'defense' }];
   }
+  m.encounters = m.encounters.map((e) => ({ ...e, ...boardRules(ch, idx) }));
   if (ch === 1 && idx === 3) m.firstClearReward = [{ kind: 'weapon', id: 'cindermaul' }];
   if (ch === 1 && idx === 4) m.firstClearReward = [{ kind: 'skin', id: 'garrick_blackguard' }];
   // Master update sidegrades (deterministic; these slots were free).

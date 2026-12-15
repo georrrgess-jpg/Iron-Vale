@@ -1,9 +1,12 @@
 /**
  * Mastery screen (route `mastery`, pushed from Home's Rewards hub, the Armory detail and the Victory card).
- * Per-weapon rank crest and XP, a 10-rank track with reward nodes (claimed / ready / locked), the next reward,
- * every owned weapon ordered by mastery, and a light Hero Mastery strip. Params: { weapon?: weaponId }.
+ * A weapon picker of Armory-style rarity cards at the top, the selected weapon's rank crest and XP, a 10-rank ladder on a
+ * rail that fills (claimed / ready / next / locked, with Claim on each ready rank and Claim all), and a Hero Mastery strip
+ * that opens the Heroes screen. Claims celebrate with the shared rank moment. Params: { weapon?: weaponId }.
  */
-import { h } from '../dom';
+import { h, svg } from '../dom';
+import { ICONS } from '../icons';
+import { enterList, popIn, motion } from '../motion';
 import { register, app } from '../../app/app';
 import { store } from '../../app/store';
 import { sfx, buzz, playMusic } from '../../game/audio';
@@ -21,9 +24,13 @@ register('mastery', (params) => {
   let sel = getWeapon(String(params?.weapon ?? '')) && store.save.ownedWeapons.includes(String(params?.weapon)) ? String(params!.weapon) : store.save.loadout.weapon;
   const el = h('div', { class: 'mastery-screen' });
   const head = h('div', { class: 'mp-head page-head' });
+  const picker = h('div', { class: 'mp-pick scroll-x', role: 'list', 'aria-label': 'Your weapons' });
   const body = h('div', { class: 'mp-body scroll-y' });
-  el.append(head, body);
+  el.append(head, picker, body);
   let shown: unknown = null;
+  let entered = false;
+  /** ranks just claimed: their rows stamp in once after the re-render */
+  let stamped: number[] = [];
 
   const renderHead = () => head.replaceChildren(
     h('div', { class: 'ph-slot ph-l' }, iconBtn('back', 'Back', () => app.back(), 'sm')),
@@ -37,7 +44,7 @@ register('mastery', (params) => {
     const nxt = nextReward(st);
     const crest = rankCrest(st.rank, { size: 112, progress: st.progress, glow: true });
     const ready = st.claimable.length;
-    const claim: HTMLButtonElement | null = ready ? button(`Claim ${ready} reward${ready > 1 ? 's' : ''}`, 'gold wide mp-claim', () => { claimWeapon(sel, claim!); render(); }) : null;
+    const claim: HTMLButtonElement | null = ready ? button(ready > 1 ? `Claim all ${ready} rewards` : 'Claim reward', 'gold wide mp-claim', () => { const r = claimWeapon(sel, claim!); if (r.ok) { stamped = r.ranks; render(); } }) : null;
     const xpLine = st.maxed ? `${st.xp} XP · Max rank` : `${st.xp - st.floor} / ${st.next! - st.floor} XP to ${rankName(st.rank + 1)}`;
     const card = h('section', { class: `panel mp-hero t-${tierOf(st.rank)}` },
       h('div', { class: 'mp-hero-top' },
@@ -65,34 +72,49 @@ register('mastery', (params) => {
       const reached = st.rank >= r;
       const claimed = Math.floor(mask / 2 ** (r - 1)) % 2 === 1;
       const ready = reached && !claimed && !!(rw.tokens || rw.chest);
-      const state = ready ? 'ready' : claimed ? 'claimed' : reached ? 'claimed' : 'locked';
-      const node = h('span', { class: `mp-node ${state} t-${tierOf(r)}` }, h('b', { class: 'num' }, String(r)));
-      const txt = h('span', { class: 'mp-rw' }, h('b', null, rankName(r)), h('small', { class: 'num' }, `${MASTERY_RANK_XP[r - 1]} XP`),
+      const isNext = !reached && r === st.rank + 1;
+      const state = ready ? 'ready' : reached ? 'claimed' : isNext ? 'next locked' : 'locked';
+      const node = h('span', { class: `mp-node ${ready ? 'ready' : reached ? 'claimed' : 'locked'} t-${tierOf(r)}` }, reached && !ready ? svg(ICONS.check, 'ico') : h('b', { class: 'num' }, String(r)));
+      const txt = h('span', { class: 'mp-rw' }, h('b', null, `${r} · ${rankName(r)}`),
+        h('small', { class: 'num' }, isNext ? `${st.xp - st.floor} / ${MASTERY_RANK_XP[r - 1] - st.floor} XP` : `${MASTERY_RANK_XP[r - 1]} XP`),
+        isNext ? h('span', { class: 'mp-rbar' }, h('i', { style: `--f:${st.progress}` })) : null,
         h('span', { class: 'mp-chips' }, ...rewardChips(rw)));
-      const row = h('li', { class: `mp-row ${state}`, 'aria-label': `Rank ${r} ${rankName(r)}: ${rewardText(rw)}. ${ready ? 'Ready to claim' : claimed ? 'Claimed' : 'Locked'}` }, node, txt);
+      const row = h('li', { class: `mp-row ${state}` + (stamped.includes(r) ? ' stamp' : ''), 'data-rank': String(r),
+        'aria-label': `Rank ${r} ${rankName(r)}: ${rewardText(rw)}. ${ready ? 'Ready to claim' : claimed ? 'Claimed' : reached ? 'Earned' : isNext ? 'Next rank' : 'Locked'}` }, node, txt);
       if (ready) {
-        const b = h('button', { class: 'mp-claim-btn', type: 'button' }, 'Claim');
-        b.addEventListener('click', () => { claimWeapon(sel, b, r); render(); });
+        const b = h('button', { class: 'mp-claim-btn', type: 'button', 'aria-label': `Claim rank ${r} reward` }, 'Claim');
+        b.addEventListener('click', () => { const res = claimWeapon(sel, b, r); if (res.ok) { stamped = res.ranks.length ? res.ranks : [r]; render(); } });
         row.append(b);
-      } else row.append(h('span', { class: 'mp-state' }, claimed ? 'Claimed' : reached ? 'Earned' : ''));
+      } else row.append(h('span', { class: 'mp-state' }, claimed ? 'Claimed' : reached ? 'Earned' : isNext ? 'Next' : ''));
       rows.push(row);
     }
-    return h('section', { class: 'panel mp-track' }, h('h3', { class: 'mp-h' }, 'Rank rewards'), h('ol', { class: 'mp-list' }, ...rows));
+    // the rail fills to the current rank and part-way into the next
+    const fill = st.maxed ? 1 : Math.max(0, Math.min(1, ((st.rank - 2) + st.progress) / (MASTERY_MAX_RANK - 2)));
+    return h('section', { class: 'panel mp-track' }, h('h3', { class: 'mp-h' }, 'Rank rewards'), h('ol', { class: 'mp-list mp-ladder', style: `--f:${fill}` }, ...rows));
   };
 
-  const weapons = (): HTMLElement => {
+  /** Weapon picker: Armory rarity cards in one row, most-mastered first; a gold dot marks rewards to claim. */
+  const renderPicker = () => {
     const list = weaponsByMastery(store.save);
-    return h('section', { class: 'panel mp-weapons' }, h('h3', { class: 'mp-h' }, 'Your weapons'),
-      h('div', { class: 'mp-wlist' }, ...list.map((st) => {
-        const w = getWeapon(st.weaponId)!;
-        const b = h('button', { class: 'mp-w' + (st.weaponId === sel ? ' sel' : '') + (st.claimable.length ? ' ready' : ''), type: 'button', 'aria-pressed': String(st.weaponId === sel),
-          'aria-label': `${w.name}, rank ${st.rank} ${st.name}${st.claimable.length ? `, ${st.claimable.length} reward ready` : ''}` },
-          rankCrest(st.rank, { size: 40, progress: st.progress }),
-          h('span', { class: 'mp-w-txt' }, h('b', null, w.name), h('small', null, `${st.name} · ${st.xp} XP`)),
-          st.claimable.length ? h('i', { class: 'mst-dot', 'aria-hidden': 'true' }) : null);
-        b.addEventListener('click', () => { sel = st.weaponId; sfx('tick'); buzz(5); render(); body.scrollTo({ top: 0 }); });
-        return b;
-      })));
+    picker.replaceChildren(...list.map((st) => {
+      const w = getWeapon(st.weaponId)!;
+      const b = h('button', { class: `mp-card ar-card r-${w.rarity}` + (st.weaponId === sel ? ' sel' : '') + (st.claimable.length ? ' ready' : ''), type: 'button', role: 'listitem', 'aria-pressed': String(st.weaponId === sel),
+        'data-w': st.weaponId, 'aria-label': `${w.name}, rank ${st.rank} ${st.name}${st.claimable.length ? `, ${st.claimable.length} reward${st.claimable.length > 1 ? 's' : ''} ready` : ''}` },
+        h('i', { class: `ar-gem g-${w.rarity}`, 'aria-hidden': 'true' }),
+        h('span', { class: 'ar-art' }, itemArt(st.weaponId, 44)),
+        h('b', { class: 'ar-name display' }, w.name),
+        h('span', { class: 'mp-card-rk' }, rankCrest(st.rank, { size: 22, progress: st.progress }), h('small', null, st.name)),
+        st.claimable.length ? h('i', { class: 'ar-dot claim', 'aria-hidden': 'true' }) : null);
+      b.addEventListener('click', () => {
+        if (sel === st.weaponId) return;
+        sel = st.weaponId; sfx('tick'); buzz(5);
+        picker.querySelector('.mp-card.sel')?.classList.remove('sel'); b.classList.add('sel');
+        render(); body.scrollTo({ top: 0 });
+        motion(body, [{ opacity: 0.4, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220 });
+      });
+      return b;
+    }));
+    requestAnimationFrame(() => { const c = picker.querySelector<HTMLElement>('.sel'); if (c) picker.scrollLeft = c.offsetLeft - (picker.clientWidth - c.offsetWidth) / 2; });
   };
 
   const heroes = (): HTMLElement => {
@@ -109,9 +131,11 @@ register('mastery', (params) => {
             h('span', { class: 'mst-bar slim' }, h('i', { style: { width: `${hs.progress * 100}%` } })),
             h('small', null, hs.maxed ? `${hs.wins} wins · Max rank` : `${hs.wins} wins · ${nextWins} to rank ${hs.rank + 1}${rw ? ` (${rewardText(rw)})` : ''}`)));
         if (hs.claimable.length) {
-          const b = h('button', { class: 'mp-claim-btn', type: 'button' }, 'Claim');
+          const b = h('button', { class: 'mp-claim-btn', type: 'button', 'aria-label': `Claim ${hd.name} rank reward` }, 'Claim');
           b.addEventListener('click', () => { claimHero(hd.id, b); render(); });
           row.append(b);
+        } else {
+          row.append(h('button', { class: 'mp-open icon-btn sm', type: 'button', 'aria-label': `Open ${hd.name} in Heroes`, onclick: () => { sfx('tap'); buzz(6); app.push('heroes', { pushed: true, hero: hd.id }); } }, svg(ICONS.back, 'ico chev')));
         }
         return row;
       })));
@@ -120,10 +144,18 @@ register('mastery', (params) => {
   const render = () => {
     shown = store.save;
     renderHead();
+    renderPicker();
     const top = body.scrollTop;
-    body.replaceChildren(hero(), track(), weapons(), heroes());
+    body.replaceChildren(hero(), track(), heroes());
     body.scrollTop = top;
     el.dataset.ready = String(claimableCount(store.save));
+    if (!entered) { entered = true; enterList(picker, { cap: 5, step: 35 }); enterList(body, { cap: 3, step: 60, from: 80 }); }
+    // claimed ranks stamp in, the crest springs
+    if (stamped.length) {
+      for (const r of stamped) popIn(body.querySelector(`.mp-row[data-rank="${r}"] .mp-node`), 0.6);
+      popIn(body.querySelector('.mp-hero .mst-crest'), 0.9);
+      stamped = [];
+    }
   };
 
   return {

@@ -18,6 +18,7 @@ import { computeOdds, makeChest } from '../../core/chest';
 import { oddsModal, oddsPct } from './rewards';
 import type { Rarity } from '../../core/types';
 import { getWeapon, getHero, getSkin, itemName, itemRarity } from '../../core/content/items';
+import { rewardIcon as kitIcon, rarityLabel, chestArt } from '../itemkit';
 
 export function battleBgKey(chapter: number): string {
   return img(`bg_battle_c${chapter}`) ? `bg_battle_c${chapter}` : 'bg_battle_c1';
@@ -115,11 +116,11 @@ register('preview', (params) => {
     const oddsBtn = h('button', { class: 'pv-odds-btn', type: 'button', 'aria-label': 'Victory Chest odds' }, 'Odds');
     oddsBtn.addEventListener('click', () => oddsModal(computeOdds(store.save, makeChest(store.save, 'preview_probe', m.chapter, 'probe'))));
     const reward = h('div', { class: 'pv-reward' + (rp.kind === 'chest' ? ' chest' : '') },
-      h('div', { class: `pv-load-art r-${rr}` }, itemArt(rp.itemId, 56)),
+      h('div', { class: 'pv-load-art ik-host' }, kitIcon({ kind: 'item', id: rp.itemId }, 64)),
       h('div', { class: 'pv-load-text' }, h('small', null, rewardLine),
         h('b', null, itemName(rp.itemId), rp.chance !== null ? h('span', { class: 'num pv-chance' }, ` ${oddsPct(rp.chance)}`) : null),
-        rp.kind === 'chest' ? spread : rarityTag(rr)),
-      h('div', { class: 'pv-chest-col' }, h('img', { class: 'pv-chest', src: img('chest_closed'), alt: '' }), oddsBtn));
+        rp.kind === 'chest' ? spread : rarityLabel(rr)),
+      h('div', { class: 'pv-chest-col' }, chestArt('victory', 52, 'pv-chest'), oddsBtn));
 
     const mercy = mercyFor(m.id);
     const mercyHint = mercy > 0 ? h('div', { class: 'pv-mercy' }, svg(ICONS.shield, 'ico'), h('span', null, h('b', null, 'Mercy'), ` enemy HP -${Math.round(mercy)}% on your next try`)) : null;

@@ -5,11 +5,10 @@
  */
 import { h, svg, toast } from './dom';
 import { ICONS } from './icons';
-import { img } from '../game/assets';
 import { sfx, buzz } from '../game/audio';
 import { store } from '../app/store';
 import { app, openModal, closeModal } from '../app/app';
-import { button, ribbon, itemArt } from './components';
+import { button, ribbon } from './components';
 import { confetti, rewardBurst, squash, checkBadge } from './juice';
 import { celebrateXp } from './levelup';
 import { nextGoals, claimDailyBonus, claimables, claimEverything, pityLine, type DirectorGoal } from '../core/goals';
@@ -18,21 +17,24 @@ import { dailyStatus, claimFreeChest, msUntilLocalMidnight } from '../core/daily
 import { levelStatus } from '../core/level';
 import { homeMission, currentChestChapter } from '../core/progression';
 import { makeChest, computeOdds, type ChestOdds } from '../core/chest';
+import { rewardIcon as kitIcon, chestArt, xpIcon, rewardChip, chipPop, flyToCounter } from './itemkit';
 
 /** Openers registered by modules that import this one (retention.ts: rewards hub, daily gift; home.ts: chest odds). */
 export const goalHooks: { rewards?: () => void; daily?: () => void; odds?: (o: ChestOdds) => void } = {};
 
 const safe = <T>(f: () => T): T | null => { try { return f(); } catch { return null; } };
-const COIN_CHEST = 'chest_closed';
 
 // ---------------------------------------------------------------- shared bits
 
-/** The reward picture for a goal icon key ('tokens' | 'chest' | 'xp' | 'level' | 'rank' | 'star' | 'gift' | 'item:<id>'). */
+/** The reward picture for a goal icon key ('tokens' | 'chest' | 'xp' | 'level' | 'rank' | 'star' | 'gift' | 'item:<id>'), drawn with the item & reward kit. */
 export function goalIcon(key: string, size = 40): HTMLElement {
   const box = (cls: string, ...kids: Array<Node | null>) => h('span', { class: `gi ${cls}`, 'aria-hidden': 'true', style: { width: `${size}px`, height: `${size}px` } }, ...kids);
-  if (key.startsWith('item:')) return box('gi-item', itemArt(key.slice(5), size - 4));
-  if (key === 'chest' || key === 'gift') return box('gi-chest', h('img', { src: img(COIN_CHEST), alt: '' }));
-  if (key === 'tokens') return box('gi-coin', h('i', { class: 'coin' }));
+  if (key.startsWith('item:')) return box('gi-item gi-kit', kitIcon({ kind: 'item', id: key.slice(5) }, size));
+  if (key === 'chest' || key === 'gift') return box('gi-chest gi-kit', chestArt(key === 'gift' ? 'free' : 'victory', size));
+  if (key === 'epicChest') return box('gi-chest gi-kit', chestArt('epic', size));
+  if (key === 'tokens') return box('gi-coin gi-kit', kitIcon({ kind: 'tokens', amount: 50 }, size));
+  if (key === 'xp') return box('gi-glyph gi-kit', xpIcon(Math.round(size * 0.8)));
+  if (key === 'rank') return box('gi-glyph gi-kit', kitIcon({ kind: 'mastery' }, size));
   if (key === 'star') return box('gi-glyph', svg(ICONS.star, 'ico'));
   if (key === 'level') return box('gi-glyph', svg(ICONS.shield, 'ico'));
   return box('gi-glyph', svg(ICONS.bolt, 'ico'));
@@ -51,7 +53,7 @@ export function runGoalCta(g: DirectorGoal, after?: () => void): void {
     app.push('reveal', { chestId: r.chestId, from: 'home' });
   } else if (action === 'rewards') goalHooks.rewards?.();
   else if (action === 'daily') (goalHooks.daily ?? goalHooks.rewards)?.();
-  else if (route === 'preview' || route === 'level' || route === 'mastery') app.push(route, params ?? {});
+  else if (route === 'preview' || route === 'level' || route === 'mastery' || route === 'feats') app.push(route, params ?? {});
   else if (route) app.reset(route, params ?? {});
 }
 
@@ -128,7 +130,8 @@ export function openToday(onChange?: () => void): void {
         h('span', { class: 'td-n num' }, g.done ? 'Done' : `${g.progress}/${g.target}`));
     }));
     bonus.className = 'td-bonus' + (b.claimable ? ' ready' : b.claimed ? ' claimed' : '');
-    const head = h('span', { class: 'td-btxt' }, h('b', null, 'Finish all 3'), h('small', null, `Victory Chest and ${b.reward.xp} XP`));
+    const head = h('span', { class: 'td-btxt' }, h('b', null, 'Finish all 3'),
+      h('span', { class: 'td-rw', 'aria-label': `Victory Chest and ${b.reward.xp} XP` }, rewardChip({ kind: 'chest' }, { text: 'Chest' }), rewardChip({ kind: 'xp', amount: b.reward.xp })));
     bonus.replaceChildren(goalIcon('chest', 44), head);
     if (b.claimable) bonus.append(button('Claim', 'gold sm', () => claim(bonus.querySelector('.btn') as HTMLElement)));
     else bonus.append(h('span', { class: 'td-state num' }, b.claimed ? 'Claimed' : `${b.doneCount}/3`));
@@ -152,6 +155,7 @@ export function openToday(onChange?: () => void): void {
     celebrateXp(r.xp, 1800);
     sfx('claim'); buzz([14, 24, 28]); squash(btn);
     confetti(bonus, { count: 26 }); rewardBurst(bonus, { rarity: 'epic', count: 14 });
+    bonus.querySelectorAll('.ik-chip').forEach((c) => chipPop(c));
     paint();
     onChange?.();
     if (r.chestId) bonus.append(button('Open chest', 'plum sm', () => { closeModal(); app.push('victory', { chestOnly: true }); }, 'chest'));
@@ -194,6 +198,7 @@ export function claimAllBar(done: () => void): HTMLElement | null {
       store.set(r.save);
       celebrateXp({ rows: [], total: r.xp, before: was, after: levelStatus(r.save), levelsGained: r.levelsGained }, 1800);
       sfx('claim'); buzz([14, 24, 28]);
+      if (r.tokens > 0) void flyToCounter(e.currentTarget as HTMLElement, 'tokens', r.tokens, { before: store.save.tokens - r.tokens });
       confetti(e.currentTarget as HTMLElement, { count: 26 }); rewardBurst(e.currentTarget as HTMLElement, { rarity: 'epic', count: 14 });
       const bits = [r.tokens > 0 ? `+${r.tokens} tokens` : '', r.chests > 0 ? `${r.chests} chest${r.chests > 1 ? 's' : ''} to open` : '', r.xp > 0 ? `+${r.xp} XP` : ''].filter(Boolean);
       toast(`Claimed ${r.claimed.length}: ${bits.join(', ') || 'done'}`);

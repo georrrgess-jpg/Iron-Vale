@@ -25,6 +25,9 @@ import { dailyBoard } from '../core/daily3';
 import { pityLine } from '../core/goals';
 import { goalHooks, goalIcon, claimAllBar, chestInfoRow, openToday } from './goals';
 import { recordBest, dailyStatus, claimDaily, freeChestStatus, claimFreeChest, pendingMilestones, claimMilestone, nextUnlockHint as nextHint, type DailyReward, type DailyStatus } from '../core/daily';
+import { featClaimableCount, featSummary } from '../core/feats';
+import { badgeEl } from './feat_badge';
+import { chestArt, rewardIcon as kitIcon, flyToCounter } from './itemkit';
 
 // ---------------------------------------------------------------- core (src/core/daily.ts)
 export type { DailyReward, DailyStatus } from '../core/daily';
@@ -75,10 +78,11 @@ const FLAME = '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><path
 const GIFT = '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round"><g stroke="#2a1630" stroke-width="2"><rect x="4" y="12" width="24" height="16" rx="2" fill="currentColor"/><rect x="3" y="8" width="26" height="6" rx="2" fill="#f5d58c"/><path d="M16 8v20" fill="none" stroke="#c0392b" stroke-width="4"/><path d="M16 8c-6-6-10 0-6 1M16 8c6-6 10 0 6 1" fill="none" stroke="#c0392b" stroke-width="2.5"/></g></svg>';
 const TROPHY = '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round"><g fill="currentColor" stroke="#2a1630" stroke-width="2"><path d="M9 4h14v8a7 7 0 0 1-14 0z"/><path d="M9 7H4c0 6 2 8 5 8M23 7h5c0 6-2 8-5 8" fill="none"/><path d="M13 19h6v4h-6z"/><rect x="9" y="23" width="14" height="5" rx="1.5"/></g></svg>';
 
-const tileText = (r: DailyReward): string => (r.kind === 'chest' ? 'Chest' : r.kind === 'tokens' ? String(r.amount) : r.kind === 'shield' ? 'Shield' : `Mastery +${r.amount}`);
+const tileText = (r: DailyReward): string => (r.kind === 'chest' ? 'Chest' : r.kind === 'tokens' ? `+${r.amount}` : r.kind === 'shield' ? 'Shield' : `Mastery +${r.amount}`);
 const rewardArt = (r: DailyReward, size = 30): HTMLElement => {
-  if (r.kind === 'chest') return h('img', { class: 'dl-ico', src: img('chest_closed'), alt: '', style: { height: `${size + 4}px` } });
-  if (r.kind === 'tokens') return h('i', { class: 'coin dl-coin', style: { width: `${size - 4}px`, height: `${size - 4}px` } });
+  if (r.kind === 'chest') return chestArt('victory', size + 6, 'dl-ico');
+  if (r.kind === 'tokens') return kitIcon({ kind: 'tokens', amount: r.amount ?? 0 }, size, {});
+  if (r.kind !== 'shield') return kitIcon({ kind: 'mastery' }, size);
   return svg(r.kind === 'shield' ? ICONS.shield : ICONS.bolt, 'ico dl-ico');
 };
 
@@ -89,7 +93,7 @@ const freeLocked = (f: { locked?: boolean } | null) => !!f && f.locked === true;
 /** How many things wait in the Rewards hub: the daily gift, a ready free chest, and each claimable milestone. */
 export function rewardsCount(): number {
   const d = dailyNow(), f = freeNow();
-  return (safe(() => dailyBoard(store.save, Date.now())?.claimable) ? 1 : 0) + (safe(() => claimableContracts(store.save).length) ?? 0) + (d?.canClaim ? 1 : 0) + (f && !freeLocked(f) && f.ready ? 1 : 0) + milestonesNow().length + (safe(() => claimableCount(store.save)) ?? 0) + ((safe(() => levelClaimCount(store.save)) ?? 0) > 0 ? 1 : 0);
+  return (safe(() => dailyBoard(store.save, Date.now())?.claimable) ? 1 : 0) + (safe(() => claimableContracts(store.save).length) ?? 0) + (d?.canClaim ? 1 : 0) + (f && !freeLocked(f) && f.ready ? 1 : 0) + milestonesNow().length + (safe(() => claimableCount(store.save)) ?? 0) + ((safe(() => levelClaimCount(store.save)) ?? 0) > 0 ? 1 : 0) + ((safe(() => featClaimableCount(store.save)) ?? 0) > 0 ? 1 : 0);
 }
 
 /** Claim the ready free chest and play the normal reveal (shared by the Rewards hub). */
@@ -141,7 +145,7 @@ const TIMER_C = 2 * Math.PI * 15;
 function chestRing(): { el: HTMLElement; set: (progress: number, ready: boolean) => void } {
   const el = h('span', { class: 'fc-ring', 'aria-hidden': 'true' });
   el.innerHTML = `<svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" cx="18" cy="18" r="15" stroke-dasharray="${TIMER_C.toFixed(2)}" stroke-dashoffset="${TIMER_C.toFixed(2)}"/></svg>`;
-  el.append(h('img', { src: img('chest_closed'), alt: '' }));
+  el.append(chestArt('free', 24));
   const fg = el.querySelector('.fg') as SVGElement;
   return { el, set: (p, ready) => { fg.setAttribute('stroke-dashoffset', String(TIMER_C * (1 - Math.min(1, Math.max(0, p))))); el.classList.toggle('ready', ready); } };
 }
@@ -178,6 +182,7 @@ export function openRewards(onChange?: () => void): void {
   row('level', levelBadge(levelStatus(store.save).level, { size: 40 }), 'Warden level', () => { closeModal(); app.push('level'); });
   row('mastery', rankCrest(masteryStatus(store.save, store.save.loadout.weapon).rank, { size: 40 }), 'Mastery', () => { closeModal(); openMastery(store.save.loadout.weapon); });
   if (milestonesNow().length) row('ms', h('span', { class: 'rwh-ico', html: TROPHY }), 'Milestones', () => openMilestones());
+  row('feats', badgeEl('feat_badges', 40, 'gold'), 'Feats', () => { closeModal(); app.push('feats'); });
 
   const paint = () => {
     const d = dailyNow(), f = freeNow(), ms = milestonesNow();
@@ -206,6 +211,9 @@ export function openRewards(onChange?: () => void): void {
         const st = masteryStatus(store.save, store.save.loadout.weapon);
         ready = n > 0; chip = ready ? 'Claim' : 'View';
         sub = ready ? `${n} reward${n > 1 ? 's' : ''} ready` : `${getWeapon(store.save.loadout.weapon)?.name ?? ''}: ${st.name}${st.next !== null ? `, ${st.next - st.xp} XP to rank ${st.rank + 1}` : ''}`;
+      } else if (r.id === 'feats') {
+        const n = safe(() => featClaimableCount(store.save)) ?? 0;
+        ready = n > 0; chip = ready ? 'Claim' : 'View'; sub = ready ? `${n} tier${n > 1 ? 's' : ''} ready` : `Score ${safe(() => featSummary(store.save).score) ?? 0}`;
       } else if (r.id === 'ms') {
         ready = ms.length > 0; chip = 'Claim'; sub = `${ms.length} ready`;
       }
@@ -246,7 +254,7 @@ export function chestPill(): HTMLButtonElement | null {
   const n = store.save.chests.length;
   if (n < 1) return null;
   const el = h('button', { class: 'pill-btn open-chest ready', type: 'button', 'aria-label': `Open chest, ${n} waiting` },
-    h('span', { class: 'fc-ring plain' }, h('img', { src: img('chest_closed'), alt: '' })),
+    h('span', { class: 'fc-ring plain' }, chestArt(safe(() => pityLine(store.save).left) === 1 ? 'epic' : 'victory', 34)),
     h('span', { class: 'pb-txt' }, h('b', null, n > 1 ? `Open chest ×${n}` : 'Open chest'), h('small', null, pityShort())), h('i', { class: 'rb-dot' }));
   el.addEventListener('click', () => { sfx('tap'); buzz(8); app.push('victory', { chestOnly: true }); });
   return el;
@@ -340,10 +348,8 @@ export function openDaily(onChange?: () => void): void {
     flameEl.classList.add('flare'); sfx('streakFlame', { n: target });
     window.setTimeout(() => flameEl.classList.remove('flare'), 1200);
     const finish = () => { bal.textContent = compactNum(store.save.tokens); balance.setAttribute('aria-label', `${store.save.tokens} tokens`); };
-    if (after > before && tile) {
-      const n = Math.min(10, Math.max(3, Math.ceil((after - before) / 12)));
-      void flyTo(tile, balance, 'coin', { count: n });
-      countUp(bal, before, after, 900, { format: (v) => compactNum(Math.round(v)), onDone: finish });
+    if (after > before && tile && !store.reduced) {
+      void flyToCounter(tile, 'tokens', after - before, { before, to: balance }).then(() => window.setTimeout(finish, 700));
     } else finish();
     paint();
     if (r.reward.kind === 'chest') {
@@ -375,7 +381,7 @@ export function openMilestones(): void {
         celebrateXp(r.xp, 1400);
         sfx('claim'); squash(btn); confetti(row, { count: 20 }); rewardBurst(row, { rarity: 'epic', count: 14 });
         row.classList.add('claimed');
-        gainTokens(row, before, store.save.tokens);
+        void flyToCounter(row, 'tokens', store.save.tokens - before, { before });
         window.setTimeout(draw, store.reduced ? 0 : 650);
       });
       row.append(btn);

@@ -375,3 +375,41 @@ export const XP_ACTIVITY = {
 } as const;
 /** Backfill for saves that existed before player levels: capped so the last stretch is still earned. */
 export const LEVEL_BACKFILL_MAX_LEVEL = 40;
+
+// ---------------------------------------------------------------- Belfry (climb mode, src/core/run.ts)
+
+/** Run shape: acts x floors; the last floor of every act is its boss. */
+export const CLIMB_ACTS = 3;
+export const CLIMB_FLOORS_PER_ACT = 4;
+/**
+ * Enemy scaling by floor (1-based). Roster enemies are first normalised to chapter-1 strength (their chapter's
+ * HP / damage curve is divided out), then multiplied by these, so any unlocked chapter's foes fit any floor.
+ */
+export const CLIMB_HP = { base: 0.8, perFloor: 0.075 } as const;
+export const CLIMB_DMG = { base: 0.8, perFloor: 0.05 } as const;
+/** Elite and boss multipliers on top of the floor curve. */
+export const CLIMB_ELITE = { hp: 1.25, dmg: 1.1 } as const;
+export const CLIMB_BOSS = { hp: 0.85, dmg: 0.95 } as const;
+/** Healing: rest floor (share of max HP), after an act boss, and the Toll 3+ rest. */
+export const CLIMB_REST_HEAL = 0.3;
+export const CLIMB_REST_HEAL_TOLL = 0.2;
+export const CLIMB_BOSS_HEAL = 0.25;
+/** Boon offer rarity weights (common, rare, epic) by source. */
+export const CLIMB_OFFER_WEIGHTS: Readonly<Record<'fight' | 'elite' | 'boss' | 'treasure' | 'train', readonly [number, number, number]>> = {
+  fight: [70, 26, 4], elite: [30, 55, 15], boss: [0, 60, 40], treasure: [0, 65, 35], train: [60, 35, 5],
+};
+/** Toll (difficulty) levels 0..5; each adds its rule on top of the ones below. */
+export const CLIMB_TOLL_MAX = 5;
+export const CLIMB_TOLL = { hpPct: 0.12, dmgPct: 0.1, armor: 2, startHp: 0.8, bossHp: 0.15 } as const;
+/** Score (before the Toll multiplier). */
+export const CLIMB_SCORE = { floor: 50, kill: 100, elite: 200, boss: 400, perfect: 15, noHit: 100, clear: 1000, tollMult: 0.25 } as const;
+/**
+ * Run rewards, paid once per run end. Income is capped per UTC day (tokens, XP) and per ISO week (chests) so the
+ * Belfry adds at most ~10-15% to a regular player's economy (scripts/sim_retention.ts, Belfry section).
+ */
+export const CLIMB_REWARD = {
+  tokensPerFloor: 1, tokensPerAct: 3, tollBonus: 0.2, dailyTokenCap: 4,
+  xpPerFloor: 6, xpPerAct: 20, dailyXpCap: 90,
+  /** a Victory Chest for every act boss beaten from this act on, at most `weeklyChestCap` per ISO week */
+  chestFromAct: 2, weeklyChestCap: 2,
+} as const;

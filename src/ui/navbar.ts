@@ -87,6 +87,7 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
   const gem = h('span', { class: 'nav-gem snap', 'aria-hidden': 'true' });
   list.appendChild(gem);
   let active: Tab | null = null;
+  let leaveTimer = 0;
   const btns = new Map<Tab, { b: HTMLButtonElement; dot: HTMLElement }>();
   for (const t of TABS) {
     const ico = h('span', { class: 'nav-ico', 'aria-hidden': 'true' });
@@ -124,6 +125,14 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
     set(tab) {
       const was = active;
       active = tab;
+      // Leaving the tab roots (a pushed screen, a fight): the bar slides down instead of vanishing. It is hidden and
+      // inert at once (class `hidden`), only its picture lingers for the 180 ms slide (css/motion.css).
+      const visibleNow = !el.classList.contains('hidden');
+      if (!tab && visibleNow) {
+        el.classList.add('leaving');
+        window.clearTimeout(leaveTimer);
+        leaveTimer = window.setTimeout(() => el.classList.remove('leaving'), 190);
+      } else if (tab) { el.classList.remove('leaving'); window.clearTimeout(leaveTimer); }
       el.classList.toggle('hidden', !tab);
       el.inert = !tab;
       if (tab) el.removeAttribute('aria-hidden'); else el.setAttribute('aria-hidden', 'true');

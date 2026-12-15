@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorsForSlot, createCombat, place, endTurn, previewStrike, resolveDefense, resolveStrike, useAbility, abilityReady, flatGuard, type CombatContext } from '../src/core/combat';
+import { anchorsForSlot, createCombat, place, endTurn, previewStrike, resolveDefense, resolveStrike, useAbility, abilityReady, flatGuard, GEM_UNITS, BOARD_CLEAR_UNITS, type CombatContext } from '../src/core/combat';
 import { damageParts, damageDefeatTip, explainGuard, explainStrike, guideCards, bestStrikeLine, COACH, DAMAGE_TERMS } from '../src/core/damage_explain';
 import { ENEMIES, ROSTER } from '../src/core/content/enemies';
 import { HEROES, WEAPONS } from '../src/core/content/items';
@@ -18,7 +18,8 @@ function randomRun(seed: number, onStrike: (s: CombatState, ctx: CombatContext) 
   const e = enemies[Math.floor(rng.next() * enemies.length)];
   const w = WEAPONS[Math.floor(rng.next() * WEAPONS.length)];
   const h = HEROES[Math.floor(rng.next() * HEROES.length)];
-  const enc: EncounterDef = { enemy: e, startCells: [] };
+  // half the runs use the campaign board rules (gems, hearts, combo, board clear) so their perks are proven too
+  const enc: EncounterDef = { enemy: e, startCells: [], ...(seed % 2 ? { combo: true, gems: { every: 2, max: 2, hearts: true } } : {}) };
   const ctx: CombatContext = { encounter: enc, weapon: w, attackMultiplier: MULTS[Math.floor(rng.next() * MULTS.length)] };
   let s = createCombat(enc, { hero: h.id, weapon: w, maxHp: 120, seed });
   for (let guard = 0; guard < 400; guard++) {
@@ -170,7 +171,11 @@ describe('guide, tips and coach lines are built from the code constants', () => 
     expect(text).toContain('4 lines = 8');
     expect(text).toContain('max 9');
     expect(text).toContain('Perfect −50%');
-    expect(guideCards()).toHaveLength(6);
+    // depth pass: board specials and foe moves, with their numbers from the constants
+    expect(text).toContain(`Gem +${GEM_UNITS}`);
+    expect(text).toContain(`Board clear +${BOARD_CLEAR_UNITS}`);
+    expect(text).toContain('Barrier');
+    expect(guideCards()).toHaveLength(8);
   });
 
   it('the defeat tip follows what actually happened', () => {

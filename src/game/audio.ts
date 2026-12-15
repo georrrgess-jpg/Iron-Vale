@@ -1298,3 +1298,34 @@ if (import.meta.env.DEV) {
     return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(4), tailMs: Math.round(last / sr * 1000), lowShare: +(lo / (sum || 1)).toFixed(2), highShare: +(hi / (sum || 1)).toFixed(2) };
   };
 }
+
+// ---------------- Belfry (climb mode) sounds: additive, all names prefixed `climb` ----------------
+export type ClimbSfx = 'climbDeal' | 'climbHover' | 'climbPick' | 'climbStep' | 'climbRest' | 'climbToll' | 'climbScore' | 'climbRecord' | 'climbUnlock' | 'climbFall';
+/** Belfry sounds. `n`: boon rarity (0 common, 1 rare, 2 epic) for climbPick, toll level for climbToll, step index for climbScore. */
+export function climbSfx(name: ClimbSfx, opt: { n?: number } = {}): void {
+  if (!ctx) return;
+  const n = Math.max(0, opt.n ?? 0);
+  switch (name) {
+    // three cards land: a soft paper tick each
+    case 'climbDeal': [0, 0.07, 0.14].forEach((t, i) => { noise(0.05, 0.07, 2600 + i * 400, 2, t); tone(740 + i * 110, 0.06, 'triangle', 0.05, t, undefined, 0.004, uiBus); }); break;
+    case 'climbHover': tone(jitter(1046.5, 0.02), 0.07, 'sine', 0.05, 0, 1174.66, 0.004, uiBus); break;
+    // the pick: a bell struck once, brighter and longer with rarity, over a low thump
+    case 'climbPick': {
+      const base = [784, 988, 1175][Math.min(2, n)];
+      thump(0, 120, 0.18, 0.3, 0.4);
+      ring(0.01, base, 0.08 + n * 0.02, 0.9 + n * 0.4, [1, 2.76, 5.4]);
+      PENTA.slice(0, 3 + n * 2).forEach((f, i) => tone(f * 2, 0.16, 'sine', 0.04, 0.06 + i * 0.045));
+      if (n >= 2) burst(0.05, 0.4, 0.05, 'highpass', 6000, 9000, 1, false, 0.3);
+      break;
+    }
+    // walking up to the next floor: one deep toll
+    case 'climbStep': ring(0, 196, 0.1, 1.2, [1, 2.0, 2.76]); thump(0, 90, 0.2, 0.25, 0.4); break;
+    case 'climbRest': [261.63, 329.63, 392, 523.25].forEach((f, i) => tone(f, 0.9, 'sine', 0.06, i * 0.09, undefined, 0.05)); break;
+    // Toll (difficulty) picker: deeper and heavier as it rises
+    case 'climbToll': ring(0, 392 / (1 + n * 0.18), 0.08 + n * 0.012, 1.1 + n * 0.15, [1, 2.0, 2.76, 5.4]); if (n >= 3) thump(0, 70, 0.3, 0.3, 0.4); break;
+    case 'climbScore': tone(PENTA[Math.min(PENTA.length - 1, n)] * 1.5, 0.09, 'triangle', 0.07, 0, undefined, 0.003, uiBus); break;
+    case 'climbRecord': [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.3, 'triangle', 0.1, i * 0.08)); ring(0.32, 1568, 0.08, 1.2, [1, 2.76, 5.4]); break;
+    case 'climbUnlock': ring(0, 196, 0.12, 1.6, [1, 2.0, 2.76]); ring(0.45, 294, 0.1, 1.4, [1, 2.0, 2.76]); ring(0.9, 392, 0.1, 1.6, [1, 2.0, 2.76, 5.4]); break;
+    case 'climbFall': tone(392, 0.5, 'sine', 0.1, 0, 196, 0.02); ring(0.2, 147, 0.08, 1.4, [1, 2.0]); break;
+  }
+}

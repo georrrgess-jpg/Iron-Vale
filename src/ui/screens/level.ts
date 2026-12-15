@@ -19,6 +19,7 @@ import {
 } from '../../core/level';
 import { setProfileFrame, profileFrame } from '../../core/xp';
 import { LEVEL_BAND_SIZE, LEVEL_MAX } from '../../core/balance';
+import { flyToCounter } from '../itemkit';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const tone = (r: LevelReward) => rewardRarity(r);
@@ -64,15 +65,14 @@ register('level', (params) => {
     layer.animate([{ opacity: 1 }, { opacity: 1, offset: 0.78 }, { opacity: 0 }], { duration: 1900 + kids.length * 130, easing: 'ease-out' }).onfinish = () => layer.remove();
   };
 
-  /** Tokens fly from `from` into the header pill and the balance counts up. */
+  /** Tokens fly from `from` (with a trail) into the header pill, which flashes and counts up (ui/itemkit.ts collect beat). */
   const payTokens = (from: Element, amount: number, before: number) => {
     if (amount <= 0) return;
-    const after = before + amount;
-    sfx('coinTick', { n: 2 });
-    if (store.reduced) { pillNum.textContent = compactNum(after); return; }
+    if (store.reduced) { pillNum.textContent = compactNum(before + amount); return; }
     pillNum.textContent = compactNum(before);
-    void flyTo(from, pill, 'coin', { count: Math.min(9, 3 + Math.floor(amount / 12)), sound: false }).then(() => countUp(pillNum, before, after, 700, { format: (n) => compactNum(Math.round(n)) }));
+    void flyToCounter(from, 'tokens', amount, { before, to: pill });
   };
+
 
   const equipFrame = (rewards: LevelReward[]) => {
     const f = rewards.find((r) => r.kind === 'frame' && r.id);

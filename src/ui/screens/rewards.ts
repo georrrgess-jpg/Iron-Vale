@@ -30,6 +30,9 @@ import { FAMILY_SHORT } from '../components';
 import { attackCauseLine, defeatDamageTip, guardTip } from '../defeat_copy';
 import { fightRecords } from '../retention';
 import { whatsNext } from '../goals';
+import { featVictoryRow } from '../feats';
+import { itemTile, rewardChip, rewardIcon, rewardIcon as kitIcon, rarityFrame, rarityGem, flipIn, flyToCounter, fmtGain, rarityRank, chestArt } from '../itemkit';
+import { pityLine as pityStatus } from '../../core/goals';
 import { bestStrikeLine } from '../../core/damage_explain';
 import type { ChestOutcome, Rarity, TimingGrade } from '../../core/types';
 import type { XpSummary } from '../../core/level';
@@ -60,8 +63,8 @@ export const oddsPct = (v: number) => (v * 100 >= 10 ? (v * 100).toFixed(0) : (v
 export function oddsModal(odds: ChestOdds): void {
   const pct = oddsPct;
   const rows = odds.items.slice().sort((a, b) => b.chance - a.chance || a.id.localeCompare(b.id)).map((it) =>
-    h('div', { class: `odds-row r-${it.rarity}` }, itemArt(it.id, 34), h('span', { class: 'n' }, itemName(it.id), it.kind === 'skin' ? h('small', null, ' skin') : null), h('b', { class: 'num' }, pct(it.chance))));
-  const tiers = (['common', 'rare', 'epic', 'legendary'] as Rarity[]).map((r) => h('div', { class: `odds-tier r-${r}` }, h('span', null, RARITY_LABEL[r]), h('b', { class: 'num' }, pct(odds.rarity[r]))));
+    h('div', { class: `odds-row ik-odds r-${it.rarity}` }, kitIcon({ kind: 'item', id: it.id }, 40), h('span', { class: 'n' }, itemName(it.id), it.kind === 'skin' ? h('small', null, ' skin') : null), h('b', { class: 'num' }, pct(it.chance))));
+  const tiers = (['common', 'rare', 'epic', 'legendary'] as Rarity[]).map((r) => h('div', { class: `odds-tier r-${r}` }, h('span', { class: 'ik-ot' }, rarityGem(r), RARITY_LABEL[r]), h('b', { class: 'num' }, pct(odds.rarity[r]))));
   const pity = odds.tutorial
     ? 'Tutorial chest: a guaranteed new weapon. It does not change the Epic+ counter.'
     : odds.guaranteedDraw
@@ -70,7 +73,10 @@ export function oddsModal(odds: ChestOdds): void {
   openModal(h('div', { class: 'panel odds-panel' },
     ribbon('Chest odds', true),
     h('div', { class: 'odds-tiers' }, ...tiers),
-    h('p', { class: 'odds-note' }, pity),
+    odds.tutorial ? h('p', { class: 'odds-note' }, pity) : h('div', { class: 'ik-pity', role: 'img', 'aria-label': pity },
+      chestArt(odds.guaranteedDraw ? 'epic' : 'victory', 40),
+      h('span', { class: 'ik-pity-t' }, h('small', null, odds.guaranteedDraw ? 'Guaranteed' : 'Epic+ guarantee'), h('b', null, odds.guaranteedDraw ? 'Epic or Legendary inside' : `${Math.max(1, odds.pityLimit - odds.pity)} chest${odds.pityLimit - odds.pity === 1 ? '' : 's'} at most`),
+        h('span', { class: 'ik-pity-bar', 'aria-hidden': 'true' }, ...Array.from({ length: odds.pityLimit }, (_, i) => h('i', { class: i < odds.pity ? 'on' : i === odds.pityLimit - 1 ? 'goal' : '' }))))),
     h('div', { class: 'odds-list scroll-y' }, ...rows),
     h('p', { class: 'odds-note dim' }, 'Items within a tier are equally likely. Owned skins are excluded; duplicate weapons convert into mastery.'),
     button('Close', 'plum wide', () => closeModal())));
@@ -181,9 +187,11 @@ register('victory', (params) => {
   const openChest = () => { if (chest) app.replace('reveal', { chestId: chest.id, from: chestOnly ? 'home' : 'campaign' }); };
   const odds = chest ? computeOdds(store.save, chest) : null;
   const oddsHint = () => {
-    const ic = svg(ICONS.chest, 'ico');
     return h('button', { class: 'vc-hint', type: 'button', 'aria-label': 'View chest odds', onclick: () => oddsModal(odds!) },
-      ic, h('span', null, chest!.tutorial ? 'Guaranteed new weapon' : odds!.guaranteedDraw ? 'Epic or better inside!' : 'Weapon or skin inside'), h('i', { class: 'vc-odds' }, 'Odds'));
+      chestArt(chest!.epicPlus || odds!.guaranteedDraw ? 'epic' : 'victory', 30),
+      chest!.tutorial || odds!.guaranteedDraw ? h('span', null, chest!.tutorial ? 'Guaranteed new weapon' : 'Epic or better inside!')
+        : h('span', { class: 'ik-cta-t' }, h('b', null, 'Weapon or skin inside'), h('small', null, (() => { const l = (() => { try { return pityStatus(store.save).left; } catch { return 10; } })(); return l <= 1 ? 'Next one is Epic+' : `Epic+ within ${l} chests`; })())),
+      h('i', { class: 'vc-odds' }, 'Odds'));
   };
   let card: HTMLElement | null = null;
 
@@ -214,7 +222,12 @@ register('victory', (params) => {
       const count = store.save.chests.length;
       actions.append(nextBtn);
       if (nm) actions.append(h('div', { class: 'vs-next-name' }, `${nm.chapter}-${nm.index} · ${nm.name}`));
-      const openBtn = button(count > 1 ? `Open chest • ${count}` : 'Open chest', 'plum vs-open-chest', openChest, 'chest');
+      // Open chest: the chest's tier art, the count, and the pity line (what the next opening is working toward)
+      const left = (() => { try { return pityStatus(store.save).left; } catch { return 10; } })();
+      const pity = chest.tutorial ? 'Guaranteed new weapon' : odds?.guaranteedDraw ? 'Epic or better inside!' : left <= 1 ? 'Next one is Epic+' : `Epic+ within ${left}`;
+      const openBtn = button(h('span', { class: 'ik-cta-t' }, h('b', null, count > 1 ? `Open chest • ${count}` : 'Open chest'), h('small', null, pity)), 'plum vs-open-chest ik-chestcta', openChest);
+      openBtn.prepend(chestArt(chest.epicPlus || odds?.guaranteedDraw ? 'epic' : 'victory', 38));
+      openBtn.setAttribute('aria-label', `Open chest${count > 1 ? `, ${count} waiting` : ''}. ${pity}`);
       actions.append(h('div', { class: 'vs-cta-row' }, openBtn, h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, 'Map')));
       // the chest in the scene opens it too, and disclosed odds stay one tap away
       chestImg.addEventListener('click', () => { sfx('tap'); openChest(); });
@@ -245,6 +258,7 @@ register('victory', (params) => {
     skipped = true;
     timers.forEach(clearTimeout);
     tally?.skip();
+    lootCard?.lootSkip?.();
     // finish our WAAPI choreography at its final frame (CSS loops such as the chest bob keep running)
     el.getAnimations({ subtree: true }).forEach((a) => { if ((a as CSSAnimation).animationName === undefined) { try { a.finish(); } catch { a.cancel(); } } });
     skipBtn.remove();
@@ -253,6 +267,9 @@ register('victory', (params) => {
   scene.addEventListener('pointerdown', () => skip());
 
   const tally = (card as (HTMLElement & { xpTally?: XpTally }) | null)?.xpTally;
+  const lootCard = card as (HTMLElement & { lootPlay?: () => Promise<void>; lootSkip?: () => void; lootMs?: number }) | null;
+  const lootPlay = lootCard?.lootPlay;
+  const lootMs = lootPlay && !store.reduced ? lootCard?.lootMs ?? 0 : 0;
   const mstAward = summary?.mastery;
   /** After the XP card (and a level-up celebration) is done, the mastery rank moments follow, so two overlays never fight. */
   const afterTally = (fn: () => void, gap = 350) => {
@@ -285,29 +302,23 @@ register('victory', (params) => {
       }
     });
     anim(actions, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 700, fill: 'backwards' });
-    // Rewards that tick up: bounty tokens count up with coins flying to a balance chip, mastery bar fills with a glint.
-    card.querySelectorAll<HTMLElement>('.vs-line.tokens b[data-n]').forEach((b) => {
-      const n = Number(b.dataset.n) || 0;
-      b.textContent = '+0 tokens';
-      timers.push(window.setTimeout(() => {
-        countUp(b, 0, n, 800, { format: (v) => `+${Math.round(v)} tokens` });
-        gainTokens(b, Math.max(0, store.save.tokens - n), store.save.tokens);
-      }, 1300));
-    });
+    // Rewards that tick up: the mastery bar fills with a glint (the bounty flies in with the loot row).
     card.querySelectorAll<HTMLElement>('.ps-bar i.gain').forEach((g) => { const w = parseFloat(g.style.width) || 0; fillBar(g, 0, w, 700, 1100); });
     card.querySelectorAll<HTMLElement>('.vs-row.contract .ps-bar i:not(.gain)').forEach((g, i) => { const w = parseFloat(g.style.width) || 0; fillBar(g, 0, w, 650, 1000 + i * 120); });
     const lvl = card.querySelector<HTMLElement>('.vs-mastery[data-levelup]');
     if (lvl) timers.push(window.setTimeout(() => banner('Mastery up!', lvl.dataset.levelup, { tone: 'epic' }), 1500));
     (card as HTMLElement & { mstPlay?: (t: number[]) => void }).mstPlay?.(timers);
     if (tally) timers.push(window.setTimeout(() => void tally.play(), 1100));
+    // the loot row flips in once the XP tally is done (or after the card settles when there is no tally)
+    if (lootPlay) { if (tally) afterTally(() => void lootPlay(), 200); else timers.push(window.setTimeout(() => void lootPlay(), 1300)); }
     if (card.dataset.rankup) {
       const wid = card.dataset.rankup, from = Number(card.dataset.rankFrom), to = Number(card.dataset.rankTo);
-      if (tally) afterTally(() => rankUpMoment(wid, from, to), 450);
+      if (tally) afterTally(() => rankUpMoment(wid, from, to), 450 + lootMs);
       else timers.push(window.setTimeout(() => rankUpMoment(wid, from, to), store.reduced ? 700 : 2900));
     } else if (mstAward && mstAward.heroRankAfter > mstAward.heroRankBefore) {
       // hero rank without a weapon rank: the lighter rank moment
       const heroName = getHero(mstAward.heroId ?? '')?.name ?? 'Hero';
-      afterTally(() => { if (!levelUpBusy()) celebrateRank({ title: 'HERO RANK UP', name: `${heroName} is now rank ${mstAward.heroRankAfter}`, rank: mstAward.heroRankAfter, crest: rankCrest(mstAward.heroRankAfter, { size: 64, glow: true }), ...tierTone(mstAward.heroRankAfter) }); }, 400);
+      afterTally(() => { if (!levelUpBusy()) celebrateRank({ title: 'HERO RANK UP', name: `${heroName} is now rank ${mstAward.heroRankAfter}`, rank: mstAward.heroRankAfter, crest: rankCrest(mstAward.heroRankAfter, { size: 64, glow: true }), ...tierTone(mstAward.heroRankAfter) }); }, 400 + lootMs);
     }
     if (chest) anim(chestImg, [{ transform: 'translateY(-30px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 420, delay: 380, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
     timers.push(window.setTimeout(() => skipBtn.remove(), 1300));
@@ -389,6 +400,72 @@ export function equipChoice(all: readonly { kind: 'weapon' | 'skin'; id: string 
 }
 
 /** The single grouped summary card: loot, stars, mastery, contracts and the next goal. */
+type LootEntry = ReturnType<typeof orderLoot>[number];
+/**
+ * The victory loot row: one kit tile per entry (in the order given), face down until `play()` flips them one after another
+ * with rarity escalation. `skip()` turns every tile face up at once. `ms` is roughly how long `play()` takes.
+ */
+function lootRow(entries: LootEntry[], summary: CompletionSummary): { el: HTMLElement; play: () => Promise<void>; skip: () => void; ms: number } | null {
+  if (!entries.length) return null;
+  const tiles: Array<{ el: HTMLElement; rar: Rarity; tokens: number }> = [];
+  for (const e of entries) {
+    let el: HTMLElement;
+    let rar: Rarity = 'common';
+    let tokens = 0;
+    if (e.kind === 'new') {
+      rar = itemRarity(e.id) ?? 'common';
+      el = itemTile(e.id, { size: 'md', isNew: true, sub: e.item === 'skin' ? 'New skin' : 'New weapon' });
+      el.setAttribute('aria-label', `New ${e.item}: ${itemName(e.id)}, ${RARITY_LABEL[rar]}`);
+    } else if (e.kind === 'hero') {
+      rar = 'legendary';
+      el = itemTile(e.id, { size: 'md', kind: 'hero', sub: 'Hero joins' });
+      el.setAttribute('aria-label', `Hero joins: ${getHero(e.id)?.name ?? e.id}`);
+    } else if (e.kind === 'trophy') {
+      const c = CHAPTERS[Number(e.id.replace('trophy_c', '')) - 1];
+      rar = 'epic';
+      el = itemTile(e.id, { size: 'md', kind: 'trophy', name: c ? c.boss : 'Boss trophy' });
+      el.setAttribute('aria-label', `Trophy: ${c ? c.boss : 'boss trophy'}`);
+    } else if (e.kind === 'dup') {
+      rar = itemRarity(e.id) ?? 'common';
+      const tok = summary.fixedRewards.find((r) => r.id === e.id && r.duplicate)?.tokenGain ?? 0;
+      el = itemTile(e.id, { size: 'md', tag: 'Duplicate', sub: h('span', { class: 'ik-conv' }, h('span', null, rewardIcon({ kind: 'mastery' }, 16), h('b', { class: 'num' }, fmtGain(e.mastery))), tok > 0 ? h('span', null, rewardIcon({ kind: 'tokens', amount: tok }, 16), h('b', { class: 'num' }, fmtGain(tok))) : null) });
+      el.setAttribute('aria-label', `Duplicate ${itemName(e.id)}: +${e.mastery} mastery${tok > 0 ? `, +${tok} tokens` : ''}`);
+      tokens = tok;
+    } else {
+      tokens = e.amount;
+      const frame = rarityFrame('legendary', rewardIcon({ kind: 'tokens', amount: e.amount }, 58), { size: 70, gem: false });
+      el = h('div', { class: 'ik-tile r-legendary sz-md k-tokens', style: '--ik:70px', 'aria-label': `Chapter bounty: +${e.amount} tokens` }, frame,
+        h('b', { class: 'ik-name ik-amt num' }, fmtGain(e.amount)), h('span', { class: 'ik-rlabel kind' }, 'Bounty'));
+    }
+    el.setAttribute('role', 'listitem');
+    if (!store.reduced) el.classList.add('face-down');
+    tiles.push({ el, rar, tokens });
+  }
+  const el = h('div', { class: 'vs-sec vs-loot ik-lootrow', role: 'list', 'aria-label': 'Loot' }, ...tiles.map((t) => t.el));
+  let gave = false;
+  const payTokens = (from: HTMLElement) => {
+    const n = tiles.reduce((a, t) => a + t.tokens, 0);
+    if (gave || n <= 0) return;
+    gave = true;
+    void flyToCounter(from, 'tokens', n, { before: Math.max(0, store.save.tokens - n) });
+  };
+  const skip = () => { for (const t of tiles) { t.el.classList.remove('face-down'); t.el.classList.add('face-up'); } };
+  const STEP = [260, 340, 560, 760];
+  const ms = tiles.reduce((a, t) => a + STEP[rarityRank(t.rar)], 0) + 300;
+  const play = async () => {
+    // bring the row up into the free band above the sticky buttons before the first flip
+    if (tiles.some((t) => t.el.classList.contains('face-down')) && el.isConnected) { el.scrollIntoView({ block: 'center', behavior: store.reduced ? 'auto' : 'smooth' }); await wait(store.reduced ? 0 : 320); }
+    for (const t of tiles) {
+      if (!t.el.classList.contains('face-down')) continue;
+      if (!el.isConnected) { skip(); return; } // the screen was left mid-sequence
+      await flipIn(t.el, t.rar);
+      if (t.tokens > 0 && el.isConnected) payTokens(t.el);
+      if (!store.reduced) await wait(t.rar === 'common' ? 90 : 160);
+    }
+  };
+  return { el, play, skip, ms };
+}
+
 function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: CompletionSummary | undefined, params: Record<string, unknown>): HTMLElement {
   const s = store.save;
   const card = h('div', { class: 'vs-card', role: 'group', 'aria-label': 'Victory summary' });
@@ -414,24 +491,18 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
     (card as HTMLElement & { xpTally?: XpTally }).xpTally = t;
   }
 
-  // Loot, ordered by significance: new items first, then heroes and trophies, duplicates, currency last.
+  // Loot (ui/itemkit.ts): a row of face-down tiles that flip in after the XP tally, least to most significant, with rarity
+  // escalation; duplicates show what they converted into; the bounty flies into a token counter.
   const fixed = summary.fixedRewards.filter((r) => r.kind !== 'hero');
   const order = orderLoot(summary.fixedRewards, summary.heroesUnlocked, summary.trophies, summary.bountyTokens);
   // a new skin leads with the large silhouette reveal on the hero who wears it
   const showcase = order.find((e) => e.kind === 'new' && e.item === 'skin') as { kind: 'new'; item: 'skin'; id: string } | undefined;
-  const loot: HTMLElement[] = [];
-  for (const e of order) {
-    if (e === showcase) continue;
-    if (e.kind === 'new') loot.push(h('div', { class: `vs-line new r-${itemRarity(e.id) ?? 'common'}` }, itemArt(e.id, 38), h('span', null, h('small', null, e.item === 'skin' ? 'New skin' : 'New weapon'), h('b', null, itemName(e.id)))));
-    else if (e.kind === 'hero') loot.push(h('div', { class: 'vs-line hero' }, h('img', { src: img(`${e.id}_idle`), alt: '' }), h('span', null, h('small', null, 'Hero joins'), h('b', null, getHero(e.id)?.name ?? e.id))));
-    else if (e.kind === 'trophy') {
-      const c = CHAPTERS[Number(e.id.replace('trophy_c', '')) - 1];
-      loot.push(h('div', { class: 'vs-line trophy' }, h('img', { src: img(img(e.id) ? e.id : 'trophy_bell'), alt: '' }), h('span', null, h('small', null, 'Trophy'), h('b', null, c ? c.boss : 'Boss trophy'))));
-    } else if (e.kind === 'dup') loot.push(h('div', { class: 'vs-line dup' }, itemArt(e.id, 30), h('span', null, h('small', null, itemName(e.id)), h('b', { class: 'num' }, `+${e.mastery} mastery`))));
-    else loot.push(h('div', { class: 'vs-line tokens' }, h('i', { class: 'coin' }), h('span', null, h('small', null, 'Chapter bounty'), h('b', { class: 'num fx-num', 'data-n': String(e.amount) }, `+${e.amount} tokens`))));
-  }
   if (showcase) card.append(h('div', { class: 'vs-sec vs-show' }, revealBlock('skin', showcase.id, 120)));
-  if (loot.length) card.append(h('div', { class: 'vs-sec vs-loot scroll-x' }, ...loot));
+  const loot = lootRow(order.filter((e) => e !== showcase).reverse(), summary);
+  if (loot) {
+    card.append(loot.el);
+    Object.assign(card, { lootPlay: loot.play, lootSkip: loot.skip, lootMs: loot.ms });
+  }
 
   // Weapon mastery of the weapon that won (+ any duplicate mastery from this clear)
   const wid = String(params.weapon ?? s.loadout.weapon);
@@ -489,7 +560,8 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
 
   // What's next (core/goals.ts): the single best next goal with a one-tap button; the contracts already listed above are not repeated.
   const shownIds = new Set(shown.map((v) => `contract.${v.def.id}`));
-  const next = whatsNext((g) => shownIds.has(g.id) || g.id === 'claim.contract');
+  const featRow = featVictoryRow(); if (featRow) card.append(featRow); // Feats completed by this fight (ui/feats.ts)
+  const next = whatsNext((g) => shownIds.has(g.id) || g.id === 'claim.contract' || (!!featRow && g.id === 'claim.feats'));
   if (next) card.append(next);
   return card;
 }

@@ -12,13 +12,13 @@ import { h, svg } from './dom';
 import { app, closeModal } from '../app/app';
 import { store } from '../app/store';
 import { sfx, buzz } from '../game/audio';
-import { img } from '../game/assets';
 import { ICONS } from './icons';
-import { button, itemArt } from './components';
+import { button } from './components';
 import { createEmitter, watchFrameBudget, shakeNode, countUp, gainTokens, squash, confetti, bump } from './juice';
 import { itemRarity } from '../core/content/items';
 import { LEVEL_BANDS, LEVEL_BAND_SIZE, LEVEL_MAX } from '../core/balance';
 import { rewardForLevel, claimLevelReward, levelStatus, type LevelReward, type XpSummary } from '../core/level';
+import { rewardIcon as kitIcon } from './itemkit';
 
 // ---------------------------------------------------------------- bands
 interface BandLook { name: string; c: string; hi: string; lo: string }
@@ -97,15 +97,12 @@ export function rewardRarity(r: LevelReward): 'common' | 'rare' | 'epic' | 'lege
   if (r.kind === 'skin' && r.id) return itemRarity(r.id) ?? 'epic';
   return RARITY_OF[r.kind] ?? 'common';
 }
-/** Small icon (or art) for a reward: coin, chest, skin art, band shield, frame ring, perk bolt. */
+/** Small icon (or art) for a reward, drawn with the item & reward kit: minted coins, chest by tier, framed skin art, band shield, frame ring, perk bolt. */
 export function rewardIcon(r: LevelReward, size = 40): HTMLElement {
   const box = h('span', { class: `rw-ic k-${r.kind}`, style: `--s:${size}px`, 'aria-hidden': 'true' });
-  if (r.kind === 'tokens') box.append(h('i', { class: 'coin' }));
-  else if (r.kind === 'chest' || r.kind === 'epicChest') box.append(h('img', { src: img('chest_closed'), alt: '' }));
-  else if (r.kind === 'skin' && r.id) box.append(itemArt(r.id, size));
-  else if (r.kind === 'title') box.append(levelBadge(Math.max(1, r.level), { size: Math.round(size * 0.86) }));
-  else if (r.kind === 'frame') box.append(h('i', { class: 'rw-frame' }));
-  else if (r.kind === 'perk') box.append(svg(ICONS.hourglass, 'ico'));
+  if (r.kind === 'title') box.append(levelBadge(Math.max(1, r.level), { size: Math.round(size * 0.86) }));
+  else if (r.kind === 'skin' && r.id) box.append(kitIcon({ kind: 'skin', id: r.id }, size));
+  else if (r.kind === 'tokens' || r.kind === 'chest' || r.kind === 'epicChest' || r.kind === 'frame' || r.kind === 'perk') box.append(kitIcon({ kind: r.kind, amount: r.amount }, size));
   else box.append(svg(ICONS.star, 'ico'));
   return box;
 }

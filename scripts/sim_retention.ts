@@ -118,3 +118,26 @@ for (const p of personas) {
   const tb = avg(before, 'tokens'), ta = avg(after, 'tokens'), cb = avg(before, 'chests'), ca = avg(after, 'chests');
   console.log(`| ${p.name} | ${f(tb)} | ${f(ta)} (+${f((ta / tb - 1) * 100, 1)}%) | ${f(avg(after, 'todayTokens'))} | ${f(cb)} | ${f(ca)} (+${f((ca / cb - 1) * 100, 1)}%) | ${f(avg(after, 'todayChests'))} | ${f(avg(after, 'todayClaims'))} of ${p.days} | L${f(avg(before, 'levelReached'), 0)} / L${f(avg(after, 'levelReached'), 0)} |`);
 }
+
+// ---------------------------------------------------------------- Feats (core/feats.ts): income on top of everything above
+
+console.log('\n\nFeats (tiers claimed at the end of each visit): income WITHOUT claiming feats (before) vs WITH (after). Both with level rewards and the Today bonus');
+console.log('claimed, and both with the same synthetic combat events per win (Perfect strikes and guards from the mission stats, 1 to 3 armor breaks,');
+console.log('a multi-line clear when the stats have one, an ability 60% of the time). 40 seeds, real core. "After day 1" compares tokens earned from the end');
+console.log('of day 1 to the end of the run, per week (includes indirect tokens: feat XP -> level rewards, feat chests -> duplicates).\n');
+console.log('| Persona | Tokens before | Tokens after | Feat tokens (direct) | Feat chests | Tiers claimed | Day 1 tokens before / after | Weekly tokens after day 1, before | Weekly feats share after day 1 |');
+console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+for (const p of personas) {
+  const before: Income[] = [], after: Income[] = [];
+  for (let i = 0; i < 40; i++) {
+    before.push(play({ ...p, claimLevels: true, claimToday: true, featEvents: true, claimFeats: false }, mixSeed(555, i)));
+    after.push(play({ ...p, claimLevels: true, claimToday: true, featEvents: true, claimFeats: true }, mixSeed(555, i)));
+  }
+  const f = (n: number, d = 1) => n.toFixed(d);
+  const tb = avg(before, 'tokens'), ta = avg(after, 'tokens');
+  const d1b = before.reduce((n, x) => n + x.tokensByDay[0], 0) / before.length, d1a = after.reduce((n, x) => n + x.tokensByDay[0], 0) / after.length;
+  const weeks = (p.days - 1) / 7;
+  const wb = weeks > 0 ? (tb - d1b) / weeks : 0, wa = weeks > 0 ? (ta - d1a) / weeks : 0;
+  const share = weeks > 0 ? `${f((wa / wb - 1) * 100, 1)}% (+${f(wa - wb)} / week)` : 'n/a (one day)';
+  console.log(`| ${p.name} | ${f(tb)} | ${f(ta)} (+${f((ta / tb - 1) * 100, 1)}%) | ${f(avg(after, 'featTokens'))} | ${f(avg(after, 'featChests'))} | ${f(avg(after, 'featTiers'))} | ${f(d1b)} / ${f(d1a)} | ${weeks > 0 ? f(wb) : 'n/a'} | ${share} |`);
+}

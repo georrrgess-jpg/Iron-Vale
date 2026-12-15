@@ -11,6 +11,7 @@
  *  - `chestsOpened`  lifetime count of opened chests
  * Paying the all-three bonus lives in goals.ts (it needs chests; this file stays free of a chest.ts cycle).
  */
+import { noteFeatToday } from './feat_stats';
 import type { SaveState } from './types';
 import { createPrng, mixSeed } from './prng';
 import { xpDayKey } from './xp';
@@ -171,5 +172,5 @@ export const withChestOpened = (save: SaveState): SaveState => ({ ...save, chest
 export function markDaily3Claimed(save: SaveState, nowMs: number): SaveState {
   const s = ensureDaily3(save, nowMs);
   const st = stored(s, boardDay(s, nowMs));
-  return st ? ({ ...s, daily3: { ...st, claimed: true } } as SaveState) : s;
+  return st ? (st.claimed ? s : noteFeatToday({ ...s, daily3: { ...st, claimed: true } } as SaveState)) : s;
 }

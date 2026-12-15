@@ -22,6 +22,7 @@ import { oddsPct, oddsModal } from './rewards';
 import { getWeapon, itemName, itemRarity, getHero } from '../../core/content/items';
 import { playMusic, sfx, buzz } from '../../game/audio';
 import * as saveCore from '../../core/save';
+import { flyToCounter } from '../itemkit';
 
 export function mapKey(chapter: number): string {
   return img(`bg_map_c${chapter}`) ? `bg_map_c${chapter}` : 'bg_map_c1';
@@ -145,9 +146,9 @@ register('home', () => {
     if (tokenNum && tokenChip && shownTokens !== null && now > shownTokens && !store.reduced) {
       const from = shownTokens;
       const origin = { x: el.getBoundingClientRect().left + el.clientWidth / 2, y: el.getBoundingClientRect().top + el.clientHeight * 0.5 };
-      const num = tokenNum;
-      void flyTo(origin, tokenChip, 'coin', { count: Math.min(8, 3 + Math.floor((now - from) / 25)) });
-      countUp(num, from, now, 900, { format: (n) => compactNum(Math.round(n)) });
+      tokenNum.textContent = compactNum(from);
+      // the collect beat (ui/itemkit.ts): coins with a trail, counter bump + flash + count-up, ticks and the claim chime
+      void flyToCounter(origin, 'tokens', now - from, { before: from, to: tokenChip });
     }
     shownTokens = now;
   };

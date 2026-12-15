@@ -10,6 +10,7 @@
  * encounter. Owned gear, unlocks and committed rewards are untouched.
  */
 import { noteDailyWin } from './daily3';
+import { noteFeatWin } from './feat_stats';
 import type { EncounterDef, HeroId, Loadout, MissionDef, Rarity, SaveState, SkinId, WeaponFamily, WeaponId } from './types';
 import { CRESTS, DEFAULT_SKIN, SKINS, WEAPONS, getCrest, getHero, getSkin, getWeapon, itemKind, itemName, itemRarity, tokenPrice } from './content/items';
 import {
@@ -236,6 +237,7 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
   summary.firstClear = !prev?.cleared;
 
   let s: SaveState = { ...save, claimedTx: [...save.claimedTx, result.txId] };
+  s = noteFeatWin(s, { boss: mission.kind === 'boss', damageTaken: result.stats.damageTaken, hpFraction: result.hpFraction, turns: result.stats.turns }); // Feats counters (claimedTx guard; before hero wins move, so a backfill never counts this win twice)
 
   // Stars (cumulative per condition).
   const fam = getWeapon(result.weapon ?? s.loadout.weapon)?.family;

@@ -49,6 +49,15 @@ import './ui/goals';
 import './ui/css/goals.css';
 // the Armory (hero stage, tabs, cards, detail sheet) loads last of all
 import './ui/css/armory.css';
+// the item & reward kit (one rarity language, reward chips, collect beat, reward toasts) loads last of all
+import './ui/itemkit';
+import './ui/css/itemkit.css';
+// Feats (screen, toast, victory row) and its styles come last
+import './ui/feats';
+import './ui/css/feats.css';
+// the Belfry (climb mode): hub, floor map, boon draft, run summary
+import './ui/screens/climb';
+import './ui/css/climb.css';
 import { maybeCelebratePending } from './ui/levelup';
 
 store.init();
