@@ -13,10 +13,12 @@ import { sfx, buzz, playMusic, climbSfx } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, itemArt, tokenPill, countUp, confetti, rewardBurst } from '../components';
 import { bodyThumb } from './preview';
+import { celebrateXp } from '../levelup';
+import { rewardChip } from '../itemkit';
 import { getHero, getWeapon } from '../../core/content/items';
 import {
   BOONS, CLIMB_NAME, FAMILIES, FLOORS, TOLL_NAMES, TOLL_RULES, abandonRun, activeRun, actOf, boonCount, chooseNode, claimRunRewards, climbOf,
-  climbUnlocked, encounterFor, familyCounts, familyDef, floorOptions, getBoon, incomeLeft, isoWeek, maxHpOf, pickBoon, restChoice, restHeal,
+  climbUnlocked, encounterFor, familyCounts, boonCostPreview, nodeDanger, familyDef, floorOptions, getBoon, incomeLeft, isoWeek, maxHpOf, pickBoon, restChoice, restHeal,
   startRun, tollUnlocked, weeklyBest, weeklyOmen, fightSetup, fightTitle, finishFight, saveFight,
   type BoonDef, type ClimbRun, type NodeKind, type RunSummary,
 } from '../../core/run';
@@ -105,10 +107,12 @@ export function openBoonSheet(run: Pick<ClimbRun, 'boons'>): void {
 /** In-fight boon tray: tiny medallions only (no text over the fighters); tap opens the boon sheet. */
 export function climbTray(run: ClimbRun): HTMLElement {
   const stacks = boonStacks(run);
-  const shown = stacks.slice(0, 5);
+  const shown = stacks.slice(0, 4);
   const more = stacks.length - shown.length;
-  const tray = h('button', { class: 'bf-tray', type: 'button', 'aria-label': `${run.boons.length} boons. Show boons` },
-    ...shown.map(({ id, n }) => boonMedal(id, 34, n)), more > 0 ? h('b', { class: 'num bf-more' }, `+${more}`) : null);
+  const n = run.boons.length;
+  const tray = h('button', { class: 'bf-tray', type: 'button', 'aria-label': `${n} ${n === 1 ? 'boon' : 'boons'}. Show boons` },
+    ...shown.map(({ id, n: k }) => boonMedal(id, 34, k)), more > 0 ? h('b', { class: 'num bf-more' }, `+${more}`) : null,
+    h('span', { class: 'bf-tray-lbl' }, h('b', null, `${n} ${n === 1 ? 'boon' : 'boons'}`), h('small', null, 'Tap for details')));
   if (!stacks.length) tray.hidden = true;
   tray.addEventListener('click', (e) => { e.stopPropagation(); sfx('tap'); openBoonSheet(run); });
   return tray;
@@ -155,7 +159,7 @@ export function climbFinish(state: CombatState): void {
 export function climbFightTray(run: ClimbRun, canOpen: () => boolean): HTMLElement {
   if (!run.boons.length) return h('span', { style: { width: '44px' } });
   const last = run.boons[run.boons.length - 1];
-  const b = h('button', { class: 'bf-ftray', type: 'button', 'aria-label': `${run.boons.length} Belfry boons. Show boons` },
+  const b = h('button', { class: 'bf-ftray', type: 'button', 'aria-label': `${run.boons.length} Belfry ${run.boons.length === 1 ? 'boon' : 'boons'}. Show boons` },
     boonMedal(last, 30), h('b', { class: 'num' }, String(run.boons.length)));
   b.addEventListener('click', (e) => { e.stopPropagation(); if (!canOpen()) return; sfx('tap'); openBoonSheet(run); });
   return b;
@@ -236,7 +240,7 @@ register('climb', () => {
       b.addEventListener('click', () => { sfx('tick'); pickState.hero = id; pickState.weapon = null; render(); });
       return b;
     }));
-    const weaponRow = h('div', { class: 'bf-pick-row scroll-x', role: 'radiogroup', 'aria-label': 'Weapon' }, ...owned.map((id) => {
+    const weaponRow = h('div', { class: 'bf-pick-row bf-wpn-grid', role: 'radiogroup', 'aria-label': 'Weapon' }, ...owned.map((id) => {
       const w = getWeapon(id)!;
       const on = id === pickState.weapon;
       const b = h('button', { class: `bf-wpn-chip r-${w.rarity}` + (on ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(on), 'aria-label': w.name },
@@ -248,7 +252,7 @@ register('climb', () => {
       const open = t <= maxToll;
       const on = t === pickState.toll;
       const b = h('button', { class: 'bf-toll' + (on ? ' on' : '') + (open ? '' : ' locked'), type: 'button', role: 'radio', 'aria-checked': String(on), 'aria-label': `Toll ${t}, ${name}${open ? '' : ', locked'}`, disabled: !open },
-        open ? h('b', { class: 'num' }, String(t)) : svg(ICONS.lock, 'ico'));
+        open ? h('b', { class: 'num' }, String(t)) : svg(ICONS.lock, 'ico'), h('small', { class: 'bf-toll-name' }, name));
       b.addEventListener('click', () => { climbSfx('climbToll', { n: t }); buzz(8); pickState.toll = t; render(); });
       return b;
     }));
@@ -350,6 +354,8 @@ register('climbrun', (params) => {
   el.append(backdrop, headSlot, body);
   let busy = false;
   let lastStage = '';
+  /** a set bonus completed by the last pick, shown once in the map's status card */
+  let setNote: string | null = null;
 
   const leave = () => { if (app.stack.length > 1) app.back(); else app.reset('climb'); };
 
@@ -364,7 +370,9 @@ register('climbrun', (params) => {
     }
     if (run.stage === 'end') { finish(); return; }
     const max = maxHpOf(run);
-    const right = h('span', { class: 'bf-hp-pill', 'aria-label': `HP ${run.hp} of ${max}` }, svg(ICONS.heart, 'ico'), h('b', { class: 'num' }, String(run.hp)));
+    // the hub's top-right pill shows tokens; inside a run it is the hero's HP, so it says so (critic P1-32)
+    const right = h('span', { class: 'bf-hp-pill', role: 'img', 'aria-label': `Run HP ${run.hp} of ${max}` }, svg(ICONS.heart, 'ico'),
+      h('span', { class: 'bf-hp-pill-txt' }, h('small', null, 'Run HP'), h('b', { class: 'num' }, `${run.hp}/${max}`)));
     headSlot.replaceChildren(pageHead(run.stage === 'draft' ? 'Boon' : run.stage === 'rest' ? 'Rest' : `Floor ${run.floor + 1}`, leave, right));
     if (run.stage === 'draft') renderDraft(run);
     else if (run.stage === 'rest') renderRest(run);
@@ -381,7 +389,9 @@ register('climbrun', (params) => {
         h('div', { class: 'bf-status-txt' },
           h('small', null, run.weekly ? 'Weekly climb' : `Toll ${run.toll} ${TOLL_NAMES[run.toll]}`),
           hpBar(run.hp, max))),
-      run.boons.length ? climbTray(run) : h('p', { class: 'bf-fine left' }, 'Win a fight to draft your first boon.'));
+      run.boons.length ? climbTray(run) : h('p', { class: 'bf-fine left' }, 'Win a fight to draft your first boon.'),
+      setNote ? h('p', { class: 'bf-set-note', role: 'status' }, svg(ICONS.check, 'ico'), h('span', null, setNote)) : null);
+    setNote = null;
 
     const list = h('div', { class: 'bf-map scroll-y' });
     const rows: HTMLElement[] = [];
@@ -395,9 +405,13 @@ register('climbrun', (params) => {
         const skipped = state === 'done' && chosen !== k;
         const live = state === 'now' && (run.stage === 'map' || (run.stage === 'fight' && chosen === k));
         const cls = `bf-node k-${k}` + (picked ? ' picked' : '') + (skipped ? ' skipped' : '') + (live ? ' live' : '') + (state === 'later' ? ' later' : '');
-        const b = h('button', { class: cls, type: 'button', disabled: !live, 'aria-label': `Floor ${f + 1}: ${NODE_LABEL[k]}${picked ? ', cleared' : ''}${live ? `. ${NODE_HINT[k]}` : ''}` },
+        // expected danger on elite and boss nodes still ahead (critic P1-16): the hardest hit and a rough HP cost at your current HP
+        const dg = state !== 'done' && (k === 'elite' || k === 'boss') ? nodeDanger(run, f, k) : null;
+        const dgText = dg ? `${dg.level === 'deadly' ? 'Deadly' : dg.level === 'high' ? 'Risky' : 'Fair'} • hits ${dg.maxHit}` : '';
+        const b = h('button', { class: cls, type: 'button', disabled: !live, 'aria-label': `Floor ${f + 1}: ${NODE_LABEL[k]}${picked ? ', cleared' : ''}${live ? `. ${NODE_HINT[k]}` : ''}${dg ? `. Danger ${dgText}, about ${dg.estLoss} HP lost` : ''}` },
           h('span', { class: 'bf-node-disc' }, svg(NODE_ICON[k], 'ico'), picked ? h('i', { class: 'bf-check' }, svg(ICONS.check, 'ico')) : null),
-          h('span', { class: 'bf-node-lbl' }, NODE_LABEL[k]));
+          h('span', { class: 'bf-node-lbl' }, NODE_LABEL[k]),
+          dg ? h('span', { class: `bf-danger d-${dg.level}`, 'aria-hidden': 'true' }, dgText) : null);
         if (live) b.addEventListener('click', () => onNode(k, b));
         return b;
       });
@@ -445,7 +459,7 @@ register('climbrun', (params) => {
     takeBtn.disabled = true;
     const cards = offer.ids.map((id, i) => {
       const b = getBoon(id)!;
-      const card = draftCard(b, counts, boonCount(run, id));
+      const card = draftCard(b, counts, boonCount(run, id), run);
       card.addEventListener('click', () => {
         if (busy) return;
         selected = id;
@@ -484,7 +498,8 @@ register('climbrun', (params) => {
           cards.forEach((c) => { if (c !== card) void anim(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(30px) scale(.94)' }], { duration: 240, fill: 'forwards', easing: 'ease-in' }); });
           await anim(card, [{ transform: 'none' }, { transform: 'scale(1.06)', offset: 0.35 }, { transform: 'translateY(-60px) scale(.7)', opacity: 0 }], { duration: 560, fill: 'forwards', easing: 'cubic-bezier(.3,.7,.3,1)' });
         }
-        if (set && fam) { toast(`${fam.name} set: ${set.text}`); climbSfx('climbRecord'); }
+        // the set bonus shows inside the status card on the map (a toast covered that card, critic P1-32)
+        if (set && fam) { setNote = `${fam.name} set: ${set.text}`; climbSfx('climbRecord'); }
       } else {
         store.set(r.save);
         sfx('back');
@@ -522,6 +537,8 @@ register('climbrun', (params) => {
   const finish = () => {
     const r = claimRunRewards(store.save, Date.now());
     store.set(r.save);
+    // run XP that crossed a Warden level: the usual celebration after the score tally (flagged pending for Home first)
+    celebrateXp(r.summary?.xpSummary, 3200);
     if (r.summary) renderEnd(r.summary, true);
     else leave();
   };
@@ -536,9 +553,10 @@ register('climbrun', (params) => {
       ? h('div', { class: 'bf-best' + (sum.newWeeklyBest ? ' new' : '') }, h('small', null, sum.newWeeklyBest ? 'New weekly best!' : 'Weekly best'), h('b', { class: 'num' }, Math.max(sum.score, sum.prevBest).toLocaleString('en-US')))
       : h('div', { class: 'bf-best' + (sum.newBest ? ' new' : '') }, h('small', null, sum.newBest ? `New best for ${getHero(sum.hero)?.name ?? ''}!` : `${getHero(sum.hero)?.name ?? ''}'s best`), h('b', { class: 'num' }, Math.max(sum.score, sum.prevBest).toLocaleString('en-US')));
     const chips: HTMLElement[] = [];
-    if (sum.tokens > 0) chips.push(h('span', { class: 'bf-chip' }, h('span', { class: 'coin' }), h('b', { class: 'num' }, `+${sum.tokens}`)));
-    if (sum.xp > 0) chips.push(h('span', { class: 'bf-chip' }, h('b', { class: 'num' }, `+${sum.xp} XP`)));
-    if (sum.chests.length) chips.push(h('span', { class: 'bf-chip gold' }, h('img', { src: img('chest_closed'), alt: '' }), h('b', null, sum.chests.length > 1 ? `${sum.chests.length} chests` : 'Victory Chest')));
+    // the shared reward kit (ui/itemkit.ts): the same token, XP and chest chips as every other reward surface
+    if (sum.tokens > 0) chips.push(rewardChip({ kind: 'tokens', amount: sum.tokens }, { size: 'md', text: `+${sum.tokens}` }));
+    if (sum.xp > 0) chips.push(rewardChip({ kind: 'xp', amount: sum.xp }, { size: 'md', text: `+${sum.xp} XP` }));
+    if (sum.chests.length) chips.push(rewardChip({ kind: 'chest' }, { size: 'md', text: sum.chests.length > 1 ? `${sum.chests.length} chests` : 'Victory Chest' }));
     const capped = sum.capped.tokens || sum.capped.xp || sum.capped.chests;
     const stacks = boonStacks({ boons: sum.boons });
     const kids: Node[] = [
@@ -577,19 +595,23 @@ register('climbrun', (params) => {
   };
 });
 
-function draftCard(b: BoonDef, counts: Record<string, number>, have: number): HTMLElement {
+function draftCard(b: BoonDef, counts: Record<string, number>, have: number, run?: ClimbRun): HTMLElement {
+  // an HP-cost boon says what it leaves you with, in red when it takes a big share (critic P1-33)
+  const cost = run ? boonCostPreview(run, b) : null;
+  const warn = cost ? h('span', { class: 'bf-cost-warn' + (cost.share >= 0.15 || cost.hp < cost.max * 0.4 ? ' big' : '') },
+    `You would have ${cost.hp}/${cost.max} HP${b.maxHpCost ? ` (−${Math.round(cost.share * 100)}% max HP)` : ''}`) : null;
   const fam = familyDef(b.family);
   const n = counts[b.family] ?? 0;
   const nextSet = fam?.sets.find((s) => n < s.at);
   const famTag = fam
     ? h('span', { class: `bf-fam f-${b.family}` + (nextSet && n + 1 >= nextSet.at ? ' hot' : '') }, `${fam.name} ${n + 1}${nextSet ? `/${nextSet.at}` : ''}`)
     : h('span', { class: 'bf-fam f-wild' }, 'Wild');
-  return h('button', { class: `bf-boon r-${b.rarity} f-${b.family}`, type: 'button', 'aria-pressed': 'false', 'aria-label': `${b.name}, ${RARITY_LABEL[b.rarity]}. ${b.cost ? b.cost + '. ' : ''}${b.text}. ${b.detail}` },
+  return h('button', { class: `bf-boon r-${b.rarity} f-${b.family}`, type: 'button', 'aria-pressed': 'false', 'aria-label': `${b.name}, ${RARITY_LABEL[b.rarity]}. ${b.cost ? b.cost + '. ' : ''}${cost ? `You would have ${cost.hp} of ${cost.max} HP. ` : ''}${b.text}. ${b.detail}` },
     h('span', { class: 'bf-boon-foil', 'aria-hidden': 'true' }),
     boonMedal(b.id, 64),
     h('span', { class: 'bf-boon-txt' },
       h('span', { class: 'bf-boon-top' }, h('b', { class: 'bf-boon-name' }, b.name), h('small', { class: 'bf-rar' }, RARITY_LABEL[b.rarity])),
-      b.cost ? h('span', { class: 'bf-cost' }, b.cost) : null,
+      b.cost ? h('span', { class: 'bf-cost' }, b.cost) : null, warn,
       h('span', { class: 'bf-boon-fx' }, b.text),
       h('span', { class: 'bf-boon-meta' }, famTag, have > 0 ? h('small', { class: 'num' }, `Have ×${have}`) : null,
         nextSet && fam && n + 1 >= nextSet.at ? h('small', { class: 'bf-set-hint' }, `Set: ${nextSet.text}`) : null)),
@@ -613,21 +635,6 @@ export function climbChip(): HTMLButtonElement {
   b.addEventListener('click', () => { sfx('tap'); buzz(8); app.push('climb'); });
   (b as HTMLButtonElement & { paint?: () => void }).paint = paint;
   paint();
-  return b;
-}
-
-/** Home pill (in the row under Play) once the mode is unlocked: a run in progress, else the weekly best. */
-export function climbHomePill(): HTMLButtonElement | null {
-  const s = store.save;
-  if (!climbUnlocked(s)) return null;
-  const run = activeRun(s);
-  const wk = weeklyBest(s, Date.now());
-  const title = run ? `${CLIMB_NAME} ${Math.min(FLOORS, run.floor + 1)}/${FLOORS}` : CLIMB_NAME;
-  const sub = run ? (run.stage === 'fight' ? 'Fight in progress' : 'Run in progress') : wk.best > 0 ? `Week best ${wk.best.toLocaleString('en-US')}` : 'Climb the tower';
-  const b = h('button', { class: 'pill-btn bf-home-pill' + (run ? ' live' : ''), type: 'button', 'aria-label': `${title}: ${sub}. Open` },
-    h('span', { class: 'pb-ico', 'aria-hidden': 'true' }, svg(TOLL_ICON, 'ico')),
-    h('span', { class: 'pb-txt' }, h('b', null, title), h('small', null, sub)));
-  b.addEventListener('click', () => { sfx('tap'); buzz(8); app.push(run ? 'climbrun' : 'climb'); });
   return b;
 }
 

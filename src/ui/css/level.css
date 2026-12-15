@@ -230,3 +230,8 @@ html.reduced-anim .lvg-chev { transition: none; }
 .hm-avatar[data-frame="frame_gilt"] { --fr: #f5c45a; --fr-in: #fff0b8; }
 .hm-avatar[data-frame="frame_glass"] { --fr: #5fe0d2; --fr-in: #d9fff9; }
 .hm-avatar[data-frame="frame_onyx"] { --fr: #b98cff; --fr-in: #1d1526; }
+.hm-avatar[data-frame="frame_copper"] { --fr: #c4703f; --fr-in: #f2b48c; }
+.hm-avatar[data-frame="frame_ember"] { --fr: #ff7a3d; --fr-in: #ffd2a8; }
+.hm-avatar[data-frame="frame_pearl"] { --fr: #e9e2f2; --fr-in: #fffaff; }
+.hm-avatar[data-frame="frame_bellmetal"] { --fr: #8fa3a0; --fr-in: #dfe9e4; }
+.hm-avatar[data-frame="frame_regalia"] { --fr: #e8b23a; --fr-in: #7a2a8c; }

@@ -30,7 +30,7 @@ import { featEvent } from './feat_stats';
 import {
   BOSS_DAMAGE_BY_CHAPTER, BOSS_HP_BY_CHAPTER, CHAPTER_DAMAGE_TUNE, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER,
   CLIMB_ACTS, CLIMB_BOSS, CLIMB_BOSS_HEAL, CLIMB_DMG, CLIMB_ELITE, CLIMB_FLOORS_PER_ACT, CLIMB_HP, CLIMB_OFFER_WEIGHTS,
-  CLIMB_REST_HEAL, CLIMB_REST_HEAL_TOLL, CLIMB_REWARD, CLIMB_SCORE, CLIMB_TOLL, CLIMB_TOLL_MAX,
+  CLIMB_REST_HEAL, CLIMB_REST_HEAL_TOLL, CLIMB_REWARD, CLIMB_SCORE, CLIMB_TOLL, CLIMB_TOLL_MAX, CLIMB_ELITE_HEAL, CLIMB_COST_BOON_MIN_HP,
 } from './balance';
 
 // ---------------------------------------------------------------- names
@@ -163,6 +163,10 @@ export interface BoonDef {
   icon: string;
   /** a trade: a cost paid once when picked (shown in red) */
   cost?: string;
+  /** max HP the boon removes for the run (offers skip it when the HP left would be under CLIMB_COST_BOON_MIN_HP of the new max) */
+  maxHpCost?: number;
+  /** HP paid now (Blood Oath); never offered when it would leave the hero under CLIMB_COST_BOON_MIN_HP of max */
+  hpCost?: number;
   apply?: (e: RunEffects) => void;
   /** one-time effect on the run when picked (heal, HP cost) */
   onPick?: (run: ClimbRun) => void;
@@ -194,8 +198,8 @@ export const BOONS: readonly BoonDef[] = [
   { id: 'peal', name: 'Great Peal', family: 'bell', rarity: 'epic', max: 1, icon: 'peal', text: 'Perfect strikes deal +30%', detail: 'A Perfect Strike deals 30% more damage.', apply: (e) => mult(e, 'perfectMult', 1.3) },
   // Wild: trades and one-offs
   { id: 'flask', name: 'Flask', family: 'wild', rarity: 'common', max: 9, icon: 'flask', text: 'Heal 30 HP now', detail: 'Drink now: heal 30 HP. Nothing else.', onPick: (r) => { r.hp += 30; } },
-  { id: 'oath', name: 'Blood Oath', family: 'wild', rarity: 'rare', max: 2, icon: 'oath', cost: 'Lose 15 HP now', text: '+15% Strike damage', detail: 'Pay 15 HP now (never below 1). Every Strike deals 15% more damage for the rest of the run.', apply: (e) => mult(e, 'strikeMult', 1.15), onPick: (r) => { r.hp = Math.max(1, r.hp - 15); } },
-  { id: 'razor', name: 'Razor', family: 'wild', rarity: 'epic', max: 1, icon: 'razor', cost: '-20 max HP', text: '+25% Strike damage', detail: 'Your max HP drops by 20 for this run. Every Strike deals 25% more damage.', apply: (e) => { e.maxHp -= 20; mult(e, 'strikeMult', 1.25); } },
+  { id: 'oath', name: 'Blood Oath', family: 'wild', rarity: 'rare', max: 2, icon: 'oath', cost: 'Lose 15 HP now', hpCost: 15, text: '+15% Strike damage', detail: 'Pay 15 HP now (never below 1). Every Strike deals 15% more damage for the rest of the run.', apply: (e) => mult(e, 'strikeMult', 1.15), onPick: (r) => { r.hp = Math.max(1, r.hp - 15); } },
+  { id: 'razor', name: 'Razor', family: 'wild', rarity: 'epic', max: 1, icon: 'razor', cost: '-20 max HP', maxHpCost: 20, text: '+25% Strike damage', detail: 'Your max HP drops by 20 for this run. Every Strike deals 25% more damage.', apply: (e) => { e.maxHp -= 20; mult(e, 'strikeMult', 1.25); } },
 ];
 const BOON_BY_ID = new Map(BOONS.map((b) => [b.id, b]));
 export const getBoon = (id: string): BoonDef | undefined => BOON_BY_ID.get(id);
@@ -400,13 +404,45 @@ function newCombat(run: ClimbRun): CombatState {
 
 const SOURCE_CODE: Record<OfferSource, number> = { fight: 1, elite: 2, boss: 3, treasure: 4, train: 5 };
 
+/** What an HP-cost boon would leave: HP and max HP after the pick, and the share of max HP it removes. */
+export function boonCostPreview(run: Pick<ClimbRun, 'boons' | 'baseHp' | 'hp'>, b: Pick<BoonDef, 'maxHpCost' | 'hpCost'>): { hp: number; max: number; share: number } | null {
+  if (!b.maxHpCost && !b.hpCost) return null;
+  const max0 = maxHpOf(run);
+  const max = Math.max(40, max0 - (b.maxHpCost ?? 0));
+  const hp = Math.max(1, Math.min(max, run.hp - (b.hpCost ?? 0)));
+  const share = b.maxHpCost ? (max0 - max) / max0 : (Math.min(run.hp, max0) - hp) / max0;
+  return { hp, max, share };
+}
+/** False when an HP-cost boon would leave the hero under CLIMB_COST_BOON_MIN_HP of max HP (critic P1-33: Razor offered at 10 HP). */
+function costSafe(run: Pick<ClimbRun, 'boons' | 'baseHp' | 'hp'>, b: BoonDef): boolean {
+  const p = boonCostPreview(run, b);
+  return !p || p.hp >= p.max * CLIMB_COST_BOON_MIN_HP;
+}
+
+/**
+ * Expected danger of a node for the map (elite and boss): the hardest single hit and a rough HP cost of the fight
+ * (average move x turns to kill at ~22 damage a turn x 0.55 for guards). A display aid, not a promise.
+ */
+export function nodeDanger(run: ClimbRun, floor: number, kind: NodeKind): { maxHit: number; estLoss: number; level: 'fair' | 'high' | 'deadly' } | null {
+  if (kind !== 'elite' && kind !== 'boss' && kind !== 'fight') return null;
+  const e = encounterFor(run, floor, kind).enemy;
+  const moves = [...e.pattern, ...(e.boss?.phases.flatMap((p) => p.pattern) ?? [])].filter((i) => i.damage > 0);
+  if (!moves.length) return { maxHit: 0, estLoss: 0, level: 'fair' };
+  const maxHit = Math.max(...moves.map((i) => i.damage));
+  const avg = moves.reduce((n, i) => n + i.damage, 0) / moves.length;
+  const turns = Math.max(4, Math.min(14, e.maxHp / 22));
+  const estLoss = Math.round(avg * turns * 0.55);
+  const hp = Math.max(1, run.hp);
+  return { maxHit, estLoss, level: estLoss >= hp * 0.9 ? 'deadly' : estLoss >= hp * 0.5 ? 'high' : 'fair' };
+}
+
 /** Three distinct boons for a draft. Weekly runs ignore the family bias so offers match for everyone. */
 export function offerFor(run: ClimbRun, source: OfferSource): string[] {
   let rng = seedState(mixSeed(run.seed, 0xd00 + run.floor * 13 + SOURCE_CODE[source]));
   const w = CLIMB_OFFER_WEIGHTS[source];
   const rw = (r: BoonRarity) => (r === 'common' ? w[0] : r === 'rare' ? w[1] : w[2]);
   const counts = familyCounts(run);
-  const cands = BOONS.filter((b) => boonCount(run, b.id) < b.max);
+  const cands = BOONS.filter((b) => boonCount(run, b.id) < b.max && costSafe(run, b));
   const byRarity = (r: BoonRarity) => cands.filter((b) => b.rarity === r);
   const out: string[] = [];
   for (let i = 0; i < 3; i++) {
@@ -502,7 +538,8 @@ export function finishFight(save: SaveState, state: CombatState): RunResult {
   else run.stats.kills++;
   if (state.stats.damageTaken === 0) run.stats.noHit++;
   const max = maxHpOf(run);
-  run.hp = Math.min(max, Math.max(1, state.hp) + runEffects(run).winHeal + (kind === 'boss' ? Math.round(max * CLIMB_BOSS_HEAL) : 0));
+  const kindHeal = kind === 'boss' ? Math.round(max * CLIMB_BOSS_HEAL) : kind === 'elite' ? Math.round(max * CLIMB_ELITE_HEAL) : 0;
+  run.hp = Math.min(max, Math.max(1, state.hp) + runEffects(run).winHeal + kindHeal);
   if (kind === 'boss' && run.floor >= FLOORS - 1) {
     run.floor = FLOORS;
     run.stage = 'end';

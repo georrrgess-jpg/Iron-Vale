@@ -64,14 +64,15 @@ export function rewardChips(r: MasteryRewardDef): HTMLElement[] {
 }
 
 /** Claim from a button: pay out, celebrate, persist. Returns the core result (ok=false when nothing was ready). */
-export function claimWeapon(weaponId: string, from: HTMLElement, rank?: number) {
+export function claimWeapon(weaponId: string, from: HTMLElement, rank?: number, o: { quiet?: boolean } = {}) {
   const before = store.save.tokens;
   const r = claimWeaponReward(store.save, weaponId, currentChestChapter(store.save), rank);
   if (!r.ok) return r;
   store.set(r.save);
   celebrate(from, before, r.tokens, r.chests.length);
   const top = r.ranks.length ? Math.max(...r.ranks) : 0;
-  if (top >= 2) celebrateRank({ title: 'RANK REWARD', name: `${getWeapon(weaponId)?.name ?? ''} · ${rankName(top)}`, rank: top, crest: rankCrest(top, { size: 60, glow: true }), ...tierTone(top), ms: 1500, passive: true });
+  // `quiet`: the caller is already the rank moment (the rank-up modal), so no second note on top of it
+  if (top >= 2 && !o.quiet) celebrateRank({ title: 'RANK REWARD', name: `${getWeapon(weaponId)?.name ?? ''} · ${rankName(top)}`, rank: top, crest: rankCrest(top, { size: 60, glow: true }), ...tierTone(top), ms: 1500, passive: true });
   celebrateXp(r.xp, 1700);
   return r;
 }
@@ -101,7 +102,7 @@ export const openMastery = (weaponId?: string): void => { sfx('tap'); buzz(8); a
  * The rank-up moment: crest slams in with a ring flash and burst, the new rank and title, the rewards, and a
  * Claim button that pays everything ready for the weapon (nothing is ever lost; Later keeps it claimable).
  */
-export function rankUpMoment(weaponId: string, rankBefore: number, rankAfter: number, onDone?: () => void): void {
+export function rankUpMoment(weaponId: string, rankBefore: number, rankAfter: number, onDone?: () => void, o: { quiet?: boolean } = {}): void {
   const w = getWeapon(weaponId);
   if (!w || rankAfter <= rankBefore) { onDone?.(); return; }
   const ups: number[] = [];
@@ -114,9 +115,10 @@ export function rankUpMoment(weaponId: string, rankBefore: number, rankAfter: nu
   const list = h('div', { class: 'mst-ru-rewards' }, ...rewards.map((x) => h('div', { class: 'mst-ru-row' },
     h('span', { class: 'mst-ru-rank' }, `Rank ${x.r}`), h('span', { class: 'mst-ru-chips' }, ...rewardChips(x.def!)))));
   const claim = button('Claim rewards', 'gold wide', () => {
-    const r = claimWeapon(weaponId, claim, undefined);
+    const r = claimWeapon(weaponId, claim, undefined, { quiet: o.quiet });
     if (!r.ok) { closeModal(); onDone?.(); return; }
     claim.replaceWith(button('Continue', 'plum wide', () => { sfx('tap'); closeModal(); onDone?.(); }));
+    later.remove();   // claimed: Continue is the only way on
   });
   const later = h('button', { class: 'link-btn mst-later', type: 'button', onclick: () => { closeModal(); onDone?.(); } }, 'Later');
   const box = h('div', { class: `panel mst-rankup t-${tierOf(rankAfter)}`, role: 'dialog', 'aria-label': `Rank up: ${w.name} ${rankName(rankAfter)}` },
@@ -135,7 +137,7 @@ export function rankUpMoment(weaponId: string, rankBefore: number, rankAfter: nu
 }
 
 /** Victory-card mastery block: crest, XP bar that fills with count-up, bonus lines, hero rank. */
-export function victoryMasteryBlock(award: MasteryAward, status: MasteryStatus): { el: HTMLElement; play: (timers: number[]) => void } {
+export function victoryMasteryBlock(award: MasteryAward, status: MasteryStatus): { el: HTMLElement; play: (timers: number[]) => void; finish: () => void } {
   const w = getWeapon(award.weaponId);
   const max = award.rankAfter >= 10;
   const floor = status.floor, next = status.next ?? status.floor + 1;
@@ -173,5 +175,12 @@ export function victoryMasteryBlock(award: MasteryAward, status: MasteryStatus):
       timers.push(window.setTimeout(() => { n.style.opacity = ''; n.classList.add('in'); sfx('coinTick', { n: i }); }, 1000 + i * 160));
     });
   };
-  return { el, play };
+  /** Skip: the final frame at once (the bar at its end, the full XP number, every bonus line shown). */
+  const finish = () => {
+    fill.style.transition = 'none';
+    fill.style.width = `${endPct}%`;
+    xpNum.textContent = `+${award.total} XP`;
+    el.querySelectorAll<HTMLElement>('.mst-line').forEach((n) => { n.style.opacity = ''; n.classList.add('in'); });
+  };
+  return { el, play, finish };
 }

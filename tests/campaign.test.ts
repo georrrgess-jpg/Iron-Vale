@@ -4,7 +4,7 @@ import {
   CHAPTERS, FIRST_MISSION, MISSIONS, TUTORIAL_SHAPES, TUTORIAL_SOLUTION, TUTORIAL_START, TUTORIAL_TRAYS,
   bossMissionId, chapterOf, getMission, isMissionUnlocked, nextMission,
 } from '../src/core/content/campaign';
-import { ENEMIES, ROSTER } from '../src/core/content/enemies';
+import { ENEMIES, ROSTER, baseEnemyId } from '../src/core/content/enemies';
 import { HEROES, SKINS, WEAPONS, getWeapon, itemKind } from '../src/core/content/items';
 import { chapterPool, eligibleItems, tiers } from '../src/core/chest';
 import type { SaveState } from '../src/core/types';
@@ -205,5 +205,29 @@ describe('tutorial authored start', () => {
       clearsPerTray.push(lines);
     });
     expect(clearsPerTray).toEqual([2, 1, 0]);
+  });
+});
+
+describe('chapter 1 variety and tutorial length (critic P1-7, P1-35)', () => {
+  const ms = ['c1m1', 'c1m2', 'c1m3', 'c1m4', 'c1m5'].map((id) => getMission(id)!);
+  it('every standard mission 1-1..1-5 brings a foe the player has not met yet', () => {
+    const seen = new Set<string>();
+    for (const m of ms) {
+      const names = m.encounters.map((e) => e.enemy.name);
+      expect(names.some((n) => !seen.has(n)), m.id).toBe(true);
+      names.forEach((n) => seen.add(n));
+    }
+    // no two of these missions field the same pair
+    expect(new Set(ms.map((m) => m.encounters.map((e) => `${e.enemy.name}:${e.enemy.maxHp}`).join('+'))).size).toBe(ms.length);
+  });
+  it('tutorial fights (1-1, 1-2) are about 20-30% shorter than the regular cultist and sentry', () => {
+    const [cultist, sentry] = ROSTER[0].regulars;
+    for (const m of ms.slice(0, 2)) for (const e of m.encounters) expect(e.enemy.maxHp).toBeLessThanOrEqual(Math.round(Math.max(cultist.maxHp, sentry.maxHp) * 0.8));
+    expect(ms[0].encounters[1].enemy.maxHp).toBeLessThanOrEqual(Math.round(cultist.maxHp * 0.72));
+  });
+  it('variants reuse existing art (base id) and are listed', () => {
+    for (const m of ms) for (const e of m.encounters) expect(ENEMIES[e.enemy.id] ?? ROSTER[0].regulars.find((r) => r.id === e.enemy.id)).toBeTruthy();
+    expect(baseEnemyId('c1_iron_sentry_warden')).toBe('c1_iron_sentry');
+    expect(baseEnemyId('c1_ward_cultist_acolyte_elite')).toBe('c1_ward_cultist');
   });
 });

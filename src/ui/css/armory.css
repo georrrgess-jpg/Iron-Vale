@@ -103,6 +103,8 @@
 .ar-scroll { flex: 1; min-height: 0; padding: 6px 12px calc(var(--ar-dock) + var(--ar-bot) + 14px); }
 .ar-filters { display: flex; gap: 8px; padding: 2px 0 4px; margin: 0 -12px; padding-inline: 12px; }
 .ar-filters[hidden] { display: none; }
+/* the filter row scrolls sideways: its right edge fades so a chip cut by the edge reads as "more this way", not as a clipped label */
+.ar-filters { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
 .ar-chip { flex: none; min-height: 48px; padding: 0 14px; font-size: .9375rem; gap: 6px; }
 .ar-chip.dim { opacity: .7; }
 .ar-chip .lk { width: 14px; height: 14px; }
@@ -245,8 +247,8 @@
 .ar-badge.new { background: var(--new); border: 1.5px solid #ffd6a0; color: #fff; }
 .ar-s-stats { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: rgba(24, 16, 36, .55); border: 1.5px solid rgba(140, 106, 159, .7); }
 .ar-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: .9375rem; }
-.ar-kv span { color: var(--ivory-dim); font-weight: 700; }
-.ar-kv b { font-weight: 800; text-align: right; }
+.ar-kv span { flex: none; color: var(--ivory-dim); font-weight: 700; }
+.ar-kv b { min-width: 0; font-weight: 800; text-align: right; overflow-wrap: break-word; }
 .ar-kv.dim b { color: var(--ivory-dim); font-weight: 700; }
 .ar-s-perk, .ar-s-where { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(24, 16, 36, .45); border: 1.5px solid rgba(140, 106, 159, .55); }
 .ar-s-where { border-color: rgba(217, 172, 92, .6); }
@@ -330,3 +332,20 @@ html.reduced .ar-sheet, html.reduced .ar-scrim { transition: none; }
 @keyframes ar-ring { from { transform: scale(.7); opacity: .95; } to { transform: scale(1.7); opacity: 0; } }
 @keyframes ar-pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 .ar-card.sk .ar-atkc { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------------------------------------------------------- compact stage + quiet dock (critic P1-29) */
+/* scrolling the grid folds the stage to a slim name / ATK bar; the figure and pedestal step aside */
+.armory-screen.ar-folded { --ar-h: 76px; }
+.armory-screen.ar-folded .ar-fig, .armory-screen.ar-folded .ar-ped, .armory-screen.ar-folded .ar-rays, .armory-screen.ar-folded .ar-motes,
+.armory-screen.ar-folded .ar-relic, .armory-screen.ar-folded .ar-stage::before { display: none; }
+.armory-screen.ar-folded .ar-plate { left: 12px; top: 4px; bottom: 4px; flex-direction: row; flex-wrap: wrap; align-items: center; align-content: center; column-gap: 10px; row-gap: 2px; }
+.armory-screen.ar-folded .ar-pname { font-size: 1rem; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.armory-screen.ar-folded .ar-who { display: none; }
+.armory-screen.ar-folded .ar-tabs { margin-top: 6px; }
+@media (prefers-reduced-motion: no-preference) { html:not(.reduced) .armory-screen .ar-plate { transition: left 160ms ease-out; } }
+/* the selected item is already equipped / in use: no bar, only the round details button */
+.armory-screen .ar-dock[hidden] { display: none; }
+.armory-screen.ar-dock-mini .ar-scroll { padding-bottom: calc(var(--ar-bot) + 16px); }
+/* Heroes: same rule, the equipped hero / skin in use has no docked bar */
+.heroes-screen.he .he-dock[hidden] { display: none; }
+.heroes-screen.he.he-dock-off .he-scroll { padding-bottom: calc(var(--ar-bot) + 16px); }

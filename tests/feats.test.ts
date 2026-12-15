@@ -81,7 +81,8 @@ describe('Feats: tiers and claiming', () => {
     expect(claimFeats(c.save, 'bosses').ok).toBe(false);
   });
   it('claim all through the Rewards hub includes feats once and survives a save round trip', () => {
-    const s = withProgress(fresh(), ['c1m1', 'c1m2', 'c1m3', 'c1m4', 'c1m5', 'c1m6', 'c1m7', 'c1m8', 'c2m1', 'c2m2']);
+    // loaded once first: normalizeSave reconciles heroes from progress (c1m8 cleared -> Bast), which can reach a hero feat tier
+    const s = parseSave(serializeSave(withProgress(fresh(), ['c1m1', 'c1m2', 'c1m3', 'c1m4', 'c1m5', 'c1m6', 'c1m7', 'c1m8', 'c2m1', 'c2m2'])))!.save;
     expect(claimables(s, T0).some((i) => i.id === 'feats')).toBe(true);
     const r = claimEverything(s, T0);
     expect(r.claimed.some((i) => i.id === 'feats')).toBe(true);

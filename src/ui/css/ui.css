@@ -60,7 +60,9 @@
 .mission-card:active { transform: scale(.985); }
 .mission-card .thumb { height: 64px; border-radius: var(--r-s); background-size: 260%; background-position: 62% 6%; border: var(--outline-w) solid var(--bronze); }
 .mission-card .mc-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.mission-card .mc-region { font-size: 1.1875rem; line-height: 1.05; overflow-wrap: anywhere; }
+.mission-card .mc-region { font-size: 1.1875rem; line-height: 1.05; overflow-wrap: break-word; }
+/* large text on a narrow card: one-word region names (Stormbell) step down with the width instead of breaking mid-word */
+@media (max-width: 440px) { .mission-card .mc-region { font-size: min(1.1875rem, 5.2vw); } }
 .subribbon.small { font: 800 0.8125rem/1.15 var(--font-ui); padding: 4px 10px; text-transform: none; letter-spacing: .02em; max-width: 100%; }
 .mission-card .loot { height: 64px; border-radius: var(--r-s); display: grid; place-items: center; background: radial-gradient(circle, #8c64b4, #4a3a5c 70%); border: var(--outline-w) solid var(--bronze); overflow: hidden; }
 .chest-pill { align-self: center; display: flex; align-items: center; gap: 10px; min-height: var(--hit); padding: 2px 18px 2px 8px; border-radius: var(--r-pill);
@@ -166,7 +168,7 @@ input[type=range] { height: var(--hit); }
 }
 @media (max-width: 340px) {
   .nav-label { font-size: 0.75rem; letter-spacing: 0; }
-  .mission-card .mc-region { font-size: 1.0625rem; }
+  .mission-card .mc-region { font-size: min(1.0625rem, 5.2vw); }
   .col-actions .btn { font-size: 0.875rem; }
 }
 

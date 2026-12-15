@@ -84,7 +84,7 @@ const FAST = 0.7;
 // ---------------- Chapter 1: Ashgate ----------------
 const i1 = mk(1);
 /** Tutorial-only Training Yard opponent: first intent deals no damage so the player can learn placement. */
-export const C1_NOVICE_CULTIST = regular(1, 'c1_ward_cultist_novice', 'Cultist', 60, 0, [
+export const C1_NOVICE_CULTIST = regular(1, 'c1_ward_cultist_novice', 'Cultist', 44, 0, [
   i1('Gathering Ash', 0), i1('Hex Bolt', 5), i1('Hex Bolt', 6),
 ]);
 const C1_A = regular(1, 'c1_ward_cultist', 'Ward Cultist', 110, 0, [
@@ -94,6 +94,30 @@ const C1_A = regular(1, 'c1_ward_cultist', 'Ward Cultist', 110, 0, [
 const C1_B = regular(1, 'c1_iron_sentry', 'Iron Sentry', 140, 4, [
   i1('Bash', 10), i1('Raise Axe', 0, { windup: true }), i1('Cleave', 20, { interruptible: true }), i1('Spear Thrust', 12),
 ]);
+/**
+ * Chapter 1 variants (critic P1-7): each early mission meets a foe it has not met before. They reuse the cultist and
+ * sentry art (id = base id + a variant suffix, see `baseEnemyId`) and teach the chapter's rules one at a time:
+ *  - Ash Initiate (1-1, fight 2): a lighter cultist for the first real fight (short, 5-7 turns).
+ *  - Ash Acolyte (1-3): a lightly armored cultist that Kindles (a windup) before an interruptible Ash Flare.
+ *  - Sentry Recruit (1-4): a sentry without armor, quick and steady spear jabs.
+ *  - Bell Warden (1-5): a heavily armored sentry with the Bell Tyrant's armor (6): the boss's rehearsal.
+ * The tutorial fights (1-1, 1-2) are ~30% shorter than the regular cultist and sentry (critic P1-35).
+ */
+export const C1_ASH_INITIATE = regular(1, 'c1_ward_cultist_initiate', 'Ash Initiate', 76, 0, [
+  i1('Hex Bolt', 6), i1('Ash Lash', 8), i1('Hex Bolt', 6),
+]);
+export const C1_ASH_ACOLYTE = regular(1, 'c1_ward_cultist_acolyte', 'Ash Acolyte', 104, 2, [
+  i1('Hex Bolt', 8), i1('Kindle', 0, { windup: true }), i1('Ash Flare', 17, { interruptible: true }),
+]);
+export const C1_SENTRY_RECRUIT = regular(1, 'c1_iron_sentry_recruit', 'Sentry Recruit', 118, 0, [
+  i1('Spear Jab', 9), i1('Shield Bash', 11), i1('Spear Jab', 9), i1('Lunge', 13),
+]);
+export const C1_BELL_WARDEN = regular(1, 'c1_iron_sentry_warden', 'Bell Warden', 150, 6, [
+  i1('Bash', 10), i1('Raise Axe', 0, { windup: true }), i1('Cleave', 19, { interruptible: true }), i1('Bell Strike', 12),
+]);
+/** Tutorial copies of the regulars (1-2): same moves, 20-28% less HP, so the lessons land in 5-7 turns. */
+export const C1_CULTIST_TUTOR: EnemyDef = { ...C1_A, maxHp: Math.round(C1_A.maxHp * 0.8) };
+export const C1_SENTRY_TUTOR: EnemyDef = { ...C1_B, maxHp: Math.round(C1_B.maxHp * 0.72) };
 const C1_BOSS = boss(1, 'c1_bell_tyrant', 'Bell Tyrant', 300, 6, [
   {
     name: 'Tolling Iron',
@@ -273,7 +297,10 @@ export function elite(e: EnemyDef): EnemyDef {
 
 /** Strip variant suffixes so art/audio can key off the base enemy. */
 export function baseEnemyId(id: string): string {
-  return id.replace(/_(elite|novice)$/, '');
+  // a Veteran copy of a variant ('..._warden_elite') strips both suffixes
+  let b = id;
+  for (let k = 0; k < 2; k++) b = b.replace(/_(elite|novice|initiate|acolyte|recruit|warden)$/, '');
+  return b;
 }
 
 /** Practice / Try Weapon dummy: harmless, enough HP for a few trays. */
@@ -305,6 +332,6 @@ export const TRIAL_ENEMIES: Readonly<Record<string, EnemyDef>> = {
   dawn_perfect: { id: 'practice_dummy', name: 'Sun Dummy', maxHp: 140, armor: 0, pattern: [i1('Straw Swing', 6), i1('Wobble', 0)] },
 };
 
-const all: EnemyDef[] = [C1_NOVICE_CULTIST, PRACTICE_DUMMY];
+const all: EnemyDef[] = [C1_NOVICE_CULTIST, C1_ASH_INITIATE, C1_ASH_ACOLYTE, C1_SENTRY_RECRUIT, C1_BELL_WARDEN, PRACTICE_DUMMY];
 for (const r of ROSTER) all.push(r.regulars[0], r.regulars[1], r.boss, elite(r.regulars[0]), elite(r.regulars[1]));
 export const ENEMIES: Readonly<Record<string, EnemyDef>> = Object.fromEntries(all.map((e) => [e.id, e]));

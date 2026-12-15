@@ -14,8 +14,11 @@ import { celebrateXp } from './levelup';
 import { nextGoals, claimDailyBonus, claimables, claimEverything, pityLine, type DirectorGoal } from '../core/goals';
 import { dailyBoard, ensureDaily3, type DailyBoard } from '../core/daily3';
 import { dailyStatus, claimFreeChest, msUntilLocalMidnight } from '../core/daily';
-import { levelStatus } from '../core/level';
-import { homeMission, currentChestChapter } from '../core/progression';
+import { levelStatus, typicalMissionXp } from '../core/level';
+import { homeMission, currentChestChapter, missionRewardPreview } from '../core/progression';
+import { chestsOpenedOf } from '../core/daily3';
+import { getMission, isMissionCleared, MISSIONS } from '../core/content/campaign';
+import { itemName } from '../core/content/items';
 import { makeChest, computeOdds, type ChestOdds } from '../core/chest';
 import { rewardIcon as kitIcon, chestArt, xpIcon, rewardChip, chipPop, flyToCounter } from './itemkit';
 
@@ -53,7 +56,7 @@ export function runGoalCta(g: DirectorGoal, after?: () => void): void {
     app.push('reveal', { chestId: r.chestId, from: 'home' });
   } else if (action === 'rewards') goalHooks.rewards?.();
   else if (action === 'daily') (goalHooks.daily ?? goalHooks.rewards)?.();
-  else if (route === 'preview' || route === 'level' || route === 'mastery' || route === 'feats') app.push(route, params ?? {});
+  else if (route === 'preview' || route === 'level' || route === 'mastery' || route === 'feats' || route === 'climb' || route === 'climbrun') app.push(route, params ?? {});
   else if (route) app.reset(route, params ?? {});
 }
 
@@ -92,8 +95,9 @@ export function todayPill(after?: () => void): HTMLButtonElement | null {
   const el = h('button', { class: 'pill-btn today-pill' + (b.claimable ? ' ready' : ''), type: 'button',
     'aria-label': b.claimed ? 'Today: all 3 goals done and claimed. Open' : b.claimable ? 'Today: 3 of 3 done. Claim your bonus' : `Today: ${b.doneCount} of 3 goals done. Open` },
     dots,
-    h('span', { class: 'pb-txt' }, h('b', null, b.claimed ? 'Today 3/3' : `Today ${b.doneCount}/3`),
-      h('small', null, b.claimed ? 'Bonus claimed' : b.claimable ? 'Claim your bonus' : left ? left.title : '')),
+    // '1/3 goals' (not 'Today 1/3' with one goal's name under it): the pill counts three goals; the sheet lists all of them (critic P2-42)
+    h('span', { class: 'pb-txt' }, h('b', null, b.claimed ? '3/3 goals' : `${b.doneCount}/3 goals`),
+      h('small', null, b.claimed ? 'Today: bonus claimed' : b.claimable ? 'Claim your bonus' : left ? `Next: ${left.title}` : 'Today')),
     b.claimable ? h('i', { class: 'rb-dot' }) : null);
   el.addEventListener('click', () => { sfx('tap'); buzz(8); openToday(after); });
   return el;
@@ -185,26 +189,88 @@ export function whatsNext(skip: (g: DirectorGoal) => boolean = () => false): HTM
 
 // ---------------------------------------------------------------- Rewards hub extras
 
+/**
+ * Claim everything claimable (daily gift, free chest, Today bonus, contracts, weapon and hero mastery, records, feats, Warden levels) in
+ * one go and show ONE batched summary: reward chips (tokens fly to the counter), the sources it came from, and the chests to open.
+ * Used by the Home "Claim all" pill and the Rewards hub bar (critic P1-14). Returns false when nothing was claimable.
+ */
+export function claimAllNow(origin: HTMLElement, done?: () => void): boolean {
+  const was = levelStatus(store.save);
+  const tokens0 = store.save.tokens;
+  const r = claimEverything(store.save, Date.now());
+  if (!r.claimed.length) { done?.(); return false; }
+  store.set(r.save);
+  sfx('claim'); buzz([14, 24, 28]);
+  confetti(origin, { count: 26 }); rewardBurst(origin, { rarity: 'epic', count: 14 });
+  const chips: HTMLElement[] = [];
+  if (r.tokens > 0) chips.push(rewardChip({ kind: 'tokens', amount: r.tokens }, { size: 'md' }));
+  if (r.xp > 0) chips.push(rewardChip({ kind: 'xp', amount: r.xp }, { size: 'md' }));
+  if (r.chests > 0) chips.push(rewardChip({ kind: 'chest' }, { size: 'md', text: r.chests > 1 ? `${r.chests} chests` : 'Chest' }));
+  const lv = r.levelsGained.length ? `Level ${levelStatus(r.save).level}` : '';
+  const panel = h('div', { class: 'panel claimall-panel', role: 'dialog', 'aria-label': `Claimed ${r.claimed.length} rewards` },
+    ribbon('Rewards claimed', true),
+    h('div', { class: 'ca-chips' }, ...chips),
+    lv ? h('p', { class: 'ca-level' }, `Warden ${lv} reached`) : null,
+    h('ul', { class: 'ca-list' }, ...r.claimed.map((c) => h('li', null, goalIcon(c.icon, 28), h('span', null, h('b', null, c.title), c.detail ? h('small', null, c.detail) : null)))),
+    h('div', { class: 'ca-actions' },
+      r.chests > 0 ? button(r.chests > 1 ? `Open ${r.chests} chests` : 'Open chest', 'gold wide', () => { closeModal(); app.push('victory', { chestOnly: true }); }, 'chest') : null,
+      button(r.chests > 0 ? 'Later' : 'Nice', r.chests > 0 ? 'plum wide' : 'gold wide', () => closeModal())));
+  openModal(panel, { onClose: () => { celebrateXp({ rows: [], total: r.xp, before: was, after: levelStatus(store.save), levelsGained: r.levelsGained }, 300); done?.(); } });
+  panel.querySelectorAll('.ik-chip').forEach((c, i) => window.setTimeout(() => chipPop(c), 120 + i * 110));
+  if (r.tokens > 0) void flyToCounter(panel.querySelector('.ik-chip') ?? origin, 'tokens', r.tokens, { before: tokens0 });
+  return true;
+}
+
 /** 'Claim all (N)' bar for the top of the Rewards hub (null when fewer than two things wait). Calls `done` after claiming. */
 export function claimAllBar(done: () => void): HTMLElement | null {
   const items = safe(() => claimables(store.save, Date.now())) ?? [];
   if (items.length < 2) return null;
   const el = h('div', { class: 'rw-all' },
     h('span', { class: 'ra-txt' }, h('b', null, `${items.length} rewards ready`), h('small', null, items.slice(0, 3).map((i) => i.title).join(', ') + (items.length > 3 ? '...' : ''))),
-    button('Claim all', 'gold sm', (e) => {
-      const was = levelStatus(store.save);
-      const r = claimEverything(store.save, Date.now());
-      if (!r.claimed.length) { done(); return; }
-      store.set(r.save);
-      celebrateXp({ rows: [], total: r.xp, before: was, after: levelStatus(r.save), levelsGained: r.levelsGained }, 1800);
-      sfx('claim'); buzz([14, 24, 28]);
-      if (r.tokens > 0) void flyToCounter(e.currentTarget as HTMLElement, 'tokens', r.tokens, { before: store.save.tokens - r.tokens });
-      confetti(e.currentTarget as HTMLElement, { count: 26 }); rewardBurst(e.currentTarget as HTMLElement, { rarity: 'epic', count: 14 });
-      const bits = [r.tokens > 0 ? `+${r.tokens} tokens` : '', r.chests > 0 ? `${r.chests} chest${r.chests > 1 ? 's' : ''} to open` : '', r.xp > 0 ? `+${r.xp} XP` : ''].filter(Boolean);
-      toast(`Claimed ${r.claimed.length}: ${bits.join(', ') || 'done'}`);
-      done();
-    }));
+    button('Claim all', 'gold sm', (e) => { claimAllNow(e.currentTarget as HTMLElement, done); }));
   return el;
+}
+
+/** Home pill: ONE 'Claim all' for every claim source (null when nothing waits). */
+export function claimAllPill(after?: () => void): HTMLButtonElement | null {
+  const items = safe(() => claimables(store.save, Date.now())) ?? [];
+  if (items.length < 2) return null; // one reward already has its own Claim (Ready now card, chest pill)
+  const el = h('button', { class: 'pill-btn claimall-pill ready', type: 'button', 'aria-label': `Claim all: ${items.length} ${items.length === 1 ? 'reward' : 'rewards'} ready (${items.map((i) => i.title).join(', ')})` },
+    h('span', { class: 'pb-ico', 'aria-hidden': 'true' }, goalIcon('gift', 30)),
+    h('span', { class: 'pb-txt' }, h('b', null, 'Claim all'), h('small', { class: 'num' }, `${items.length} ${items.length === 1 ? 'reward' : 'rewards'} ready`)),
+    h('i', { class: 'rb-dot' }));
+  el.addEventListener('click', () => { buzz(8); claimAllNow(el, after); });
+  return el;
+}
+
+// ---------------------------------------------------------------- mission reward hook (Home card, map dock, prep screen)
+
+/**
+ * What a win of `missionId` is sure to pay, for the hook line (critic P1-10): the scripted or first-clear item when there is one,
+ * else the Victory Chest, plus the typical XP and the stars still open. Odds stay in the Odds sheet.
+ */
+export function missionHook(missionId: string): { lead: string; strong: string; xp: number; starsLeft: number; levelUp: boolean } {
+  const s = store.save;
+  const m = getMission(missionId);
+  const cleared = !!m && isMissionCleared(s, missionId);
+  const rp = missionRewardPreview(s, missionId);
+  const xp = typicalMissionXp(m?.chapter ?? 1, !cleared);
+  const starsLeft = Math.max(0, 3 - (s.progress[missionId]?.stars ?? 0));
+  const st = levelStatus(s);
+  const levelUp = !st.maxed && st.xpToNext <= xp;
+  if (rp.kind === 'tutorial') return { lead: 'Guaranteed', strong: itemName(rp.itemId), xp, starsLeft, levelUp };
+  if (rp.kind === 'first_clear') return { lead: 'First clear', strong: itemName(rp.itemId), xp, starsLeft, levelUp };
+  return { lead: cleared ? 'Win' : 'First clear', strong: 'Victory Chest', xp, starsLeft, levelUp };
+}
+
+/**
+ * Chest odds (percentages) are shown once the player has opened a few chests (critic P2-45: 1-2 prep showed odds too early).
+ * Saves from before the counter existed count as experienced once 8 missions are cleared. The Odds button always works.
+ */
+export const ODDS_AFTER_CHESTS = 3;
+export function showOddsInline(): boolean {
+  const s = store.save;
+  return chestsOpenedOf(s) >= ODDS_AFTER_CHESTS || MISSIONS.filter((m) => s.progress[m.id]?.cleared).length >= 8;
 }
 
 /** Chest tier info row for the hub: 'Epic or better guaranteed within N chests' plus the odds. */

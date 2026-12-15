@@ -57,5 +57,5 @@ export function defeatDamageTip(ae: SaveState['activeEncounter'] | null | undefi
   if (!ae || ae.missionId !== missionId) return null;
   const t = ae.progressTally;
   if (!t || t.enc !== ae.encounterIndex) return null;
-  return damageDefeatTip({ strikes: t.strikes, guards: t.guards, multiClears: t.multiClears.length, combat: ae.combat });
+  return damageDefeatTip({ strikes: t.strikes, guards: t.guards, multiClears: t.multiClears.length, armorBreaks: t.armorBreaks ?? 0, combat: ae.combat });
 }

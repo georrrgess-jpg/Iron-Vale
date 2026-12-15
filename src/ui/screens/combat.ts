@@ -34,7 +34,7 @@ import { battleBgKey } from './preview';
 import { climbFight, climbSave, climbFinish, climbFightTray } from './climb';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
-  resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, BOARD_CLEAR_UNITS, flatGuard, stanceForTurn, jamRisk, legalPlacements, type CombatContext, type PlacementPreview,
+  resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, BOARD_CLEAR_UNITS, flatGuard, stanceForTurn, jamRisk, legalPlacements, BRACE_GUARD, SHELL_GUARD, type CombatContext, type PlacementPreview,
 } from '../../core/combat';
 import {
   createStrikeSession, createDefenseSession, frame, tap, isFinished, eventTime, pause as pauseSess, resume as resumeSess, timingView, sessionGrades, restorePulseGrades,
@@ -49,7 +49,7 @@ import { getMission, PRACTICE_ENCOUNTER } from '../../core/content/campaign';
 import { getWeapon, getHero } from '../../core/content/items';
 import { auraClass } from '../mastery';
 import { openDamageGuide, openDamageSheet } from '../damage_help';
-import { COACH } from '../../core/damage_explain';
+import { COACH, DAMAGE_TERMS } from '../../core/damage_explain';
 import { masteryStatus, perksForRank } from '../../core/mastery';
 import { allocateTx, completeMission, startPractice, masteryInfo, mercyPct, withMercy, recordLoss } from '../../core/progression';
 import type { CombatEvent, CombatState, EncounterDef, MissionDef, TimingGrade, StatusId, HeroId, SaveState, WeaponFamily } from '../../core/types';
@@ -241,19 +241,48 @@ register('combat', (params) => {
   const timingPanel = h('div', { class: 'timing-panel hidden' });
   lower.appendChild(timingPanel);
   const fx = h('div', { class: 'fx-layer' });
-  /** Battle notices (toasts) share the title-row strip with the phase banner: one at a time, never over the Pause button. */
-  const note = (msg: string) => {
-    lanes.push('banner', { pri: 10, hold: Math.round(Math.min(5000, Math.max(2700, 1200 + msg.length * 45))), maxWait: 3500, key: 'note', run: () => { toast(msg); const t = document.querySelector('#app > .toast') as HTMLElement | null; t?.classList.add('in-battle'); return t ?? undefined; } });
+  /**
+   * Battle notices (rules, mechanics, first-sighting tips) have their own slot: the line under the mission / turn header
+   * (the header itself never goes away). One at a time: they queue in the 'banner' lane and play one after another, so a
+   * boss with several mechanics announces them in turn. While the boss intro card is up they wait for it.
+   */
+  const noteEl = h('div', { class: 'cb-note', role: 'status', 'aria-live': 'polite' });
+  let noteTimer = 0;
+  let noteHeld: Array<[string, number | undefined]> | null = null;
+  const hideNote = () => { window.clearTimeout(noteTimer); noteEl.classList.remove('show'); top.querySelector('.cb-title')?.classList.remove('has-note'); };
+  const showNote = (msg: string, hold: number): HTMLElement => {
+    window.clearTimeout(noteTimer);
+    noteEl.textContent = msg;
+    noteEl.classList.add('show');
+    top.querySelector('.cb-title')?.classList.add('has-note');
+    if (!reduced()) void anim(noteEl, [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
+    noteTimer = window.setTimeout(hideNote, hold);
+    return noteEl;
   };
+  const note = (msg: string, turn?: number) => {
+    if (!msg) return;
+    if (noteHeld) { if (!noteHeld.some(([m]) => m === msg)) noteHeld.push([msg, turn]); return; }
+    const hold = Math.round(Math.min(4600, Math.max(2400, 1000 + msg.length * 42)));
+    // `turn`: a notice about this tray only; it is dropped if its tray is over before its turn in the queue comes
+    lanes.push('banner', { pri: 10, hold, maxWait: 16000, key: `note:${msg}`, retire: () => hideNote(), run: () => (turn != null && turn !== state.turn ? null : showNote(msg, hold)) });
+  };
+  /** Hold notices back (boss intro card) and play them, in order, once it is gone. */
+  const holdNotes = () => { if (!noteHeld) noteHeld = []; };
+  const releaseNotes = () => { const q = noteHeld ?? []; noteHeld = null; for (const [m, t] of q) note(m, t); };
+  // a boss's first turn opens with its intro card: first-sighting tips wait until it is gone
+  if (mission?.kind === 'boss' && state.turn === 1 && !params?.resume && state.phase === 'placement' && !challenge) holdNotes();
   /** First sighting of a board special or a foe mechanic: one short notice, then a save flag so it never repeats. */
   const coachOnce = (key: keyof typeof COACH, msg: string) => {
     const k = `coach:${key}`;
     if (store.save.flags[k] || coachSeen.has(k)) return;
     coachSeen.add(k);
+    coachTurn.set(k, state.turn);
     store.setFlag(k);
     note(msg);
   };
   const coachSeen = new Set<string>();
+  /** Turn a first-sighting tip was shown on (the tray's own notice about the same rule then stays quiet). */
+  const coachTurn = new Map<string, number>();
   const coachScan = () => {
     if (state.phase !== 'placement' || state.enemy.hp <= 0 || encounter.tutorial) return;
     for (const g of state.gems ?? []) coachOnce(g.kind, COACH[g.kind]);
@@ -386,6 +415,7 @@ register('combat', (params) => {
     }
     // one measuring pass for everything the commit path would otherwise read: HUD row, lane, tray slots
     renderPlates();
+    plateHud.fitNames();
     applyHud(false);
     trayBox = { w: trayEl.clientWidth, h: trayEl.clientHeight };
     // the Strike / Guard button fills exactly the space below the tray (44..76 px), so it never sits over the tray slots
@@ -406,10 +436,15 @@ register('combat', (params) => {
   // ---------------------------------------------------------------- actors
   let heroPose: Pose = 'battle';
   /** Tallest a sprite may be: it stands below the HUD row (cached), never up under the names and bars. */
-  const spriteRoom = () => Math.max(arenaH * 0.42, arenaH - (hudH || 0) - 4);
+  // a short arena (320x568 phones) has no slack: the sprites stay wholly below the intent strip, so its text never sits on a head
+  const spriteRoom = () => (arenaH < 200 ? Math.max(40, arenaH * 0.96 - (hudH || 0) - 4) : Math.max(arenaH * 0.42, arenaH - (hudH || 0) - 4));
   const drawHero = (pose: Pose = heroPose) => {
     heroPose = pose;
-    const rig = buildRig({ hero: heroId, skin, weapon: weapon.id, family: weapon.family, pose, height: Math.min(arenaH * 0.62, spriteRoom()), breathe: pose === 'battle' });
+    const want = Math.min(arenaH * 0.62, spriteRoom());
+    let rig = buildRig({ hero: heroId, skin, weapon: weapon.id, family: weapon.family, pose, height: want, breathe: pose === 'battle' });
+    // a pose with a raised arm (victory) has a taller box than its body height: scale it back so it still stands below the strip
+    const got = parseFloat(rig.style.height) || want;
+    if (got > want + 1) rig = buildRig({ hero: heroId, skin, weapon: weapon.id, family: weapon.family, pose, height: (want * want) / got, breathe: pose === 'battle' });
     heroBox.replaceChildren(heroShadow, heroAura, rig);
     Object.assign(rig.style, { left: '0', bottom: '0', top: 'auto' });
     heroBox.style.width = rig.style.width;
@@ -423,6 +458,7 @@ register('combat', (params) => {
     foeImg.src = img(key);
     foeImg.style.height = foeHeight();
     foeBox.classList.toggle('elite', state.enemy.id.endsWith('_elite'));
+    foeBox.dataset.variant = /_(initiate|acolyte|recruit|warden)(_elite)?$/.exec(state.enemy.id)?.[1] ?? '';
     foeBox.classList.toggle('phase2', state.enemy.phase > 0 && key === enemyArtKey(state.enemy.id));
     // later boss phases keep a lasting arena accent (ember rim), so the change reads after the banner
     arena.classList.toggle('boss-late', boss && state.enemy.phase > 0);
@@ -730,8 +766,12 @@ register('combat', (params) => {
     const ic = svg(ICONS[ABILITY_ICON[ab.id] ?? 'shield'], 'ico');
     const statusBlocked = ab.id === 'ward' && !state.enemy.intent.status;
     const usable = ready && state.phase === 'placement' && !statusBlocked && !busy;
-    abilityBtn.replaceChildren(ic, h('span', null, `${ab.label} • ${ready ? (statusBlocked ? 'No status' : 'Ready') : `${state.abilityCooldown} turn${state.abilityCooldown === 1 ? '' : 's'}`}`));
+    // the hero skill, not 'end turn': its name, what it does, and its state in its own badge (Ready / recharging)
+    const stateText = ready ? (statusBlocked ? 'No status' : 'Ready') : `${state.abilityCooldown} turn${state.abilityCooldown === 1 ? '' : 's'}`;
+    abilityBtn.replaceChildren(ic, h('span', { class: 'ab-name' }, ab.label), h('small', { class: 'ab-what' }, ABILITY_SHORT[ab.id]), h('em', { class: 'ab-state' + (ready && !statusBlocked ? ' on' : '') }, stateText));
+    abilityBtn.setAttribute('aria-label', `Hero skill ${ab.label}: ${heroDef.ability.description} ${ready ? (statusBlocked ? 'Needs a status attack.' : 'Ready.') : `Ready in ${stateText}.`}`);
     abilityBtn.classList.toggle('disabled', !usable);
+    abilityBtn.classList.toggle('coach-pulse', abilityLessonTurn === state.turn && !store.save.flags['tut:ability']);
     abilityBtn.setAttribute('aria-disabled', String(!usable));
   };
   abilityBtn.addEventListener('click', () => onAbility());
@@ -755,7 +795,7 @@ register('combat', (params) => {
       : cgoal
         ? h('small', { class: 'cb-sub' }, `Turn ${state.turn} `, h('span', { class: 'trial-goal' + (cgoal.done ? ' met' : ''), role: 'status', 'aria-label': `Mastery goal: ${challenge!.def.masteryGoal.text} ${cgoal.label}` }, cgoal.label))
         : h('small', { class: 'cb-sub' }, title, ' • ', sub);
-    top.replaceChildren(climb ? climbFightTray(climb.run, () => !timing && !paused) : h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' }, line, coach), pauseBtn);
+    top.replaceChildren(climb ? climbFightTray(climb.run, () => !timing && !paused) : h('span', { style: { width: '44px' } }), h('div', { class: 'cb-title' + (noteEl.classList.contains('show') ? ' has-note' : '') }, line, coach, noteEl), pauseBtn);
   };
 
   // ---------------------------------------------------------------- Perfect chain (feedback only: no damage bonus, balance unchanged)
@@ -815,8 +855,19 @@ register('combat', (params) => {
     }
     if (t === 'strike' && !f['tut:strike'] && state.turn === 1) return state.bank.placements === 0 ? COACH.attackVsGuard : COACH.openSheet;
     if (t === 'defense' && !f['tut:defense'] && state.turn === 1) return COACH.armor;
+    // the bottom button, explained once (from the first real fight's second tray): a hero skill, never 'end turn'
+    if (!f['tut:ability'] && !sandbox && !trial && t !== 'place') {
+      if (abilityLessonTurn >= 0 && state.turn !== abilityLessonTurn) { store.setFlag('tut:ability'); return ''; }
+      if (state.turn >= 2 && abilityReady(state)) {
+        abilityLessonTurn = state.turn;
+        const ab = HERO_ABILITY[heroId];
+        return `${ab.label} (bottom button): ${ABILITY_SHORT[ab.id]} this turn, then it recharges. It never ends your turn.`;
+      }
+    }
     return '';
   };
+  /** Turn the one-time hero skill lesson showed on (-1: not yet). */
+  let abilityLessonTurn = -1;
   /** The tutorial line sits on the arena floor, under the intent chip: dark plum and gold, never over a bar or the chip. */
   let coachText = '';
   const updateCoach = () => {
@@ -824,6 +875,7 @@ register('combat', (params) => {
     // a very small screen with larger text has no room for a HUD line without covering the characters: the lesson is a notice instead
     const cramped = false;
     if (m !== coachText) { coachText = m; coach.textContent = m; if (cramped && m) note(m); }
+    abilityBtn.classList.toggle('coach-pulse', abilityLessonTurn === state.turn && !store.save.flags['tut:ability'] && !!m);
     const was = coach.classList.contains('show');
     coach.classList.toggle('show', !!m && !cramped);
     if (was !== (!!m && !cramped)) { layout(); }
@@ -1175,16 +1227,6 @@ register('combat', (params) => {
   let timingEls: TimingEls | null = null;
   let countTimer = 0;
 
-  /** Entry count-up of the damage readout: a handful of text writes inside the cue, never during a pass. */
-  const countUp = (num: HTMLElement, to: number) => {
-    window.clearTimeout(countTimer);
-    if (to <= 0 || reduced()) { num.textContent = String(to); return; }
-    const steps = Math.min(7, to);
-    let i = 0;
-    const step = () => { i++; num.textContent = String(Math.round((to * i) / steps)); if (i < steps) countTimer = window.setTimeout(step, 34); };
-    num.textContent = '0';
-    countTimer = window.setTimeout(step, 90);
-  };
   const CHAIN_SEGS = 5;
   /** The Perfect-chain meter in the card: segments fill gold with a pop, the multiplier glows from x2, a break drains it. */
   const paintChainMeter = (els: TimingEls, popped = false) => {
@@ -1214,18 +1256,20 @@ register('combat', (params) => {
     const tpChip = (t: string, cls = '') => h('span', { class: `tp-chip${cls ? ' ' + cls : ''}` }, t);
     const chips: HTMLElement[] = [];
     if (strike) {
-      chips.push(tpChip(weapon.name, 'wpn'), tpChip(`ATK ${state.bank.strikeUnits}`, 'atk'));
+      chips.push(tpChip(weapon.name, 'wpn'), tpChip(`${DAMAGE_TERMS.attack} ×${state.bank.strikeUnits}`, 'atk')); // banked Attack, not the weapon's ATK stat
       if (weapon.family === 'hammer' && state.hammerCharges > 0) chips.push(tpChip(`Charge ${state.hammerCharges}`, 'perk'));
       else if (weapon.family === 'twin' && state.bank.chain > 0) chips.push(tpChip(`Chain ${state.bank.chain}`, 'perk'));
     } else {
-      chips.push(tpChip(intent.name, 'wpn'), tpChip(`Guard ${baseGuard(state) + bonusGuardOf(state)}`, 'atk'));
-      if (intent.hits > 1) chips.push(tpChip(`${intent.hits} hits`, 'perk'));
+      chips.push(tpChip(intent.name, 'wpn'), tpChip(`${DAMAGE_TERMS.guard} ${baseGuard(state) + bonusGuardOf(state)}`, 'atk'));
     }
     const dmg = pendingDamage();
-    const target = strike ? (dmg || state.bank.strikeUnits) : wardenGuardOnly() ? 0 : intent.damage;
-    const num = h('b', { class: 'tp-num display' }, '0');
-    const read = h('div', { class: 'tp-read', 'aria-live': 'polite' }, num, h('small', null, strike ? (dmg ? 'damage' : 'attack') : wardenGuardOnly() ? 'safe' : 'incoming'));
-    countUp(num, target);
+    const safe = !strike && wardenGuardOnly();
+    // the projected number shows at once (Strike: base damage before the timing bonus; Guard: the announced hit), never a 0 that waits for a count
+    const target = strike ? (dmg || state.bank.strikeUnits) : safe ? 0 : intent.damage;
+    const num = h('b', { class: 'tp-num display' }, String(target));
+    const readLabel = strike ? (dmg ? 'damage' : DAMAGE_TERMS.attack.toLowerCase()) : safe ? 'safe' : `dmg · ${plural(Math.max(1, intent.hits), 'hit')}`;
+    const read = h('div', { class: 'tp-read', 'aria-live': 'polite', 'aria-label': strike ? `${target} ${readLabel} before timing` : safe ? 'safe' : `${target} damage incoming in ${plural(Math.max(1, intent.hits), 'hit')}` }, num, h('small', null, readLabel));
+    if (!reduced() && target > 0) void anim(num, [{ transform: 'scale(.7)', opacity: 0.4 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
     const medal = h('div', { class: 'tp-medal', 'aria-hidden': 'true' }, svg(ICONS[strike ? 'swords' : 'shield'], 'ico'));
     const segs = Array.from({ length: CHAIN_SEGS }, () => h('i'));
     const cx = h('b', { class: 'cx' });
@@ -1816,13 +1860,11 @@ register('combat', (params) => {
       sfx('whoosh');
       yourMove(false);
       if (!reduced()) trayEl.querySelectorAll('.slot').forEach((s, i) => void anim(s, [{ transform: 'translateY(34px) scale(.82)', opacity: 0 }, { transform: 'translateY(-3px) scale(1.03)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: i * 80, easing: 'cubic-bezier(.22,.8,.3,1)', fill: 'backwards' }));
-      // one notice for everything this turn announces (never three toasts stacked on each other)
-      const notices: string[] = [];
-      if (stanceForTurn(encounter, state.turn) && stanceForTurn(encounter, state.turn) !== stanceForTurn(encounter, state.turn - 1)) notices.push(`Stance: clearing ${state.enemy.stance} adds +1 Attack`);
-      if (state.enemy.shielded && !prev.enemy.shielded) notices.push('Shielded turn: damage halved. Save big clears!');
-      if (state.hexRow != null) notices.push(`Row ${state.hexRow + 1} is hexed this tray`);
-      if (state.reserved.some((i) => state.hexRow == null || Math.floor(i / 8) !== state.hexRow)) notices.push('Marked sockets are reserved this tray');
-      if (notices.length) note(notices.join(' · '));
+      // what this tray brings: one notice each, played in turn in the notice line (never stacked, never over the header)
+      if (stanceForTurn(encounter, state.turn) && stanceForTurn(encounter, state.turn) !== stanceForTurn(encounter, state.turn - 1)) note(`Stance: clearing ${state.enemy.stance} adds +1 Attack`, state.turn);
+      if (state.enemy.shielded && !prev.enemy.shielded) note('Shielded turn: damage halved. Save big clears!', state.turn);
+      if (state.hexRow != null && coachTurn.get('coach:hex') !== state.turn) note(`Hex: row ${state.hexRow + 1} is sealed this tray`, state.turn);
+      if (state.reserved.some((i) => state.hexRow == null || Math.floor(i / 8) !== state.hexRow)) note('Marked sockets are reserved this tray', state.turn);
     }
     busy = false;
   };
@@ -1897,6 +1939,7 @@ register('combat', (params) => {
     card.remove();
     arena.classList.remove('intro-on');
     busy = false;
+    releaseNotes();
   };
 
   // ---------------------------------------------------------------- jam / breakout / abilities
@@ -2387,9 +2430,13 @@ register('combat', (params) => {
     Object.assign(e.style, { display: 'block', width: '', height: '', left: '0px', top: '0px' });
     const r = localRect(anchor), lane = arenaLane();
     const w = e.offsetWidth, hh = e.offsetHeight;
-    // clamped inside the arena lane: on the foe's side for a strike stamp, over the hero for a guard
-    const x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2));
-    const y = Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, r.top + r.height * 0.12));
+    // on its own fighter (the foe for a strike, the hero for a guard) but below the face: the stamp's top edge starts under
+    // the head (critic P1-19), clamped inside the arena lane
+    // a short arena has no room under the head: the stamp takes the gap between the two fighters instead
+    const below = r.top + r.height * 0.38 + 10; // face bottom, plus the stamp's tilt
+    const roomy = below + hh <= lane.bottom;
+    const x = roomy ? Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2)) : lane.bankMid;
+    const y = Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, below + hh / 2));
     Object.assign(e.style, { left: `${x}px`, top: `${y}px` });
     markFx(g === 'perfect' ? 760 : 520);
     // Perfect lands like a stamp (huge -> slightly small -> settled); Good pops; both hold, then lift away
@@ -2430,31 +2477,33 @@ register('combat', (params) => {
     const f = h('div', { class: `ftext ${cls}` }, text);
     (anchor === bank ? fx : fxa).appendChild(f);
     let x: number, y: number;
+    const lane = arenaLane();
+    // one line inside the arena: shrink the type (down to 11 px) rather than wrap
+    const fitLine = (room: number) => {
+      if (f.offsetWidth <= room) return;
+      const px = parseFloat(getComputedStyle(f).fontSize) || 15;
+      f.style.fontSize = `${Math.max(11, Math.floor(px * room / f.offsetWidth))}px`;
+    };
+    // every label rests on the arena floor (the fighters' feet), never on a face, the intent strip or the HP plates
+    const floorY = (hh: number) => lane.bottom - hh - 1;
     if (anchor === bank) {
-      // perk and counter labels: inside the arena, just above its floor, never over the counters or HP bars
-      const lane = arenaLane(), now = performance.now();
+      // perk and counter labels: centred between the fighters, on the floor
+      const now = performance.now();
       perkStack = now - perkStack.at < 700 ? { n: perkStack.n + 1, at: now } : { n: 0, at: now };
       f.classList.add('lane');
-      // one line inside the arena: shrink the type (down to 12 px) rather than wrap
-      const room = lane.right - lane.left;
-      if (f.offsetWidth > room) {
-        const px = parseFloat(getComputedStyle(f).fontSize) || 15;
-        f.style.fontSize = `${Math.max(12, Math.floor(px * room / f.offsetWidth))}px`;
-      }
+      fitLine(Math.min(lane.right - lane.left, Math.max(150, (lane.right - lane.left) * 0.62)));
       const w = f.offsetWidth, hh = f.offsetHeight;
       x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, lane.bankMid));
-      // on the HUD strip (the intent chip steps aside for the moment): the arena floor and the sprites stay clear
-      const sr = localRect(strip);
-      y = Math.max(sr.top + (sr.height - hh) / 2, sr.top + 1); // a label taller than the strip hangs below it, never up into the HUD plates above
-      holdStrip(reduced() ? 700 : 1300);
+      y = floorY(hh);
     } else {
-      // hero/enemy labels: over their sprite, clamped inside the arena and below the HP plates
-      const r = localRect(anchor), lane = arenaLane();
+      // hero / enemy labels ('No damage', 'Burn!'): at their own feet, clamped inside the arena
+      const r = localRect(anchor);
+      fitLine(Math.max(110, r.width * 1.1));
       const w = f.offsetWidth, hh = f.offsetHeight;
       x = Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2));
-      y = Math.min(lane.bottom - hh, Math.max(lane.top + 20, r.top + r.height * 0.25));
-      // sub-labels ('4 blocked') sit under the damage number instead of on top of it
-      if (cls.includes('sub')) y = Math.min(lane.bottom - hh, y + 34);
+      y = floorY(hh);
+      // sub-labels ('4 blocked') sit a line above, so the two never stack on each other
+      if (cls.includes('sub')) y = Math.max(lane.top, y - hh - 2);
     }
     Object.assign(f.style, { left: `${x}px`, top: `${y}px` });
     const rise = anchor === bank ? [{ transform: 'translate(-50%, 6px) scale(.85)', opacity: 0 }, { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: 0.15 }, { transform: 'translate(-50%, 0)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%, -8px)', opacity: 0 }]
@@ -2470,20 +2519,24 @@ register('combat', (params) => {
   };
   // ---- damage numbers: the premium popup system (src/ui/damage_fx.ts), run inside the foe / hero lanes
   const dmgGeo = (side: 'foe' | 'hero'): Geo => {
-    const lane = arenaLane(), fr = localRect(foeImg), hr = localRect(heroBox);
+    const all = arenaLane(), fr = localRect(foeImg), hr = localRect(heroBox);
+    // each side's numbers stay on its own half: a big strike cluster never drifts onto the hero's chest (and the hero's onto the foe)
+    const mid = (hr.left + hr.width * 0.8 + fr.left + fr.width * 0.2) / 2;
+    const lane = side === 'foe' ? { ...all, left: Math.max(all.left, Math.min(mid, hr.left + hr.width * 0.8)) } : all;
     const part = (r: Rect, x0: number, x1: number, y0: number, y1: number): Rect => ({ left: r.left + r.width * x0, top: r.top + r.height * y0, width: r.width * (x1 - x0), height: r.height * (y1 - y0) });
     return {
-      impact: side === 'foe' ? { x: fr.left + fr.width / 2, y: fr.top + fr.height * 0.45 } : { x: hr.left + hr.width * 0.6, y: hr.top + hr.height * 0.45 },
+      // the hero's hits come out of its front edge (toward the foe), so the number rests in the gap between the two, not on its chest
+      impact: side === 'foe' ? { x: fr.left + fr.width / 2, y: fr.top + fr.height * 0.45 } : { x: hr.left + hr.width * 0.92, y: hr.top + hr.height * 0.42 },
       lane,
-      // faces count most, bodies a little: the popup rests beside them, never on them
-      avoid: [{ rect: part(fr, 0.25, 0.75, 0.04, 0.38), weight: 30 }, { rect: part(hr, 0.2, 0.8, 0.02, 0.36), weight: 30 }, { rect: part(fr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }, { rect: part(hr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }],
+      // faces count most, then the hero's torso (where its own hurt numbers used to land), the foe's body a little
+      avoid: [{ rect: part(fr, 0.25, 0.75, 0.04, 0.38), weight: 30 }, { rect: part(hr, 0.2, 0.8, 0.02, 0.36), weight: 30 }, { rect: part(hr, 0.2, 0.8, 0.3, 0.66), weight: 26 }, { rect: part(fr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }, { rect: part(hr, 0.22, 0.78, 0.22, 0.78), weight: 1.2 }],
     };
   };
   const dmgFx = new DamageFx({ layer: fxa, reduced, low: () => fxLow, geo: dmgGeo });
   /** Damage numbers are never dropped (they are information): they wait their turn in their lane. Returns the plan (tier, when the final value lands). */
   const dmgPop = (spec: DmgSpec, side: 'foe' | 'hero', waitFor: LaneName[] = []): DmgPlan => {
     const plan = planDamage(spec, reduced());
-    lanes.push(side, { pri: 50, hold: plan.hold, maxWait: Infinity, waitFor: ['centre', ...waitFor], retire: (e) => dmgFx.retire(e), run: () => { markFx(plan.hold); return dmgFx.show(spec, side, plan); } });
+    lanes.push(side, { pri: 50, hold: plan.hold, maxWait: Infinity, waitFor: ['centre', ...waitFor], retire: (e) => dmgFx.retire(e ?? undefined), run: () => { markFx(plan.hold); return dmgFx.show(spec, side, plan); } });
     return plan;
   };
   /** Live decorative flying bits (arcs, shards): capped so effects never pile up. */
@@ -2737,14 +2790,16 @@ register('combat', (params) => {
   };
   const drawMoveBanner = (first: boolean): HTMLElement => {
     turnBannerEl?.remove();
-    // across the middle of the board (the empty tray's worth of space), never over the arena's characters
-    const br = localRect(board.el);
-    const b = h('div', { class: 'turn-banner display', 'aria-hidden': 'true', style: { top: `${br.top + br.height / 2 - (first ? 20 : 30)}px` } }, first ? 'Your move' : `Turn ${state.turn}`, ...(first ? [] : [h('small', null, 'Your move')]));
-    if (!first) b.classList.add('again');
+    // on the Attack / Guard row between the arena and the board (both counters are empty as a tray is dealt): never over
+    // the board's pieces or the fighters. The counters step aside while it plays.
+    const bk = localRect(bank);
+    const b = h('div', { class: 'turn-banner display' + (first ? '' : ' again'), 'aria-hidden': 'true' }, first ? 'Your move' : `Turn ${state.turn}`, ...(first ? [] : [h('small', null, 'Your move')]));
     fx.appendChild(b);
+    b.style.top = `${bk.top + (bk.height - b.offsetHeight) / 2}px`;
     turnBannerEl = b;
-    momentFx(780);
-    void anim(b, [{ transform: 'translate(-130%, 0) skewX(-12deg)', opacity: 0 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.7 }, { transform: 'translate(40%, 0) skewX(-12deg)', opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.2,.8,.3,1)' }).then(() => { b.remove(); if (turnBannerEl === b) turnBannerEl = null; });
+    bank.classList.add('cue');
+    const done = () => { b.remove(); if (turnBannerEl === b) { turnBannerEl = null; bank.classList.remove('cue'); } };
+    void anim(b, [{ transform: 'translate(-130%, 0) skewX(-12deg)', opacity: 0 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%, 0) skewX(-12deg)', opacity: 1, offset: 0.7 }, { transform: 'translate(40%, 0) skewX(-12deg)', opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.2,.8,.3,1)' }).then(done, done);
     return b;
   };
 
@@ -2834,6 +2889,10 @@ register('combat', (params) => {
 });
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+/** What each hero skill does, in a few words (the bottom button and its one-time coach line). */
+const ABILITY_SHORT: Record<string, string> = {
+  brace: `+${BRACE_GUARD} Guard`, shell: `+${SHELL_GUARD} Guard`, focus: 'wider timing', lantern: 'clear 2 tiles', ward: 'stop a status', swap: 'swap a piece',
+};
 
 function mechanicNotice(enc: EncounterDef): string {
   const m = enc.enemy.mechanics?.[0];

@@ -40,83 +40,92 @@ The first win of each day doubles the other rows of that win, up to the cap show
 
 ### Reward ladder (`LEVEL_REWARDS` in `src/core/balance.ts`)
 
+Reshaped in the Dec 15 economy pass (critic P1-13): no 2-8 token crumbs. 18 purses of 10-25 tokens (286 in all, was 140), a Victory Chest on 16 levels
+(always on 5, 15, 25 ...), an Epic+ Chest every 10, a band title on 11/21/31/41/51, ten frames, three perks and one skin no contract or scripted chest
+hands out (Stormwing, Kite, level 26). Moonsworn (the scripted 1-7 chest) and Wayfarer (the first contract) are no longer level rewards: nearly every
+player already owned them by then.
+
 | Level | Reward |
 | --- | --- |
-| 2 | 2 tokens |
-| 3 | 2 tokens |
-| 4 | 2 tokens |
+| 2 | Rivet frame |
+| 3 | 10 tokens |
+| 4 | Copper frame |
 | 5 | Victory Chest |
-| 6 | 2 tokens |
-| 7 | 2 tokens |
-| 8 | Rivet frame |
-| 9 | 2 tokens |
+| 6 | 10 tokens |
+| 7 | Brass frame |
+| 8 | Victory Chest |
+| 9 | 10 tokens |
 | 10 | Epic+ Chest |
 | 11 | Salt Warden title |
-| 12 | 2 tokens |
-| 13 | 2 tokens |
-| 14 | 3 tokens |
+| 12 | 12 tokens |
+| 13 | Victory Chest |
+| 14 | Ember frame |
 | 15 | Victory Chest |
-| 16 | 3 tokens |
+| 16 | 12 tokens |
 | 17 | Hourglass: Your free chest is ready every 7 hours. |
-| 18 | Brass frame |
-| 19 | 3 tokens |
+| 18 | Victory Chest |
+| 19 | 12 tokens |
 | 20 | Epic+ Chest |
 | 21 | Slag Warden title |
-| 22 | 3 tokens |
-| 23 | 3 tokens |
-| 24 | 3 tokens |
+| 22 | 15 tokens |
+| 23 | Victory Chest |
+| 24 | Gilt frame |
 | 25 | Victory Chest |
-| 26 | 4 tokens |
+| 26 | Stormwing skin (Kite) |
 | 27 | Hearth: The first win of each day pays a bigger XP bonus. |
-| 28 | Gilt frame |
-| 29 | 4 tokens |
+| 28 | 15 tokens |
+| 29 | 15 tokens |
 | 30 | Epic+ Chest |
 | 31 | Glass Warden title |
-| 32 | 4 tokens |
-| 33 | 4 tokens |
-| 34 | 4 tokens |
+| 32 | 15 tokens |
+| 33 | Victory Chest |
+| 34 | Pearl frame |
 | 35 | Victory Chest |
-| 36 | Wayfarer armor |
-| 37 | 5 tokens |
-| 38 | Glass frame |
-| 39 | 5 tokens |
+| 36 | 20 tokens |
+| 37 | Glass frame |
+| 38 | Victory Chest |
+| 39 | 20 tokens |
 | 40 | Epic+ Chest |
 | 41 | Storm Warden title |
-| 42 | 5 tokens |
-| 43 | 6 tokens |
+| 42 | 20 tokens |
+| 43 | Victory Chest |
 | 44 | Long Hourglass: Your free chest is ready every 6 hours. |
 | 45 | Victory Chest |
-| 46 | 6 tokens |
-| 47 | 6 tokens |
-| 48 | Onyx frame |
-| 49 | 7 tokens |
+| 46 | Bellmetal frame |
+| 47 | 20 tokens |
+| 48 | Victory Chest |
+| 49 | Onyx frame |
 | 50 | Epic+ Chest |
 | 51 | Crown Warden title |
-| 52 | 7 tokens |
-| 53 | 7 tokens |
-| 54 | 8 tokens |
+| 52 | 20 tokens |
+| 53 | Victory Chest |
+| 54 | 20 tokens |
 | 55 | Victory Chest |
-| 56 | Moonsworn armor |
-| 57 | 8 tokens |
-| 58 | 8 tokens |
-| 59 | 8 tokens |
+| 56 | Regalia frame |
+| 57 | 20 tokens |
+| 58 | Victory Chest |
+| 59 | 20 tokens |
 | 60 | Epic+ Chest |
 
-Frames (ids): `frame_rivet` Rivet (8), `frame_brass` Brass (18), `frame_gilt` Gilt (28), `frame_glass` Glass (38), `frame_onyx` Onyx (48).
+Frames (ids): `frame_rivet` Rivet (2), `frame_copper` Copper (4), `frame_brass` Brass (7), `frame_ember` Ember (14), `frame_gilt` Gilt (24), `frame_pearl` Pearl (34),
+`frame_glass` Glass (37), `frame_bellmetal` Bellmetal (46), `frame_onyx` Onyx (49), `frame_regalia` Regalia (56). Each has a ring colour in `src/ui/css/level.css`.
 Perks (ids): `hourglass_1` Hourglass, free chest every 7 h (17); `hearth` Hearth, bigger first-win bonus (27); `hourglass_2` Long Hourglass, free chest every 6 h (44).
-Skins: Wayfarer (36) and Moonsworn (56); an owned skin pays 30 / 60 tokens instead.
+Skin: Stormwing (26); pays 40 tokens instead when owned or while Kite is locked.
 
 ## Pace
 
-Targets: level 2 after the first mission, level 5 in the first ~25 minutes, about one level per mission in chapter 1, 2 per level through the middle,
-3 to 5 near the end of the campaign, and a long tail of replays for the last levels. The curve is `cost(n) = round5(70 + 8n + 0.18 n^2)` XP from level n to n+1.
+Targets: level 2 after the first mission, level 5 in the first ~15 minutes, about one level per mission in chapter 1, and level 60 within ~200-250
+missions' worth of play including replays and the Belfry (critic P1-13: the old curve, 30,920 XP, read as ~390 missions at 80 XP each).
+The curve is `cost(n) = round5(70 + 8n + 0.1 n^2)` XP from level n to n+1 (was 0.18 n^2): level 60 at 25,325 XP.
 
 Measured with `npx tsx scripts/sim_level.ts --table` (a synthetic player: 3 missions a day through the real `completeMission`, mostly-Good timing,
-campaign in order then replays, daily claim each day; medians over 60 seeds). 3.5 minutes per mission:
+campaign in order then replays, daily claim each day; medians over 60 seeds; no Belfry, Feats or Today XP). 3.5 minutes per mission:
 
-- Level 5 after 3 missions (about 11 minutes), level 10 after 8 (about 28 minutes), level 20 after about 20 missions, level 30 after about 40.
-- The 80-mission campaign ends around level 49; levels 50 to 60 are replays at 4 to 6 missions a level (about 60 more missions).
-- A typical first-clear win is worth 120 XP in chapter 1 up to 230 in chapter 10; a replay 76 up to 148 (before the first-win-of-the-day bonus).
+- Level 5 after 3 missions, level 10 after 7, level 20 after 20, level 30 after 37, level 40 after 57.
+- The 80-mission campaign ends around level 50; levels 50 to 60 are about 42 replays at 4 to 5 missions a level.
+- Missions to level 60 by daily volume (`sim_level.ts` default output): 3 a day 122 (was 151), 6 a day 137 (was 170), 10 a day 173 (was 226; more replays a day hit the replay tail).
+- XP alone: 25,325 XP / ~110 XP for an average win is ~230 missions without the daily, first-win, Feats or Belfry XP; with them, 122-173.
+- A Belfry run now pays 30 XP a floor (+30 an act, 450 a day cap): a full Toll 0 climb (12 floors, ~18 min) is 450 XP, about 3 campaign wins.
 
 | Level | XP to next | Cumulative XP | Missions played (median) | Missions since previous level |
 | --- | --- | --- | --- | --- |
@@ -125,84 +134,87 @@ campaign in order then replays, daily claim each day; medians over 60 seeds). 3.
 | 3 | 95 | 165 | 1 | 0 |
 | 4 | 105 | 260 | 2 | 1 |
 | 5 | 115 | 365 | 3 | 1 |
-| 6 | 125 | 480 | 4 | 1 |
-| 7 | 135 | 605 | 4 | 0 |
-| 8 | 145 | 740 | 6 | 2 |
-| 9 | 155 | 885 | 7 | 1 |
-| 10 | 170 | 1040 | 8 | 1 |
-| 11 | 180 | 1210 | 9 | 1 |
-| 12 | 190 | 1390 | 10 | 1 |
-| 13 | 205 | 1580 | 11 | 1 |
-| 14 | 215 | 1785 | 12 | 1 |
-| 15 | 230 | 2000 | 13 | 1 |
-| 16 | 245 | 2230 | 15 | 2 |
-| 17 | 260 | 2475 | 16 | 1 |
-| 18 | 270 | 2735 | 18 | 2 |
-| 19 | 285 | 3005 | 19 | 1 |
-| 20 | 300 | 3290 | 21 | 2 |
-| 21 | 315 | 3590 | 23 | 2 |
-| 22 | 335 | 3905 | 24 | 1 |
-| 23 | 350 | 4240 | 26 | 2 |
-| 24 | 365 | 4590 | 28 | 2 |
-| 25 | 385 | 4955 | 30 | 2 |
-| 26 | 400 | 5340 | 32 | 2 |
-| 27 | 415 | 5740 | 34 | 2 |
-| 28 | 435 | 6155 | 36 | 2 |
-| 29 | 455 | 6590 | 38 | 2 |
-| 30 | 470 | 7045 | 40 | 2 |
-| 31 | 490 | 7515 | 42 | 2 |
-| 32 | 510 | 8005 | 44 | 2 |
-| 33 | 530 | 8515 | 46 | 2 |
-| 34 | 550 | 9045 | 49 | 3 |
-| 35 | 570 | 9595 | 51 | 2 |
-| 36 | 590 | 10165 | 54 | 3 |
-| 37 | 610 | 10755 | 56 | 2 |
-| 38 | 635 | 11365 | 58 | 2 |
-| 39 | 655 | 12000 | 61 | 3 |
-| 40 | 680 | 12655 | 64 | 3 |
-| 41 | 700 | 13335 | 66 | 2 |
-| 42 | 725 | 14035 | 69 | 3 |
-| 43 | 745 | 14760 | 72 | 3 |
-| 44 | 770 | 15505 | 74 | 2 |
-| 45 | 795 | 16275 | 77 | 3 |
-| 46 | 820 | 17070 | 80 | 3 |
-| 47 | 845 | 17890 | 84 | 4 |
-| 48 | 870 | 18735 | 88 | 4 |
-| 49 | 895 | 19605 | 92 | 4 |
-| 50 | 920 | 20500 | 97 | 5 |
-| 51 | 945 | 21420 | 102 | 5 |
-| 52 | 975 | 22365 | 107 | 5 |
-| 53 | 1000 | 23340 | 112 | 5 |
-| 54 | 1025 | 24340 | 117 | 5 |
-| 55 | 1055 | 25365 | 122 | 5 |
-| 56 | 1080 | 26420 | 128 | 6 |
-| 57 | 1110 | 27500 | 133 | 5 |
-| 58 | 1140 | 28610 | 139 | 6 |
-| 59 | 1170 | 29750 | 145 | 6 |
-| 60 | - | 30920 | 151 | 6 |
+| 6 | 120 | 480 | 4 | 1 |
+| 7 | 130 | 600 | 4 | 0 |
+| 8 | 140 | 730 | 6 | 2 |
+| 9 | 150 | 870 | 7 | 1 |
+| 10 | 160 | 1020 | 7 | 0 |
+| 11 | 170 | 1180 | 8 | 1 |
+| 12 | 180 | 1350 | 10 | 2 |
+| 13 | 190 | 1530 | 10 | 0 |
+| 14 | 200 | 1720 | 12 | 2 |
+| 15 | 215 | 1920 | 13 | 1 |
+| 16 | 225 | 2135 | 14 | 1 |
+| 17 | 235 | 2360 | 16 | 2 |
+| 18 | 245 | 2595 | 17 | 1 |
+| 19 | 260 | 2840 | 19 | 2 |
+| 20 | 270 | 3100 | 20 | 1 |
+| 21 | 280 | 3370 | 22 | 2 |
+| 22 | 295 | 3650 | 23 | 1 |
+| 23 | 305 | 3945 | 25 | 2 |
+| 24 | 320 | 4250 | 26 | 1 |
+| 25 | 335 | 4570 | 28 | 2 |
+| 26 | 345 | 4905 | 29 | 1 |
+| 27 | 360 | 5250 | 31 | 2 |
+| 28 | 370 | 5610 | 33 | 2 |
+| 29 | 385 | 5980 | 35 | 2 |
+| 30 | 400 | 6365 | 37 | 2 |
+| 31 | 415 | 6765 | 39 | 2 |
+| 32 | 430 | 7180 | 40 | 1 |
+| 33 | 445 | 7610 | 43 | 3 |
+| 34 | 460 | 8055 | 44 | 1 |
+| 35 | 475 | 8515 | 46 | 2 |
+| 36 | 490 | 8990 | 49 | 3 |
+| 37 | 505 | 9480 | 51 | 2 |
+| 38 | 520 | 9985 | 53 | 2 |
+| 39 | 535 | 10505 | 55 | 2 |
+| 40 | 550 | 11040 | 57 | 2 |
+| 41 | 565 | 11590 | 59 | 2 |
+| 42 | 580 | 12155 | 61 | 2 |
+| 43 | 600 | 12735 | 64 | 3 |
+| 44 | 615 | 13335 | 66 | 2 |
+| 45 | 635 | 13950 | 68 | 2 |
+| 46 | 650 | 14585 | 71 | 3 |
+| 47 | 665 | 15235 | 73 | 2 |
+| 48 | 685 | 15900 | 76 | 3 |
+| 49 | 700 | 16585 | 78 | 2 |
+| 50 | 720 | 17285 | 80 | 2 |
+| 51 | 740 | 18005 | 84 | 4 |
+| 52 | 755 | 18745 | 88 | 4 |
+| 53 | 775 | 19500 | 92 | 4 |
+| 54 | 795 | 20275 | 96 | 4 |
+| 55 | 815 | 21070 | 100 | 4 |
+| 56 | 830 | 21885 | 104 | 4 |
+| 57 | 850 | 22715 | 109 | 5 |
+| 58 | 870 | 23565 | 113 | 4 |
+| 59 | 890 | 24435 | 118 | 5 |
+| 60 | - | 25325 | 122 | 4 |
 
 ## Economy (sim_retention.ts, before and after)
 
 `npx tsx scripts/sim_retention.ts` plays four synthetic personas through the real core twice with the same seeds: once never claiming level
 rewards (before) and once claiming them as they arrive (after). 40 seeds, nothing spent. "Tokens" are the balance (includes duplicate tokens from
-opened chests, daily rewards, bounties). Level skins count at their fallback value only when already owned.
+opened chests, daily rewards, bounties). Level skins count at their fallback value only when already owned. Dec 15 reshape (P1-13):
 
 | Persona | Tokens before | Tokens after | Level tokens | Chests before | Chests after | Level chests (epic+) | Epic+ items before | Epic+ items after | Level reached | Missions |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| day-1: one 12-mission session | 41.2 | 62.6 (+52%) | 15.7 | 12.0 | 14.0 (+17%) | 2.0 (1.0) | 3.6 | 5.0 | L13 | 12 |
-| day-7: 4 missions a day, two visits | 177.6 | 221.3 (+25%) | 32.4 | 42.0 | 46.0 (+10%) | 4.0 (2.0) | 10.8 | 12.8 | L23 | 28 |
-| day-30: 3 missions a day, one visit | 714.4 | 873.2 (+22%) | 124.0 | 123.0 | 132.1 (+7%) | 9.1 (4.1) | 26.1 | 30.6 | L49 | 90 |
-| day-30 heavy: 8 missions a day, three visits | 1271.8 | 1570.0 (+23%) | 230.0 | 303.0 | 315.0 (+4%) | 12.0 (6.0) | 63.5 | 71.1 | L60 | 240 |
+| day-1: one 12-mission session | 41.2 | 94.3 (+129%) | 42.0 | 12.0 | 16.0 (+33%) | 4.0 (1.0) | 3.6 | 5.8 | L13 | 12 |
+| day-7: 4 missions a day, two visits | 177.5 | 285.1 (+61%) | 81.0 | 42.0 | 50.6 (+21%) | 8.7 (2.0) | 10.8 | 15.1 | L25 | 28 |
+| day-30: 3 missions a day, one visit | 714.4 | 1040.5 (+46%) | 260.5 | 123.0 | 142.0 (+15%) | 19.0 (5.0) | 26.1 | 34.1 | L54 | 90 |
+| day-30 heavy: 8 missions a day, three visits | 1271.8 | 1695.8 (+33%) | 312.0 | 303.0 | 325.0 (+7%) | 22.0 (6.0) | 63.5 | 72.9 | L60 | 240 |
 
-Reading it:
+Previous ladder (same personas): level tokens 15.4 / 32.5 / 124.0 / 230.0, tokens after 62.4 / 221.3 / 872.4 / 1567.1, level chests 2 / 4 / 9.1 / 12, level reached L13 / L24 / L49 / L60.
 
-- Level tokens alone are 17-18% of the token income (day-7: 32 of 178; day-30: 124 of 714; heavy: 230 of 1272). With the duplicate tokens of the extra
-  chests the total rises 22-25% for day-7 and later. Day-1 looks large (+52%) only because the base is 41 tokens; it is +22 tokens.
-- Chests: +4% to +10% past day 1 (a chest every 5 levels; levels come faster than missions early, so day 1 shows +17%).
-- Epic+ items from chests: +18% for day-7 (2 guaranteed Epic+ chests by level 20), +17% for day-30 and +12% for the heavy player (day 1: +39% on a base of 3.6 items). Level Epic+ chests use `epicPlus`: they never move or reset the
-  pity counter (test: "an Epic+ chest from a level never moves the pity counter"), so the guarantee cadence for normal chests is unchanged.
-- Hourglass (7 h at level 17, 6 h at level 44) only matters to players who open the game at least every 6 to 7 hours: at most one extra free chest a day for them, nothing for everyone else.
-- Tuning knobs: `LEVEL_REWARDS` token amounts (each token level is 2 to 8 tokens), `LEVEL_COST_*`. Doubling or halving token amounts moves the token share linearly.
+Reading it (token inflation, honest):
+
+- Level tokens are now 25-28% of the token income past day 1 (was 17-18%): day-7 81 of 285, day-30 261 of 1041, heavy 312 of 1696. With every other
+  source claimed (Today, Feats; `sim_retention.ts` third table) total tokens after day 7 are 351 (was 254, +38%), after day 30 1188 (was 1005, +18%),
+  heavy 1850 (was 1731, +7%). The 120-token catalog Legendary comes about a third sooner for a day-7 player; later players barely notice.
+- Part of the rise is the shorter curve (day-30 reaches L54 instead of L49, so it collects more of the ladder), part is the bigger purses.
+- Chests: +7% to +21% past day 1 (16 Victory Chests on the ladder instead of 6). Epic+ items from chests +40% for day-7, +31% day-30.
+- Epic+ chests from levels use `epicPlus`: they never move or reset the pity counter, so the guarantee cadence for normal chests is unchanged.
+- Tuning knobs: `LEVEL_REWARDS` purse sizes (10-25) and the number of `C` entries; `LEVEL_COST_QUAD` for pace. If day-7 inflation is too much,
+  turning the level 8, 13 and 18 chests into frames or titles is the first lever (chests also feed duplicate tokens and Feats).
 
 ## For developers
 

@@ -67,7 +67,7 @@ class Gauge {
     this.root.setAttribute('aria-valuenow', String(cur));
     this.root.setAttribute('aria-valuemax', String(max));
     this.root.setAttribute('aria-label', `${label}: ${name}`);
-    if (this.nm.textContent !== name) this.nm.textContent = name;
+    if (this.nm.textContent !== name) { this.nm.textContent = name; this.fitName(); }
     this.fill.style.transform = `scaleX(${f})`;
     if (first) { this.shine(); this.ghost.style.transition = 'none'; this.ghost.style.transform = `scaleX(${f})`; this.counter.v = cur; this.counter.to(cur, true); }
     else {
@@ -85,6 +85,23 @@ class Gauge {
       this.notchKey = nk;
       this.notches.replaceChildren(...thresholds.map((t) => h('b', { style: { left: `${t * 100}%` } })));
     }
+  }
+  /**
+   * The name matters (boss, Veteran): a long one first shrinks a little, then takes two lines, instead of being cut to
+   * 'THE LANTERN…'. Reads layout, so it runs only when the name changes or the screen is laid out again.
+   */
+  fitName(): void {
+    const n = this.nm;
+    n.classList.remove('two');
+    n.style.fontSize = '';
+    if (!n.isConnected || n.clientWidth <= 0 || n.scrollWidth < n.clientWidth) return;
+    const base = parseFloat(getComputedStyle(n).fontSize) || 12;
+    for (const k of [0.9, 0.8]) {
+      n.style.fontSize = `${(base * k).toFixed(1)}px`;
+      if (n.scrollWidth < n.clientWidth) return;
+    }
+    n.classList.add('two');
+    n.style.fontSize = `${Math.max(8.5, base * 0.74).toFixed(1)}px`;
   }
   /** Guard as a teal segment along the bottom of the hero bar (a share of max HP); `covers` when it stops the whole announced hit. */
   setGuard(guard: number, max: number, covers: boolean): void {
@@ -134,6 +151,8 @@ export class PlateHud {
   }
 
   armorEl(): HTMLElement { return this.armorRow; }
+  /** Fit both names to their bars (after a layout pass: widths may have changed). */
+  fitNames(): void { this.heroBar.fitName(); this.foeBar.fitName(); }
   /** A fresh sheen pass over both gauges (each new turn). */
   shine(): void { this.heroBar.shine(); window.setTimeout(() => this.foeBar.shine(), 220); }
 

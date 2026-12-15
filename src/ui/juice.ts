@@ -261,8 +261,11 @@ export function fillBar(fill: HTMLElement, from: number, to: number, ms = 700, d
   a.onfinish = () => glint(fill);
 }
 
+/** Optional router: ui/announce wiring sends banners through the ONE announcement queue (never stacked, never over a modal). */
+export const bannerHook: { show?: (title: string, sub: string | undefined, o: { tone?: Tone; ms?: number }) => boolean } = {};
 /** A banner that sweeps across the screen for level-ups ("Mastery up!"). */
 export function banner(title: string, sub?: string, o: { tone?: Tone; ms?: number } = {}): void {
+  try { if (bannerHook.show?.(title, sub, o)) return; } catch { /* fall back to the sweep */ }
   const tone = TONE[o.tone ?? 'gold'];
   const el = h('div', { class: 'fx-banner', style: { '--bn': tone.main, '--bn-hi': tone.hi } as unknown as Partial<CSSStyleDeclaration> },
     h('b', null, title), sub ? h('span', null, sub) : null);

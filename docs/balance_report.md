@@ -727,3 +727,30 @@ Bands: chapters 1-2 casual standard 100% (target >= 90%); bosses casual 50-71% (
 - Chapter 5 and 7 standard fights sit at 9.5-10.5 casual turns (shield chapter; was 10.4 before), a little above 9.
 - The chapter 10 boss gives the planned bot almost no edge over casual (77% vs 71%, n = 48; at n = 24 planned even read lower). Planned sits just under its band; the cause was not isolated.
 - n = 24-48 per cell: differences under about 10 points are noise.
+
+## Part H: Chapter 1 variety and tutorial length (Dec 15)
+
+Data-only change in `src/core/content/enemies.ts` and `src/core/content/campaign.ts`; no damage math or timing windows changed. New foes reuse the Ward Cultist / Iron Sentry art (`baseEnemyId` strips the variant suffix; a CSS tint marks each variant).
+
+### Rosters (before -> after)
+
+| Mission | Before | After |
+|---|---|---|
+| 1-1 (strike lesson) | Novice Cultist 60 -> Ward Cultist 110 | Novice Cultist 44 -> Ash Initiate 76 |
+| 1-2 (twin / defense lessons) | Ward Cultist 110 -> Iron Sentry 140 | Ward Cultist 88 -> Iron Sentry 101 |
+| 1-3 | Ward Cultist -> Iron Sentry | Ash Acolyte 104 (armor 2, interruptible Ash Flare) -> Iron Sentry |
+| 1-4 | Iron Sentry -> Ward Cultist | Sentry Recruit 118 (Lunge) -> Ward Cultist |
+| 1-5 | Ward Cultist -> Iron Sentry | Ward Cultist -> Bell Warden 150 (armor 6, interruptible Cleave) |
+
+### Results (`scripts/sim_combat.ts`, 100 runs per cell; casual / greedy bots)
+
+| Mission | Casual win before -> after | Casual turns before -> after | Greedy mixed win before -> after |
+|---|---|---|---|
+| c1m1 | 100 -> 100% | 12 -> 9-10 | 100 -> 100% |
+| c1m2 | 100 -> 100% | 14 -> 11 | 100 -> 100% |
+| c1m3 | 100 -> 100% | 13 -> 12-13 | 100 -> 100% |
+| c1m4 | 100 -> 100% | 12 -> 12 | 100 -> 100% |
+| c1m5 | 100 -> 100% | 13 -> 13-14 | 98 -> 97% |
+| c1m6, c1m7, c1m8 | unchanged | unchanged | unchanged |
+
+Per fight (casual median turns): tutorial fights 1-1 and 1-2 now take 4-6 turns each (were 6-8), so total tutorial HP is about 30% lower. Missions 1-3 to 1-5 keep their length, but every fight now has a different foe or intent pattern.

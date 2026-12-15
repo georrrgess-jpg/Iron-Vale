@@ -10,20 +10,20 @@ import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { button, iconBtn, itemArt, openSettings, rarityTag, ribbon, compactNum, countUp, flyTo, stagger } from '../components';
 import { rewardsButton, chestPill } from '../retention';
-import { goalHooks, goalsNow, nextUpCard, todayPill, touchBoard } from '../goals';
+import { goalHooks, goalsNow, nextUpCard, todayPill, touchBoard, claimAllPill, missionHook } from '../goals';
 import { vista } from './title';
 import { bodyThumb } from './preview';
 import { levelStrip, welcomeBack } from '../level_home';
+import { maybeCelebratePending } from '../levelup';
 import { levelStatus } from '../../core/level';
 import { profileFrame } from '../../core/xp';
 import { getMission, CHAPTERS } from '../../core/content/campaign';
 import { homeMission, missionRewardPreview } from '../../core/progression';
-import { oddsPct, oddsModal } from './rewards';
+import { oddsModal } from './rewards';
 import { getWeapon, itemName, itemRarity, getHero } from '../../core/content/items';
 import { playMusic, sfx, buzz } from '../../game/audio';
 import * as saveCore from '../../core/save';
 import { flyToCounter } from '../itemkit';
-import { climbHomePill } from './climb';
 
 export function mapKey(chapter: number): string {
   return img(`bg_map_c${chapter}`) ? `bg_map_c${chapter}` : 'bg_map_c1';
@@ -106,9 +106,10 @@ register('home', () => {
     const loot = rp.kind === 'chest'
       ? h('div', { class: 'loot chest' }, h('img', { src: img('chest_closed'), alt: '' }))
       : h('div', { class: 'loot' }, itemArt(rp.itemId, 58));
-    const oddsText = rp.kind === 'tutorial' ? h('span', { class: 'mc-odds' }, 'Guaranteed: ', h('b', null, itemName(rp.itemId)))
-      : rp.kind === 'first_clear' ? h('span', { class: 'mc-odds' }, 'First clear: ', h('b', null, itemName(rp.itemId)))
-        : h('span', { class: 'mc-odds' }, 'Chance at ', h('b', null, `${itemName(rp.itemId)} ${oddsPct(rp.chance ?? 0)}`));
+    // Lead with what a win is sure to pay (item or chest, XP, a level-up); chest odds live in the Odds sheet (critic P1-10).
+    const hook = missionHook(missionId);
+    const oddsText = h('span', { class: 'mc-odds' }, `${hook.lead}: `, h('b', null, hook.strong), ' • ', h('b', { class: 'num' }, `+${hook.xp} XP`),
+      hook.levelUp ? h('em', { class: 'mc-lvup' }, ' • Level up') : null);
     const fight = resuming && m.encounters.length > 1 ? ` • Fight ${s.activeEncounter!.encounterIndex + 1}/${m.encounters.length}` : '';
     const card = h('button', { class: 'mission-card panel', type: 'button', 'aria-label': `${resuming ? 'Mission in progress' : 'Next mission'}: ${ch.region}, ${missionLabel(missionId)}. Open campaign` },
       thumb,
@@ -131,12 +132,11 @@ register('home', () => {
     const chest = chestPill();
     let topGoal: ReturnType<typeof goalsNow>[number] | undefined;
     try { topGoal = goalsNow(true)[0]; } catch { topGoal = undefined; }
-    // the Today chip is dropped when the card below already is the Today goal
+    // the Today chip is dropped when the card below already is the Today goal; ONE 'Claim all' collects every claim source (P1-14).
+    // Three pills at most: Today turns compact when it shares the row, and stays on short screens (P1-26, P2-42).
     const today = topGoal?.id.startsWith('today.') ? null : todayPill(rerender);
-    // the Belfry pill: a live run ranks right after waiting chests; idle, it only fills a free slot (two pills at most)
-    const belfry = climbHomePill();
-    const live = belfry?.classList.contains('live');
-    const pills = (live ? [chest, belfry, today] : [chest, today, belfry]).filter(Boolean).slice(0, 2) as HTMLElement[];
+    const claimAll = claimAllPill(rerender);
+    const pills = [chest, claimAll, today].filter(Boolean) as HTMLElement[];
     if (pills.length) kids.push(h('div', { class: 'home-pills', 'data-n': String(pills.length) }, ...pills));
     if (topGoal) kids.push(nextUpCard(topGoal, rerender));
     body.replaceChildren(...kids);
@@ -176,6 +176,8 @@ register('home', () => {
       // A committed chest result that was never shown resumes its reveal.
       if (store.save.pendingReveal) setTimeout(() => app.push('reveal', { resume: true }), 250);
       else if (!showSaveNotice() && store.migrationNotice) showMigrationNotice();
+      // a level-up earned in a flow that ended elsewhere (Belfry run, feats, an interrupted result) plays once here
+      else if (maybeCelebratePending()) { /* celebration shown */ }
       else try { welcomeBack(strip); } catch { /* optional moment */ }
     },
     onHide: () => { window.removeEventListener('resize', onResize); window.clearInterval(tick); },

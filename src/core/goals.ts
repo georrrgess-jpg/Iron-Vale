@@ -20,6 +20,7 @@ import { dailyStatus, claimDaily, freeChestStatus, claimFreeChest, pendingMilest
 import { D3_REWARD_LABEL, dailyBoard, ensureDaily3, markDaily3Claimed, D3_BONUS, D3_GOAL_XP, type DailyBoard } from './daily3';
 import { makeChest } from './chest';
 import { PITY_LIMIT } from './balance';
+import { activeRun, climbUnlocked, weeklyBest, CLIMB_NAME, FLOORS } from './run';
 import { almostFeat, featText, tierReward, rewardLabel as featReward, tierName, TIER_LABEL, featClaimableCount, claimFeats } from './feats';
 
 export type GoalKind = 'almost' | 'ready' | 'next' | 'collect';
@@ -182,6 +183,24 @@ export function nextStepGoal(save: SaveState): DirectorGoal {
     progress: cleared ? stars / 3 : 0, reward, cta: { label: resuming ? 'Resume' : 'Play', route: 'preview', params: { missionId: id } }, urgency: U.next,
   };
 }
+/** The Belfry (src/core/run.ts): a run in progress ranks with the "almost there" goals; once unlocked, a week with no climb yet is a quiet next step. */
+function belfryGoal(save: SaveState, nowMs: number): DirectorGoal | null {
+  if (!climbUnlocked(save)) return null;
+  const run = activeRun(save);
+  if (run) {
+    const floor = Math.min(FLOORS, run.floor + 1);
+    const fight = run.stage === 'fight';
+    return {
+      id: `climb.run.${run.id}`, kind: 'next', title: `${CLIMB_NAME}: floor ${floor} of ${FLOORS}`, detail: fight ? 'A fight is in progress' : 'Your climb is waiting',
+      progress: clamp01(run.floor / FLOORS), reward: { icon: 'xp', label: 'Run rewards' }, cta: { label: fight ? 'Resume' : 'Climb', route: 'climbrun' }, urgency: U.almost + 5,
+    };
+  }
+  if (weeklyBest(save, nowMs).runs > 0) return null;
+  return {
+    id: 'climb.week', kind: 'next', title: `Climb the ${CLIMB_NAME}`, detail: `This week's tower: ${FLOORS} floors`,
+    progress: 0, reward: { icon: 'xp', label: 'XP and tokens' }, cta: { label: 'Open', route: 'climb' }, urgency: U.next - 20,
+  };
+}
 const missionCta = (save: SaveState, label: string): GoalCta => ({ label, route: 'preview', params: { missionId: homeMission(save) } });
 
 function collectGoals(save: SaveState, nowMs: number): DirectorGoal[] {
@@ -208,6 +227,7 @@ export function nextGoals(save: SaveState, nowMs: number): DirectorGoal[] {
   try { add(todayGoal(dailyBoard(save, nowMs))); } catch { /* optional */ }
   for (const g of timeGoals(save, nowMs)) add(g);
   for (const f of [levelGoal, masteryGoal, heroGoal, contractGoal, starGoal, featGoal]) { try { add(f(save)); } catch { /* one goal never blocks the rest */ } }
+  try { add(belfryGoal(save, nowMs)); } catch { /* optional */ }
   list.push(nextStepGoal(save));
   try { for (const g of collectGoals(save, nowMs)) add(g); } catch { /* optional */ }
   return list.sort((a, b) => b.urgency - a.urgency || (a.id < b.id ? -1 : 1));
@@ -255,7 +275,7 @@ export function claimables(save: SaveState, nowMs: number): ClaimItem[] {
   const fc = featClaimableCount(save);
   if (fc) out.push({ id: 'feats', icon: 'xp', title: plural(fc, 'feat reward'), detail: 'Badges, XP and tokens' });
   const lv = levelStatus(save).claimable.length;
-  if (lv) out.push({ id: 'levels', icon: 'level', title: `${plural(lv, 'Warden level reward')}`, detail: 'Tokens, chests, armor and perks' });
+  if (lv) out.push({ id: 'levels', icon: 'level', title: `${plural(lv, 'Warden level reward')}`, detail: 'Tokens, chests, frames and perks' });
   return out;
 }
 

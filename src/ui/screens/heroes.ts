@@ -417,6 +417,10 @@ register('heroes', (params) => {
         act = button(frac !== undefined ? `${Math.round(Math.min(1, frac) * 100)}%` : 'Locked', 'state', () => undefined, 'lock');
       }
     }
+    // already equipped / in use: drop the bar (it only repeated the stage, critic P1-29)
+    const idle = (tab === 'heroes' && unlocked(heroSel) && heroSel === s.loadout.hero) || sub === 'In use';
+    dock.hidden = idle;
+    el.classList.toggle('he-dock-off', idle);
     dock.replaceChildren(h('span', { class: 'ar-dock-t' }, h('b', null, title), h('small', null, sub)), act);
   };
 

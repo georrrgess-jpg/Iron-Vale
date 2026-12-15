@@ -18,7 +18,7 @@ import { createEmitter, watchFrameBudget, shakeNode, countUp, gainTokens, squash
 import { itemRarity } from '../core/content/items';
 import { LEVEL_BANDS, LEVEL_BAND_SIZE, LEVEL_MAX } from '../core/balance';
 import { rewardForLevel, claimLevelReward, levelStatus, type LevelReward, type XpSummary } from '../core/level';
-import { rewardIcon as kitIcon } from './itemkit';
+import { rewardIcon as kitIcon, rewardToast } from './itemkit';
 
 // ---------------------------------------------------------------- bands
 interface BandLook { name: string; c: string; hi: string; lo: string }
@@ -120,6 +120,46 @@ export function levelSignificance(from: number, to: number): number {
     else if (l % 5 === 0) sig = Math.max(sig, 1);
   }
   return sig;
+}
+
+/**
+ * A "small" level-up: no 5th/10th level, no new band, and only plain token rewards. It never takes the whole screen:
+ * the victory ledger shows it inline in the XP tally, elsewhere it is a notice in the shared queue.
+ */
+export function isSmallLevelUp(from: number, to: number, rewards?: readonly (LevelReward | null | undefined)[]): boolean {
+  if (to <= from) return false;
+  if (levelSignificance(from, to) > 0) return false;
+  const rw = rewards ?? Array.from({ length: to - from }, (_, i) => rewardForLevel(from + 1 + i));
+  return rw.every((r) => !r || r.kind === 'tokens');
+}
+/**
+ * Pay the plain token rewards of levels from+1..to right away (no Claim tap), clear their pending flags, and return what was
+ * paid. Nothing that is not claimable (already paid, or not reached) is touched.
+ */
+export function settleSmallLevels(from: number, to: number): { tokens: number; levels: number[] } {
+  const levels: number[] = [];
+  for (let l = from + 1; l <= to; l++) levels.push(l);
+  const claimable = new Set(levelStatus(store.save).claimable);
+  let tokens = 0;
+  for (const l of levels) {
+    if (!claimable.has(l)) continue;
+    const r = rewardForLevel(l);
+    if (!r || r.kind !== 'tokens') continue;
+    const res = claimLevelReward(store.save, l);
+    if (res) { store.set(res.save); tokens += res.reward.amount ?? 0; }
+  }
+  clearPending(levels);
+  return { tokens, levels };
+}
+/** Small level-up outside the victory card: pay it and say so in one queued notice. */
+function noteSmallLevelUp(from: number, to: number): void {
+  const paid = settleSmallLevels(from, to);
+  rewardToast(paid.tokens > 0 ? { kind: 'tokens', amount: paid.tokens } : null, {
+    title: to - from > 1 ? `Level ${from + 1}-${to}` : `Level ${to}`,
+    text: paid.tokens > 0 ? `Level up! +${paid.tokens} tokens` : 'Level up!',
+    icon: levelBadge(to, { size: 36 }),
+    onShow: () => { sfx('xpPop'); buzz(14); },
+  });
 }
 
 /** Rays + shockwave rings + sparks around `host` for the lighter rank moment (and the rank-up modal). */
@@ -368,6 +408,14 @@ export interface RankOpts {
 }
 /** A smaller, non-blocking moment: crest slams in under a RANK UP stamp with a ring, rays and a few sparks, then fades. Tap to dismiss. */
 export function celebrateRank(o: RankOpts): { close: () => void } {
+  // passive notes (claims on screens the player keeps using) go through the shared queue: never over a modal, never stacked
+  if (o.passive) {
+    const icon = h('span', { class: 'lvu-rank-mini', style: `--bd:${o.tone ?? '#f5c45a'};--bd-hi:${o.hi ?? '#fff3c4'}` }, o.crest ?? h('b', { class: 'num lvu-rank-n' }, String(o.rank)));
+    const t = rewardToast(null, { title: o.title ?? 'Rank up', text: o.name, icon, ms: o.ms ?? 1800, onShow: () => { sfx('levelFanfare', { n: 0 }); buzz([14, 22, 30]); } });
+    t.classList.add('r-legendary');
+    window.setTimeout(() => o.onDone?.(), 0);
+    return { close: () => undefined };
+  }
   const tone = o.tone ?? '#f5c45a', hi = o.hi ?? '#fff3c4';
   const calm = store.reduced;
   const crest = o.crest ?? h('b', { class: 'num lvu-rank-n' }, String(o.rank));
@@ -414,10 +462,12 @@ export function celebrateRank(o: RankOpts): { close: () => void } {
 export function celebrateXp(xp: XpSummary | null | undefined, delayMs = 650): void {
   if (!xp || !xp.levelsGained.length) return;
   const from = xp.before.level, to = xp.after.level;
+  if (isSmallLevelUp(from, to)) { noteSmallLevelUp(from, to); return; }
   markPending(from, to);
   let tries = 0;
   const go = () => {
-    if (levelUpBusy() || app.modalLayer) { if (++tries < 10) window.setTimeout(go, 700); return; }
+    // never over a modal, another celebration, a fight or a chest reveal: wait a little, else Home replays it (pending flag)
+    if (levelUpBusy() || app.modalLayer || ['combat', 'reveal', 'title'].includes(app.topName ?? '')) { if (++tries < 10) window.setTimeout(go, 700); return; }
     celebrateLevelUp({ from, to });
   };
   window.setTimeout(go, store.reduced ? 0 : delayMs);
@@ -435,6 +485,7 @@ export function maybeCelebratePending(a: { topName?: string; modalLayer: HTMLEle
   const valid = lv.filter((l) => l <= cur);
   if (!valid.length) { clearPending(lv); return false; }
   const from = valid[0] - 1, to = valid[valid.length - 1];
+  if (isSmallLevelUp(from, to)) { noteSmallLevelUp(from, to); return false; }
   celebrateLevelUp({ from, to, rewards: valid.map((l) => rewardForLevel(l)).filter((r): r is LevelReward => !!r) });
   return true;
 }

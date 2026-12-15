@@ -331,7 +331,7 @@ export class DamageFx {
     const reserve = nChips ? 22 : 0;
     // a very short arena (small phones): shrink the type until the whole cluster fits, rather than spilling over the arena's edge
     // ... and, where the arena allows, small enough to rest entirely below the fighters' faces
-    const faceBottom = Math.max(-1e9, ...geo.avoid.filter((a) => a.weight >= 10).map((a) => a.rect.top + a.rect.height));
+    const faceBottom = Math.max(-1e9, ...geo.avoid.filter((a) => a.weight >= 20).map((a) => a.rect.top + a.rect.height));
     const cap = Math.min(laneH - 8, Math.max(geo.lane.bottom - 2 - faceBottom, laneH * 0.5));
     const fit = cap / (hh + reserve);
     if (fit < 1) {

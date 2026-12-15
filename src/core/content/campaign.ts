@@ -12,7 +12,7 @@
  * allowed for unlocked missions. Progression requires completion only; stars never gate.
  */
 import type { EncounterDef, EnemyDef, MissionDef, SaveState, TileColor, WeaponFamily } from '../types';
-import { C1_NOVICE_CULTIST, PRACTICE_DUMMY, ROSTER, elite } from './enemies';
+import { C1_ASH_ACOLYTE, C1_ASH_INITIATE, C1_BELL_WARDEN, C1_CULTIST_TUTOR, C1_NOVICE_CULTIST, C1_SENTRY_RECRUIT, C1_SENTRY_TUTOR, PRACTICE_DUMMY, ROSTER, elite } from './enemies';
 import type { HeroId } from '../types';
 
 export interface ChapterMeta {
@@ -218,12 +218,16 @@ function buildMission(ch: number, idx: number): MissionDef {
     m.tutorialChest = 'twin_fangs';
     m.encounters = [
       { enemy: C1_NOVICE_CULTIST, startCells: TUTORIAL_START.map(([i, c]) => [i, c]), authoredTrays: TUTORIAL_TRAYS.map((t) => [...t]), tutorial: 'place' },
-      { enemy: A, startCells: [], tutorial: 'strike' },
+      { enemy: C1_ASH_INITIATE, startCells: [], tutorial: 'strike' },
     ];
   }
   if (ch === 1 && idx === 2) {
-    m.encounters = [{ enemy: A, startCells: [], tutorial: 'twin' }, { enemy: B, startCells: [], tutorial: 'defense' }];
+    m.encounters = [{ enemy: C1_CULTIST_TUTOR, startCells: [], tutorial: 'twin' }, { enemy: C1_SENTRY_TUTOR, startCells: [], tutorial: 'defense' }];
   }
+  // 1-3..1-5: every mission brings one foe the player has not met (critic P1-7); the regulars' loops are rotated as before
+  if (ch === 1 && idx === 3) m.encounters = [{ enemy: C1_ASH_ACOLYTE, startCells: [] }, { enemy: rotated(B, ch + idx + 1), startCells: [] }];
+  if (ch === 1 && idx === 4) m.encounters = [{ enemy: C1_SENTRY_RECRUIT, startCells: [] }, { enemy: rotated(A, ch + idx), startCells: [] }];
+  if (ch === 1 && idx === 5) m.encounters = [{ enemy: rotated(A, ch + idx), startCells: [] }, { enemy: C1_BELL_WARDEN, startCells: [] }];
   m.encounters = m.encounters.map((e) => ({ ...e, ...boardRules(ch, idx) }));
   if (ch === 1 && idx === 3) m.firstClearReward = [{ kind: 'weapon', id: 'cindermaul' }];
   if (ch === 1 && idx === 4) m.firstClearReward = [{ kind: 'skin', id: 'garrick_blackguard' }];

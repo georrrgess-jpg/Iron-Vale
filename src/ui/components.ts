@@ -4,6 +4,7 @@ import { img, has } from '../game/assets';
 import { sfx, buzz, unlockAudio } from '../game/audio';
 import type { Rarity } from '../core/types';
 import { getWeapon, getSkin, itemKind, itemName, itemRarity } from '../core/content/items';
+import { baseEnemyId } from '../core/content/enemies';
 import { store } from '../app/store';
 import { HAMMER_MAX_CHARGES } from '../core/combat';
 import { createStrikeSession, frame, tap, timingView, eventTime, isFinished } from '../core/timing';
@@ -215,6 +216,12 @@ export function openSettings(onClose?: () => void): void {
         h('span', { class: 'set-adj' }, minus, latency, plus)),
       button('Calibrate timing', 'plum sm wide', () => calibrate(() => openSettings(onClose)), 'hourglass')),
     progressSection());
+  // Reset progress sat right above Done (critic P2-47): it moves into a closed 'Advanced' fold at the end of the list.
+  const resetBtn = body.querySelector('.save-sec .btn.danger');
+  if (resetBtn) {
+    const note = body.querySelector('.save-sec .sv-note');
+    body.append(h('details', { class: 'set-sec set-adv' }, h('summary', null, h('b', null, 'Advanced'), h('small', null, 'Reset progress')), resetBtn, note));
+  }
   const panel = h('div', { class: 'panel set-panel' },
     ribbon('Settings', true),
     body,
@@ -234,7 +241,7 @@ export function statPill(icon: IconName, text: Child, cls = ''): HTMLElement {
 
 /** Art key for an enemy (elite/novice variants share their base art). */
 export function enemyArtKey(id: string): string {
-  const base = id.replace(/_(elite|novice)$/, '');
+  const base = baseEnemyId(id);
   if (has('enemy_' + base)) return 'enemy_' + base;
   return id === 'practice_dummy' ? 'enemy_practice_dummy' : 'enemy_c1_ward_cultist';
 }

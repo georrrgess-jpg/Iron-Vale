@@ -340,7 +340,7 @@ input[type=range] { height: 44px; }
   .ribbon { font-size: clamp(19px, 6.2vw, 26px); padding-inline: 22px; white-space: nowrap; }
   .col-head .ribbon { font-size: 1.1875rem; padding-inline: 16px; }
   .mission-card { grid-template-columns: 80px 1fr 64px; gap: 8px; }
-  .mission-card .mc-region { font-size: 1.0625rem; }
+  .mission-card .mc-region { font-size: min(1.0625rem, 5.2vw); }
   .pv-load, .pv-reward { grid-template-columns: 48px 1fr; gap: 6px; }
   .pv-load-art { width: 48px; height: 54px; }
   .pv-load-text b { font-size: 0.875rem; }

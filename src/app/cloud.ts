@@ -469,11 +469,25 @@ export function agoText(ms: number): string {
 
 export interface StatusView { text: string; tone: 'good' | 'info' | 'warn' | 'bad'; canRetry: boolean }
 
-export function describeStatus(s: SyncStatus, now: number, storageOk = true): StatusView {
+/** How long "Connecting to your account…" may show before the honest fallback (saved on this device, retry). */
+export const SLOW_CONNECT_MS = 15_000;
+export interface StatusContext {
+  /** false when there is no account platform at all (no `window.claude`): the device save is the whole story */
+  platform?: boolean;
+  /** epoch ms since which the engine has been trying to connect (null/undefined = unknown) */
+  connectingSince?: number | null;
+}
+
+export function describeStatus(s: SyncStatus, now: number, storageOk = true, ctx: StatusContext = {}): StatusView {
   if (!storageOk && s.state !== 'ready') return { text: 'This device cannot keep your progress. Copy a Save code to carry it.', tone: 'bad', canRetry: false };
+  // No account platform: never promise a connection that cannot happen.
+  if (ctx.platform === false && s.state !== 'ready' && s.state !== 'saving' && s.state !== 'disabled') return { text: 'Saved on this device', tone: 'good', canRetry: false };
   switch (s.state) {
     case 'off':
-    case 'connecting': return { text: s.lastSyncedAt ? `Saved to your account ✓ ${agoText(now - s.lastSyncedAt)}` : 'Saved on this device. Connecting to your account…', tone: 'info', canRetry: false };
+    case 'connecting':
+      if (s.lastSyncedAt) return { text: `Saved to your account ✓ ${agoText(now - s.lastSyncedAt)}`, tone: 'info', canRetry: false };
+      if (ctx.connectingSince != null && now - ctx.connectingSince > SLOW_CONNECT_MS) return { text: 'Account sync unavailable right now - saved on this device', tone: 'warn', canRetry: true };
+      return { text: 'Saved on this device. Connecting to your account…', tone: 'info', canRetry: false };
     case 'unavailable': return { text: 'Local only - sign in to the artifact to sync', tone: 'warn', canRetry: true };
     case 'saving': return { text: 'Saving…', tone: 'info', canRetry: false };
     case 'error': return { text: 'Save error - tap to retry', tone: 'bad', canRetry: true };

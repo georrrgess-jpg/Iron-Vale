@@ -16,12 +16,13 @@
  */
 import './css/rarity.css';
 import { h, svg, toastHook } from './dom';
+import { announce, placeToast, type AnnounceOpts } from './announce';
 import { ICONS } from './icons';
 import { img, has } from '../game/assets';
 import { sfx, buzz } from '../game/audio';
 import { store } from '../app/store';
 import { itemArt, compactNum } from './components';
-import { countUp, bump, gainTokens, gainHook, rewardBurst } from './juice';
+import { countUp, bump, gainTokens, gainHook, bannerHook, rewardBurst } from './juice';
 import { itemName, itemRarity, itemKind, getCrest, getHero, getSkin, WEAPONS, SKINS } from '../core/content/items';
 import type { Rarity } from '../core/types';
 
@@ -399,37 +400,26 @@ export function chipPop(el: Element): void {
 }
 
 // ---------------------------------------------------------------- reward toast
-let toastEl: HTMLElement | null = null;
-let toastTimer = 0;
 /**
- * The unified reward toast: icon tile + small title + strong amount or name, dropping in under the top safe area.
- * One at a time; a new one replaces the old.
+ * The unified reward toast: icon tile + small title + strong amount or name. It goes through the ONE announcement queue
+ * (ui/announce.ts): one at a time, never over a modal or a celebration, placed clear of buttons, nav rows and headers.
+ * The element is returned at once (callers may add to it); it appears when its turn comes.
  */
-export function rewardToast(r: RewardSpec | null, o: { title: string; text?: string; ms?: number; icon?: HTMLElement } ): HTMLElement {
-  const app = document.getElementById('app') ?? document.body;
-  toastEl?.remove();
-  app.querySelectorAll('.toast').forEach((t) => t.remove());
+export function rewardToast(r: RewardSpec | null, o: { title: string; text?: string; ms?: number; icon?: HTMLElement } & Pick<AnnounceOpts, 'quiet' | 'once' | 'onTap' | 'dismissible' | 'onShow'>): HTMLElement {
   const rar = r ? rewardRarityOf(r) : 'common';
   const icon = o.icon ?? (r ? rewardIcon(r, 40) : coinIcon(30));
   const el = h('div', { class: `ik-toast r-${rar}`, role: 'status', 'aria-live': 'polite' },
     h('span', { class: 'ik-t-ic' }, icon),
     h('span', { class: 'ik-t-txt' }, h('small', null, o.title), o.text ? h('b', { class: r && (r.kind === 'tokens' || r.kind === 'xp') ? 'num' : '' }, o.text) : null));
-  app.appendChild(el);
-  toastEl = el;
-  const ms = o.ms ?? 2600;
-  window.clearTimeout(toastTimer);
-  if (!reduced()) {
-    el.animate([{ transform: 'translate(-50%, -24px) scale(.86)', opacity: 0 }, { transform: 'translate(-50%, 3px) scale(1.03)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%, 0) scale(1)', opacity: 1 }],
-      { duration: 340, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
-    const ic = el.querySelector('.ik-t-ic');
-    if (ic) ic.animate([{ transform: 'scale(.4) rotate(-12deg)' }, { transform: 'scale(1.2) rotate(4deg)', offset: 0.6 }, { transform: 'none' }], { duration: 420, delay: 120, easing: 'ease-out', fill: 'backwards' });
-  }
-  toastTimer = window.setTimeout(() => {
-    if (reduced()) { el.remove(); return; }
-    const a = el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%, -12px)' }], { duration: 260, fill: 'forwards' });
-    a.onfinish = () => el.remove();
-  }, ms);
-  return el;
+  return announce(el, {
+    ms: o.ms ?? 2600, quiet: o.quiet, once: o.once, onTap: o.onTap, dismissible: o.dismissible, onShow: o.onShow,
+    enter: (n) => {
+      n.animate([{ transform: 'translate(-50%, -24px) scale(.86)', opacity: 0 }, { transform: 'translate(-50%, 3px) scale(1.03)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%, 0) scale(1)', opacity: 1 }],
+        { duration: 340, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
+      const ic = n.querySelector('.ik-t-ic');
+      if (ic) ic.animate([{ transform: 'scale(.4) rotate(-12deg)' }, { transform: 'scale(1.2) rotate(4deg)', offset: 0.6 }, { transform: 'none' }], { duration: 420, delay: 120, easing: 'ease-out', fill: 'backwards' });
+    },
+  });
 }
 
 const byName = new Map<string, string>();
@@ -470,6 +460,15 @@ export function rewardToastFor(msg: string): boolean {
   return false;
 }
 toastHook.reward = rewardToastFor;
+// plain feedback toasts use the same safe zone (never over back buttons, nav rows or primary CTAs); combat places its own
+toastHook.place = placeToast;
+// sweeping banners ("You are level N") become notices in the same queue: never stacked, never over a modal or a header
+bannerHook.show = (title, sub, o) => {
+  const t = rewardToast(null, { title, text: sub, ms: Math.max(2600, o.ms ?? 2600), onShow: () => { sfx('levelUp'); buzz([16, 24, 32]); } });
+  const tone = o.tone && o.tone !== 'gold' ? o.tone : 'legendary';
+  t.classList.remove('r-common'); t.classList.add(`r-${tone}`, 'an-banner');
+  return true;
+};
 // token gains from older callers (gainTokens) land in the visible counter when a screen has one
 gainHook.land = (from, before, after) => {
   const c = findCounter('tokens');

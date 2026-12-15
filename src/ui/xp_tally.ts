@@ -15,7 +15,8 @@ import { store } from '../app/store';
 import { sfx, buzz } from '../game/audio';
 import { ICONS } from './icons';
 import { countUp, createEmitter, watchFrameBudget } from './juice';
-import { celebrateLevelUp, celebrateRank, levelBadge, rollBadge, markPending, rewardIcon, bandName, bandVars as bandVarsOf, type LevelUpCtl } from './levelup';
+import { celebrateLevelUp, celebrateRank, levelBadge, rollBadge, markPending, rewardIcon, bandName, bandVars as bandVarsOf, isSmallLevelUp, settleSmallLevels, type LevelUpCtl } from './levelup';
+import { gainTokens } from './juice';
 import { levelCost, levelForXp, levelXpFloor, levelStatus, estimateMissionsToLevel, rewardForLevel, perkDef, type XpSummary, type XpRow, type LevelReward, type LevelStatus } from '../core/level';
 import { LEVEL_MAX } from '../core/balance';
 
@@ -229,6 +230,24 @@ export function createXpTally(xp: XpSummary, o: XpTallyOpts = {}): XpTally {
     if (need > 0) sc.scrollBy({ top: Math.max(0, Math.min(need, room)), behavior: calm() ? 'auto' : 'smooth' });
   }
 
+  /** The inline level-up row: "Level N!" + the reward chip, tokens paid without a tap (nothing else to decide). */
+  let levelRow: HTMLElement | null = null;
+  async function inlineLevel(rewards: LevelReward[]): Promise<void> {
+    if (levelRow) return;
+    const paid = o.preview ? { tokens: rewards.reduce((n, r) => n + (r.amount ?? 0), 0), levels: gained } : settleSmallLevels(before.level, after.level);
+    const lv = gained.length > 1 ? `Level ${gained[0]}-${gained[gained.length - 1]}!` : `Level ${after.level}!`;
+    const chip = paid.tokens > 0 ? h('span', { class: 'xt-lvchip' }, rewardIcon({ kind: 'tokens', level: after.level, label: `${paid.tokens} tokens`, amount: paid.tokens } as LevelReward, 20), h('b', { class: 'num' }, `+${paid.tokens}`)) : null;
+    levelRow = h('li', { class: 'xt-row xt-lvrow', role: 'status', 'aria-label': `${lv.replace('!', '')} reached${paid.tokens ? `, +${paid.tokens} tokens` : ''}` },
+      levelBadge(after.level, { size: 22, cls: 'xt-lvb' }), h('span', { class: 'xt-lab' }, h('b', null, 'Level up '), lv.replace('Level ', '')), chip);
+    if (defeat) root.insertBefore(levelRow, carrot); else list.append(levelRow);
+    if (!fast && !calm()) {
+      an(levelRow, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.3,.9,.4,1)' });
+      snd('levelFanfare', { n: 0 }); buzz([12, 20, 26]);
+    }
+    if (chip && paid.tokens > 0 && !o.preview) gainTokens(chip, store.save.tokens - paid.tokens, store.save.tokens);
+    await sleep(420);
+  }
+
   // ---- the show --------------------------------------------------------------------------------------------------------------
   function finishFinal(): void {
     // final state: every row visible, totals, bar at the end, carrot up
@@ -266,13 +285,17 @@ export function createXpTally(xp: XpSummary, o: XpTallyOpts = {}): XpTally {
     }
     if (destroyed) return;
     finishFinal();
-    // a gained level: the full celebration over the card (a jump of several levels is one stacked sequence)
+    // a gained level. Small ones (plain tokens, no 5th level, no new band) stay INLINE in the card: a level row with the reward
+    // chip, paid at once. Only real moments (every 5 levels, a new band, items) get the full celebration over the card.
     if (gained.length && !destroyed) {
-      await sleep(260);
       const rewards = gained.map((l) => rewardForLevel(l)).filter((x): x is LevelReward => !!x);
-      cel = celebrateLevelUp({ from: before.level, to: after.level, rewards, preview: o.preview });
-      await cel.done;
-      cel = null;
+      if (isSmallLevelUp(before.level, after.level, rewards)) await inlineLevel(rewards);
+      else {
+        await sleep(260);
+        cel = celebrateLevelUp({ from: before.level, to: after.level, rewards, preview: o.preview });
+        await cel.done;
+        cel = null;
+      }
       if (destroyed) return;
     } else await sleep(120);
     showCarrot();
@@ -299,7 +322,8 @@ export function createXpTally(xp: XpSummary, o: XpTallyOpts = {}): XpTally {
       for (const a of Array.from(animations)) { try { a.finish(); } catch { /* already done */ } }
       for (const c of Array.from(cancels)) c();
       cancels.clear();
-      if (!played) { finishFinal(); showCarrot(); }
+      // never played yet: run it now at full speed, so a level gained is still settled (inline) or celebrated
+      if (!played) { finishFinal(); void tally.play(); }
     },
     destroy: () => {
       if (destroyed) return;

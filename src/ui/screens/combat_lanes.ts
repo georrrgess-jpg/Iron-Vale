@@ -23,13 +23,13 @@ export interface LaneJob {
   key?: string;
   /** Lanes that must be idle before this popup may start (e.g. arena-wide words wait for the character lanes). */
   waitFor?: LaneName[];
-  /** Show the popup now; return its element so a replacing popup can remove it. */
-  run: () => HTMLElement | void;
+  /** Show the popup now; return its element so a replacing popup can remove it. Returning null means 'nothing to show any more' (a stale notice): the lane frees at once. */
+  run: () => HTMLElement | void | null;
   /** Popups that manage their own element (pooled damage numbers) fade it out themselves when the lane replaces them early. */
-  retire?: (el: HTMLElement | void) => void;
+  retire?: (el: HTMLElement | void | null) => void;
 }
 
-interface Live { job: LaneJob; el: HTMLElement | void; timer: number }
+interface Live { job: LaneJob; el: HTMLElement | void | null; timer: number }
 interface Queued { job: LaneJob; at: number; seq: number; lane: LaneName }
 
 export class FxLanes {
@@ -83,6 +83,7 @@ export class FxLanes {
     this.live.set(lane, live);
     this.onChange?.(lane, true);
     try { live.el = job.run(); } catch { /* a popup that fails to build must not hold its lane */ }
+    if (live.el === null) { this.finish(lane, live); return; }
     const hold = this.reduced() ? Math.min(job.hold, 700) : job.hold;
     live.timer = window.setTimeout(() => this.finish(lane, live), hold);
   }

@@ -90,6 +90,31 @@ Target: gatekeeper, twin_fangs, cindermaul, riftbreaker, bellbreaker, dawnspike,
 
 ## Player level rewards (Warden levels)
 
-Level rewards are a second income stream on top of everything above (60 levels: tokens, a Victory Chest every 5, an Epic+ chest every 10, cosmetics, perks; no combat power).
-The before/after income for day-1, day-7 and day-30 personas (about 17-18% of token income as level tokens, +4% to +10% chests past day 1, Epic+ chests never touch the pity counter)
-is measured by `npx tsx scripts/sim_retention.ts` and written up with the pace table in `docs/LEVELING.md`. Nothing in the chest odds, prices or duplicate rules above changed.
+Level rewards are a second income stream on top of everything above (60 levels: tokens, Victory Chests, an Epic+ chest every 10, frames, titles, perks, one skin; no combat power).
+Measured by `npx tsx scripts/sim_retention.ts` and written up with the pace table in `docs/LEVELING.md`. Nothing in the chest odds, prices or duplicate rules above changed.
+
+### Dec 15 economy pass (critic P1-13, P1-15): before / after
+
+| Measure | Before | After |
+| --- | --- | --- |
+| XP to level 60 | 30,920 (`0.18 n^2`) | 25,325 (`0.1 n^2`) |
+| Missions to L60, 3 / 6 / 10 a day (`sim_level.ts`) | 151 / 170 / 226 | 122 / 137 / 173 |
+| Ladder: token levels, direct tokens | 37 levels of 2-8, 140 | 18 purses of 10-25, 286 |
+| Ladder: Victory / Epic+ chests | 6 / 6 | 16 / 6 |
+| Ladder: frames, skins | 5 frames; Wayfarer, Moonsworn (most players own both) | 10 frames; Stormwing (Kite, not sold elsewhere) |
+| Level tokens day-7 / day-30 / heavy | 32 / 124 / 230 | 81 / 261 / 312 |
+| Total tokens, all sources claimed, day-7 / day-30 / heavy | 254 / 1005 / 1731 | 351 / 1188 / 1850 (+38% / +18% / +7%) |
+| Belfry XP per floor / act, daily cap | 6 / 20, 90 | 30 / 30, 450 |
+| Belfry token cap a day | 4 | 6 (1 a floor, 3 an act, +20% per Toll) |
+| Belfry share of tokens day-7 / day-30 / heavy | +9.6% / +10.8% / +6.9% | +10.2% / +13.4% / +9.7% |
+| Belfry XP over the persona's run day-7 / day-30 / heavy | 411 / 1,860 / 2,677 | 1,814 / 8,252 / 13,235 |
+
+Reading it:
+
+- Token inflation is real but front-loaded: a day-7 player has about 100 more tokens (the 120-token Legendary comes roughly a third sooner);
+  by day 30 the rise is 18%, for the heavy player 7%. The first lever if that is too much: turn the level 8 / 13 / 18 chests into cosmetics.
+- Belfry XP per minute is now in the campaign's range: a full Toll 0 climb (~18 min) pays 450 XP, about three campaign wins (~3.5 min each, 120-230 XP).
+  A short run that ends in act 1 (3-4 floors, ~5 min) pays 90-150 XP, about one win. The daily XP cap equals one full run, so farming several runs a day does not pay more XP.
+- Tokens from the Belfry stay capped at 6 a day (about one daily gift); act chests stay at 2 a week.
+- Claim all (Home pill, from two claimable sources up) claims levels, mastery, feats, daily, Today and contracts in one batched summary; it changes
+  when rewards are taken, not how many, so the tables are unchanged by it.

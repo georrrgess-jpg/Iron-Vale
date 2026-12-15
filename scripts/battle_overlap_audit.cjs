@@ -48,7 +48,7 @@ const fail = (vp, state, kind, detail) => {
 /** In-page sampler: installs window.__ov with measure()/start()/stop(); findings are strings 'kind|a|b'. */
 const SAMPLER = () => {
   const SEL = {
-    pause: '.cb-top .icon-btn', title: '.cb-title', herobar: '.bar.hp.hero', foebar: '.bar.hp.enemy', armor: '.armor-row', herotags: '.plate.hero .prow.tags',
+    pause: '.cb-top .icon-btn', title: '.cb-title .cb-sub', note: '.cb-title .cb-note.show', herobar: '.bar.hp.hero', foebar: '.bar.hp.enemy', armor: '.armor-row', herotags: '.plate.hero .prow.tags',
     intent: '.cb-strip .intent', tags: '.cb-floor-tags .tag', coach: '.coach.show', pend: '.pend.on', bank: '.cb-bank .pill',
     board: '.board', tray: '.cb-tray', foot: '.cb-foot button', sheet: '.timing-panel:not(.hidden) .tp-card', tbtn: '.timing-panel:not(.hidden) .tbtn', jam: '.jam-hint.show',
     badge: '.gain-badge', ftext: '.fx-layer .ftext', fnum: '.fx-layer .fnum', dtag: '.fx-layer .dfx-tag', dchip: '.fx-layer .dfx-chip', callout: '.fx-layer .callout', grade: '.fx-layer .grade-pop', stamp: '.fx-layer .stamp', turn: '.fx-layer .turn-banner',
@@ -59,9 +59,9 @@ const SAMPLER = () => {
   // pairs that overlap by design (parent/child and containers are skipped separately)
   const ALLOW_PAIR = [
     ['board', 'badge'], ['board', 'callout'], ['board', 'jam'], ['board', 'tray'], // placement feedback sits on the board; the jam tag hangs on its lower rim
-    ['foot', 'tbtn'], ['board', 'turn'], ['tray', 'jam'], ['phase', 'title'], ['toast', 'title'], ['stamp', 'fnum'], ['stamp', 'ftext'], ['stamp', 'grade'], ['stamp', 'dtag'], ['stamp', 'dchip'], ['dtag', 'dchip'], ['dchip', 'dchip'], ['boss', 'herobar'], ['boss', 'foebar'], // the title ribbon is decoration; the boss card owns the arena
+    ['foot', 'tbtn'], ['tray', 'jam'], ['phase', 'title'], ['phase', 'note'], ['stamp', 'fnum'], ['stamp', 'ftext'], ['stamp', 'grade'], ['stamp', 'dtag'], ['stamp', 'dchip'], ['dtag', 'dchip'], ['dchip', 'dchip'], ['boss', 'herobar'], ['boss', 'foebar'], // the title ribbon is decoration; the boss card owns the arena
   ];
-  const POPUP = new Set(['sheet', 'ftext', 'fnum', 'dtag', 'dchip', 'callout', 'grade', 'stamp', 'turn', 'tip', 'phase', 'toast', 'badge']);
+  const POPUP = new Set(['note', 'sheet', 'ftext', 'fnum', 'dtag', 'dchip', 'callout', 'grade', 'stamp', 'turn', 'tip', 'phase', 'toast', 'badge']);
   // an entrance slam (scale overshoot) and a fade-out (the lane is already free) are not 'visible' states: judge the settled middle of each popup
   const settled = (e) => {
     // tags and chips of a damage popup stamp in and fly into the number: judge them once the popup's own flight is over
@@ -120,24 +120,43 @@ const SAMPLER = () => {
     const core = (box) => { if (!box) return null; const r = box.getBoundingClientRect(); const dx = r.width * 0.22, dy = r.height * 0.22; return { left: r.left + dx, right: r.right - dx, top: r.top + dy, bottom: r.bottom - dy }; };
     const hero = core(document.querySelector('.cb-hero')), foe = core(document.querySelector('.foe-img'));
     for (const it of items) {
-      if (OWN.has(it.name) || ['board', 'tray', 'foot', 'bank', 'sheet', 'tbtn', 'pause', 'title', 'jam', 'badge', 'callout', 'boss', 'toast', 'phase'].includes(it.name)) continue;
+      if (OWN.has(it.name) || ['board', 'tray', 'foot', 'bank', 'sheet', 'tbtn', 'pause', 'title', 'note', 'jam', 'badge', 'callout', 'boss', 'toast', 'phase'].includes(it.name)) continue;
       for (const [cn, c] of [['hero', hero], ['foe', foe]]) if (c && inter(it.r, c)) out.push(`char-cover|${it.name} '${(it.e.textContent || '').trim().slice(0, 18)}'|${cn}`);
+    }
+    // one message at a time: a notice never shows together with the boss intro card or the tutorial coach line, nor with a page toast
+    const names = new Set(items.map((i) => i.name));
+    if (names.has('note') && names.has('boss')) out.push('stack|notice shown over the boss intro card|');
+    if (names.has('note') && names.has('coach')) out.push('stack|notice and coach line at once|');
+    if (names.has('toast') && names.has('boss')) out.push('stack|toast over the boss intro card|');
+    // the turn banner plays on the counters' row, never over the board's pieces
+    for (const it of items) if (it.name === 'turn') { const bd = items.find((i) => i.name === 'board'); if (bd && inter(it.r, bd.r)) out.push(`turn-on-board|turn banner over the board|`); }
+    // a fighter's own labels ('No damage', 'Burn!', perk labels) never sit on a face
+    {
+      const faceR = (sel, x0, x1, y0, y1) => { const b = document.querySelector(sel); if (!b) return null; const r = b.getBoundingClientRect(); return { left: r.left + r.width * x0, right: r.left + r.width * x1, top: r.top + r.height * y0, bottom: r.top + r.height * y1 }; };
+      const fl = [['foe', faceR('.foe-img', 0.25, 0.75, 0.04, 0.38)], ['hero', faceR('.cb-hero', 0.2, 0.8, 0.02, 0.36)]];
+      for (const it of items) if (it.name === 'ftext' || it.name === 'grade' || (it.name === 'stamp' && !it.e.classList.contains('ko'))) for (const [cn, f] of fl) if (f && inter(it.r, f)) out.push(`face-cover|${it.name} '${(it.e.textContent || '').trim().slice(0, 18)}'|${cn} face`);
+      // the intent strip never sits on a fighter's head (short arenas: the sprites stand below it)
+      const intentIt = items.find((i) => i.name === 'intent');
+      // (a boss's art has open sky above its head inside its box, so only regular foes are measured)
+      const heads = [['hero', faceR('.cb-hero', 0.15, 0.85, 0, 0.3)], ['foe', document.querySelector('.bar.hp.enemy.boss') ? null : faceR('.foe-img', 0.2, 0.8, 0.02, 0.3)]];
+      if (intentIt && !intentIt.e.classList.contains('gone')) for (const [cn, f] of heads) if (f && inter(intentIt.r, f)) out.push(`intent-head|intent strip over the ${cn}'s head|`);
     }
     // damage popups (number, tags, chips) may ride a character, but not sit on its face for more than ~300 ms (accounted per popup in __ov)
     {
       const face = (sel, x0, x1, y0, y1) => { const b = document.querySelector(sel); if (!b) return null; const r = b.getBoundingClientRect(); return { left: r.left + r.width * x0, right: r.left + r.width * x1, top: r.top + r.height * y0, bottom: r.top + r.height * y1 }; };
-      const faces = [['foe', face('.foe-img', 0.25, 0.75, 0.04, 0.38)], ['hero', face('.cb-hero', 0.2, 0.8, 0.02, 0.36)]];
+      // the hero's torso counts too: its hurt numbers rest beside it, not on its chest (critic P1-19)
+      const faces = [['foe', face('.foe-img', 0.25, 0.75, 0.04, 0.38)], ['hero', face('.cb-hero', 0.2, 0.8, 0.02, 0.36)], ['hero torso', face('.cb-hero', 0.2, 0.8, 0.36, 0.66)]];
       const now = performance.now(), dt = Math.min(100, now - (window.__ovLast || now)); window.__ovLast = now;
       const roots = new Set();
       for (const it of items) if (it.name === 'fnum' || it.name === 'dtag' || it.name === 'dchip') {
         const root = it.e.closest('.dfx'); if (!root) continue;
-        for (const [, f] of faces) if (f) {
+        for (const [fn, f] of faces) if (f) {
           const ox = Math.min(it.r.right, f.right) - Math.max(it.r.left, f.left), oy = Math.min(it.r.bottom, f.bottom) - Math.max(it.r.top, f.top);
-          if (ox > 0 && oy > 0 && ox * oy > 0.15 * (f.right - f.left) * (f.bottom - f.top)) roots.add(root);
+          if (ox > 0 && oy > 0 && ox * oy > 0.15 * (f.right - f.left) * (f.bottom - f.top)) { roots.add(root); root.dataset.ovFace = fn; }
         }
       }
       window.__ovCover = window.__ovCover || new Map();
-      for (const root of roots) { const o = window.__ovCover.get(root.dataset.seq || root) || { ms: 0, text: (root.textContent || '').trim().slice(0, 14) }; o.ms += dt; window.__ovCover.set(root.dataset.seq || root, o); }
+      for (const root of roots) { const o = window.__ovCover.get(root.dataset.seq || root) || { ms: 0, text: (root.textContent || '').trim().slice(0, 14) }; o.face = root.dataset.ovFace; o.ms += dt; window.__ovCover.set(root.dataset.seq || root, o); }
     }
     // arena-wide popups (centre lane perk labels) must not cover a character core either
     for (const it of items) if (it.name === 'ftext' && it.e.classList.contains('lane')) for (const [cn, c] of [['hero', hero], ['foe', foe]]) if (c && inter(it.r, c)) out.push(`char-cover|lane label '${(it.e.textContent || '').slice(0, 18)}'|${cn}`);
@@ -153,7 +172,9 @@ const SAMPLER = () => {
   window.__ov = {
     measure,
     start: (l) => { label = l; found.clear(); window.__ovCover = new Map(); window.__ovLast = 0; window.clearInterval(timer); timer = window.setInterval(() => { for (const f of measure()) found.set(f, (found.get(f) || 0) + 1); }, 45); },
-    stop: () => { window.clearInterval(timer); const extra = []; for (const [, o] of (window.__ovCover || new Map())) if (o.ms > 380) extra.push(`face-cover|damage popup '${o.text}' sat on a face for ${Math.round(o.ms)} ms|`); return [...found.keys(), ...extra]; },
+    stop: () => { window.clearInterval(timer); const extra = [];
+      // a lunge or a recoil can lift a sprite into the strip for a frame or two: only a head under the intent for ~270 ms+ counts
+      for (const [k, c] of [...found]) if (k.startsWith('intent-head') && c < 6) found.delete(k); for (const [, o] of (window.__ovCover || new Map())) if (o.ms > 380) extra.push(`face-cover|damage popup '${o.text}' sat on the ${o.face || 'a'} face for ${Math.round(o.ms)} ms|`); return [...found.keys(), ...extra]; },
   };
 };
 
@@ -364,6 +385,21 @@ const waitFor = (page, fn, ms = 8000) => page.waitForFunction(fn, null, { timeou
         await page.waitForTimeout(500); await shot('phase-banner');
         await page.waitForTimeout(4500);
       });
+    }
+
+    // ---- boss notices: the intro card first, then each tip / rule in the notice line, one at a time, never over the header
+    if (on('notices')) {
+      await page.evaluate(() => { const { store } = window.__iv; const f = { ...store.save.flags }; for (const k of Object.keys(f)) if (k.startsWith('coach:')) delete f[k]; store.set({ ...store.save, flags: f }); });
+      await startMission(page, 'c4m8', { 'tut:strike': true, 'tut:defense': true, 'tut:place': true, 'tut:ability': true });
+      await sample('boss-notices', async () => {
+        await page.waitForTimeout(800); await shot('notices-intro');
+        await page.waitForTimeout(2200); await shot('notices-after');
+        await page.evaluate(() => { for (const m of ['Shielded turn: damage halved. Save big clears!', 'Marked sockets are reserved this tray', 'Hex: row 3 is sealed this tray']) window.__cb.devNote(m); });
+        await page.waitForTimeout(600); await shot('notices-queue');
+        await page.waitForTimeout(5000);
+      });
+      const shown = await page.evaluate(() => document.querySelectorAll('.cb-title .cb-note.show').length);
+      if (shown > 1) fail(vp.label, 'boss-notices', 'stack', `${shown} notices at once`);
     }
 
     // ---- stress: every popup kind in the same tick (the coordinator must serialise them), notices, jam hint

@@ -419,7 +419,7 @@ async function gotoState(page, name) {
       await ev(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.save-sec .sv-actions .btn:nth-child(2)'); await settle(page, 500);
       await click('.sc-tab:nth-child(2)'); return settle(page, 500);
     case 'save-reset': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); await settle(page, 300);
-      await ev(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.save-sec > .btn'); return settle(page, 500);
+      await ev(() => { document.querySelectorAll('details.set-adv').forEach((d) => { d.open = true; }); const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.set-adv .btn.danger'); return settle(page, 500);
     case 'pause': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('combat', { practice: 'gatekeeper' })); await settle(page, 1200);
       await click('button[aria-label=Pause]'); return settle(page);
     case 'damage-guide': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('combat', { practice: 'gatekeeper' })); await settle(page, 1200);

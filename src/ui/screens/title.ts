@@ -528,9 +528,10 @@ register('title', () => {
     walkAnims.push(mover.animate([
       { transform: 'scale(1.03, .955)' }, { transform: 'scale(.99, 1.02)', offset: .5 }, { transform: 'none' },
     ], { duration: 320, delay: T.walk + T.walkLen, easing: 'ease-out' }));
-    const colourIn = (a: number, b: number) => [{ opacity: a }, { opacity: a, offset: .5 }, { opacity: b }];
-    anim(rig, colourIn(0, 1), { duration: 1300, delay: T.walk + 450, fill: 'backwards' });
-    anim(sil, colourIn(1, 0), { duration: 1300, delay: T.walk + 450, fill: 'forwards' });
+    // the art fades in from the first steps (no long black-figure hold that read as art still loading); the silhouette is
+    // only a soft shade under it, and both start only once the rig's images are decoded (see heroReady)
+    anim(rig, [{ opacity: 0 }, { opacity: 1 }], { duration: 650, delay: T.walk, easing: 'ease-out', fill: 'backwards' });
+    anim(sil, [{ opacity: 0.55 }, { opacity: 0 }], { duration: 650, delay: T.walk, easing: 'ease-out', fill: 'both' });
     anim(spot, [{ opacity: 0 }, { opacity: 1 }], { duration: 1300, delay: 500, easing: 'ease-out', fill: 'backwards' });
 
     // letterbox: lifts off before the logo lands, so no bar ever crosses it
@@ -556,6 +557,13 @@ register('title', () => {
     return Promise.race([work, new Promise<void>((r) => setTimeout(r, 700))]);
   };
 
+  /** The knight's own images decoded (up to 900 ms): the walk-in never shows a figure whose art has not resolved. */
+  const heroReady = () => {
+    const ims = [...(v.hero?.querySelectorAll<HTMLImageElement>('img') ?? [])];
+    const work = Promise.all(ims.map((im) => (im.complete && im.naturalWidth ? Promise.resolve() : im.decode ? im.decode().catch(() => undefined) : Promise.resolve())));
+    return Promise.race([work, new Promise<void>((r) => setTimeout(r, 900))]);
+  };
+
   const start = async () => {
     if (started) return;
     started = true;
@@ -579,6 +587,7 @@ register('title', () => {
     el.classList.remove('retrying');
     layout();
     await predecode();
+    await heroReady();
     if (!el.isConnected) return;
     const ruinsArt = v.ruins.querySelector('img');
     if (fx && ruinsArt?.complete && ruinsArt.naturalWidth) fx.setCloth(ruinsArt, v.ruins);
@@ -623,7 +632,12 @@ register('title', () => {
     const ae = store.save.activeEncounter;
     const resume = !dest && !!ae && !ae.practice && ae.missionId === homeMission(store.save);
     const climb = !dest && !resume && !!belfryFight();
+    // A brand-new player (nothing cleared, no fight open): Play goes straight into the first mission and its tutorial,
+    // skipping Home and the briefing (Home sits underneath, so leaving the fight lands there).
+    const firstRun = !dest && !resume && !climb && !hasProgress();
+    const first = firstRun ? getMission(homeMission(store.save)) : null;
     app.reset('home');
+    if (first) { app.push('combat', { missionId: first.id }); return; }
     // a fight in progress is resumed in one tap (Home's own Resume does the same push); the level chip opens the Warden path
     if (dest === 'level') app.push('level');
     else if (resume) app.push('combat', { resume: true });

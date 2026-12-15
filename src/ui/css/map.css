@@ -55,7 +55,7 @@
 .nd-frame { position: absolute; left: -2px; top: -2px; width: 58px; height: 65px; display: block; overflow: visible; filter: drop-shadow(0 3px 2px rgba(20, 8, 4, .45)); }
 .node.k-boss .nd-frame { left: -5px; top: -7px; width: 76px; height: 84px; }
 .node.locked .nd-float { filter: saturate(.75) brightness(.86); animation-duration: 4.6s; }
-.nd-face { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-weight: 900; font-size: 1.5rem; line-height: 1; color: #3a1f2c; text-shadow: 0 1px 0 rgba(255, 250, 230, .75); pointer-events: none; }
+.nd-face { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-weight: 900; font-size: min(1.5rem, 25px); line-height: 1; color: #3a1f2c; text-shadow: 0 1px 0 rgba(255, 250, 230, .75); pointer-events: none; }
 .nd-face .ico, .nd-face svg { width: 26px; height: 26px; }
 .node.k-boss .nd-face .ico { width: 30px; height: 30px; color: #f6e7c6; filter: drop-shadow(0 0 6px rgba(255, 90, 70, .8)); }
 .node.k-boss .nd-face { transform: translateY(1px); }

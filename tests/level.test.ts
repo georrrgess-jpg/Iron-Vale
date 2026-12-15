@@ -91,13 +91,17 @@ describe('rewards', () => {
     expect(claimLevelReward(s, 6)).toBeNull();
     expect(claimLevelReward(s, 1)).toBeNull();
     const a = claimLevelReward(s, 2)!;
-    expect(a.save.tokens).toBe(2);
+    expect(LEVEL_REWARDS[0]).toEqual({ kind: 'frame', id: 'frame_rivet' }); // P1-13 reshape: level 2 is the first frame (was 2 tokens)
+    expect(a.save.tokens).toBe(s.tokens);
     expect(claimLevelReward(a.save, 2)).toBeNull();
     s = a.save;
     expect(levelStatus(s).claimable).toEqual([3, 4, 5]);
     const all = claimAllLevelRewards(s);
     expect(all.rewards.map((r) => r.level)).toEqual([3, 4, 5]);
-    expect(all.save.chests).toHaveLength(1);
+    expect(all.save.chests).toHaveLength(1); // level 5
+    // no level pays a 2-8 token crumb any more (critic P1-13), and no level schedules the scripted Moonsworn or the contract Wayfarer
+    expect(LEVEL_REWARDS.filter((d) => d.kind === 'tokens').every((d) => (d.amount ?? 0) >= 8)).toBe(true);
+    expect(LEVEL_REWARDS.some((d) => d.kind === 'skin' && (d.id === 'garrick_duskguard' || d.id === 'garrick_wayfarer'))).toBe(false);
     expect(claimAllLevelRewards(all.save).rewards).toEqual([]);
     expect(levelStatus(all.save).claimable).toEqual([]);
     expect(claimAllLevelRewards(all.save).save).toBe(all.save);
@@ -112,15 +116,18 @@ describe('rewards', () => {
     expect(o.save.pity).toBe(4);
     expect(['epic', 'legendary']).toContain(o.outcome!.rarity);
   });
-  it('a level skin falls back to tokens when already owned, and frames and perks unlock on claim', () => {
-    let s = withXp({ ...fresh(), ownedSkins: ['garrick_vanguard', 'garrick_wayfarer'] }, LEVEL_XP[35]); // level 36
-    const r = claimLevelReward(s, 36)!;
-    expect(r.reward.kind).toBe('tokens'); expect(r.save.tokens).toBe(30);
-    s = withXp(fresh(), LEVEL_XP[35]);
-    const k = claimLevelReward(s, 36)!;
-    expect(k.save.ownedSkins).toContain('garrick_wayfarer');
+  it('a level skin falls back to tokens when already owned (or its hero is locked), and frames and perks unlock on claim', () => {
+    // P1-13 reshape: the one level skin is Stormwing (Kite) at level 26, a skin no contract or scripted chest hands out
+    const kite = { ...fresh(), unlockedHeroes: ['garrick', 'kite'] as SaveState['unlockedHeroes'], ownedSkins: ['garrick_vanguard', 'kite_scarlet'] };
+    let s = withXp({ ...kite, ownedSkins: [...kite.ownedSkins, 'kite_stormfeather'] }, LEVEL_XP[25]); // level 26
+    const r = claimLevelReward(s, 26)!;
+    expect(r.reward.kind).toBe('tokens'); expect(r.save.tokens).toBe(40);
+    expect(claimLevelReward(withXp(fresh(), LEVEL_XP[25]), 26)!.reward.kind).toBe('tokens'); // Kite still locked
+    s = withXp(kite, LEVEL_XP[25]);
+    const k = claimLevelReward(s, 26)!;
+    expect(k.save.ownedSkins).toContain('kite_stormfeather');
     s = claimAllLevelRewards(withXp(fresh(), LEVEL_XP[19])).save; // level 20
-    expect(ownedFrames(s)).toEqual(['frame_rivet', 'frame_brass']);
+    expect(ownedFrames(s)).toEqual(['frame_rivet', 'frame_copper', 'frame_brass', 'frame_ember']);
     expect(activePerks(s)).toEqual(['hourglass_1']);
     expect(setProfileFrame(s, 'frame_gilt')).toBe(s);
     const f = setProfileFrame(s, 'frame_brass');

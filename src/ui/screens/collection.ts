@@ -135,8 +135,28 @@ register('armory', (params) => {
   let gridY = 0;
   const cards = new Map<string, HTMLElement>();
   scroller.addEventListener('scroll', () => { if (scroller.clientHeight) gridY = scroller.scrollTop; }, { passive: true });
+  // The hero stage folds to a slim name/ATK bar once the grid scrolls (critic P1-29: stage + tabs took ~55% of the screen).
+  let folded = false;
+  scroller.addEventListener('scroll', () => {
+    const y = scroller.scrollTop;
+    const want = folded ? y > 4 : y > 40;
+    if (want === folded || sheetOpen) return;
+    folded = want;
+    el.classList.toggle('ar-folded', want);
+  }, { passive: true });
 
   const s0 = () => store.save;
+  /**
+   * Attack difference vs the equipped weapon, only inside one family (critic P1-9): families trade raw Attack for their perk (bows sit
+   * 2 lower), so a cross-family ▼ made new loot read as a downgrade. Other families show their perk instead (card / sheet text).
+   */
+  const atkDelta = (id: string): number | null => {
+    const s = s0();
+    const w = getWeapon(id), eq = getWeapon(s.loadout.weapon);
+    if (!w || !eq || w.family !== eq.family || w.id === eq.id) return null;
+    const d = weaponAttack(s, id) - weaponAttack(s, eq.id);
+    return Math.abs(d) >= 0.05 ? d : null;
+  };
   const play = (node: Element | null, frames: Keyframe[], o: KeyframeAnimationOptions) => { if (node && !store.reduced) node.animate(frames, o); };
 
   // ------------------------------------------------------------------ header
@@ -172,12 +192,10 @@ register('armory', (params) => {
     }
     const w = getWeapon(sel) ?? WEAPONS[0];
     const hidden = isHidden(w.id);
-    const eqAtk = weaponAttack(s, s.loadout.weapon);
     const atk = weaponAttack(s, w.id);
-    const d = atk - eqAtk;
-    const isEq = s.loadout.weapon === w.id;
+    const d = hidden ? null : atkDelta(w.id);
     const stat = h('span', { class: 'ar-atk' }, h('small', null, 'ATK'), h('b', { class: 'num' }, hidden ? '?' : fmt(atk)),
-      !isEq && !hidden && Math.abs(d) >= 0.05 ? h('em', { class: d > 0 ? 'up' : 'down' }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}`) : null);
+      d !== null ? h('em', { class: d > 0 ? 'up' : 'down' }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}`) : null);
     return { hero: s.loadout.hero, skin: s.loadout.skin, weapon: hidden ? s.loadout.weapon : w.id, rarity: hidden ? 'common' : w.rarity, title: hidden ? '???' : w.name, hidden, kind: 'weapons', id: w.id, stat,
       meta: h('span', { class: 'ar-pm' }, hidden ? h('span', { class: 'ar-fl' }, 'Undiscovered') : rarityTag(w.rarity), hidden ? null : h('span', { class: 'ar-fl' }, famIcon(w.family, 'ar-fam sm'), familyLabel(w.family))) };
   };
@@ -368,7 +386,7 @@ register('armory', (params) => {
     const hidden = !have && w.region > highestUnlockedChapter(s);
     const isEq = s.loadout.weapon === w.id;
     const isNew = s.newItems.includes(w.id) && have;
-    const gain = weaponAttack(s, w.id) - weaponAttack(s, s.loadout.weapon);
+    const gain = atkDelta(w.id);
     const st = masteryStatus(s, w.id);
     const card = h('button', { class: `ar-card r-${w.rarity}` + (w.id === sel ? ' sel' : '') + (have ? '' : ' locked') + (hidden ? ' hid' : '') + (isEq ? ' eq' : ''), type: 'button', 'aria-pressed': String(w.id === sel),
       'aria-label': `${hidden ? 'Undiscovered weapon' : `${w.name}, ${w.rarity} ${familyLabel(w.family)}`}${have && !hidden ? `, attack ${fmt(weaponAttack(s, w.id))}` : ''}${isEq ? ', equipped' : ''}${have ? `, rank ${st.rank}` : ', not owned'}${isNew ? ', new' : ''}` });
@@ -378,7 +396,7 @@ register('armory', (params) => {
       h('span', { class: 'ar-art' }, hidden ? h('span', { class: 'ar-q display' }, '?') : itemArt(w.id, 60)),
       h('b', { class: 'ar-name display' }, hidden ? '???' : w.name),
       have
-        ? h('span', { class: 'ar-stats' }, h('span', { class: 'ar-atkc' }, 'ATK ', h('b', { class: 'num' }, fmt(weaponAttack(s, w.id))), !isEq && gain >= 0.05 ? h('em', { class: 'up' }, `▲${fmt(gain)}`) : !isEq && gain <= -0.05 ? h('em', { class: 'down' }, `▼${fmt(Math.abs(gain))}`) : null),
+        ? h('span', { class: 'ar-stats' }, h('span', { class: 'ar-atkc' }, 'ATK ', h('b', { class: 'num' }, fmt(weaponAttack(s, w.id))), gain !== null && gain > 0 ? h('em', { class: 'up' }, `▲${fmt(gain)}`) : gain !== null ? h('em', { class: 'down' }, `▼${fmt(Math.abs(gain))}`) : null),
           h('span', { class: 'ar-rk num' }, `R${st.rank}`), rankBar(w.id))
         : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, hidden ? 'Undiscovered' : shortSource(w.id))),
       h('span', { class: 'ar-foot' }),
@@ -387,6 +405,7 @@ register('armory', (params) => {
       have && st.claimable.length ? h('i', { class: 'ar-dot claim', 'aria-hidden': 'true' }) : null]);
     card.addEventListener('click', () => {
       if (sel === w.id && have && !isEq) { equipWeapon(w.id); return; }
+      if (sel === w.id && isEq) { openSheet(); return; }
       sfx('tap'); buzz(8); select(w.id, 'weapons');
     });
     cards.set(w.id, card);
@@ -412,6 +431,7 @@ register('armory', (params) => {
       isNew ? h('span', { class: 'ar-new' }, 'NEW') : null]);
     card.addEventListener('click', () => {
       if (skinSel === k.id && own && !inUse && heroOpen) { equipSkin(k.id); return; }
+      if (skinSel === k.id && inUse) { openSheet(); return; }
       sfx('tap'); buzz(8); select(k.id, 'skins');
     });
     cards.set(k.id, card);
@@ -538,7 +558,7 @@ register('armory', (params) => {
       const who = getHero(s.loadout.hero)?.name ?? '';
       if (have) return isEq
         ? { label: 'Equipped', cls: 'sm state', icon: 'check', run: () => undefined, sub: `On ${who}`, aria: `${w.name} is equipped` }
-        : { label: 'Equip', cls: 'sm glow', run: () => equipWeapon(w.id), sub: Math.abs(d) < 0.05 ? 'Same attack as equipped' : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} attack vs equipped` };
+        : { label: 'Equip', cls: 'sm glow', run: () => equipWeapon(w.id), sub: getWeapon(s.loadout.weapon)?.family !== w.family ? `Perk: ${FAMILY_SHORT[w.family]}` : Math.abs(d) < 0.05 ? 'Same attack as equipped' : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} attack vs equipped` };
       if (hidden) return { label: 'Locked', cls: 'sm state', icon: 'lock', run: () => openSheet(), sub: 'Undiscovered. Keep exploring.' };
       const entry = catalog(s).find((e) => e.id === w.id);
       if (entry && entry.purchasable) return { label: `Buy ${entry.price}`, cls: 'gold sm', run: () => confirmBuy(w.id, entry.price, () => renderAll()), sub: shortSource(w.id) };
@@ -577,6 +597,11 @@ register('armory', (params) => {
     if (a.aria) main.setAttribute('aria-label', a.aria);
     if (a.cls.includes('state') && a.label !== 'Locked') main.setAttribute('aria-disabled', 'true');
     const sub = subject();
+    // already equipped / in use: no bar repeating the stage (critic P1-29); details open by tapping the selected card again
+    const idle = a.cls.includes('state') && (a.label === 'Equipped' || a.label === 'In use');
+    dock.hidden = idle;
+    el.classList.toggle('ar-dock-mini', idle);
+    if (idle) { dock.replaceChildren(); return; }
     dock.replaceChildren(
       h('button', { class: 'ar-info', type: 'button', 'aria-label': `Details: ${sub.hidden ? 'undiscovered weapon' : sub.title}`, 'aria-haspopup': 'dialog', onclick: () => openSheet() }, svg(ICONS.info, 'ico')),
       h('span', { class: 'ar-dock-t' }, h('b', null, sub.title), h('small', null, a.sub)),
@@ -592,7 +617,7 @@ register('armory', (params) => {
     const hidden = isHidden(w.id);
     const eq = getWeapon(s.loadout.weapon)!;
     const isEq = eq.id === w.id;
-    const atk = weaponAttack(s, w.id), eqAtk = weaponAttack(s, eq.id), d = atk - eqAtk;
+    const atk = weaponAttack(s, w.id), eqAtk = weaponAttack(s, eq.id), d = atkDelta(w.id);
     const st = masteryStatus(s, w.id);
     const guide = guideCards().find((g) => g.id === 'attack');
     const out: HTMLElement[] = [];
@@ -610,8 +635,8 @@ register('armory', (params) => {
     }
     if (!hidden) {
       out.push(h('div', { class: 'ar-s-stats' },
-        row('Attack', h('span', { class: 'num' }, fmt(atk), !isEq && Math.abs(d) >= 0.05 ? h('em', { class: d > 0 ? 'up' : 'down' }, ` ${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}`) : null)),
-        isEq ? null : row('Equipped', `${eq.name} · ${fmt(eqAtk)}`, 'dim'),
+        row('Attack', h('span', { class: 'num' }, fmt(atk), d !== null ? h('em', { class: d > 0 ? 'up' : 'down' }, ` ${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}`) : null)),
+        isEq ? null : row('Equipped', `${eq.name} · ${fmt(eqAtk)}${eq.family !== w.family ? ` (${familyLabel(eq.family)})` : ''}`, 'dim'),
         row('Ability', FAMILY_SHORT[w.family])));
       out.push(h('div', { class: 'ar-s-perk' }, svg(ICONS.bolt, 'ico'), h('div', null, h('b', null, 'What it does'), h('p', null, w.description), h('p', { class: 'sm' }, `${familyLabel(w.family)} ability: ${FAMILY_PERK[w.family]}`),
         guide ? h('p', { class: 'sm' }, guide.text) : null)));

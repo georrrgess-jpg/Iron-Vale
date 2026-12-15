@@ -368,6 +368,8 @@ export interface FightFacts {
   guards: readonly TimingGrade[];
   /** placements that cleared 2+ lines */
   multiClears: number;
+  /** strikes that broke the foe's armor over the WHOLE fight (a boss phase can restore it afterwards) */
+  armorBreaks?: number;
   /** the saved combat state at the end of the fight (for armor) */
   combat?: CombatState | null;
 }
@@ -380,6 +382,9 @@ export function damageDefeatTip(f: FightFacts): string | null {
   const c = f.combat;
   if (c && c.enemy.maxArmor > 0 && !c.enemy.armorBroken && c.enemy.armor > 0 && f.strikes.length >= 1) {
     const cut = Math.round((1 - ARMOR_HP_FACTOR) * 100);
+    const broke = Math.max(0, f.armorBreaks ?? 0);
+    // broken earlier, then restored by a boss phase: say so per phase (never "never broke")
+    if (broke > 0) return `Tip: you broke its armor${broke > 1 ? ` ${broke} times` : ''}, but it re-armored this phase, so your last hits did ${cut}% less. Break it again: clear 2+ lines with one piece (${c.enemy.armor} break points left).`;
     return `Tip: its armor never broke, so every hit did ${cut}% less. Clear 2+ lines with one piece to break it (${c.enemy.armor} break points left).`;
   }
   const hits = f.strikes.length;

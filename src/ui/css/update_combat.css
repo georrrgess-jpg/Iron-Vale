@@ -273,7 +273,7 @@
 .combat-screen .fx-layer.fx-arena { z-index: 31; }
 /* the foe's next-attack card gives way to the stamps: it dims while one is up and fades out when the foe falls */
 .combat-screen .intent { transition: opacity .22s; }
-.combat-screen .cb-arena.fx-moment .intent { opacity: .2; }
+.combat-screen .cb-arena.fx-moment .intent { opacity: 0; } /* hidden, never a half-ghost row behind a stamp (critic P1-19) */
 .combat-screen .intent.gone, .combat-screen .cb-arena.fx-moment .intent.gone { opacity: 0; }
 
 /* ONE gain badge: the gain line, then (second line) the perk preview. Wraps rather than overflowing; 12 px minimum type. */
@@ -380,3 +380,38 @@
 .combat-screen .cb-bank:has(.pend.on):has(> :nth-child(3)) .pill.mini .when { display: none; }
 /* Belfry fights keep their boon tray in the top bar's left slot: in-fight notices start after it */
 #app:has(.combat-screen .bf-ftray) > .toast.in-battle { left: 60px; }
+
+/* ================= combat HUD pass (critic P1-17..P1-34) ================= */
+/* The header keeps one fixed height: the mission / turn line, and under it ONE slot for the tutorial coach or a battle notice
+   (never both, never over the line, never over the fighters). A notice or a lesson never moves the board. */
+.combat-screen .cb-top { height: calc(var(--safe-t, 0px) + max(52px, 3.25rem)); min-height: 0; padding-top: calc(2px + var(--safe-t, 0px)); padding-bottom: 2px; }
+.combat-screen .cb-title { height: 100%; gap: 2px; align-content: center; overflow: hidden; }
+.combat-screen .cb-title.has-note .cb-sub, .combat-screen .cb-title:has(.coach.show) .cb-sub { font-size: .6875rem; line-height: 1.15; }
+.combat-screen .cb-title .coach, .combat-screen .cb-title .cb-note { max-width: 100%; margin: 0 auto; padding: 2px 9px 3px; border-radius: 9px; font: 700 .6875rem/1.15 var(--font-ui); text-align: center;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; pointer-events: none; }
+.combat-screen .cb-title .cb-note { color: #e9f6ff; background: rgba(24,32,58,.94); border: 1px solid rgba(140,200,255,.6); }
+.combat-screen .cb-title .cb-note:not(.show) { display: none; }
+.combat-screen .cb-title.has-note .coach { display: none; }
+/* 'Turn N · Your move' plays on the Attack / Guard row (both counters are empty as a tray is dealt), not over the board's pieces */
+.combat-screen .turn-banner, .combat-screen .turn-banner.again, .combat-screen.short .turn-banner { display: flex; align-items: baseline; gap: 10px; font-size: 1.25rem; padding: 2px 18px 3px; }
+.combat-screen .turn-banner small { font-size: .6875rem; }
+.combat-screen .cb-bank.cue > * { opacity: 0 !important; transition: none; }
+/* the timing sheet: the 'Steady…' hold chip takes the READY label's place instead of sitting on it */
+.tscale.sw:has(.thold.show) .tready { visibility: hidden; }
+/* the hero skill button: name, what it does, and its state in its own badge (it is not 'end turn') */
+.combat-screen .btn.ability { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.combat-screen .btn.ability .ab-what { font: 700 .8125rem/1 var(--font-ui); opacity: .85; text-transform: none; }
+.combat-screen .btn.ability .ab-state { font: 800 .6875rem/1 var(--font-ui); font-style: normal; letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.35); }
+.combat-screen .btn.ability .ab-state.on { background: #ffd978; color: #3a2408; border-color: #fff1c0; }
+.combat-screen .btn.ability.coach-pulse { animation: abcoach 1.2s ease-in-out infinite; }
+@keyframes abcoach { 50% { box-shadow: 0 0 0 3px rgba(255,217,120,.9), 0 0 18px rgba(255,200,90,.8); } }
+.reduced .combat-screen .btn.ability.coach-pulse { animation: none; box-shadow: 0 0 0 3px rgba(255,217,120,.9); }
+@container (max-width: 330px) { .combat-screen .btn.ability .ab-what { display: none; } }
+.combat-screen.narrow .btn.ability .ab-what { font-size: .75rem; }
+/* HP bar names: long boss / Veteran names shrink to fit, then take two lines (set by battle_hud.ts) instead of '…' */
+.combat-screen .bar.hp .nm.two { white-space: normal; text-overflow: clip; line-height: .98; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; letter-spacing: .01em; }
+/* chapter 1 variants share the cultist / sentry art: a tint tells them apart at a glance */
+.cb-foe[data-variant="initiate"] .foe-img { filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)) saturate(.7) brightness(1.1); }
+.cb-foe[data-variant="acolyte"] .foe-img { filter: drop-shadow(0 0 6px rgba(255,140,60,.55)) drop-shadow(0 6px 6px rgba(0,0,0,.45)) hue-rotate(-28deg) saturate(1.3); }
+.cb-foe[data-variant="recruit"] .foe-img { filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)) saturate(.55) brightness(1.12); }
+.cb-foe[data-variant="warden"] .foe-img { filter: drop-shadow(0 0 6px rgba(255,200,90,.5)) drop-shadow(0 6px 6px rgba(0,0,0,.45)) sepia(.35) hue-rotate(-10deg) saturate(1.45); }

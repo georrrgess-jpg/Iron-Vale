@@ -126,10 +126,11 @@ export const ELITE_DAMAGE_FACTOR = 1.08;
 /** Applied to every chapter boss's authored HP and intent damage (tuned with scripts/sim_combat.ts). */
 export const BOSS_HP_FACTOR = 0.8;
 export const BOSS_DAMAGE_FACTOR = 1;
-/** Extra per-chapter boss damage multiplier (1 when absent). Raised with the board specials update (gems, combos, board clears and mechanic moves made bosses ~25 points easier). */
-export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.28, 2: 1.16, 3: 1.31, 4: 1.13, 5: 1.14, 6: 1.06, 7: 0.97, 8: 1.02, 9: 1.0, 10: 0.92 };
+/** Extra per-chapter boss damage multiplier (1 when absent). Raised with the board specials update (gems, combos, board clears and mechanic moves made bosses ~25 points easier).
+ * Chapters 1-2 raised again with the rarity step (Wolffangs 11 / Bellbreaker 11 Attack, docs/balance_report.md "Part H"). */
+export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.38, 2: 1.19, 3: 1.31, 4: 1.13, 5: 1.14, 6: 1.06, 7: 0.97, 8: 1.02, 9: 1.0, 10: 1.0 };
 /** Extra per-chapter boss HP multiplier on top of BOSS_HP_FACTOR (shield and twin-weapon chapters). */
-export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 6: 0.92, 7: 0.87, 9: 1.1, 10: 1.1 };
+export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 6: 0.92, 7: 0.87, 9: 1.1 };
 /**
  * Per-chapter multiplier on every regular (and Veteran) enemy intent's damage, on top of ENEMY_DAMAGE_PER_CHAPTER.
  * Found with `scripts/sim_combat.ts --fights`: two chained fights with no heal cost too much HP from chapter 6 on.
@@ -142,6 +143,9 @@ export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,
   // master update sidegrades (see docs/balance_report.md, "Master update")
   bastion_lance: 11, keystone_maul: 10, wardens_edge: 9,
+  // rarity step (critic P1-9): inside a family a higher rarity of the same or an earlier region never trails a lower one, and the
+  // first Rare / Epic / Legendary of a family sits +1 / +1 / +2 over its Common (docs/balance_report.md, "Part H")
+  twin_fangs: 11, riftbreaker: 11, bellbreaker: 11, dawnspike: 12,
 };
 
 // ---------------------------------------------------------------- Master update: sidegrade weapons
@@ -277,10 +281,14 @@ export const HERO_REWARDS: readonly MasteryRewardDef[] = [
 
 /** Highest player level. Levels run 1..LEVEL_MAX; level 1 is the start, every level 2..LEVEL_MAX has one reward. */
 export const LEVEL_MAX = 60;
-/** XP cost of going from level n to n + 1: round5(70 + 9n + 0.07n^2). ~80 at level 1, ~280 at 20, ~540 at 40, ~845 at 59. */
+/**
+ * XP cost of going from level n to n + 1: round5(70 + 8n + 0.1n^2). ~80 at level 1, ~270 at 20, ~550 at 40, ~890 at 59; level 60 at
+ * ~25,300 XP (was 30,920 with 0.18n^2, critic P1-13). scripts/sim_level.ts: level 60 after ~125 / ~145 / ~185 won missions at 3 / 6 / 10
+ * missions a day (replays included; defeats and Belfry runs not counted).
+ */
 export const LEVEL_COST_BASE = 70;
 export const LEVEL_COST_LINEAR = 8;
-export const LEVEL_COST_QUAD = 0.18;
+export const LEVEL_COST_QUAD = 0.1;
 const levelCost = (n: number): number => Math.round((LEVEL_COST_BASE + LEVEL_COST_LINEAR * n + LEVEL_COST_QUAD * n * n) / 5) * 5;
 /** Cumulative XP to reach level 1..LEVEL_MAX (index = level - 1). */
 export const LEVEL_XP: readonly number[] = (() => {
@@ -299,8 +307,10 @@ export const LEVEL_TITLE_SUFFIX = 'Warden';
 /** Profile frames (cosmetic, data only): id, name, and the level whose reward unlocks it. */
 export interface LevelFrameDef { id: string; name: string }
 export const LEVEL_FRAMES: readonly LevelFrameDef[] = [
-  { id: 'frame_rivet', name: 'Rivet' }, { id: 'frame_brass', name: 'Brass' }, { id: 'frame_gilt', name: 'Gilt' },
-  { id: 'frame_glass', name: 'Glass' }, { id: 'frame_onyx', name: 'Onyx' },
+  { id: 'frame_rivet', name: 'Rivet' }, { id: 'frame_copper', name: 'Copper' }, { id: 'frame_brass', name: 'Brass' },
+  { id: 'frame_ember', name: 'Ember' }, { id: 'frame_gilt', name: 'Gilt' }, { id: 'frame_pearl', name: 'Pearl' },
+  { id: 'frame_glass', name: 'Glass' }, { id: 'frame_bellmetal', name: 'Bellmetal' }, { id: 'frame_onyx', name: 'Onyx' },
+  { id: 'frame_regalia', name: 'Regalia' },
 ];
 /** Quality-of-life perks (no combat power). `quick_chest_*` shorten the free-chest timer, `hearth` raises the first-win-of-the-day XP cap. */
 export interface LevelPerkDef { id: string; name: string; text: string }
@@ -325,19 +335,23 @@ const B = (band: string): LevelRewardDef => ({ kind: 'title', id: band });
 const P = (id: string): LevelRewardDef => ({ kind: 'perk', id });
 const S = (id: string): LevelRewardDef => ({ kind: 'skin', id });
 /**
- * LEVEL_REWARDS[level - 2] is the reward of that level (levels 2..60, never empty). A Victory Chest every 5 levels, an Epic-or-better chest
- * (pity untouched) every 10, a band title on the first level of each band, a frame about every 10, two skins and three QoL perks.
+ * LEVEL_REWARDS[level - 2] is the reward of that level (levels 2..60, never empty). Reshaped for critic P1-13: no 2-8 token crumbs.
+ * Fewer, bigger purses (10-25 tokens, 18 of 59 levels), a Victory Chest on 16 levels, an Epic-or-better chest (pity untouched) every 10,
+ * a band title on the first level of each band, ten frames, three QoL perks and one skin that no contract or scripted chest hands out
+ * (Stormwing, Kite, level 26; token fallback when owned or Kite is locked). Direct level tokens total 286 (was 140 in 2-8 crumbs);
+ * see docs/economy_simulation.md for the token inflation this adds.
+ * Moonsworn (scripted 1-7 chest) and Wayfarer (1st contract) were dropped: nearly every player owned them by then.
  */
 export const LEVEL_REWARDS: readonly LevelRewardDef[] = [
-  /*  2 */ T(2), T(2), T(2), C, T(2), T(2), F('frame_rivet'), T(2), E,
-  /* 11 */ B('Salt'), T(2), T(2), T(3), C, T(3), P('hourglass_1'), F('frame_brass'), T(3), E,
-  /* 21 */ B('Slag'), T(3), T(3), T(3), C, T(4), P('hearth'), F('frame_gilt'), T(4), E,
-  /* 31 */ B('Glass'), T(4), T(4), T(4), C, S('garrick_wayfarer'), T(5), F('frame_glass'), T(5), E,
-  /* 41 */ B('Storm'), T(5), T(6), P('hourglass_2'), C, T(6), T(6), F('frame_onyx'), T(7), E,
-  /* 51 */ B('Crown'), T(7), T(7), T(8), C, S('garrick_duskguard'), T(8), T(8), T(8), E,
+  /*  2 */ F('frame_rivet'), T(10), F('frame_copper'), C, T(10), F('frame_brass'), C, T(10), E,
+  /* 11 */ B('Salt'), T(12), C, F('frame_ember'), C, T(12), P('hourglass_1'), C, T(12), E,
+  /* 21 */ B('Slag'), T(15), C, F('frame_gilt'), C, S('kite_stormfeather'), P('hearth'), T(15), T(15), E,
+  /* 31 */ B('Glass'), T(15), C, F('frame_pearl'), C, T(20), F('frame_glass'), C, T(20), E,
+  /* 41 */ B('Storm'), T(20), C, P('hourglass_2'), C, F('frame_bellmetal'), T(20), C, F('frame_onyx'), E,
+  /* 51 */ B('Crown'), T(20), C, T(20), C, F('frame_regalia'), T(20), C, T(20), E,
 ];
 /** Tokens paid when a level skin is already owned (or the hero is locked). */
-export const LEVEL_SKIN_FALLBACK_TOKENS: Readonly<Record<string, number>> = { garrick_wayfarer: 30, garrick_duskguard: 60 };
+export const LEVEL_SKIN_FALLBACK_TOKENS: Readonly<Record<string, number>> = { kite_stormfeather: 40, garrick_wayfarer: 30, garrick_duskguard: 60 };
 
 // ---- XP sources (all numbers here; chapter c = 1..10)
 /** Mission clear: first time / repeat. `base + perChapter * c`. */
@@ -388,12 +402,16 @@ export const CLIMB_FLOORS_PER_ACT = 4;
 export const CLIMB_HP = { base: 0.8, perFloor: 0.075 } as const;
 export const CLIMB_DMG = { base: 0.8, perFloor: 0.05 } as const;
 /** Elite and boss multipliers on top of the floor curve. */
-export const CLIMB_ELITE = { hp: 1.25, dmg: 1.1 } as const;
-export const CLIMB_BOSS = { hp: 0.85, dmg: 0.95 } as const;
+export const CLIMB_ELITE = { hp: 1.25, dmg: 1.08 } as const;
+export const CLIMB_BOSS = { hp: 0.88, dmg: 1.02 } as const;
 /** Healing: rest floor (share of max HP), after an act boss, and the Toll 3+ rest. */
 export const CLIMB_REST_HEAL = 0.3;
 export const CLIMB_REST_HEAL_TOLL = 0.2;
 export const CLIMB_BOSS_HEAL = 0.25;
+/** Share of max HP healed after a won elite (critic P1-16: a floor-2 elite could take 90 of 120 HP with no way back before the boss). */
+export const CLIMB_ELITE_HEAL = 0.15;
+/** Max-HP-cost boons (Razor) are never offered when the HP left afterwards would be under this share of the new max (critic P1-33). */
+export const CLIMB_COST_BOON_MIN_HP = 0.2;
 /** Boon offer rarity weights (common, rare, epic) by source. */
 export const CLIMB_OFFER_WEIGHTS: Readonly<Record<'fight' | 'elite' | 'boss' | 'treasure' | 'train', readonly [number, number, number]>> = {
   fight: [70, 26, 4], elite: [30, 55, 15], boss: [0, 60, 40], treasure: [0, 65, 35], train: [60, 35, 5],
@@ -405,11 +423,14 @@ export const CLIMB_TOLL = { hpPct: 0.12, dmgPct: 0.1, armor: 2, startHp: 0.8, bo
 export const CLIMB_SCORE = { floor: 50, kill: 100, elite: 200, boss: 400, perfect: 15, noHit: 100, clear: 1000, tollMult: 0.25 } as const;
 /**
  * Run rewards, paid once per run end. Income is capped per UTC day (tokens, XP) and per ISO week (chests) so the
- * Belfry adds at most ~10-15% to a regular player's economy (scripts/sim_retention.ts, Belfry section).
+ * Belfry adds at most ~10-15% to a regular player's token economy (scripts/sim_retention.ts, Belfry section).
+ * XP per floor won is on a par with the campaign per minute (critic P1-15: a 4-fight run paid 18 XP against 80-130 for one mission):
+ * ~1.3 min per floor (sim_climb) at 30 XP is ~23 XP a minute, plus 30 per act boss; a mission pays ~30-40 XP a minute. The daily XP cap
+ * (one full run and a bit) keeps the Belfry from replacing the campaign as the levelling route.
  */
 export const CLIMB_REWARD = {
-  tokensPerFloor: 1, tokensPerAct: 3, tollBonus: 0.2, dailyTokenCap: 4,
-  xpPerFloor: 6, xpPerAct: 20, dailyXpCap: 90,
+  tokensPerFloor: 1, tokensPerAct: 3, tollBonus: 0.2, dailyTokenCap: 6,
+  xpPerFloor: 30, xpPerAct: 30, dailyXpCap: 450,
   /** a Victory Chest for every act boss beaten from this act on, at most `weeklyChestCap` per ISO week */
   chestFromAct: 2, weeklyChestCap: 2,
 } as const;

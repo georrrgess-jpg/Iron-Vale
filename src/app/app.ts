@@ -322,7 +322,7 @@ class App {
     // The boot splash belongs to the title screen's art decode; any other first screen (deep link, tests) lifts it at once.
     if (this.topName !== 'title') {
       const boot = document.getElementById('boot');
-      if (boot) { boot.classList.add('out'); window.setTimeout(() => boot.remove(), 600); }
+      if (boot) boot.remove();
     }
     const focusWasInside = !!document.activeElement && document.activeElement !== document.body && !this.nav.el.contains(document.activeElement)
       && [...this.root.querySelectorAll(':scope > .screen')].some((e) => e !== s.el && e.contains(document.activeElement));

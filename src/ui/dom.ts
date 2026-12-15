@@ -50,7 +50,7 @@ export function anim(el: Element, frames: Keyframe[], opts: KeyframeAnimationOpt
 
 let toastTimer: number | undefined;
 /** Optional router: a module (ui/itemkit.ts) can show reward announcements in the reward toast style instead. */
-export const toastHook: { reward?: (msg: string) => boolean } = {};
+export const toastHook: { reward?: (msg: string) => boolean; place?: (el: HTMLElement) => void } = {};
 export function toast(msg: string): void {
   try { if (toastHook.reward?.(msg)) return; } catch { /* fall back to the plain toast */ }
   const app = document.getElementById('app')!;
@@ -60,6 +60,8 @@ export function toast(msg: string): void {
   const ms = Math.round(Math.min(5000, Math.max(2700, 1200 + msg.length * 45)));
   if (ms > 2700) t.style.animationDuration = `${ms - 100}ms`;
   app.appendChild(t);
+  // the safe zone (ui/announce.ts via itemkit): clear of back buttons, nav rows and primary CTAs; combat re-places its own
+  try { toastHook.place?.(t); } catch { /* keep the CSS spot */ }
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => t.remove(), ms);
 }

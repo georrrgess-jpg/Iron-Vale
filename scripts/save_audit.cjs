@@ -215,8 +215,9 @@ async function main() {
     await page.evaluate(() => { const { store } = window.__iv; store.set({ ...store.save, tokens: 99 }); });
     await waitFor(() => cloud.docs.get(docPath), 8000);
     await openSettings(page);
-    await page.evaluate(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; });
-    await page.click('.save-sec .btn:has-text("Reset progress")');
+    // Reset progress sits in the Advanced fold at the end of Settings (critic P2-47)
+    await page.evaluate(() => { document.querySelectorAll('details.set-adv').forEach((d) => { d.open = true; }); const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; });
+    await page.click('.set-adv .btn:has-text("Reset progress")');
     await sleep(400);
     await shot(page, 'reset-confirm');
     const disabledFirst = await page.evaluate(() => document.querySelector('.reset-panel .btn.danger').disabled);

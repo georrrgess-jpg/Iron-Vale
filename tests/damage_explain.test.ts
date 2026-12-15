@@ -182,6 +182,11 @@ describe('guide, tips and coach lines are built from the code constants', () => 
     const { state } = setup({ enemy: enemy({ armor: 6 }) });
     // armor never broke
     expect(damageDefeatTip({ strikes: ['good', 'good'], guards: [], multiClears: 1, combat: state })).toMatch(/armor never broke/);
+    // broken in an earlier phase, restored by the last one: never "never broke"
+    const reArmored = damageDefeatTip({ strikes: ['good', 'good'], guards: [], multiClears: 1, armorBreaks: 1, combat: state });
+    expect(reArmored).not.toMatch(/never broke/);
+    expect(reArmored).toMatch(/re-armored this phase/);
+    expect(damageDefeatTip({ strikes: ['good'], guards: [], multiClears: 1, armorBreaks: 2, combat: state })).toMatch(/2 times/);
     const open = setup().state;
     expect(damageDefeatTip({ strikes: ['good', 'miss', 'good'], guards: [], multiClears: 2, combat: open })).toMatch(/only Good strikes/);
     expect(damageDefeatTip({ strikes: ['miss', 'miss'], guards: [], multiClears: 2, combat: open })).toMatch(/missed the bright band/);

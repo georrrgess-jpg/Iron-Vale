@@ -167,3 +167,18 @@ describe('claim all + summary', () => {
     expect(progressScore(ensureDaily3(s, T0))).toBe(progressScore(s));
   });
 });
+
+describe('Belfry goal source', () => {
+  it('appears once the mode is unlocked: a quiet weekly nudge, then the run in progress', async () => {
+    const R = await import('../src/core/run');
+    const s0 = fresh();
+    expect(nextGoals(s0, T0).some((g) => g.id.startsWith('climb.'))).toBe(false);
+    const s1: SaveState = { ...s0, progress: { ...s0.progress, c1m8: { cleared: true, stars: 2 } } as SaveState['progress'] };
+    const idle = nextGoals(s1, T0).find((g) => g.id === 'climb.week');
+    expect(idle?.cta.route).toBe('climb');
+    const s2 = R.startRun(s1, { hero: s1.loadout.hero, weapon: s1.loadout.weapon, nowMs: T0, seed: 3 }).save;
+    const live = nextGoals(s2, T0).find((g) => g.id.startsWith('climb.run.'));
+    expect(live?.cta.route).toBe('climbrun');
+    expect(nextGoals(s2, T0).some((g) => g.id === 'climb.week')).toBe(false);
+  });
+});

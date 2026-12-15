@@ -7,7 +7,8 @@ import { toast } from './dom';
 import { button, ribbon, openSettings } from './components';
 import { app, openModal, closeModal } from '../app/app';
 import { store } from '../app/store';
-import { cloud, statusView } from '../app/cloud_boot';
+import { cloud, currentStatus } from '../app/cloud_boot';
+import { describeStatus, type StatusView } from '../app/cloud';
 import type { SaveState } from '../core/types';
 import { CODE_ERRORS, decodeSaveCode, encodeSaveCode, saveSummary } from '../core/savesync';
 
@@ -15,27 +16,37 @@ const futureLocked = () => store.status === 'future_version';
 
 // ---------------- Settings section ----------------
 
+/** When the current connection attempt started (page load, or the last tap on retry). */
+let connectingSince = typeof performance !== 'undefined' && performance.timeOrigin ? performance.timeOrigin : Date.now();
+const hasPlatform = () => typeof (window as unknown as { claude?: { use?: unknown } }).claude?.use === 'function';
+/** The honest status line: no "connecting" without a platform, and a fallback with retry when connecting drags on. */
+export function saveStatusView(now = Date.now()): StatusView {
+  const s = currentStatus() ?? { state: hasPlatform() ? 'connecting' : 'unavailable', lastSyncedAt: null, dirtySince: null, error: null, pendingRemote: false, disabledReason: null } as const;
+  return describeStatus(s, now, !store.storageFailing || s.state === 'ready', { platform: hasPlatform(), connectingSince });
+}
+
 export function progressSection(): HTMLElement {
   const dot = h('i', { class: 'sv-dot', 'aria-hidden': 'true' });
   const txt = h('span', { class: 'sv-text' });
   const row = h('button', { class: 'save-status', type: 'button', 'aria-live': 'polite' }, dot, txt);
   let seen = false;
   const paint = () => {
-    const v = statusView();
+    const v = saveStatusView();
     txt.textContent = v.text;
     row.dataset.tone = v.tone;
     row.classList.toggle('tap', v.canRetry);
     row.setAttribute('aria-label', v.canRetry ? `${v.text}. Tap to retry` : v.text);
   };
-  row.addEventListener('click', () => { if (statusView().canRetry) { cloud()?.retry(); toast('Trying again'); } });
+  row.addEventListener('click', () => { if (saveStatusView().canRetry) { connectingSince = Date.now(); cloud()?.retry(); toast('Trying again'); paint(); } });
   paint();
   const off = cloud()?.subscribe(() => { if (row.isConnected) { seen = true; paint(); } else if (seen) off?.(); });
-  const timer = window.setInterval(() => { if (row.isConnected) { seen = true; paint(); } else if (seen) clearInterval(timer); }, 15000);
+  // repaint often enough that the slow-connect fallback appears on time (cheap: one text node)
+  const timer = window.setInterval(() => { if (row.isConnected) { seen = true; paint(); } else if (seen) clearInterval(timer); }, 2000);
 
   const saveBtn = button('Save now', 'plum sm wide', async () => {
     store.flush();
     const eng = cloud();
-    if (!eng) { toast('Saved on this device'); return; }
+    if (!eng || !hasPlatform()) { toast('Saved on this device'); paint(); return; }
     saveBtn.disabled = true;
     const ok = await eng.saveNow();
     saveBtn.disabled = false;

@@ -125,9 +125,22 @@ export function validateSave(v: unknown): string[] {
 }
 
 /** Repair invariants that must always hold (starter gear, default skins, valid loadout). */
+/** Heroes earned by the cleared missions of `progress` (the hero part of each boss's first-clear reward). */
+export function heroesFromProgress(progress: SaveState['progress'] | undefined): HeroId[] {
+  const out: HeroId[] = [];
+  for (const [id, p] of Object.entries(progress ?? {})) {
+    if (!p?.cleared) continue;
+    for (const r of getMission(id)?.firstClearReward ?? []) if (r.kind === 'hero' && HERO_IDS.includes(r.id as HeroId) && !out.includes(r.id as HeroId)) out.push(r.id as HeroId);
+  }
+  return out;
+}
+
 export function normalizeSave(s: SaveState): SaveState {
   const unlockedHeroes = s.unlockedHeroes.filter((h) => HERO_IDS.includes(h));
   if (!unlockedHeroes.includes('garrick')) unlockedHeroes.unshift('garrick');
+  // Heroes are reconciled from progress (critic P2-46: a save with the chapter 2 boss cleared still showed Kite locked): every cleared
+  // mission whose first-clear reward is a hero unlocks it. Idempotent; the default skin follows below.
+  for (const h of heroesFromProgress(s.progress)) if (!unlockedHeroes.includes(h)) unlockedHeroes.push(h);
   const ownedWeapons = s.ownedWeapons.filter((w) => !!getWeapon(w));
   if (!ownedWeapons.includes('gatekeeper')) ownedWeapons.unshift('gatekeeper');
   const ownedSkins = s.ownedSkins.filter((k) => !!getSkin(k));

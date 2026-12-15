@@ -11,17 +11,18 @@ import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { sfx, buzz, playMusic, unlockAudio } from '../../game/audio';
 import { ICONS } from '../icons';
-import { button, iconBtn, itemArt, rarityTag, familyLabel, ribbon, stage, starRow, enemyArtKey, rewardBurst, confetti, gainTokens, countUp, squash, checkBadge, banner, fillBar } from '../components';
+import { button, iconBtn, itemArt, rarityTag, familyLabel, ribbon, stage, starRow, enemyArtKey, rewardBurst, confetti, gainTokens, countUp, squash, checkBadge, fillBar } from '../components';
 import { buildRig } from '../rig';
 import { battleBgKey, mercyFor } from './preview';
 import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
 import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
 import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIMIT, type ChestOdds } from '../../core/chest';
 import { createUnbox, artDecor, rarityBanner, type UnboxCtl, type ResultParts } from '../unbox';
-import { victoryMasteryBlock, rankUpMoment, rankCrest, tierTone } from '../mastery';
+import { victoryMasteryBlock, rankUpMoment, rewardChips as rankChips } from '../mastery';
 import { createXpTally, type XpTally } from '../xp_tally';
-import { celebrateRank, celebrateXp, levelUpBusy } from '../levelup';
-import { masteryStatus } from '../../core/mastery';
+import { celebrateXp, levelUpBusy } from '../levelup';
+import { masteryStatus, rewardForRank, rankName, claimWeaponReward } from '../../core/mastery';
+import { currentChestChapter } from '../../core/progression';
 import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, homeMission, type CompletionSummary } from '../../core/progression';
 import { contractsForChapter, claimContract, rewardLabel } from '../../core/contracts';
 import { pursuitTiers } from '../core_adapters';
@@ -91,6 +92,13 @@ function goNextMission(): boolean {
   toCampaign();
   if (nm) app.push('preview', { missionId: nextId });
   return !!nm;
+}
+/** Records ("New best streak!") are celebrated only once there is a real history to beat: 10+ missions cleared. */
+const RECORDS_AFTER = 10;
+function shownRecords(params: Record<string, unknown> | undefined, won: boolean): string[] {
+  const r = fightRecords(params, won);   // always recorded (bests keep counting); only the celebration waits
+  const cleared = Object.values(store.save.progress ?? {}).filter((p) => p?.cleared).length;
+  return cleared >= RECORDS_AFTER ? r : [];
 }
 /** Where the reveal flow returns to: Home when chests were opened from Home's chest pill. */
 let revealFrom: 'home' | 'campaign' = 'campaign';
@@ -214,29 +222,41 @@ register('victory', (params) => {
       const after = [...card.querySelectorAll('.vs-loot, .vs-show')].pop() ?? card.querySelector('.vc-stars');
       if (after) after.after(slot); else card.append(slot);
     }
-    // primary: ONE MORE RUN (the next mission, 1 tap). The chest stays one tap away as the big secondary and on the chest itself.
+    // A chest from THIS win that is still closed is the primary (gold) action; Next mission is the secondary then.
+    // With no fresh chest, ONE MORE RUN is the primary and an older chest stays one tap away below it.
     const nextId = homeMission(store.save);
     const nm = getMission(nextId);
-    const nextBtn = button(nm ? 'Next mission' : 'Continue', 'gold big wide glow', () => { goNextMission(); }, 'swords');
+    const freshChest = !!(chest && summary?.chestId && chest.id === summary.chestId);
+    const nextName = nm ? h('div', { class: 'vs-next-name' }, `${nm.chapter}-${nm.index} · ${nm.name}`) : null;
+    const mapLink = () => h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, 'Map');
     if (chest) {
       const count = store.save.chests.length;
-      actions.append(nextBtn);
-      if (nm) actions.append(h('div', { class: 'vs-next-name' }, `${nm.chapter}-${nm.index} · ${nm.name}`));
       // Open chest: the chest's tier art, the count, and the pity line (what the next opening is working toward)
       const left = (() => { try { return pityStatus(store.save).left; } catch { return 10; } })();
       const pity = chest.tutorial ? 'Guaranteed new weapon' : odds?.guaranteedDraw ? 'Epic or better inside!' : left <= 1 ? 'Next one is Epic+' : `Epic+ within ${left}`;
-      const openBtn = button(h('span', { class: 'ik-cta-t' }, h('b', null, count > 1 ? `Open chest • ${count}` : 'Open chest'), h('small', null, pity)), 'plum vs-open-chest ik-chestcta', openChest);
-      openBtn.prepend(chestArt(chest.epicPlus || odds?.guaranteedDraw ? 'epic' : 'victory', 38));
+      const label = count > 1 ? `Open chest • ${count}` : 'Open chest';
+      const openBtn = freshChest
+        ? button(h('span', { class: 'ik-cta-t' }, h('b', null, label), h('small', null, pity)), 'gold big wide glow vs-open-chest ik-chestcta vs-open-primary', openChest)
+        : button(h('span', { class: 'ik-cta-t' }, h('b', null, label), h('small', null, pity)), 'plum vs-open-chest ik-chestcta', openChest);
+      openBtn.prepend(chestArt(chest.epicPlus || odds?.guaranteedDraw ? 'epic' : 'victory', freshChest ? 44 : 38));
       openBtn.setAttribute('aria-label', `Open chest${count > 1 ? `, ${count} waiting` : ''}. ${pity}`);
-      actions.append(h('div', { class: 'vs-cta-row' }, openBtn, h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, 'Map')));
-      // the chest in the scene opens it too, and disclosed odds stay one tap away
+      if (freshChest) {
+        const nextBtn = button(nm ? 'Next mission' : 'Continue', 'plum vs-next-sec', () => { goNextMission(); }, 'swords');
+        if (nm) nextBtn.setAttribute('aria-label', `Next mission: ${nm.chapter}-${nm.index} ${nm.name}`);
+        actions.append(openBtn, h('div', { class: 'vs-cta-row' }, nextBtn, mapLink()));
+      } else {
+        actions.append(button(nm ? 'Next mission' : 'Continue', 'gold big wide glow', () => { goNextMission(); }, 'swords'));
+        if (nextName) actions.append(nextName);
+        actions.append(h('div', { class: 'vs-cta-row' }, openBtn, mapLink()));
+      }
+      // the chest in the scene opens it too, and disclosed odds stay one tap away (beside the chest, never on its art)
       chestImg.addEventListener('click', () => { sfx('tap'); openChest(); });
       chestImg.setAttribute('role', 'button');
-      chestWrap.append(iconBtn('info', 'Chest odds', () => oddsModal(odds!), 'sm vs-odds-btn'));
+      scene.append(iconBtn('info', 'Chest odds', () => oddsModal(odds!), 'sm vs-odds-btn vs-odds-side'));
     } else {
-      actions.append(nextBtn);
-      if (nm) actions.append(h('div', { class: 'vs-next-name' }, `${nm.chapter}-${nm.index} · ${nm.name}`));
-      row2 = h('div', { class: 'vs-cta-row' }, h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, 'Map'));
+      actions.append(button(nm ? 'Next mission' : 'Continue', 'gold big wide glow', () => { goNextMission(); }, 'swords'));
+      if (nextName) actions.append(nextName);
+      row2 = h('div', { class: 'vs-cta-row' }, mapLink());
       actions.append(row2);
     }
     el.append(top, scene, card, actions);
@@ -259,6 +279,7 @@ register('victory', (params) => {
     timers.forEach(clearTimeout);
     tally?.skip();
     lootCard?.lootSkip?.();
+    (card as (HTMLElement & { mstFinish?: () => void }) | null)?.mstFinish?.();
     // finish our WAAPI choreography at its final frame (CSS loops such as the chest bob keep running)
     el.getAnimations({ subtree: true }).forEach((a) => { if ((a as CSSAnimation).animationName === undefined) { try { a.finish(); } catch { a.cancel(); } } });
     skipBtn.remove();
@@ -270,11 +291,48 @@ register('victory', (params) => {
   const lootCard = card as (HTMLElement & { lootPlay?: () => Promise<void>; lootSkip?: () => void; lootMs?: number }) | null;
   const lootPlay = lootCard?.lootPlay;
   const lootMs = lootPlay && !store.reduced ? lootCard?.lootMs ?? 0 : 0;
-  const mstAward = summary?.mastery;
-  /** After the XP card (and a level-up celebration) is done, the mastery rank moments follow, so two overlays never fight. */
-  const afterTally = (fn: () => void, gap = 350) => {
-    if (!tally || tally.isDone()) { timers.push(window.setTimeout(fn, store.reduced ? 0 : gap)); return; }
-    void tally.finished.then(() => { timers.push(window.setTimeout(fn, store.reduced ? 0 : gap)); });
+  /**
+   * The end-of-mission LEDGER: everything this win earned is settled on the card in one ordered pass, never as a pile of
+   * overlays. Order: XP tally (small level-ups inline, a real level moment full-screen) -> loot flips -> mastery rank (inline
+   * with its reward paid; a chest reward gets its one modal) -> done. Each step runs only while the player is still on this
+   * victory screen and nothing else owns the screen; leaving (Open chest, Next mission, Map) drops what is left, so a chest
+   * reveal is never interrupted. Unpaid rewards stay claimable (Mastery screen; levels replay on Home).
+   */
+  let alive = true;
+  const here = () => alive && app.topName === 'victory' && el.isConnected;
+  const idle = async () => { for (let i = 0; i < 60 && here() && (app.modalLayer || levelUpBusy()); i++) await wait(250); return here() && !app.modalLayer && !levelUpBusy(); };
+  const afterTally = (fn: () => void | Promise<void>, gap = 350) => {
+    const go = async () => { await wait(store.reduced ? 0 : gap); if (await idle()) await fn(); };
+    if (!tally || tally.isDone()) { void go(); return; }
+    void tally.finished.then(() => { if (here()) void go(); });
+  };
+  /** Mastery rank-up: inline on the card (reward paid at once) unless a rank pays a chest, which gets the rank-up modal. */
+  const rankStep = (wid: string, from: number, to: number) => {
+    const ups: number[] = [];
+    for (let r = from + 1; r <= to; r++) ups.push(r);
+    const block = card?.querySelector<HTMLElement>('.mst-vs');
+    if (ups.some((r) => !!rewardForRank(r)?.chest) || !block) {
+      return new Promise<void>((res) => rankUpMoment(wid, from, to, () => res(), { quiet: true }));
+    }
+    let tokens = 0, xpFirst: XpSummary | null = null, xpLast: XpSummary | null = null;
+    const paid: number[] = [];
+    for (const r of ups) {
+      const res = claimWeaponReward(store.save, wid, currentChestChapter(store.save), r);
+      if (!res.ok) continue;
+      store.set(res.save); tokens += res.tokens; paid.push(r);
+      if (res.xp) { xpFirst ??= res.xp; xpLast = res.xp; }
+    }
+    const chips = ups.map((r) => rewardForRank(r)).filter((d): d is NonNullable<typeof d> => !!d).flatMap((d) => rankChips(d));
+    const row = h('div', { class: 'mst-inline-rank', role: 'status' },
+      h('b', { class: 'display' }, `Rank up! ${rankName(to)}`),
+      h('span', { class: 'mst-ir-chips' }, ...chips, paid.length ? h('em', { class: 'mst-ir-ok' }, checkBadge('vs-check'), 'Claimed') : null));
+    block.append(row);
+    block.classList.add('ranked-in');
+    if (!store.reduced) anim(row, [{ transform: 'translateY(6px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.3,.9,.4,1)' });
+    sfx('levelFanfare', { n: 0 }); buzz([12, 20, 26]);
+    if (tokens > 0) gainTokens(row, store.save.tokens - tokens, store.save.tokens);
+    if (xpFirst && xpLast) celebrateXp({ ...xpLast, before: xpFirst.before, levelsGained: [...new Set([...xpFirst.levelsGained, ...xpLast.levelsGained])] }, 900);
+    return Promise.resolve();
   };
   const choreograph = () => {
     if (!card) return;
@@ -305,20 +363,15 @@ register('victory', (params) => {
     // Rewards that tick up: the mastery bar fills with a glint (the bounty flies in with the loot row).
     card.querySelectorAll<HTMLElement>('.ps-bar i.gain').forEach((g) => { const w = parseFloat(g.style.width) || 0; fillBar(g, 0, w, 700, 1100); });
     card.querySelectorAll<HTMLElement>('.vs-row.contract .ps-bar i:not(.gain)').forEach((g, i) => { const w = parseFloat(g.style.width) || 0; fillBar(g, 0, w, 650, 1000 + i * 120); });
-    const lvl = card.querySelector<HTMLElement>('.vs-mastery[data-levelup]');
-    if (lvl) timers.push(window.setTimeout(() => banner('Mastery up!', lvl.dataset.levelup, { tone: 'epic' }), 1500));
     (card as HTMLElement & { mstPlay?: (t: number[]) => void }).mstPlay?.(timers);
     if (tally) timers.push(window.setTimeout(() => void tally.play(), 1100));
     // the loot row flips in once the XP tally is done (or after the card settles when there is no tally)
     if (lootPlay) { if (tally) afterTally(() => void lootPlay(), 200); else timers.push(window.setTimeout(() => void lootPlay(), 1300)); }
+    // the mastery rank moment follows the tally and the loot flips (a hero rank stays the inline line on the mastery block)
     if (card.dataset.rankup) {
       const wid = card.dataset.rankup, from = Number(card.dataset.rankFrom), to = Number(card.dataset.rankTo);
-      if (tally) afterTally(() => rankUpMoment(wid, from, to), 450 + lootMs);
-      else timers.push(window.setTimeout(() => rankUpMoment(wid, from, to), store.reduced ? 700 : 2900));
-    } else if (mstAward && mstAward.heroRankAfter > mstAward.heroRankBefore) {
-      // hero rank without a weapon rank: the lighter rank moment
-      const heroName = getHero(mstAward.heroId ?? '')?.name ?? 'Hero';
-      afterTally(() => { if (!levelUpBusy()) celebrateRank({ title: 'HERO RANK UP', name: `${heroName} is now rank ${mstAward.heroRankAfter}`, rank: mstAward.heroRankAfter, crest: rankCrest(mstAward.heroRankAfter, { size: 64, glow: true }), ...tierTone(mstAward.heroRankAfter) }); }, 400 + lootMs);
+      if (tally) afterTally(() => rankStep(wid, from, to), 450 + lootMs);
+      else afterTally(() => rankStep(wid, from, to), store.reduced ? 700 : 2900);
     }
     if (chest) anim(chestImg, [{ transform: 'translateY(-30px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 420, delay: 380, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
     timers.push(window.setTimeout(() => skipBtn.remove(), 1300));
@@ -334,7 +387,7 @@ register('victory', (params) => {
       if (!chestOnly) { buzz(30); choreograph(); }
       else if (!store.reduced) anim(chestImg, [{ transform: 'translateY(-40px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 520, delay: 250, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
     },
-    onHide: () => { window.removeEventListener('resize', onResize); timers.forEach(clearTimeout); tally?.destroy(); },
+    onHide: () => { alive = false; window.removeEventListener('resize', onResize); timers.forEach(clearTimeout); tally?.destroy(); },
     onBack: () => { if (!chestOnly) { toCampaign(); return true; } return false; },
   };
 });
@@ -479,7 +532,7 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   const missed = labels.filter((_, i) => !summary.stars[i]);
   if (missed.length) card.append(h('div', { class: 'vs-sec vs-missed' }, h('small', null, 'Missed'), h('span', null, missed.join(' • '))));
 
-  const records = fightRecords(params, true);
+  const records = shownRecords(params, true);
   const fs = params.fightStats as { damage?: number; bestGrade?: TimingGrade | null; bestUnits?: number } | undefined;
   if (fs?.damage) card.append(h('div', { class: 'vs-sec vs-best' }, svg(ICONS.swords, 'ico'), bestStrikeLine(fs.damage, fs.bestGrade ?? null, fs.bestUnits ?? 0)));
   if (records.length) card.append(h('div', { class: 'vs-sec vs-records' }, ...records.map((t, i) => h('span', { class: 'vs-record', style: `animation-delay:${600 + i * 160}ms` }, svg(ICONS.star, 'ico'), t))));
@@ -513,7 +566,7 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
     const blockM = victoryMasteryBlock(aw, masteryStatus(s, wid));
     card.append(blockM.el);
     if (aw.rankAfter > aw.rankBefore) { card.dataset.rankup = wid; card.dataset.rankFrom = String(aw.rankBefore); card.dataset.rankTo = String(aw.rankAfter); }
-    (card as HTMLElement & { mstPlay?: (t: number[]) => void }).mstPlay = blockM.play;
+    Object.assign(card, { mstPlay: blockM.play, mstFinish: blockM.finish });
   } else if (w) {
     const mi = masteryInfo(s, wid);
     const max = MASTERY_THRESHOLDS[MASTERY_THRESHOLDS.length - 1];
@@ -788,7 +841,9 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   if (sk) {
     preview = h('div', { class: 'rsl-hero' });
     art.classList.add('skin');
-    art.replaceChildren(rays('rs-rays on'), ...artDecor(out.rarity), preview);
+    // the skin's name and rarity are on screen from the first frame (the figure alone on the void read as "what is this?")
+    const tag = h('div', { class: `rsl-skin-tag r-${out.rarity}` }, h('small', null, `${RARITY_LABEL[out.rarity]} skin`), h('b', null, itemName(id)));
+    art.replaceChildren(rays('rs-rays on'), ...artDecor(out.rarity), preview, tag);
   }
 
   const extra: HTMLElement[] = [];
@@ -896,7 +951,7 @@ register('defeat', (params) => {
   const foe = foeDef ? h('img', { class: 'df-foe', src: img(enemyArtKey(foeDef.id)), alt: foeDef.name }) : null;
   // Retry mercy (boss / elite): shown only when core provides it.
   const mercy = mercyFor(missionId);
-  const records = fightRecords(params, false);
+  const records = shownRecords(params ?? undefined, false);
   const cheer = records[0] ?? (canRetry ? 'So close. One more run.' : 'Every run teaches you something.');
 
   // Consolation XP (core/recordLoss): one compact row, the bar nudging forward and a hopeful line; a level is celebrated only if one was gained.

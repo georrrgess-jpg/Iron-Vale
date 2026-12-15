@@ -12,7 +12,8 @@ import { register, app, openModal, closeModal } from '../app/app';
 import { store } from '../app/store';
 import { sfx, buzz } from '../game/audio';
 import { ICONS } from './icons';
-import { ribbon, button, iconBtn, tokenPill, rewardBurst, confetti, banner } from './components';
+import { ribbon, button, iconBtn, tokenPill, rewardBurst, confetti } from './components';
+import { closeControl } from './announce';
 import { rewardChip, flyToCounter, chipPop, rewardToast } from './itemkit';
 import { celebrateXp } from './levelup';
 import { badgeEl } from './feat_badge';
@@ -220,52 +221,60 @@ export function featVictoryRow(): HTMLElement | null {
   } catch { return null; }
 }
 
-// ---------------------------------------------------------------- feat-complete toast (queued, never in combat)
+// ---------------------------------------------------------------- feat-complete toast (the shared announcement queue)
 
-/** Routes where a toast would cover the fight or a reveal; news waits (the victory row announces fight results). */
+/**
+ * Routes where feat news waits: the fight and the reveal, and the result screens (the victory card lists the feats it
+ * completed). Everything else (modals, celebrations, placement clear of buttons) is the shared queue's job (ui/announce.ts).
+ */
 const QUIET = new Set(['combat', 'victory', 'reveal', 'defeat', 'title']);
+const FEAT_QUIET = ['victory', 'defeat', 'feats'] as const;
 let dirty = true;
-const queue: FeatNews[] = [];
-let showing = false;
 
-function showNext(): void {
-  if (showing || !queue.length) return;
-  if (QUIET.has(app.topName ?? '') ) return;
-  showing = true;
-  const batch = queue.splice(0, queue.length > 2 ? queue.length : 1);
+function toastNews(batch: FeatNews[]): void {
+  if (!batch.length) return;
   const one = batch.length === 1 ? batch[0] : null;
-  const icon = badgeEl(one ? one.id : batch[batch.length - 1].id, 40, one ? one.name : batch[batch.length - 1].name, 'ft-tbadge');
-  const t = rewardToast(null, { title: one ? 'Feat complete' : `${batch.length} feats complete`, text: one ? `${one.feat} ${TIER_LABEL[one.name]}` : batch.map((x) => x.feat).slice(0, 2).join(', ') + (batch.length > 2 ? '...' : ''), icon, ms: 2600 });
+  const last = batch[batch.length - 1];
+  const icon = badgeEl(last.id, 40, last.name, 'ft-tbadge');
+  const t = rewardToast(null, {
+    title: one ? 'Feat complete' : `${batch.length} feats complete`,
+    text: one ? `${one.feat} ${TIER_LABEL[one.name]}` : batch.map((x) => x.feat).filter((x, i, a) => a.indexOf(x) === i).slice(0, 2).join(', ') + (batch.length > 2 ? '...' : ''),
+    icon, ms: 2600, quiet: FEAT_QUIET,
+    onTap: () => { if (app.topName !== 'feats') app.push('feats', { filter: 'ready' }); },
+    onShow: () => { sfx('chestShake'); buzz([8, 30, 8]); },
+  });
   t.classList.add('ft-toast');
-  t.addEventListener('click', () => { if (app.topName !== 'feats') app.push('feats', { filter: 'ready' }); });
-  sfx('chestShake'); buzz([8, 30, 8]);
-  window.setTimeout(() => { showing = false; showNext(); }, 3100);
 }
 
 function check(): void {
   const top = app.topName ?? '';
-  if (!top || QUIET.has(top) || top === 'feats') { if (top === 'feats') dirty = false; showNext(); return; }
-  if (!dirty) { showNext(); return; }
+  if (!top || QUIET.has(top) || top === 'feats') { if (top === 'feats') dirty = false; return; }
+  if (!dirty) return;
   dirty = false;
   try {
     const s = store.save;
     const views = featViews(s);
     if (featsFirstLook(s) && top !== 'home') { dirty = true; return; } // the one-time welcome waits for Home
     if (featsFirstLook(s)) {
-      // first run of this build on this save: what is already reached is not "news"; returning players get one welcome instead
+      // first run of this build on this save: what is already reached is not "news"; returning players get ONE welcome
+      // (shown once ever, dismissible, through the shared queue so it never lands on a modal or the Home header)
       const ready = featClaimableCount(s);
       store.set(markSeen(s, views));
-      if (ready > 0 && top === 'home' && !s.flags.featsWelcome && !app.modalLayer) {
-        store.setFlag('featsWelcome');
-        window.setTimeout(() => banner('Feats are here', `${ready} reward${ready > 1 ? 's' : ''} for what you already did`, { tone: 'gold', ms: 2600 }), store.reduced ? 0 : 1600);
+      if (ready > 0 && !s.flags.featsWelcome) {
+        const t = rewardToast(null, {
+          title: 'Feats are here', text: `${ready} reward${ready > 1 ? 's' : ''} already earned`,
+          icon: badgeEl('feat_badges', 36, 'gold'), ms: 6000, once: 'featsWelcome', quiet: FEAT_QUIET, dismissible: true,
+          onTap: () => { if (app.topName !== 'feats') app.push('feats', { filter: 'ready' }); },
+        });
+        t.classList.add('ft-toast', 'ft-intro');
+        t.append(closeControl());
       }
       return;
     }
     const news = unseenTiers(s, views);
     if (!news.length) return;
     store.set(markSeen(s, views));
-    queue.push(...news);
-    showNext();
+    toastNews(news);
   } catch { /* feats never break a screen */ }
 }
 

@@ -15,8 +15,7 @@ import {
   CHAPTERS, chapterMissions, getMission, isMissionCleared, isMissionUnlocked, highestUnlockedChapter, frontierMission, prevMission,
 } from '../../core/content/campaign';
 import { chapterStars, starFlags, selectMission, pursuitInfo, pursuitTiers, missionRewardPreview } from '../../core/progression';
-import { goalIcon } from '../goals';
-import { oddsPct } from './rewards';
+import { goalIcon, missionHook } from '../goals';
 import { itemName, itemRarity } from '../../core/content/items';
 import type { MissionDef } from '../../core/types';
 import { openModal, closeModal } from '../../app/app';
@@ -289,7 +288,7 @@ register('campaign', () => {
       const n = h('button', {
         class: `node k-${m.kind}` + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked') + (m.id === selected ? ' sel' : '') + (isCur ? ' cur' : ''),
         type: 'button', 'data-id': m.id, style: `left:${x * 100}%;top:${y * 100}%;--i:${m.index}`,
-        'aria-label': `${m.chapter}-${m.index} ${m.name}, ${KIND_LABEL[m.kind]}${cleared ? `, cleared, ${stars} stars` : unlocked ? (isCur ? ', current, tap to select' : '') : ', locked'}`,
+        'aria-label': `${m.chapter}-${m.index} ${m.name}, ${KIND_LABEL[m.kind]}${cleared ? `, cleared, ${stars} stars` : unlocked ? (isCur ? ', you are here (your hero stands on this node)' : '') : ', locked'}`,
       });
       n.appendChild(h('span', { class: 'nd-shadow' }));
       if (m.kind === 'boss' && unlocked) n.appendChild(h('span', { class: 'nd-aura' }));
@@ -326,18 +325,16 @@ register('campaign', () => {
       // Nodes light up along the path, lowest first (compositor-only transform + opacity).
       if (animate && !store.reduced) anim(n, [{ opacity: 0, translate: '0 10px', scale: '.6' }, { opacity: 1, translate: '0 0', scale: '1' }],
         { duration: 300, delay: 60 + (m.index - 1) * 55, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
-      // Anchored callout: the selected node opens a compact "play" flag; the current node says where the hero stands.
+      // Anchored label (not a second Play button, critic P1-30: the dock's Start is the one CTA): the selected node shows its name,
+      // the node with the hero portrait says "You are here".
       if (m.id === selected || isCur) {
         const side = flagSide(m.index - 1) ?? 'r';
         const big = m.kind === 'boss' ? ' boss' : '';
         const open = m.id === selected;
-        const sub = !unlocked ? 'Locked' : isCur ? 'Play next' : KIND_LABEL[m.kind];
+        const sub = !unlocked ? 'Locked' : isCur ? 'You are here' : KIND_LABEL[m.kind];
         const body = [h('span', { class: 'nf-txt' }, h('small', null, sub), open ? h('b', null, m.name) : null),
-          open ? h('span', { class: 'nf-go', 'aria-hidden': 'true' }, unlocked ? h('i', null) : svg(ICONS.lock, 'ico')) : null];
-        const f = open && unlocked
-          ? h('button', { class: `nd-flag ${side}${big} open`, type: 'button', 'aria-label': `${cleared ? 'Replay' : 'Play'} ${m.name}`, style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px`, 'data-idx': m.index }, ...body)
-          : h('span', { class: `nd-flag ${side}${big}${open ? ' open locked' : ' tag'}`, style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px`, 'data-idx': m.index }, ...body);
-        if (f instanceof HTMLButtonElement) f.addEventListener('click', () => startMission(m.id));
+          open && !unlocked ? h('span', { class: 'nf-go', 'aria-hidden': 'true' }, svg(ICONS.lock, 'ico')) : null];
+        const f = h('span', { class: `nd-flag ${side}${big}${open ? ' open label' + (unlocked ? '' : ' locked') : ' tag'}`, 'aria-hidden': 'true', style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px`, 'data-idx': m.index }, ...body);
         if (open || !flag) flag = f;
       }
     }
@@ -399,7 +396,7 @@ register('campaign', () => {
     const r = itemRarity(rp.itemId) ?? 'common';
     const rewardText = m.tutorialChest && !cleared ? `Guaranteed: ${itemName(m.tutorialChest)}`
       : m.firstClearReward && !cleared ? `First clear: ${itemName(m.firstClearReward[0].id)}${m.kind === 'boss' ? ' + trophy' : ''}`
-      : rp.kind === 'chest' ? `Chest: ${itemName(rp.itemId)} ${oddsPct(rp.chance ?? 0)}`
+      : rp.kind === 'chest' ? (() => { const k = missionHook(m.id); return `${k.lead}: ${k.strong} • +${k.xp} XP`; })()
       : `Guaranteed: ${itemName(rp.itemId)}`;
     const nStars = flags.filter(Boolean).length;
     const prev = prevMission(m.id);

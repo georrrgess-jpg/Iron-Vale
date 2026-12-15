@@ -398,3 +398,13 @@
 .pv-relic b, .pv-hero-plate b { overflow-wrap: break-word; word-break: normal; hyphens: none; }
 .pv-relic b { font-size: .8125rem; letter-spacing: 0; }
 @media (max-width: 360px) { .pv-hero-plate b { font-size: .9375rem; } .pv-relic b { font-size: .75rem; } }
+/* 320-359 wide: the player plate keeps the whole hero name (smaller medallion, tighter padding, slimmer tool buttons) */
+@media (max-width: 359px) {
+  .home-id .equip-chip { gap: 6px; padding-right: 9px; }
+  .home-id .hm-names b { font-size: .8125rem; }
+  .home-id .hm-avatar { width: 36px; height: 36px; }
+  .home-tools .icon-btn { width: 44px; min-width: 44px; }
+}
+/* the weapon tag on a narrow preview at large text: the name steps down with the width, and never spills out of its tag */
+.pv-relic b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 360px) { .pv-relic b { font-size: min(1rem, 4.2vw); } }

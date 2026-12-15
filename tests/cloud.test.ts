@@ -542,6 +542,18 @@ describe('status text and the Home dot', () => {
     expect(describeStatus({ ...base, state: 'unavailable' }, Date.now()).text).toBe('Local only - sign in to the artifact to sync');
     expect(describeStatus({ ...base, state: 'error' }, Date.now()).text).toBe('Save error - tap to retry');
   });
+  it('never says "connecting" forever: no platform, or a connection that drags on', () => {
+    const now = Date.now();
+    const conn = { ...base, state: 'connecting' as const, lastSyncedAt: null };
+    expect(describeStatus(conn, now, true, { platform: false }).text).toBe('Saved on this device');
+    expect(describeStatus({ ...conn, state: 'unavailable' }, now, true, { platform: false }).text).toBe('Saved on this device');
+    expect(describeStatus(conn, now, true, { platform: true, connectingSince: now - 5_000 }).text).toMatch(/Connecting to your account/);
+    const slow = describeStatus(conn, now, true, { platform: true, connectingSince: now - 16_000 });
+    expect(slow.text).toBe('Account sync unavailable right now - saved on this device');
+    expect(slow.canRetry).toBe(true);
+    // the real connected states are unchanged
+    expect(describeStatus(base, now, true, { platform: true, connectingSince: now - 60_000 }).text).toBe('Saved to your account ✓ 2 min ago');
+  });
   it('the dot appears only when something is wrong', () => {
     const now = Date.now();
     expect(needsAttention(base, now, true, true)).toBe(false);

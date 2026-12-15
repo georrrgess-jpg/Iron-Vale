@@ -18,7 +18,8 @@ import { computeOdds, makeChest } from '../../core/chest';
 import { oddsModal, oddsPct } from './rewards';
 import type { Rarity } from '../../core/types';
 import { getWeapon, getHero, getSkin, itemName, itemRarity } from '../../core/content/items';
-import { rewardIcon as kitIcon, rarityLabel, chestArt } from '../itemkit';
+import { rewardIcon as kitIcon, rarityLabel, chestArt, rewardChip } from '../itemkit';
+import { missionHook, showOddsInline } from '../goals';
 
 export function battleBgKey(chapter: number): string {
   return img(`bg_battle_c${chapter}`) ? `bg_battle_c${chapter}` : 'bg_battle_c1';
@@ -115,12 +116,22 @@ register('preview', (params) => {
       .map((r) => h('span', { class: `rarity ${r}` }, `${r[0].toUpperCase()}${r.slice(1)} ${oddsPct(rp.rarity[r])}`)));
     const oddsBtn = h('button', { class: 'pv-odds-btn', type: 'button', 'aria-label': 'Victory Chest odds' }, 'Odds');
     oddsBtn.addEventListener('click', () => oddsModal(computeOdds(store.save, makeChest(store.save, 'preview_probe', m.chapter, 'probe'))));
-    const reward = h('div', { class: 'pv-reward' + (rp.kind === 'chest' ? ' chest' : '') },
-      h('div', { class: 'pv-load-art ik-host' }, kitIcon({ kind: 'item', id: rp.itemId }, 64)),
-      h('div', { class: 'pv-load-text' }, h('small', null, rewardLine),
-        h('b', null, itemName(rp.itemId), rp.chance !== null ? h('span', { class: 'num pv-chance' }, ` ${oddsPct(rp.chance)}`) : null),
-        rp.kind === 'chest' ? spread : rarityLabel(rr)),
-      h('div', { class: 'pv-chest-col' }, chestArt('victory', 52, 'pv-chest'), oddsBtn));
+    // Percentages wait until a few chests have been opened (critic P2-45): until then the guaranteed part leads, odds stay one tap away.
+    const hook = missionHook(m.id);
+    const plain = rp.kind === 'chest' && !showOddsInline();
+    const reward = plain
+      ? h('div', { class: 'pv-reward chest plain' },
+        h('div', { class: 'pv-load-art ik-host' }, chestArt('victory', 60)),
+        h('div', { class: 'pv-load-text' }, h('small', null, `${hook.lead}: guaranteed`),
+          h('b', null, 'Victory Chest'),
+          h('span', { class: 'pv-spread' }, rewardChip({ kind: 'xp', amount: hook.xp }), hook.starsLeft ? h('span', { class: 'pv-stars-left' }, `${hook.starsLeft} star${hook.starsLeft > 1 ? 's' : ''} to earn`) : null)),
+        h('div', { class: 'pv-chest-col' }, oddsBtn))
+      : h('div', { class: 'pv-reward' + (rp.kind === 'chest' ? ' chest' : '') },
+        h('div', { class: 'pv-load-art ik-host' }, kitIcon({ kind: 'item', id: rp.itemId }, 64)),
+        h('div', { class: 'pv-load-text' }, h('small', null, rewardLine),
+          h('b', null, itemName(rp.itemId), rp.chance !== null ? h('span', { class: 'num pv-chance' }, ` ${oddsPct(rp.chance)}`) : null),
+          rp.kind === 'chest' ? spread : rarityLabel(rr)),
+        h('div', { class: 'pv-chest-col' }, chestArt('victory', 52, 'pv-chest'), oddsBtn));
 
     const mercy = mercyFor(m.id);
     const mercyHint = mercy > 0 ? h('div', { class: 'pv-mercy' }, svg(ICONS.shield, 'ico'), h('span', null, h('b', null, 'Mercy'), ` enemy HP -${Math.round(mercy)}% on your next try`)) : null;

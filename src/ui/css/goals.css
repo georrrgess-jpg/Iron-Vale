@@ -126,10 +126,60 @@
   .home-pills .pill-btn b { font-size: .875rem; }
 }
 
-/* very short screens (320x568 at large text): the Today chip steps aside, Today stays one tap away in the Rewards hub */
+/* very short screens (320x568 at large text): the Today chip stays (compact, critic P1-26); the pills give up their second lines */
 @media (max-height: 600px) {
-  .home-pills .today-pill { display: none; }
-  .home-pills:not(:has(.pill-btn:not(.today-pill))) { display: none; }
+  .home-pills .pill-btn small { display: none; }
+  .home-pills .today-pill { flex: none; }
   /* waiting chests keep their pill (the only Home way to open them); the Next up card returns once none wait */
   .home-pills:has(.open-chest) ~ .nextup { display: none; }
 }
+
+/* Home "Claim all" pill (critic P1-14) and the three-pill row */
+.claimall-pill { position: relative; }
+.claimall-pill .pb-ico { display: grid; place-items: center; flex: none; }
+.home-pills[data-n="3"] { gap: 6px; }
+.home-pills[data-n="3"] .pill-btn { min-width: 0; flex: 1 1 0; padding: 3px 8px 3px 5px; gap: 6px; }
+.home-pills[data-n="3"] .today-pill { flex: 0 0 auto; }
+.home-pills[data-n="3"] .today-pill small { display: none; }
+@container homebody (max-width: 24rem) {
+  .home-pills[data-n="3"] .pill-btn small { display: none; }
+  .home-pills[data-n="3"] .claimall-pill .pb-ico { display: none; }
+}
+.claimall-panel { display: grid; gap: 12px; width: min(92vw, 360px); padding: 18px 16px 16px; }
+.claimall-panel .ca-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.claimall-panel .ca-level { margin: 0; text-align: center; font: 800 .9375rem/1.3 var(--font-ui); color: var(--gold-hi); }
+.claimall-panel .ca-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 38vh; overflow-y: auto; }
+.claimall-panel .ca-list li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: rgba(20, 14, 30, .45); }
+.claimall-panel .ca-list li span { display: grid; min-width: 0; }
+.claimall-panel .ca-list b { font: 800 .875rem/1.25 var(--font-ui); color: var(--ivory); }
+.claimall-panel .ca-list small { font: 600 .75rem/1.25 var(--font-ui); color: var(--ivory-dim); }
+.claimall-panel .ca-actions { display: grid; gap: 8px; }
+.mc-lvup { font-style: normal; font-weight: 800; color: var(--gold-hi); }
+
+/* ---------------- Campaign map: one CTA, readable chips (critic P1-30, P1-26) ---------------- */
+/* the selected node's flag is a label now (the dock's Start is the only Play); taps fall through to the map */
+.nd-flag.label { pointer-events: none; min-height: 40px; padding: 4px 12px; }
+/* narrow screens: the Challenges and Belfry chips keep their words, stacked over the count, instead of a bare icon */
+@media (max-width: 360px) {
+  .cmp-dock .bc-chip, .cmp-dock .bf-entry { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 6px; row-gap: 0; align-items: center; padding: 3px 10px 3px 6px; max-width: calc(50% - 8px); }
+  .cmp-dock .bc-chip .ico, .cmp-dock .bf-entry .ico { grid-row: 1 / span 2; width: 22px; height: 22px; }
+  .cmp-dock .bc-chip b, .cmp-dock .bf-entry b { display: block; font-size: .8125rem; line-height: 1.1; }
+  .cmp-dock .bc-chip small, .cmp-dock .bf-entry small { font-size: .75rem; line-height: 1.1; }
+  .cmp-dock .bf-entry { left: 2px; }
+}
+/* prep screen before odds are shown (critic P2-45) */
+.pv-reward.plain .pv-spread { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pv-stars-left { font: 700 .75rem/1.2 var(--font-ui); color: var(--gold-hi); }
+.pv-reward.plain > .pv-load-art { flex: none; width: 60px; min-width: 0; }
+.pv-reward.plain > .pv-load-art .ik-chest { width: 100%; height: auto; }
+.pv-reward.plain > .pv-load-text { min-width: 0; }
+@media (max-width: 359px) { .pv-reward.plain > .pv-load-art { width: 44px; } }
+/* Settings: Advanced fold for Reset progress (critic P2-47) */
+.set-adv { margin-top: 4px; }
+.set-adv summary { display: flex; align-items: baseline; gap: 8px; min-height: 44px; align-items: center; cursor: pointer; list-style: none; padding: 0 4px; color: var(--ivory-dim); }
+.set-adv summary::-webkit-details-marker { display: none; }
+.set-adv summary::before { content: '▸'; color: var(--gold-hi); transition: transform 120ms; }
+.set-adv[open] summary::before { transform: rotate(90deg); }
+.set-adv summary b { font: 800 .9375rem/1.2 var(--font-ui); color: var(--ivory); }
+.set-adv summary small { font: 600 .75rem/1.2 var(--font-ui); }
+.set-adv[open] > .btn { margin-top: 6px; }

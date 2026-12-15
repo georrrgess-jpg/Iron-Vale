@@ -1,0 +1,66 @@
+/* Ceremony fixes: the shared announcement queue (ui/announce.ts), the end-of-mission ledger (victory card), the
+   title's quiet row plate and the skin reveal label. Loaded with ui/announce.ts (always on). */
+
+/* ---------------------------------------------------------------- announcements */
+.an-note { will-change: transform, opacity; }
+.an-note.an-tap { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.an-note.an-tap:focus-visible { outline: 3px solid var(--gold-hi, #ffe2a0); outline-offset: 2px; }
+.ik-toast.ft-intro { padding-right: 44px; max-width: min(96%, 380px); }
+.ik-toast.ft-intro .ik-t-txt b { font-size: .875rem; white-space: nowrap; }
+.ik-toast.ft-intro .an-x { right: 0; }
+.an-x { position: absolute; right: 4px; top: 50%; width: 44px; height: 44px; margin-top: -22px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; }
+.an-x::before, .an-x::after { content: ''; position: absolute; width: 14px; height: 2px; border-radius: 2px; background: rgba(255, 240, 214, .85); transform: rotate(45deg); }
+.an-x::after { transform: rotate(-45deg); }
+.an-x:active { background: rgba(255, 255, 255, .1); }
+.ik-toast.an-banner .ik-t-txt small { font-size: .875rem; }
+.lvu-rank-mini { display: grid; place-items: center; }
+.lvu-rank-mini .mst-crest { --sz: 38px !important; }
+
+/* ---------------------------------------------------------------- victory ledger */
+/* XP rows fade in instead of showing grey empty skeleton slots */
+.xt-row.pre { opacity: 0; background: none; border-color: transparent; }
+.xt-row { transition: opacity .2s ease-out; }
+/* the inline level-up row: badge, "Level up 7!", the reward chip (paid at once) */
+.xt-row.xt-lvrow { grid-column: 1 / -1; justify-content: flex-start; gap: 8px; min-height: 32px; border-color: rgba(255, 214, 120, .6);
+  background: linear-gradient(90deg, rgba(255, 200, 90, .24), rgba(255, 200, 90, .06)); color: #fff3cf; }
+.xt-row.xt-lvrow .xt-lab b { color: var(--gold-hi, #ffe2a0); text-transform: uppercase; letter-spacing: .06em; }
+.xt-lvb { flex: none; }
+.xt-lvchip { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border-radius: 999px; background: rgba(20, 12, 30, .55); border: 1px solid rgba(255, 214, 120, .45); }
+.xt-lvchip b { font: 900 .875rem/1 var(--font-ui); color: #ffe9a8; }
+/* the inline mastery rank-up row on the mastery block */
+.mst-inline-rank { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; padding: 6px 8px; border-radius: 10px;
+  border: 1px solid rgba(255, 214, 120, .55); background: linear-gradient(90deg, rgba(255, 200, 90, .2), rgba(255, 200, 90, .05)); }
+.mst-inline-rank > b { font-size: .9375rem; letter-spacing: .03em; color: var(--gold-hi, #ffe2a0); }
+.mst-ir-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; }
+.mst-ir-ok { display: inline-flex; align-items: center; gap: 3px; font: 800 .75rem/1 var(--font-ui); font-style: normal; color: #b9f3c4; }
+.mst-ir-ok .vs-check { width: 16px; height: 16px; }
+
+/* the sticky action stack is opaque: card text never shows through under Next mission / Open chest */
+.victory-screen.vs-grouped .vc-actions { background: linear-gradient(rgba(27, 24, 40, 0), rgba(27, 24, 40, .98) 14px, rgb(27, 24, 40)); }
+/* the card can always scroll fully clear of the sticky stack */
+.victory-screen.vs-grouped .vs-card { margin-bottom: 6px; }
+.victory-screen.vs-grouped { scroll-padding-bottom: 180px; }
+/* primary Open chest (a chest from this win) and the secondary Next mission */
+.vs-grouped .vc-actions .vs-open-primary { min-height: 58px; justify-content: center; gap: 10px; }
+.vs-grouped .vc-actions .vs-open-primary .ik-cta-t b { font-size: 1.25rem; }
+.vs-grouped .vc-actions .vs-next-sec { flex: 1 1 auto; min-width: 0; min-height: var(--hit, 48px); }
+/* chest odds: beside the chest (left of it, on the ground line), never on its art */
+.vs-grouped .vs-odds-side { position: absolute; z-index: 3; bottom: 4px; right: calc(2% + min(40%, 180px, 25vh) + 2px); left: auto; top: auto; }
+
+/* ---------------------------------------------------------------- skin reveal: name and rarity from the first frame */
+.rsl-art.skin { position: relative; }
+.rsl-skin-tag { position: absolute; left: 50%; bottom: 6px; z-index: 4; transform: translateX(-50%); display: grid; justify-items: center; gap: 1px; padding: 4px 14px;
+  border-radius: 10px; background: rgba(18, 10, 28, .78); border: 1px solid rgba(255, 226, 160, .5); white-space: nowrap; pointer-events: none; }
+.rsl-skin-tag small { font: 800 .6875rem/1.1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-hi, #ffe2a0); }
+.rsl-skin-tag.r-epic small { color: #e2c4ff; }
+.rsl-skin-tag.r-legendary small { color: #ffd36b; }
+.rsl-skin-tag.r-rare small { color: #a9dcff; }
+.rsl-skin-tag b { font: 700 1rem/1.1 var(--font-display); color: #fff4e0; }
+
+/* ---------------------------------------------------------------- title: the quiet row reads over the foliage */
+.title-screen .ti-row { position: relative; isolation: isolate; padding: 0 4px; border-radius: 999px; }
+.title-screen .ti-row::before { content: ''; position: absolute; inset: 2px -2px; z-index: -1; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(20, 12, 32, .62), rgba(20, 12, 32, .78)); box-shadow: 0 2px 12px rgba(6, 2, 14, .45); border: 1px solid rgba(255, 226, 160, .16); }
+.title-screen .ti-row.first::before { display: none; }
+.title-screen .ti-row .ti-link { color: #fff0d6; text-decoration-color: rgba(255, 224, 160, .6); text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.title-screen .ti-ver { text-shadow: 0 1px 2px rgba(0, 0, 0, .9); color: rgba(255, 240, 214, .85); }
