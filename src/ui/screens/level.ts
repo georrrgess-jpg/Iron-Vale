@@ -292,13 +292,15 @@ register('level', (params) => {
   const centerOn = (target: Element | null, smooth: boolean, flash = false) => {
     if (!target) return;
     const t = target as HTMLElement;
-    let top = t.offsetTop + t.offsetHeight / 2 - scroller.clientHeight * 0.46;
+    // position inside the scroller's content (offsetTop is measured from the screen, which sits the header higher)
+    const rel = (n: HTMLElement) => n.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    let top = rel(t) + t.offsetHeight / 2 - scroller.clientHeight * 0.46;
     // A rank-band header right above the target must clear the sticky chips (critic A7): never scroll it under them.
     const chipsH = scroller.querySelector<HTMLElement>('.lv-chips')?.offsetHeight ?? 0;
     let band: HTMLElement | null = t.classList.contains('lv-band-row') ? t : null;
     for (let n = t.previousElementSibling as HTMLElement | null; n && !band; n = n.previousElementSibling as HTMLElement | null) if (n.classList.contains('lv-band-row')) band = n;
     // only when the band is near enough to share the screen with the target
-    if (band && t.offsetTop - band.offsetTop < scroller.clientHeight * 0.5) top = Math.min(top, band.offsetTop - chipsH - 6);
+    if (band && rel(t) - rel(band) < scroller.clientHeight * 0.5) top = Math.min(top, rel(band) - chipsH - 6);
     const reduced = store.reduced;
     scroller.scrollTo({ top: Math.max(0, top), behavior: smooth && !reduced ? 'smooth' : 'auto' });
     if (flash && !reduced) { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }
