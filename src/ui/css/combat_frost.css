@@ -464,3 +464,6 @@
 .combat-screen .ftext.lane.perk { border-color: var(--gold); color: #ffe6d6; }
 .combat-screen .ftext.lane.int { border-color: #ff5f7a; color: #ffd0d8; }
 .combat-screen .callout { padding: 0 .18em; }
+/* board gem / heart cells sit in a cold (or rose) socket ring, not the status gem's gold rim */
+.combat-screen .board .cell .gem { border-color: rgba(98,216,255,.65); box-shadow: 0 0 6px rgba(98,216,255,.35); background-color: transparent; }
+.combat-screen .board .cell .gem.heart { border-color: rgba(255,120,145,.7); box-shadow: 0 0 6px rgba(255,79,109,.35); }
