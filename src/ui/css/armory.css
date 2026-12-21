@@ -333,6 +333,9 @@
   .ar-atk { padding-block: 0 1px; } .ar-atk b { font-size: 1.25rem; }
   .ar-tab { min-height: 48px; }
   .ar-sum-bar { display: none; }
+  .ar-card.sk .ar-art.body { height: 58px; } .ar-card.sk .ar-art.body img, .ar-card.sk .ar-art.body .he-thumb { height: 56px; }
+  .ar-card.sk .ar-name { -webkit-line-clamp: 1; }
+  .ar-card.sk .ar-stats.one { display: none; }
   .ar-plate { gap: 3px; top: 6px; bottom: 6px; }
   .ar-pname { display: block; white-space: nowrap; text-overflow: ellipsis; font-size: 1.0625rem; }
   .ar-atk b { font-size: 1.375rem; }
@@ -428,3 +431,8 @@ html.reduced .ar-sheet, html.reduced .ar-scrim { transition: none; }
 .ar-who.ar-who-lock { background: linear-gradient(#24202a, #17161f); box-shadow: inset 0 0 0 1px rgba(255, 138, 76, .5), inset 0 1px 0 rgba(255, 255, 255, .08); }
 .ar-who.ar-who-lock .ar-who-t small { color: var(--gold-hi); }
 .ar-who-lk { width: 18px; height: 18px; flex: none; color: var(--gold-hi); } .ar-who-lk svg { width: 100%; height: 100%; }
+
+/* Power is the headline stat (core weaponPower: compares across families); raw Attack is the small line beside it */
+.ar-atk { align-items: baseline; }
+.ar-atk-sub { font: 700 .75rem/1 var(--font-ui); font-style: normal; color: var(--ivory-dim); letter-spacing: .04em; white-space: nowrap; }
+@media (max-width: 359px) { .ar-atk-sub { display: none; } }

@@ -188,7 +188,7 @@ export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   // mythic
   auroracleave: 15, starfall: 10,
   // fixed-unlock sidegrades (master update, docs/balance_report.md)
-  wardens_edge: 9, keystone_maul: 10, bastion_lance: 11,
+  wardens_edge: 9, keystone_maul: 7, bastion_lance: 11,
 };
 /** Damage per Attack point of each weapon family relative to the greatsword (see WEAPON_ATTACK). */
 export const FAMILY_POWER: Readonly<Record<string, number>> = { greatsword: 1, twin: 1.1, spear: 1.06, hammer: 1.55, bow: 1.58 };

@@ -16,7 +16,7 @@ import { button, itemArt, rarityTag, familyLabel, FAMILY_PERK, FAMILY_SHORT, rib
 import { buildRig } from '../rig';
 import { WEAPONS, SKINS, HEROES, CRESTS, getWeapon, getHero, getSkin, getCrest, itemName, itemRarity } from '../../core/content/items';
 import { CHAPTERS, highestUnlockedChapter, MISSIONS } from '../../core/content/campaign';
-import { equip, markSeen, weaponAttack, setPursuit, pursuitInfo, canPursue, setProfileCrest } from '../../core/progression';
+import { equip, markSeen, weaponAttack, weaponPower, setPursuit, pursuitInfo, canPursue, setProfileCrest } from '../../core/progression';
 import { catalog, buy, TOKEN_RATE_TEXT } from '../../core/chest';
 import { guideCards } from '../../core/damage_explain';
 import { MASTERY_RANK_XP } from '../../core/balance';
@@ -25,7 +25,7 @@ import { masteryStatus, rewardText, rankName, rewardForRank, claimableCount } fr
 import { rankCrest, openMastery } from '../mastery';
 import { CHALLENGE_LIST, challengeRecord } from '../core_adapters';
 import { skinProgress, heroThumb } from './heroes';
-import { rarityGem, rarityFrame, itemTile, coinIcon, fmtNum, rewardIcon as kitIcon } from '../itemkit';
+import { rarityGem, rarityFrame, itemTile, coinIcon, fmtNum, fmtAtk, rewardIcon as kitIcon } from '../itemkit';
 
 type Tab = 'weapons' | 'skins' | 'crests';
 type Sort = 'rarity' | 'attack' | 'mastery' | 'newest';
@@ -33,9 +33,10 @@ const FAMILIES: Array<WeaponFamily | 'all'> = ['all', 'greatsword', 'twin', 'ham
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
 const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 const SORTS: Array<{ id: Sort; label: string }> = [
-  { id: 'rarity', label: 'Rarity' }, { id: 'attack', label: 'Attack' }, { id: 'mastery', label: 'Mastery' }, { id: 'newest', label: 'Newest' },
+  { id: 'rarity', label: 'Rarity' }, { id: 'attack', label: 'Power' }, { id: 'mastery', label: 'Mastery' }, { id: 'newest', label: 'Newest' },
 ];
-const fmt = (n: number) => n.toFixed(1).replace(/\.0$/, '');
+/** Attack, Power and their gaps show as whole numbers, like every other screen (itemkit fmtAtk). */
+const fmt = fmtAtk;
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** Small family glyphs (24 px box, currentColor) so a card says what kind of weapon it is without words. */
@@ -105,26 +106,25 @@ function rankBar(weaponId: string): HTMLElement {
 }
 
 /**
- * Attack compared with the equipped weapon as two bars on one scale (the strongest weapon in the game = full), the gap as a
- * chip, and the family perk beside it. Across families the bars still show, but the chip says to weigh perks, not raw Attack.
+ * Power compared with the equipped weapon as two bars on one scale (the strongest weapon in the game = full), the gap as a chip,
+ * and the family perk beside it. Power = Attack x the family's damage per Attack point (core weaponPower), so it compares across
+ * families: a bow's lower Attack is not a downgrade. Raw Attack stays as the secondary line under each bar.
  */
-function statCompare(id: string, atk: number, eqId: string, eqAtk: number, d: number | null, isEq: boolean, have: boolean): HTMLElement {
+function statCompare(id: string, pow: number, eqId: string, eqPow: number, d: number | null, isEq: boolean, have: boolean): HTMLElement {
   const s = store.save;
   const w = getWeapon(id)!, eq = getWeapon(eqId)!;
-  const top = Math.max(1, ...WEAPONS.map((x) => weaponAttack(s, x.id)));
+  const top = Math.max(1, ...WEAPONS.map((x) => weaponPower(s, x.id)));
   const bar = (label: string, v: number, cls: string, sub?: string) => h('div', { class: `ar-cmp-row ${cls}` },
     h('span', { class: 'ar-cmp-l' }, h('b', null, label), sub ? h('small', null, sub) : null),
     h('span', { class: 'ar-cmp-bar', 'aria-hidden': 'true' }, h('i', { style: `--f:${Math.min(1, v / top).toFixed(3)}` })),
     h('b', { class: 'ar-cmp-v num' }, fmt(v)));
-  const same = w.family === eq.family;
   const verdict = isEq ? h('span', { class: 'ar-cmp-chip eq' }, svg(ICONS.check, 'ico'), 'Equipped')
-    : !same ? h('span', { class: 'ar-cmp-chip side' }, famIcon(w.family, 'ar-fam sm'), `${familyLabel(w.family)} vs ${familyLabel(eq.family)}: weigh the ability`)
-      : d === null ? h('span', { class: 'ar-cmp-chip even' }, 'Same Attack')
-        : h('span', { class: `ar-cmp-chip ${d > 0 ? 'up' : 'down'}` }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))} Attack`);
-  return h('div', { class: 'ar-cmp', role: 'group', 'aria-label': `Attack ${fmt(atk)}${isEq ? '' : `, equipped ${eq.name} ${fmt(eqAtk)}`}` },
-    h('div', { class: 'ar-cmp-h' }, h('small', null, 'Attack'), verdict),
-    bar(have ? 'This weapon' : 'Its Attack', atk, 'me', w.name),
-    isEq ? null : bar('Equipped', eqAtk, 'eq', eq.name),
+    : d === null ? h('span', { class: 'ar-cmp-chip even' }, 'Same Power')
+      : h('span', { class: `ar-cmp-chip ${d > 0 ? 'up' : 'down'}` }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))} Power`);
+  return h('div', { class: 'ar-cmp', role: 'group', 'aria-label': `Power ${fmt(pow)}${isEq ? '' : `, equipped ${eq.name} ${fmt(eqPow)}`}` },
+    h('div', { class: 'ar-cmp-h' }, h('small', null, 'Power'), verdict),
+    bar(have ? 'This weapon' : 'Its Power', pow, 'me', `${familyLabel(w.family)} · ATK ${fmt(weaponAttack(s, w.id))}`),
+    isEq ? null : bar('Equipped', eqPow, 'eq', `${eq.name} · ATK ${fmt(weaponAttack(s, eq.id))}`),
     h('div', { class: 'ar-cmp-perk' }, h('small', null, 'Ability'), h('b', null, FAMILY_SHORT[w.family])));
 }
 
@@ -169,15 +169,15 @@ register('armory', (params) => {
 
   const s0 = () => store.save;
   /**
-   * Attack difference vs the equipped weapon, only inside one family (critic P1-9): families trade raw Attack for their perk (bows sit
-   * 2 lower), so a cross-family ▼ made new loot read as a downgrade. Other families show their perk instead (card / sheet text).
+   * Power difference vs the equipped weapon (whole points). Power (core weaponPower: Attack x the family's damage per Attack point)
+   * compares across families and rarity bands never overlap on it, so a legendary bow no longer reads as a ▼ against the starter.
    */
   const atkDelta = (id: string): number | null => {
     const s = s0();
     const w = getWeapon(id), eq = getWeapon(s.loadout.weapon);
-    if (!w || !eq || w.family !== eq.family || w.id === eq.id) return null;
-    const d = weaponAttack(s, id) - weaponAttack(s, eq.id);
-    return Math.abs(d) >= 0.05 ? d : null;
+    if (!w || !eq || w.id === eq.id) return null;
+    const d = Math.round(weaponPower(s, id)) - Math.round(weaponPower(s, eq.id));
+    return d !== 0 ? d : null;
   };
   const play = (node: Element | null, frames: Keyframe[], o: KeyframeAnimationOptions) => { if (node && !store.reduced) node.animate(frames, o); };
 
@@ -214,10 +214,12 @@ register('armory', (params) => {
     }
     const w = getWeapon(sel) ?? WEAPONS[0];
     const hidden = isHidden(w.id);
-    const atk = weaponAttack(s, w.id);
+    const pow = weaponPower(s, w.id);
     const d = hidden ? null : atkDelta(w.id);
-    const stat = h('span', { class: 'ar-atk' }, h('small', null, 'ATK'), h('b', { class: 'num' }, hidden ? '?' : fmt(atk)),
-      d !== null ? h('em', { class: d > 0 ? 'up' : 'down' }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}`) : null);
+    const stat = h('span', { class: 'ar-atk', 'aria-label': hidden ? 'Power unknown' : `Power ${fmt(pow)}, Attack ${fmt(weaponAttack(s, w.id))}` },
+      h('small', null, 'POWER'), h('b', { class: 'num' }, hidden ? '?' : fmt(pow)),
+      d !== null ? h('em', { class: d > 0 ? 'up' : 'down' }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}`) : null,
+      hidden ? null : h('i', { class: 'ar-atk-sub num' }, `ATK ${fmt(weaponAttack(s, w.id))}`));
     // An unowned weapon is never put in the hero's hands (critic G3): the hero keeps the equipped weapon and the relic shows a ghost.
     const owned = s.ownedWeapons.includes(w.id);
     return { hero: s.loadout.hero, skin: s.loadout.skin, weapon: owned ? w.id : s.loadout.weapon, rarity: hidden ? 'common' : w.rarity, title: hidden ? '???' : w.name, hidden, kind: 'weapons', id: w.id, stat, owned,
@@ -365,7 +367,7 @@ register('armory', (params) => {
       h('h2', { class: 'display ar-sort-h' }, 'Sort weapons'),
       ...SORTS.map((o) => h('button', { class: 'ar-sort-opt' + (o.id === sort ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(o.id === sort),
         onclick: () => { sort = o.id; closeModal(); sfx('tick'); buzz(5); renderFilters(); renderList(); } },
-        h('span', null, o.label), h('small', null, ({ rarity: 'Legendary first', attack: 'Highest ATK first', mastery: 'Highest rank first', newest: 'New items, then latest regions' } as Record<Sort, string>)[o.id]), o.id === sort ? svg(ICONS.check, 'ico') : null)));
+        h('span', null, o.label), h('small', null, ({ rarity: 'Legendary first', attack: 'Highest Power first', mastery: 'Highest rank first', newest: 'New items, then latest regions' } as Record<Sort, string>)[o.id]), o.id === sort ? svg(ICONS.check, 'ico') : null)));
     openModal(box);
   };
 
@@ -420,14 +422,14 @@ register('armory', (params) => {
     const gain = atkDelta(w.id);
     const st = masteryStatus(s, w.id);
     const card = h('button', { class: `ar-card r-${w.rarity}` + (w.id === sel ? ' sel' : '') + (have ? '' : ' locked') + (hidden ? ' hid' : '') + (isEq ? ' eq' : ''), type: 'button', 'aria-pressed': String(w.id === sel),
-      'aria-label': `${hidden ? 'Undiscovered weapon' : `${w.name}, ${w.rarity} ${familyLabel(w.family)}`}${have && !hidden ? `, attack ${fmt(weaponAttack(s, w.id))}` : ''}${isEq ? ', equipped' : ''}${have ? `, rank ${st.rank}` : ', not owned'}${isNew ? ', new' : ''}` });
+      'aria-label': `${hidden ? 'Undiscovered weapon' : `${w.name}, ${w.rarity} ${familyLabel(w.family)}`}${have && !hidden ? `, power ${fmt(weaponPower(s, w.id))}, attack ${fmt(weaponAttack(s, w.id))}` : ''}${isEq ? ', equipped' : ''}${have ? `, rank ${st.rank}` : ', not owned'}${isNew ? ', new' : ''}` });
     card.dataset.canEquip = have && !isEq ? '1' : '0';
     append(card, [
       gem(w.rarity), hidden ? null : famIcon(w.family),
       h('span', { class: 'ar-art' }, rarityFrame(hidden ? 'common' : w.rarity, hidden ? h('span', { class: 'ar-q display' }, '?') : itemArt(w.id, 56), { size: 74, gem: false, locked: !have && !hidden, cls: 'ar-frame' })),
       h('b', { class: 'ar-name display' }, hidden ? '???' : w.name),
       have
-        ? h('span', { class: 'ar-stats' }, h('span', { class: 'ar-atkc' }, 'ATK ', h('b', { class: 'num' }, fmt(weaponAttack(s, w.id))), gain !== null && gain > 0 ? h('em', { class: 'up' }, `▲${fmt(gain)}`) : gain !== null ? h('em', { class: 'down' }, `▼${fmt(Math.abs(gain))}`) : null),
+        ? h('span', { class: 'ar-stats' }, h('span', { class: 'ar-atkc' }, 'PWR ', h('b', { class: 'num' }, fmt(weaponPower(s, w.id))), gain !== null && gain > 0 ? h('em', { class: 'up' }, `▲${fmt(gain)}`) : gain !== null ? h('em', { class: 'down' }, `▼${fmt(Math.abs(gain))}`) : null),
           h('span', { class: 'ar-rk num' }, `R${st.rank}`), rankBar(w.id))
         : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, hidden ? 'Undiscovered' : shortSource(w.id))),
       h('span', { class: 'ar-foot' }),
@@ -503,7 +505,7 @@ register('armory', (params) => {
           if (o) return o;
           const hid = Number(a.w.region > highestUnlockedChapter(s)) - Number(b.w.region > highestUnlockedChapter(s));
           if (hid && !owns(a.w.id)) return hid;
-          const by = sort === 'attack' ? weaponAttack(s, b.w.id) - weaponAttack(s, a.w.id)
+          const by = sort === 'attack' ? weaponPower(s, b.w.id) - weaponPower(s, a.w.id)
             : sort === 'mastery' ? masteryStatus(s, b.w.id).xp - masteryStatus(s, a.w.id).xp
               : sort === 'newest' ? (Number(newOf(b.w.id)) - Number(newOf(a.w.id))) || (b.w.region - a.w.region)
                 : RANK[b.w.rarity] - RANK[a.w.rarity];
@@ -585,11 +587,11 @@ register('armory', (params) => {
       const have = s.ownedWeapons.includes(w.id);
       const hidden = isHidden(w.id);
       const isEq = s.loadout.weapon === w.id;
-      const d = weaponAttack(s, w.id) - weaponAttack(s, s.loadout.weapon);
+      const d = Math.round(weaponPower(s, w.id)) - Math.round(weaponPower(s, s.loadout.weapon));
       const who = getHero(s.loadout.hero)?.name ?? '';
       if (have) return isEq
         ? { label: 'Equipped', cls: 'sm state', icon: 'check', run: () => undefined, sub: `On ${who}`, aria: `${w.name} is equipped` }
-        : { label: 'Equip', cls: 'sm glow', run: () => equipWeapon(w.id), sub: getWeapon(s.loadout.weapon)?.family !== w.family ? `Perk: ${FAMILY_SHORT[w.family]}` : Math.abs(d) < 0.05 ? 'Same attack as equipped' : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} attack vs equipped` };
+        : { label: 'Equip', cls: 'sm glow', run: () => equipWeapon(w.id), sub: d === 0 ? `Same Power · ${FAMILY_SHORT[w.family]}` : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} Power vs equipped` };
       if (hidden) return { label: 'Locked', cls: 'sm state', icon: 'lock', run: () => openSheet(), sub: 'Undiscovered. Keep exploring.' };
       const entry = catalog(s).find((e) => e.id === w.id);
       if (entry && entry.purchasable) return { label: `Buy ${entry.price}`, cls: 'gold sm', run: () => confirmBuy(w.id, entry.price, () => renderAll()), sub: shortSource(w.id) };
@@ -648,7 +650,7 @@ register('armory', (params) => {
     const hidden = isHidden(w.id);
     const eq = getWeapon(s.loadout.weapon)!;
     const isEq = eq.id === w.id;
-    const atk = weaponAttack(s, w.id), eqAtk = weaponAttack(s, eq.id), d = atkDelta(w.id);
+    const atk = weaponPower(s, w.id), eqAtk = weaponPower(s, eq.id), d = atkDelta(w.id);
     const st = masteryStatus(s, w.id);
     const guide = guideCards().find((g) => g.id === 'attack');
     const out: HTMLElement[] = [];

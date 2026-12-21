@@ -88,7 +88,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'Anchorjaw\'s anchor, rehafted. A non-clearing placement stores 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
   {
-    id: 'keystone_maul', name: 'Keystone Maul', family: 'hammer', rarity: 'rare', baseAttack: 10, region: 3,
+    id: 'keystone_maul', name: 'Keystone Maul', family: 'hammer', rarity: 'rare', baseAttack: 7, region: 3,
     trait: 'maul_two_line_guard', fixedUnlock: { mission: 'c3m4', text: 'First clear of 3-4 Brine Cellars.' },
     description: 'A keystone on an iron haft. Clear exactly 2 lines with one piece for +3 bonus guard this turn, once per tray. Stores no charge.',
   },
