@@ -126,7 +126,7 @@ register('preview', (params) => {
     const wTag = h('button', { class: `pv-relic r-${w.rarity}`, type: 'button', 'aria-label': `Change weapon: ${w.name}`, onclick: () => app.push('collection', { pushed: true }) },
       h('span', { class: 'pv-relic-glow', 'aria-hidden': 'true' }),
       h('span', { class: 'pv-relic-art' }, itemArt(w.id, 56), rankBadge(w.id)),
-      h('small', null, `ATK ${weaponAttack(s, w.id).toFixed(1).replace(/\.0$/, '')}${masteryStatus(s, w.id).rank > 1 ? ` • ${masteryStatus(s, w.id).name}` : ''}`),
+      h('small', null, `ATK ${Math.round(weaponAttack(s, w.id))}${masteryStatus(s, w.id).rank > 1 ? ` • ${masteryStatus(s, w.id).name}` : ''}`),
       h('b', { class: nameFit(w.name, 10, 9).trim() || undefined }, w.name),
       h('em', null, 'Change'));
     const figure = h('div', { class: 'pv-fig ' + auraClass(w.id), 'aria-hidden': 'true' });

@@ -203,7 +203,7 @@ register('journal', (params) => {
       const cur = getWeapon(lo.weapon)!;
       preview.append(
         h('div', { class: 'jr-cmp' },
-          h('div', null, h('small', null, 'Equipped'), h('b', null, cur.name), h('span', { class: 'num' }, `ATK ${weaponAttack(s, cur.id).toFixed(1).replace(/\.0$/, '')}`), h('em', null, FAMILY_SHORT[cur.family])),
+          h('div', null, h('small', null, 'Equipped'), h('b', null, cur.name), h('span', { class: 'num' }, `ATK ${Math.round(weaponAttack(s, cur.id))}`), h('em', null, FAMILY_SHORT[cur.family])),
           h('div', { class: 'jr-cmp-arrow', 'aria-hidden': 'true' }, '›'),
           h('div', null, h('small', null, 'Goal'), h('b', null, w.name), h('span', { class: 'num' }, `ATK ${w.baseAttack}`), h('em', null, FAMILY_SHORT[w.family]))),
         h('p', { class: 'jr-desc' }, w.description));

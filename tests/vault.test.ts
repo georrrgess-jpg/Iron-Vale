@@ -122,3 +122,15 @@ describe('Aurora Vault', () => {
     expect(openChest(s, 'e', 1).error).toBe('empty_pool');
   });
 });
+
+describe('Reveal verdict (C2/C8)', () => {
+  it('every Mythic out-powers every lower-tier weapon at base, so it never reads as a sidegrade', async () => {
+    const { weaponPower } = await import('../src/core/progression');
+    const save = createNewSave();
+    const mythics = WEAPONS.filter((w) => w.rarity === 'mythic');
+    // Chest-droppable weapons only: fixed milestone unlocks (e.g. keystone_maul) are never in a chest.
+    const lower = WEAPONS.filter((w) => w.rarity !== 'mythic' && !w.fixedUnlock);
+    expect(mythics.length).toBeGreaterThan(0);
+    for (const m of mythics) for (const o of lower) expect(weaponPower(save, m.id)).toBeGreaterThan(weaponPower(save, o.id));
+  });
+});

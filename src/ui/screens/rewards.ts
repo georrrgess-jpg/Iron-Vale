@@ -25,7 +25,7 @@ import { createXpTally, type XpTally } from '../xp_tally';
 import { celebrateXp, levelUpBusy } from '../levelup';
 import { masteryStatus, rewardForRank, rankName, claimWeaponReward } from '../../core/mastery';
 import { currentChestChapter } from '../../core/progression';
-import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, homeMission, type CompletionSummary } from '../../core/progression';
+import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, weaponPower, homeMission, type CompletionSummary } from '../../core/progression';
 import { contractsForChapter, claimContract, rewardLabel } from '../../core/contracts';
 import { pursuitTiers } from '../core_adapters';
 import { orderLoot, contractRows } from '../battle_fx';
@@ -746,9 +746,15 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   const a1 = w ? Math.round(weaponAttack(s, w.id)) : 0;
   const mBonus = w ? Math.round(weaponAttack(s, w.id) - w.baseAttack) : 0;
   const top = out.rarity === 'legendary' || out.rarity === 'mythic';
-  // A lower-ATK weapon is a sidegrade (a different trade-off), shown neutrally with its trait, never as a loss.
-  // Legendary and Mythic never read as a sidegrade: they lead with their unique perk and keep the glowing CTA (C2).
-  const sidegrade = !!(w && cur && !out.duplicate && cur.id !== w.id && a1 < a0 && !top);
+  // The verdict compares weaponPower (ATK x family factor), not raw ATK: a bow's 9 hits like a greatsword's 14, and the
+  // rarity bands never overlap on power, so a higher tier always reads as an upgrade over a lower one (C2/C8).
+  const p0 = w && cur ? weaponPower(s, cur.id) : 0;
+  const p1 = w ? weaponPower(s, w.id) : 0;
+  const up = p1 > p0 + 1e-6;
+  const gainPct = p0 > 0 ? Math.round((p1 / p0 - 1) * 100) : 0;
+  // A lower-power weapon is a sidegrade (a different trade-off), shown neutrally with its trait, never as a loss.
+  // A Mythic never reads as a sidegrade: it leads with its unique perk and keeps the glowing CTA (C2).
+  const sidegrade = !!(w && cur && !out.duplicate && cur.id !== w.id && p1 < p0 - 1e-6 && out.rarity !== 'mythic');
   const view = h('div', { class: `rsl-view r-${out.rarity}` });
   if (!sitting.some((x) => x.id === out.txId)) sitting.push({ id: out.txId, itemId: out.itemId, rarity: out.rarity, tokens: out.tokenGain, dup: out.duplicate, isNew: !out.duplicate });
 
@@ -792,7 +798,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
       h('div', null, h('small', null, 'Equipped'), h('b', null, cur.name), h('span', { class: 'num' }, `ATK ${fmt(a0)}`), h('em', null, FAMILY_SHORT[cur.family])),
       h('div', { class: 'rs-cmp-arrow', 'aria-hidden': 'true' }, '›'),
       h('div', null, h('small', null, out.duplicate ? 'This weapon' : 'New'), h('b', null, w.name),
-        h('span', { class: 'num' + (a1 > a0 ? ' up' : '') }, `ATK ${fmt(a1)}${a1 > a0 ? ` (+${fmt(a1 - a0)})` : ''}`),
+        h('span', { class: 'num' + (up ? ' up' : '') }, `ATK ${fmt(a1)}${!up ? '' : w.family === cur.family && a1 > a0 ? ` (+${fmt(a1 - a0)})` : gainPct > 0 ? ` (+${gainPct}% power)` : ''}`),
         h('em', null, w.family === cur.family ? 'Same family ability' : FAMILY_SHORT[w.family]))));
   }
   if (out.duplicate && w) {
