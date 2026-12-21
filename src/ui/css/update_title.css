@@ -181,7 +181,7 @@
 .ti-lv-dot { position: absolute; right: 4px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #ff8a4c; border: 2px solid #0f1724; box-shadow: 0 0 8px rgba(255, 138, 76, .9); }
 .ti-idle .ti-lv-dot { animation: ti-live 1.8s ease-in-out infinite; }
 .ti-ver { display: block; font: 700 .75rem/1 var(--font-ui); letter-spacing: .08em; color: rgba(169, 189, 211, .7); text-shadow: 0 1px 2px rgba(4, 8, 16, .9); padding: 2px 0 0; }
-.title-screen .skip { left: 50%; right: auto; top: auto; bottom: calc(4.5% + var(--safe-b)); translate: -50% 0; min-width: 0; min-height: 44px; padding: 0 22px; z-index: 4; border-radius: 0; clip-path: var(--chamfer-s);
+.title-screen .skip { left: 50%; right: auto; top: auto; bottom: calc(4.5% + var(--safe-b)); translate: -50% 0; min-width: 0; min-height: 48px; padding: 0 22px; z-index: 4; border-radius: 0; clip-path: var(--chamfer-s);
   background: rgba(10, 17, 28, .78); border: 0; box-shadow: var(--edge-glacier); color: #e6f6ff; font: 700 .8125rem/1 var(--font-ui); letter-spacing: .2em; text-shadow: 0 1px 2px rgba(4, 8, 16, .9); }
 /* the quiet row reads over the foliage: a frosted steel strip with a glacier hairline */
 .title-screen .ti-dock .ti-row::before { border-radius: 0; clip-path: var(--chamfer-s); border: 0;

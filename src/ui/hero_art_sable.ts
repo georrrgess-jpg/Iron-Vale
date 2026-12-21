@@ -133,7 +133,7 @@ const POSES: Record<Pose, SablePose> = {
   idle: { torso: 2, head: -4, mUpper: 14, mFore: -70, oUpper: -12, oFore: -4, lThigh: 9, lShin: 3, lFoot: 0, rThigh: -9, rShin: -3, rFoot: 0, tail: 42, cloak: 4, flare: 0 },
   battle: { torso: 9, head: -6, mUpper: -66, mFore: -122, oUpper: 34, oFore: -36, lThigh: 30, lShin: 18, lFoot: 8, rThigh: -36, rShin: -6, rFoot: 0, tail: 58, cloak: 20, flare: 30 },
   attack: { torso: 24, head: -16, mUpper: -94, mFore: -96, oUpper: 62, oFore: 72, lThigh: 58, lShin: 70, lFoot: 26, rThigh: -64, rShin: -4, rFoot: 0, tail: 80, cloak: 46, flare: 64 },
-  guard: { torso: 4, head: 6, mUpper: -34, mFore: -166, oUpper: 18, oFore: -58, lThigh: 22, lShin: 12, lFoot: 6, rThigh: -24, rShin: 0, rFoot: 0, tail: 52, cloak: 12, flare: 16 },
+  guard: { torso: 4, head: 6, mUpper: 6, mFore: -74, oUpper: -14, oFore: -132, lThigh: 22, lShin: 12, lFoot: 6, rThigh: -24, rShin: 0, rFoot: 0, tail: 52, cloak: 12, flare: 16 },
   victory: { torso: -3, head: -12, mUpper: 160, mFore: 172, oUpper: -22, oFore: -128, lThigh: 12, lShin: 4, lFoot: 0, rThigh: -12, rShin: -4, rFoot: 0, tail: 34, cloak: 12, flare: 10 },
 };
 

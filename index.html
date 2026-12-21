@@ -5,26 +5,26 @@
 <title>Ironvale</title>
 <meta name="claude:search" content="Ironvale is a portrait mobile fantasy puzzle-RPG. Place three-piece block trays on an 8x8 board to clear lines, time Strike and Guard taps against bosses, and open Victory Chests for new weapons and skins. Cartoon lavender, teal and gold art with a helmeted knight hero, an 80-mission campaign and unlockable heroes. A block-puzzle battler in the vein of match-and-clear RPGs.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#262337">
+<meta name="theme-color" content="#0F1724">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <style>
-  html,body{margin:0;height:100%;background:#120f1b}
-  /* Branded boot splash: first paint is dark plum with the crest and a loader, so there is no white or grey flash and the
+  html,body{margin:0;height:100%;background:#0a101b}
+  /* Branded boot splash: first paint is Frostforge midnight steel with the crest and a loader, so there is no white or grey flash and the
      title fades in from it (src/ui/screens/title.ts removes it once the title art is decoded). */
-  #boot{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;place-items:center;background:radial-gradient(120% 78% at 50% 36%,#43305f 0%,#1f1634 52%,#0e0a17 100%);color:#f5d58c;font:700 12px system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;transition:opacity .34s cubic-bezier(.4,0,.6,1)}
+  #boot{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;place-items:center;background:radial-gradient(120% 78% at 50% 36%,#22354f 0%,#131e30 52%,#080d17 100%);color:#bfe9ff;font:700 12px system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;transition:opacity .34s cubic-bezier(.4,0,.6,1)}
   #boot.out{opacity:0;pointer-events:none}
   #boot .bt{position:relative;display:grid;justify-items:center;gap:20px;margin-top:-6vh;transition:transform .42s cubic-bezier(.3,.6,.3,1),opacity .3s ease}
   /* the crest blooms toward the camera as the splash lifts, so it hands over to the title scene instead of just fading */
   #boot.out .bt{transform:scale(1.4);opacity:0}
-  #boot .tip{position:absolute;left:50%;top:calc(100% + 22px);width:min(80vw,300px);margin-left:calc(min(80vw,300px)/-2);text-align:center;font:600 13px/1.35 system-ui,sans-serif;letter-spacing:.02em;text-transform:none;color:#ffeccb;text-shadow:0 1px 2px rgba(10,4,20,.8);opacity:0;transition:opacity .45s ease}
+  #boot .tip{position:absolute;left:50%;top:calc(100% + 22px);width:min(80vw,300px);margin-left:calc(min(80vw,300px)/-2);text-align:center;font:600 13px/1.35 system-ui,sans-serif;letter-spacing:.02em;text-transform:none;color:#e6f3ff;text-shadow:0 1px 2px rgba(4,10,20,.8);opacity:0;transition:opacity .45s ease}
   #boot .tip.on{opacity:.82}
-  #boot .crest{width:76px;height:76px;filter:drop-shadow(0 0 14px rgba(245,190,90,.45));animation:bcrest 2.6s ease-in-out infinite}
-  #boot .bar{width:min(46vw,190px);height:4px;border-radius:4px;overflow:hidden;background:rgba(245,213,140,.16);box-shadow:0 0 0 1px rgba(245,213,140,.12)}
-  #boot .bar i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(.06);background:linear-gradient(90deg,#c58a2c,#ffe39a);transition:transform .3s ease-out}
-  #boot .wm{margin-top:-4px;font:800 clamp(22px,7.4vw,30px)/1 Georgia,'Times New Roman',serif;letter-spacing:.26em;text-indent:.26em;text-transform:uppercase;background:linear-gradient(#fff1c2,#f1b73f 58%,#b9731c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 rgba(26,8,38,.85));animation:bwm .5s ease-out both}
+  #boot .crest{width:76px;height:76px;filter:drop-shadow(0 0 14px rgba(31,180,232,.5));animation:bcrest 2.6s ease-in-out infinite}
+  #boot .bar{width:min(46vw,190px);height:4px;overflow:hidden;clip-path:polygon(3px 0,calc(100% - 3px) 0,100% 50%,calc(100% - 3px) 100%,3px 100%,0 50%);background:rgba(98,216,255,.16)}
+  #boot .bar i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(.06);background:linear-gradient(90deg,#137FAE,#62D8FF 82%,#FFB68A);transition:transform .3s ease-out}
+  #boot .wm{margin-top:-4px;font:800 clamp(22px,7.4vw,30px)/1 Georgia,'Times New Roman',serif;letter-spacing:.26em;text-indent:.26em;text-transform:uppercase;background:linear-gradient(#ffffff,#cfe6f5 52%,#7fa6c4);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 rgba(6,12,24,.9)) drop-shadow(0 0 10px rgba(31,180,232,.35));animation:bwm .5s ease-out both}
   @keyframes bwm{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
   #boot .cap{opacity:.7;font-size:12px;min-height:12px}
   @keyframes bcrest{0%,100%{transform:scale(1);opacity:.88}50%{transform:scale(1.05);opacity:1}}
@@ -32,8 +32,8 @@
 </style>
 </head>
 <body>
-<div id="rotate" role="alert"><div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="6" width="24" height="44" rx="5" fill="none" stroke="#f5d58c" stroke-width="3"/><path d="M50 40a20 20 0 0 1-12 16" fill="none" stroke="#5ff0e0" stroke-width="3" stroke-linecap="round"/><path d="M34 54l4 3 1-5" fill="none" stroke="#5ff0e0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Ironvale plays in portrait.<br>Turn your phone upright, or make the window taller.</p></div></div>
-<div id="stage"><div id="app"><div id="boot" role="status" aria-label="Loading Ironvale"><div class="bt"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffeaa8"/><stop offset=".55" stop-color="#f1b73f"/><stop offset="1" stop-color="#b9731c"/></linearGradient></defs><path d="M8 22l10 8 8-16 6 12 6-12 8 16 10-8-4 24H12z" fill="url(#bg)" stroke="#4a2160" stroke-width="2.6" stroke-linejoin="round"/><rect x="12" y="48" width="40" height="7" rx="2.5" fill="url(#bg)" stroke="#4a2160" stroke-width="2.6"/><circle cx="32" cy="37" r="3.6" fill="#e04fb0" stroke="#4a2160" stroke-width="1.6"/></svg><div class="wm" aria-hidden="true">Ironvale</div><div class="bar"><i id="bootbar"></i></div><div class="cap" id="bootcap">Starting</div><div class="tip" id="boottip" aria-hidden="true"></div></div></div></div></div>
+<div id="rotate" role="alert"><div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="6" width="24" height="44" rx="5" fill="none" stroke="#cfe6f5" stroke-width="3"/><path d="M50 40a20 20 0 0 1-12 16" fill="none" stroke="#62D8FF" stroke-width="3" stroke-linecap="round"/><path d="M34 54l4 3 1-5" fill="none" stroke="#62D8FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Ironvale plays in portrait.<br>Turn your phone upright, or make the window taller.</p></div></div>
+<div id="stage"><div id="app"><div id="boot" role="status" aria-label="Loading Ironvale"><div class="bt"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#b9d4e8"/><stop offset="1" stop-color="#5f84a3"/></linearGradient></defs><path d="M8 22l10 8 8-16 6 12 6-12 8 16 10-8-4 24H12z" fill="url(#bg)" stroke="#0A1322" stroke-width="2.6" stroke-linejoin="round"/><rect x="12" y="48" width="40" height="7" rx="2.5" fill="url(#bg)" stroke="#0A1322" stroke-width="2.6"/><path d="M32 32.4l4.4 4.6-4.4 4.6-4.4-4.6z" fill="#FF8A4C" stroke="#0A1322" stroke-width="1.6" stroke-linejoin="round"/></svg><div class="wm" aria-hidden="true">Ironvale</div><div class="bar"><i id="bootbar"></i></div><div class="cap" id="bootcap">Starting</div><div class="tip" id="boottip" aria-hidden="true"></div></div></div></div></div>
 <script>
   // Boot loader: every step is real. html parsed (6%), game code running (main.ts -> step('code')), fonts ready (step('fonts')),
   // then the byte-weighted art decode (title.ts -> set(f)), then done(). Nothing is timed or faked: the bar only moves on events.
@@ -76,7 +76,7 @@
   // If the game code fails to load or start, offer a retry instead of an endless "Loading".
   window.__ivBootFail = function () {
     var b = document.getElementById('boot'); if (!b) return;
-    b.innerHTML = '<div style="text-align:center;display:grid;gap:14px;justify-items:center"><div>Could not start Ironvale</div><button style="min-height:48px;padding:0 24px;border-radius:999px;border:2px solid #caa266;background:#239f9a;color:#fff3d9;font:800 16px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase" onclick="location.reload()">Retry</button></div>';
+    b.innerHTML = '<div style="text-align:center;display:grid;gap:14px;justify-items:center"><div>Could not start Ironvale</div><button style="min-height:48px;padding:0 24px;border-radius:0;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);border:0;background:linear-gradient(#62D8FF,#1FB4E8 55%,#137FAE);color:#06121f;font:800 16px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase" onclick="location.reload()">Retry</button></div>';
   };
   setTimeout(function () { if (!window.__iv) window.__ivBootFail(); }, 15000);
 </script>
