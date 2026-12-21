@@ -1,9 +1,11 @@
 /*
-VOICE   — heroic, warm, readable: a cartoon fantasy mobile game in a polished housing.
-IDEA    — gilded plum shields and teal enamel buttons, as if the UI were forged from Garrick's own armor trim.
+VOICE   — heroic, crisp, premium: a fantasy mobile RPG with a cold-forged, polished housing.
+IDEA    — "Frostforge": midnight steel panels with chamfered corners and hairline glacier edges; ember is the spark.
 PICTURE — generated character/weapon/background layers; the puzzle board is the hero of the combat screen.
-COLOUR  — plum #4A3B59 dominant on deep #262337, teal #239F9A action, honey gold #D9AC5C accent, ivory text.
+COLOUR  — midnight #0F1724 / steel panel #1C293C dominant, glacier cyan #1FB4E8 action, ember #FF8A4C accent, cool white text.
+          No purple or yellow UI chrome: those hues appear only as rarity colours (epic, legendary).
 TYPE    — Cinzel 800/900 for titles and big buttons; Barlow Semi Condensed 600/700 for controls and numbers.
+SHAPE   — chamfered (cut-corner) panels and buttons via --chamfer; 1px inner highlight, hairline cyan edges.
 LAYOUT  — 390x844 portrait reference, safe areas respected, board square and never scrolled.
 */
 
@@ -20,43 +22,45 @@ LAYOUT  — 390x844 portrait reference, safe areas respected, board square and n
 
 :root {
   /* ---- colour: surfaces ---- */
-  --deep: #262337;
-  --deeper: #1b1828;
-  --plum: #4a3b59;
-  --plum-hi: #5d4a70;
-  --plum-lo: #382c45;
-  --lavender: #9d85c4;
+  --deep: #0f1724;
+  --deeper: #090e17;
+  --plum: #1c293c;
+  --plum-hi: #27384f;
+  --plum-lo: #141e2d;
+  --lavender: #86a8cc;
   /* ---- colour: action (teal), reward (gold), metal (steel) ---- */
-  --teal: #239f9a;
-  --teal-hi: #3cc4bd;
-  --teal-lo: #16716d;
-  --teal-edge: #0e4a47;
-  --gold: #d9ac5c;
-  --gold-hi: #f5d58c;
-  --gold-lo: #9a7232;
-  --rim-warm: #caa266;
-  --steel: #a9b4c6;
-  --ivory: #fff3d9;
-  --ivory-dim: #d9cbe6;
-  --ink: #2a1d36;
-  --line: #7d6290;
-  --line-hi: #8c6a9f;
-  --bronze: #b4864a;
+  --teal: #1fb4e8;
+  --teal-hi: #62d8ff;
+  --teal-lo: #137fae;
+  --teal-edge: #0a4766;
+  --gold: #ff8a4c;
+  --gold-hi: #ffb68a;
+  --gold-lo: #c4541f;
+  --rim-warm: #9dbbe0;
+  --steel: #b9c8da;
+  --ivory: #eef5fc;
+  --ivory-dim: #a9bdd3;
+  --ink: #0a1119;
+  --line: #33496a;
+  --line-hi: #46638a;
+  --bronze: #c98552;
   /* ---- colour: board, bars, status ---- */
-  --tile-1: #3ec8bb;
-  --tile-2: #ef8479;
-  --tile-3: #f1b84f;
-  --tile-4: #a67ae2;
+  --tile-1: #1fe0d0;
+  --tile-2: #ff4f6d;
+  --tile-3: #ffb420;
+  --tile-4: #5a8cff;
   --hp: #4fd16a;
   --hp-lo: #23913b;
   --enemy-hp: #e24a4a;
   --enemy-hp-lo: #a32424;
   --new: #e2574a;
   /* ---- rarity (never teal: teal means selected/action) ---- */
-  --r-common: #b8c1cf;
-  --r-rare: #5fa8f2;
-  --r-epic: #b27cf0;
-  --r-legendary: #f5b942;
+  --r-common: #a4b2c2;
+  --r-rare: #3b9dff;
+  --r-epic: #b35cff;
+  --r-legendary: #ffa424;
+  --r-mythic: #ff2f5f;
+  --r-mythic-2: #36e6ff;   /* mythic is a two-tone crimson/cyan aurora */
   /* ---- type ---- */
   --font-display: 'Cinzel', 'Cinzel Fallback', 'Georgia', serif;
   --font-ui: 'Barlow Semi Condensed', 'Barlow SC Fallback', system-ui, sans-serif;
@@ -97,10 +101,10 @@ LAYOUT  — 390x844 portrait reference, safe areas respected, board square and n
   --r-pill: 999px;
   --outline-w: 2px;
   --edge: 3px;                     /* lower lip under raised controls */
-  --shadow-1: 0 2px 0 #1d1526;
+  --shadow-1: 0 2px 0 #060b12;
   --shadow-2: 0 4px 12px rgba(0, 0, 0, .32);
   --shadow-3: 0 10px 28px rgba(0, 0, 0, .45);
-  --glow-sel: 0 0 0 2px #1e8f88, 0 0 14px rgba(62, 200, 187, .5);
+  --glow-sel: 0 0 0 2px #137fae, 0 0 14px rgba(98, 216, 255, .5);
   --focus-ring: 0 0 0 3px var(--deep), 0 0 0 6px var(--gold-hi);
   /* ---- motion ---- */
   --dur-fast: 120ms;
@@ -114,30 +118,33 @@ LAYOUT  — 390x844 portrait reference, safe areas respected, board square and n
   --tabbar-h: calc(72px + var(--safe-b));
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --chamfer: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  --chamfer-s: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  --edge-glacier: inset 0 1px 0 rgba(255,255,255,.10), inset 0 0 0 1px rgba(98,216,255,.22);
   color-scheme: dark;
 }
 
 [hidden] { display: none !important; }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #120f1b; overflow: hidden; overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; background: #070b12; overflow: hidden; overscroll-behavior: none; }
 body { font: 600 1rem/1.35 var(--font-ui); color: var(--ivory); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
 
 /* -------- phone housing -------- */
 #stage { position: fixed; inset: 0; display: grid; place-items: center;
-  background: radial-gradient(120% 80% at 50% 0%, #3a2c50 0%, #171322 60%, #0d0b14 100%); }
+  background: radial-gradient(120% 80% at 50% 0%, #1d3150 0%, #0d1522 60%, #060a10 100%); }
 #app { position: relative; width: 100%; height: 100%; max-width: 480px; overflow: hidden; background: var(--deep); isolation: isolate; }
 @media (min-width: 520px) and (min-height: 700px) {
   #app { height: min(100%, 932px); aspect-ratio: 430 / 932; width: auto; max-width: none; border-radius: 28px;
-    box-shadow: 0 0 0 2px #5a476b, 0 0 0 8px #241d31, 0 30px 80px rgba(0,0,0,.6); }
+    box-shadow: 0 0 0 2px #2f4a6e, 0 0 0 8px #111a28, 0 30px 80px rgba(0,0,0,.6); }
 }
 
 /* Short landscape screens can't fit the portrait layout: ask the player to rotate. */
 #rotate { display: none; }
 @media (orientation: landscape) and (max-height: 560px) {
   #rotate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; text-align: center; padding: 24px;
-    background: radial-gradient(120% 80% at 50% 0%, #3a2c50 0%, #171322 60%, #0d0b14 100%); color: #fff3d9; font: 600 1.125rem/1.4 system-ui, sans-serif; }
+    background: radial-gradient(120% 80% at 50% 0%, #1d3150 0%, #0d1522 60%, #060a10 100%); color: #fff3d9; font: 600 1.125rem/1.4 system-ui, sans-serif; }
   #rotate p { margin: 12px 0 0; }
   #rotate svg { animation: rot 2.4s ease-in-out infinite; }
   @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
