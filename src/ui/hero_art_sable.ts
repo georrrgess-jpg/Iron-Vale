@@ -117,64 +117,77 @@ function raw(c: Ctx, at: V, deg: number, svg: string, bounds: V[] = [], sc = 1):
 const line = (d: string, w = 3.4, col = INK) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 // ------------------------------------------------------------------ skeleton
-/** Joint angles, degrees clockwise. Limbs: 0 = hanging straight down. Torso / head: 0 = upright. Feet: 0 = flat. */
+/**
+ * Joint angles, degrees clockwise. Limbs: 0 = hanging straight down. Torso / head: 0 = upright. Feet: 0 = flat.
+ * Like the painted cast she stands in a front three-quarter view: `m*` is the weapon arm (on the viewer's left, it carries
+ * the weapon across the body), `o*` the other arm; `l*` / `r*` are the legs on the viewer's left / right.
+ */
 export interface SablePose {
   torso: number; head: number;
-  fUpper: number; fFore: number; bUpper: number; bFore: number;
-  fThigh: number; fShin: number; fFoot: number; bThigh: number; bShin: number; bFoot: number;
+  mUpper: number; mFore: number; oUpper: number; oFore: number;
+  lThigh: number; lShin: number; lFoot: number; rThigh: number; rShin: number; rFoot: number;
   tail: number; cloak: number; flare: number;
 }
 
 const POSES: Record<Pose, SablePose> = {
-  idle: { torso: 3, head: -2, fUpper: -8, fFore: -78, bUpper: 14, bFore: 4, fThigh: -9, fShin: 3, fFoot: 0, bThigh: 11, bShin: 5, bFoot: 0, tail: 38, cloak: 6, flare: 0 },
-  battle: { torso: 14, head: -12, fUpper: -62, fFore: -128, bUpper: 32, bFore: -44, fThigh: -42, fShin: -4, fFoot: 0, bThigh: 38, bShin: 28, bFoot: 14, tail: 62, cloak: 26, flare: 34 },
-  attack: { torso: 34, head: -30, fUpper: -96, fFore: -98, bUpper: 64, bFore: 76, fThigh: -74, fShin: -6, fFoot: 0, bThigh: 64, bShin: 78, bFoot: 30, tail: 92, cloak: 56, flare: 70 },
-  guard: { torso: 6, head: 6, fUpper: -36, fFore: -168, bUpper: 22, bFore: -58, fThigh: -26, fShin: 0, fFoot: 0, bThigh: 26, bShin: 18, bFoot: 8, tail: 52, cloak: 16, flare: 18 },
-  victory: { torso: -4, head: -16, fUpper: 158, fFore: 172, bUpper: 22, bFore: -52, fThigh: -12, fShin: 2, fFoot: 0, bThigh: 14, bShin: 5, bFoot: 0, tail: 28, cloak: 14, flare: 10 },
+  idle: { torso: 2, head: -4, mUpper: 14, mFore: -70, oUpper: -12, oFore: -4, lThigh: 9, lShin: 3, lFoot: 0, rThigh: -9, rShin: -3, rFoot: 0, tail: 42, cloak: 4, flare: 0 },
+  battle: { torso: 9, head: -6, mUpper: -66, mFore: -122, oUpper: 34, oFore: -36, lThigh: 30, lShin: 18, lFoot: 8, rThigh: -36, rShin: -6, rFoot: 0, tail: 58, cloak: 20, flare: 30 },
+  attack: { torso: 24, head: -16, mUpper: -94, mFore: -96, oUpper: 62, oFore: 72, lThigh: 58, lShin: 70, lFoot: 26, rThigh: -64, rShin: -4, rFoot: 0, tail: 80, cloak: 46, flare: 64 },
+  guard: { torso: 4, head: 6, mUpper: -34, mFore: -166, oUpper: 18, oFore: -58, lThigh: 22, lShin: 12, lFoot: 6, rThigh: -24, rShin: 0, rFoot: 0, tail: 52, cloak: 12, flare: 16 },
+  victory: { torso: -3, head: -12, mUpper: 160, mFore: 172, oUpper: -22, oFore: -128, lThigh: 12, lShin: 4, lFoot: 0, rThigh: -12, rShin: -4, rFoot: 0, tail: 34, cloak: 12, flare: 10 },
 };
 
-const UPPER = 118, FORE = 106, FIST = 38, THIGH = 150, SHIN = 140;
+const UPPER = 116, FORE = 104, FIST = 38, THIGH = 148, SHIN = 138;
 /** Head and fist are drawn a size up from their authored paths: a bigger head and hands read heroic at phone size. */
-const HEAD_SC = 1.22, FIST_SC = 1.12;
-const NECK: V = [20, -256], SH_F: V = [20, -222], SH_B: V = [-32, -226], HIP_F: V = [12, 8], HIP_B: V = [-18, 4], TAIL: V = [-54, -16], CLOAK: V = [-2, -244];
+const HEAD_SC = 1.34, FIST_SC = 1.14;
+const NECK: V = [2, -252], SH_M: V = [-66, -218], SH_O: V = [68, -214], HIP_L: V = [-30, 8], HIP_R: V = [30, 8], TAIL: V = [-26, -6];
 
-// ------------------------------------------------------------------ parts
-const TORSO = 'M-60,12 C-74,-60 -84,-150 -74,-206 C-64,-250 -22,-270 24,-266 C72,-260 96,-216 90,-160 C86,-100 70,-40 58,12 Z';
-const BELT = 'M-66,-14 L62,-14 L60,14 L-64,14 Z';
-const FAULD = 'M-58,-6 L60,-6 L70,62 C34,74 -24,74 -66,60 Z';
-const PANEL = 'M-12,8 L30,8 L36,112 L10,128 L-16,110 Z';
-const RUFF = 'M-56,-6 L-70,-30 L-52,-34 L-62,-62 L-36,-52 L-30,-80 L-8,-58 L8,-84 L22,-56 L44,-74 L44,-44 L66,-48 L54,-20 L70,-8 L46,4 L20,14 L-20,14 Z';
-const HEAD = 'M-56,-60 C-60,-118 -20,-146 24,-142 C56,-139 74,-124 82,-108 C100,-102 118,-96 132,-90 C146,-85 150,-70 142,-62 C130,-54 112,-52 98,-50 C92,-38 78,-28 60,-22 C40,-16 20,-12 6,-6 L-14,-22 L-36,-8 L-42,-30 L-70,-26 L-56,-44 Z';
-const EAR_B = 'M-38,-108 L-66,-196 L-2,-130 Z';
-const EAR_F = 'M-16,-118 L-24,-214 L34,-132 Z';
-const EAR_IN = 'M-14,-126 L-20,-186 L18,-136 Z';
-const HELM = 'M-56,-62 C-60,-118 -20,-148 24,-144 C56,-141 74,-126 82,-108 L48,-100 C24,-108 -6,-102 -28,-82 C-40,-68 -50,-60 -56,-62 Z';
-const FUR_MASK = 'M44,-102 C64,-108 90,-102 110,-94 C124,-90 136,-88 146,-84 L144,-74 C124,-78 100,-80 80,-78 C64,-78 52,-86 44,-102 Z';
-const NOSE = 'M128,-92 C142,-96 152,-86 150,-74 C148,-66 138,-64 130,-68 C124,-74 122,-86 128,-92 Z';
-const EYE = 'M44,-96 C56,-108 76,-108 88,-96 C76,-86 56,-84 44,-96 Z';
-const BROW = 'M36,-108 L94,-104 L88,-94 C72,-102 54,-102 40,-96 Z';
+/** Mirror a path left-right (M / L / C / Z paths only: every pair is x,y). */
+function mirrorX(d: string): string {
+  let i = 0;
+  return d.replace(/-?\d*\.?\d+/g, (n) => (i++ % 2 === 0 ? String(-Number(n)) : n));
+}
+
+// ------------------------------------------------------------------ parts (front three-quarter)
+const TORSO = 'M-80,-206 C-66,-250 64,-252 84,-204 C92,-156 76,-108 56,-62 C46,-34 42,-12 44,10 L-42,10 C-40,-12 -44,-34 -54,-62 C-76,-108 -92,-156 -80,-206 Z';
+const BELT = 'M-52,-16 L52,-16 L54,12 L-54,12 Z';
+const FAULD = 'M-56,4 L56,4 L68,64 C34,78 -34,78 -68,64 Z';
+const PANEL = 'M-20,8 L20,8 L24,112 L0,130 L-24,112 Z';
+const RUFF = 'M-70,-4 L-86,-26 L-66,-30 L-80,-58 L-52,-48 L-50,-78 L-26,-56 L-10,-84 L6,-58 L26,-82 L32,-54 L56,-74 L56,-44 L82,-52 L70,-24 L88,-10 L60,4 L0,14 Z';
+// head (neck at the origin), muzzle turned to the viewer's right
+const HEAD = 'M-60,-40 C-72,-92 -46,-138 0,-142 C44,-144 70,-114 74,-86 C92,-82 114,-72 124,-60 C132,-50 126,-36 114,-34 C100,-30 86,-28 74,-24 C62,-8 38,4 10,2 L-8,-10 L-30,4 L-36,-16 L-66,-12 L-52,-28 Z';
+const MASK = 'M-34,-122 C-4,-134 30,-130 52,-112 C72,-98 100,-82 120,-66 L112,-60 C92,-72 68,-84 46,-92 C26,-98 4,-100 -22,-104 Z';
+const CHEEK = 'M-60,-40 C-50,-30 -36,-24 -20,-24 C-4,-24 6,-20 14,-12 L10,2 L-8,-10 L-30,4 L-36,-16 L-66,-12 L-52,-28 Z';
+const EAR_N = 'M-52,-110 L-70,-206 L-8,-132 Z';
+const EAR_N_IN = 'M-46,-118 L-60,-180 L-22,-132 Z';
+const EAR_F = 'M10,-136 L30,-214 L56,-116 Z';
+const CIRCLET = 'M-60,-94 C-44,-130 32,-138 66,-104 L60,-92 C30,-118 -32,-114 -54,-82 Z';
+const NOSE = 'M110,-70 C124,-74 134,-64 132,-54 C130,-46 120,-44 112,-48 C106,-54 104,-64 110,-70 Z';
+const EYE_N = 'M-26,-92 C-16,-104 4,-104 12,-92 C2,-84 -14,-82 -26,-92 Z';
+const EYE_F = 'M34,-94 C42,-102 56,-100 62,-90 C54,-84 42,-84 34,-94 Z';
+const BROW_N = 'M-34,-104 L16,-102 L12,-94 C0,-100 -16,-100 -30,-96 Z';
+const BROW_F = 'M28,-104 L66,-98 L62,-90 C52,-96 40,-98 32,-96 Z';
 const PAULDRON = 'M-52,26 C-64,-30 -26,-60 16,-56 C54,-52 70,-18 64,28 C36,40 -22,40 -52,26 Z';
-const CRYSTALS: Array<[string, number]> = [
-  ['M-48,-6 L-96,-62 L-30,-34 Z', 0],
-  ['M-34,-30 L-62,-118 L-6,-48 Z', 0],
-  ['M-8,-46 L-6,-104 L18,-50 Z', 0],
-];
-const VAMBRACE = 'M-27,20 L27,20 L32,102 L-31,102 Z';
+const PAULDRON_O = 'M-46,22 C-52,-22 -20,-46 12,-44 C44,-40 56,-14 52,24 C28,32 -18,32 -46,22 Z';
+const CRYSTALS = ['M-50,-8 L-104,-58 L-34,-36 Z', 'M-34,-34 L-62,-120 L-4,-50 Z', 'M-8,-48 L-2,-110 L20,-52 Z'];
+const REREBRACE = 'M-28,48 L28,48 L25,110 L-25,110 Z';
+const VAMBRACE = 'M-27,18 L27,18 L32,100 L-31,100 Z';
 const FIST_D = 'M-32,4 C-34,-20 -18,-32 0,-32 C20,-32 34,-20 32,2 C31,20 18,30 0,30 C-18,30 -32,20 -32,4 Z';
-const GREAVE = 'M-31,14 C-32,60 -28,110 -24,140 L26,140 C30,110 34,60 33,14 C12,4 -10,4 -31,14 Z';
+const CUISSE = 'M-40,16 L40,16 L35,118 C12,128 -14,128 -35,118 Z';
+const GREAVE = 'M-31,14 C-32,58 -28,108 -24,138 L26,138 C30,108 34,58 33,14 C12,4 -10,4 -31,14 Z';
 const KNEE = 'M-26,-16 C-24,-34 22,-36 28,-16 C32,4 18,18 0,18 C-18,18 -30,4 -26,-16 Z';
-const FOOT = 'M-34,-10 L30,-16 C66,-12 88,8 86,34 L-38,34 C-42,18 -40,0 -34,-10 Z';
-const CUISSE = 'M-40,18 L40,18 L35,120 C12,130 -14,130 -35,120 Z';
+const FOOT_R = 'M-30,-10 L26,-14 C58,-10 76,8 74,32 L-34,32 C-38,18 -36,0 -30,-10 Z';
+const FOOT_L = mirrorX(FOOT_R);
 const TAIL_D = 'M0,0 C-44,18 -78,90 -70,170 C-66,214 -30,252 10,244 L-4,226 L18,222 L0,198 L16,184 C4,150 8,112 24,86 C40,58 34,22 0,0 Z';
 const TAIL_TIP = 'M-90,150 C-80,200 -40,262 30,250 L40,300 L-120,300 Z';
 
 function cloakPath(flare: number): string {
   const f = flare;
-  return `M44,-8 C0,-22 -52,-6 -70,40 C-92,120 ${-118 - f * 0.35},${228 - f * 0.4} ${-138 - f},${330 - f * 0.7} L${-104 - f * 0.8},${316 - f * 0.55} L${-80 - f * 0.6},${344 - f * 0.45} L${-44 - f * 0.4},${326 - f * 0.3} L-10,346 C12,240 40,120 44,-8 Z`;
+  return `M40,-6 C0,-20 -36,-6 -50,36 C-66,116 ${-88 - f * 0.35},${222 - f * 0.4} ${-106 - f},${318 - f * 0.7} L${-76 - f * 0.8},${306 - f * 0.55} L${-56 - f * 0.6},${332 - f * 0.45} L${-26 - f * 0.4},${316 - f * 0.3} L4,334 C18,240 40,120 40,-6 Z`;
 }
 function liningPath(flare: number): string {
   const f = flare;
-  return `M44,-8 C40,120 12,240 -10,346 L${-44 - f * 0.4},${326 - f * 0.3} C-16,230 10,120 16,-2 Z`;
+  return `M40,-6 C40,120 18,240 4,334 L${-26 - f * 0.4},${316 - f * 0.3} C-4,230 14,120 16,0 Z`;
 }
 
 // ------------------------------------------------------------------ figure
@@ -185,92 +198,86 @@ function figure(p: SablePose): Built {
   const hip: V = [0, 0];
   const T = (v: V): V => add(hip, rot(v, p.torso));
   const tt = p.torso;
+  const lining = (f: number) => `<path d="${liningPath(f)}" fill="${P.lining.shade}"/><path d="${liningPath(f)}" transform="translate(4 -2)" fill="${P.lining.base}"/>`;
 
-  // cloak (behind everything)
-  const cloakAt = T(CLOAK), cloakDeg = tt + p.cloak;
-  part(c, cloakAt, cloakDeg, cloakPath(p.flare), P.cloak, { k: 12, inner: `<path d="${liningPath(p.flare)}" fill="${P.lining.shade}"/><path d="${liningPath(p.flare)}" transform="translate(4 -2)" fill="${P.lining.base}"/>` });
+  // cloak: two falls behind the shoulders (the weapon side sweeps wider)
+  part(c, T([-50, -236]), tt + p.cloak, cloakPath(p.flare), P.cloak, { k: 12, inner: lining(p.flare) });
+  part(c, T([54, -232]), tt - p.cloak * 0.5, mirrorX(cloakPath(p.flare * 0.4)), far(P.cloak), { k: 10 });
 
-  // tail
-  const tailAt = T(TAIL);
-  part(c, tailAt, tt + p.tail, TAIL_D, P.fur, { k: 11, rim: true, sc: 1.18, inner: `<path d="${TAIL_TIP}" fill="${P.furDark.base}"/>${line('M-40,60 C-50,110 -40,160 -20,200', 3, P.fur.shade)}` });
+  // tail sweeping out to the viewer's left
+  part(c, T(TAIL), tt + p.tail, TAIL_D, P.fur, { k: 11, rim: true, sc: 1.2, inner: `<path d="${TAIL_TIP}" fill="${P.furDark.base}"/>${line('M-40,60 C-50,110 -40,160 -20,200', 3, P.fur.shade)}` });
 
-  // ember sash tails, streaming back from the knot at the hip
-  const sashAt = T([-44, 0]), sashDeg = tt + 34 + p.cloak * 0.9;
-  part(c, sashAt, sashDeg, `M6,-10 C-18,20 -26,70 -30,${120 + p.flare * 0.3} L-12,${108 + p.flare * 0.3} L2,${132 + p.flare * 0.3} C4,80 14,30 22,0 Z`, P.ember, { k: 6 });
-  part(c, sashAt, sashDeg - 16, `M0,-6 C-12,24 -14,60 -10,${96 + p.flare * 0.2} L6,${82 + p.flare * 0.2} L16,${100 + p.flare * 0.2} C14,60 18,24 16,-4 Z`, far(P.ember), { k: 5 });
+  // ember sash tails from the knot on the right hip
+  const sashAt = T([46, 2]), sashDeg = tt - 18 - p.cloak * 0.4;
+  part(c, sashAt, sashDeg, `M-6,-10 C14,20 22,70 26,${118 + p.flare * 0.3} L8,${106 + p.flare * 0.3} L-6,${130 + p.flare * 0.3} C-8,80 -14,30 -20,0 Z`, P.ember, { k: 6, sc: 1.2 });
 
-  // back arm (far side)
-  const shB = T(SH_B), elbB = add(shB, rot([0, UPPER], p.bUpper)), wrB = add(elbB, rot([0, FORE], p.bFore));
-  const fistB = add(wrB, rot([0, FIST], p.bFore));
-  part(c, shB, p.bUpper, capsule(UPPER, 31, 25), far(P.cloth));
-  part(c, elbB, p.bFore, capsule(FORE, 25, 20), far(P.cloth));
-  part(c, elbB, p.bFore, VAMBRACE, far(P.steel), { k: 7 });
-  part(c, fistB, p.bFore, FIST_D, far(P.steel), { k: 7, sc: FIST_SC });
+  // other arm (viewer's right): behind the torso edge
+  const shO = T(SH_O), elbO = add(shO, rot([0, UPPER], p.oUpper)), wrO = add(elbO, rot([0, FORE], p.oFore));
+  const fistO = add(wrO, rot([0, FIST], p.oFore));
+  part(c, shO, p.oUpper, capsule(UPPER, 30, 25), P.fur, { rim: true, k: 8 });
+  part(c, shO, p.oUpper, REREBRACE, P.steel, { k: 7, sheen: true });
+  part(c, elbO, p.oFore, capsule(FORE, 25, 21), P.fur, { k: 7 });
+  part(c, elbO, p.oFore, VAMBRACE, P.steel, { k: 8, sheen: true, inner: `<path d="M-10,36 L0,26 L10,36 L6,92 L-6,92 Z" fill="${P.ice.base}" opacity=".85"/>` });
+  part(c, fistO, p.oFore, FIST_D, P.steel, { k: 7, sc: FIST_SC, inner: line('M-18,-4 C-6,0 8,0 20,-4', 2.6, P.steel.shade) });
 
-  // back leg (far side)
-  const hipB = T(HIP_B), kneeB = add(hipB, rot([0, THIGH], p.bThigh)), ankB = add(kneeB, rot([0, SHIN], p.bShin));
-  part(c, hipB, p.bThigh, capsule(THIGH, 43, 33), far(P.cloth));
-  part(c, hipB, p.bThigh, CUISSE, far(P.plate), { k: 8 });
-  part(c, kneeB, p.bShin, GREAVE, far(P.steel), { k: 8 });
-  part(c, ankB, p.bFoot, FOOT, far(P.steel), { k: 7 });
-  part(c, kneeB, p.bShin, KNEE, far(P.steel), { k: 6, sc: 1.2 });
+  // legs
+  const leg = (hipAt: V, thigh: number, shin: number, foot: number, footD: string, rim: boolean) => {
+    const knee = add(hipAt, rot([0, THIGH], thigh)), ank = add(knee, rot([0, SHIN], shin));
+    part(c, hipAt, thigh, capsule(THIGH, 42, 33), P.cloth, { rim });
+    part(c, hipAt, thigh, CUISSE, P.plate, { k: 9, rim, sheen: true, inner: line('M-30,68 L30,68', 3, P.plate.shade) });
+    part(c, knee, shin, GREAVE, P.steel, { k: 9, rim, sheen: true, inner: `<path d="M-6,38 L0,18 L6,38 L4,128 L-4,128 Z" fill="${P.ice.base}" opacity=".9"/>` });
+    part(c, ank, foot, footD, P.steel, { k: 8, rim, sheen: true });
+    part(c, knee, shin, KNEE, P.steel, { k: 6, sc: 1.22, inner: `<path d="M0,-14 L7,0 L0,12 L-7,0 Z" fill="${P.ice.base}"/>` });
+  };
+  leg(T(HIP_R), p.rThigh, p.rShin, p.rFoot, FOOT_R, false);
+  leg(T(HIP_L), p.lThigh, p.lShin, p.lFoot, FOOT_L, true);
 
-  // torso
+  // faulds, tabard panel, torso, belt
+  part(c, hip, tt, FAULD, P.steel, { k: 9, rim: true, sheen: true, inner: line('M0,8 L0,72', 3, P.steel.shade) + line('M-60,34 C-20,44 20,44 62,34', 3, P.steel.shade) });
   part(c, hip, tt, TORSO, P.plate, { k: 14, rim: true, sheen: true, inner:
-    line('M-62,-150 C-20,-128 40,-128 90,-152', 4, P.plate.shade) + line('M28,-262 C38,-200 38,-140 30,-130', 3.4, P.plate.shade) +
-    line('M-60,-96 C-20,-84 30,-86 76,-98', 3.4, P.plate.shade) + line('M-56,-48 C-20,-38 30,-40 66,-50', 3.4, P.plate.shade) +
-    `<path d="M-58,-200 C-40,-236 0,-254 40,-250 C10,-240 -20,-226 -40,-196 Z" fill="${P.plate.hi}" opacity=".35"/>` });
+    line('M-74,-166 C-30,-136 30,-136 78,-166', 4, P.plate.shade) + line('M2,-246 L2,-142', 3.4, P.plate.shade) +
+    line('M-56,-104 C-20,-92 20,-92 58,-104', 3.4, P.plate.shade) + line('M-48,-58 C-16,-48 18,-48 50,-58', 3.4, P.plate.shade) +
+    `<path d="M-72,-196 C-54,-234 -10,-246 30,-240 C-6,-228 -36,-212 -56,-180 Z" fill="${P.plate.hi}" opacity=".4"/>` });
   // forge-heart: an ember rune on the chest with a soft glow
-  raw(c, T([30, -168]), tt, `<circle r="40" fill="url(#emberGlow)"/><path d="M0,-22 L15,0 L0,22 L-15,0 Z" fill="${P.ember.base}" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/><path d="M0,-12 L7,0 L0,12 L-7,0 Z" fill="${P.ember.hi}"/>`);
-  // tabard panel between the legs
-  part(c, T([2, 0]), tt + p.fThigh * 0.25, PANEL, P.cloth, { k: 6, inner: `<path d="M-14,96 L34,96 L36,112 L10,128 L-16,110 Z" fill="${P.lining.shade}"/><path d="M10,40 L18,54 L10,68 L2,54 Z" fill="${P.ember.base}"/>` });
+  raw(c, T([2, -192]), tt, `<circle r="46" fill="url(#emberGlow)"/><path d="M0,-24 L16,0 L0,24 L-16,0 Z" fill="${P.ember.base}" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/><path d="M0,-13 L7,0 L0,13 L-7,0 Z" fill="${P.ember.hi}"/>`);
+  part(c, hip, tt, BELT, P.ember, { k: 5, rim: true, inner: line('M-54,0 L54,0', 2.4, P.ember.shade) });
+  part(c, T([0, 0]), tt, 'M-16,-18 L16,-18 L18,16 L-18,16 Z', P.steel, { k: 4, inner: `<path d="M0,-9 L7,0 L0,9 L-7,0 Z" fill="${P.ice.base}"/>` });
+  part(c, T([0, 2]), tt, PANEL, P.cloth, { k: 6, inner: `<path d="M-24,96 L24,96 L24,112 L0,130 L-24,112 Z" fill="${P.lining.shade}"/><path d="M0,40 L9,56 L0,72 L-9,56 Z" fill="${P.ember.base}"/>` });
 
-  // front leg
-  const hipF = T(HIP_F), kneeF = add(hipF, rot([0, THIGH], p.fThigh)), ankF = add(kneeF, rot([0, SHIN], p.fShin));
-  part(c, hipF, p.fThigh, capsule(THIGH, 45, 34), P.cloth, { rim: true });
-  part(c, hipF, p.fThigh, CUISSE, P.plate, { k: 9, rim: true, sheen: true, inner: line('M-30,70 L30,70', 3, P.plate.shade) });
-  part(c, kneeF, p.fShin, GREAVE, P.steel, { k: 9, rim: true, sheen: true, inner: `<path d="M-6,40 L0,20 L6,40 L4,150 L-4,150 Z" fill="${P.ice.base}" opacity=".9"/>` });
-  part(c, ankF, p.fFoot, FOOT, P.steel, { k: 8, rim: true, sheen: true, inner: line('M10,4 C30,6 46,14 56,24', 3, P.steel.shade) });
-  part(c, kneeF, p.fShin, KNEE, P.steel, { k: 6, sc: 1.2 });
-
-  // faulds over the hips, then the ember sash knotted over them
-  part(c, hip, tt, FAULD, P.steel, { k: 9, rim: true, sheen: true, inner: line('M-48,32 C-10,40 30,40 54,32', 3, P.steel.shade) });
-  part(c, hip, tt, BELT, P.ember, { k: 5, rim: true, inner: line('M-60,2 L58,0', 2.4, P.ember.shade) });
-  part(c, T([-40, 0]), tt, 'M-14,-16 C-2,-22 12,-18 14,-4 C16,10 4,18 -8,16 C-20,14 -24,-6 -14,-16 Z', P.ember, { k: 4 });
+  // other pauldron
+  part(c, shO, tt, PAULDRON_O, P.plate, { k: 9, sheen: true, sc: 0.95, inner: line('M-40,6 C-10,14 20,14 46,6', 3, P.plate.shade) });
 
   // fur ruff and head
   const neck = T(NECK);
   const hd = tt + p.head;
-  part(c, neck, hd, EAR_B, far(P.furDark), { k: 6, sc: HEAD_SC });
-  part(c, add(neck, rot([-4, 14], tt)), tt, RUFF, P.fur, { k: 8, rim: true, sc: 1.4 });
+  part(c, add(neck, rot([0, 10], tt)), tt, RUFF, P.fur, { k: 8, rim: true, sc: 1.3 });
+  part(c, neck, hd, EAR_F, far(P.furDark), { k: 6, sc: HEAD_SC });
   part(c, neck, hd, HEAD, P.fur, { k: 10, rim: true, sc: HEAD_SC, inner:
-    `<path d="${FUR_MASK}" fill="${P.furDark.base}"/>` + line('M118,-56 C104,-52 92,-50 78,-50', 3.4) +
-    `<path d="M98,-52 L102,-38 L106,-53 Z" fill="#fff" stroke="${INK}" stroke-width="2"/>` +
-    line('M-30,-40 C-14,-30 4,-28 20,-34', 3, P.fur.shade) });
-  part(c, neck, hd, HELM, P.steel, { k: 8, rim: true, sheen: true, sc: HEAD_SC, inner: line('M-50,-74 C-30,-100 10,-112 60,-108', 3, P.steel.shade) });
-  part(c, neck, hd, EAR_F, P.furDark, { k: 7, rim: true, sc: HEAD_SC, inner: `<path d="${EAR_IN}" fill="${P.cloth.base}"/>` });
-  // helm gem, eye glow, brow, nose
+    `<path d="${MASK}" fill="${P.furDark.base}"/><path d="${CHEEK}" fill="#ffffff" opacity=".55"/>` + line('M112,-38 C98,-34 84,-32 72,-30', 3.2) +
+    `<path d="M86,-34 L90,-20 L94,-34 Z" fill="#fff" stroke="${INK}" stroke-width="2"/>` });
+  part(c, neck, hd, CIRCLET, P.steel, { k: 6, rim: true, sheen: true, sc: HEAD_SC });
+  part(c, neck, hd, EAR_N, P.furDark, { k: 7, rim: true, sc: HEAD_SC, inner: `<path d="${EAR_N_IN}" fill="${P.cloth.base}"/>` });
   raw(c, neck, hd,
-    `<path d="M-2,-142 L10,-128 L-2,-112 L-14,-128 Z" fill="${P.ice.base}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M-2,-136 L4,-128 L-2,-120 Z" fill="${P.ice.hi}"/>` +
-    `<circle cx="66" cy="-96" r="38" fill="url(#eyeGlow)"/>` +
-    `<path d="${EYE}" fill="${P.ice.base}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><circle cx="73" cy="-98" r="5" fill="#fff"/><circle cx="62" cy="-93" r="2.4" fill="#fff" opacity=".8"/>` +
-    `<path d="${BROW}" fill="${P.furDark.shade}" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/>` +
-    `<path d="${NOSE}" fill="#16202F" stroke="${INK}" stroke-width="3"/><ellipse cx="138" cy="-84" rx="6" ry="3.4" fill="#7C8CA6"/>`,
-    [[-70, -220], [158, -50]], HEAD_SC);
+    `<path d="M4,-136 L15,-122 L4,-106 L-7,-122 Z" fill="${P.ice.base}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M4,-130 L9,-122 L4,-114 Z" fill="${P.ice.hi}"/>` +
+    `<circle cx="-7" cy="-93" r="30" fill="url(#eyeGlow)"/><circle cx="48" cy="-92" r="22" fill="url(#eyeGlow)"/>` +
+    `<path d="${EYE_N}" fill="${P.ice.base}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><circle cx="-2" cy="-95" r="4.6" fill="#fff"/>` +
+    `<path d="${EYE_F}" fill="${P.ice.base}" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/><circle cx="50" cy="-93" r="3.4" fill="#fff"/>` +
+    `<path d="${BROW_N}" fill="${P.furDark.shade}" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/><path d="${BROW_F}" fill="${P.furDark.shade}" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>` +
+    `<path d="${NOSE}" fill="#16202F" stroke="${INK}" stroke-width="3"/><ellipse cx="118" cy="-64" rx="5.5" ry="3.2" fill="#7C8CA6"/>`,
+    [[-74, -216], [136, -30]], HEAD_SC);
 
-  // front arm
-  const shF = T(SH_F), elbF = add(shF, rot([0, UPPER], p.fUpper)), wrF = add(elbF, rot([0, FORE], p.fFore));
-  const fistF = add(wrF, rot([0, FIST], p.fFore));
-  part(c, shF, p.fUpper, capsule(UPPER, 33, 27), P.cloth, { rim: true });
-  part(c, shF, p.fUpper, 'M-29,50 L29,50 L26,112 L-26,112 Z', P.steel, { k: 7, rim: true });
-  // pauldron with ice crystals stays upright with the torso
-  for (const [d] of CRYSTALS) part(c, shF, tt, d, P.ice, { k: 6, sw: 4.5 });
-  part(c, shF, tt, PAULDRON, P.plate, { k: 10, rim: true, sheen: true, sc: 1.05, inner: line('M-40,6 C-10,14 24,14 50,6', 3, P.plate.shade) + line('M-36,-14 C-14,-34 20,-36 40,-20', 3, P.plate.hi) });
-  part(c, elbF, p.fFore, capsule(FORE, 27, 22), P.cloth, { rim: true });
-  part(c, elbF, p.fFore, VAMBRACE, P.steel, { k: 8, rim: true, sheen: true, inner: `<path d="M-10,40 L0,30 L10,40 L6,100 L-6,100 Z" fill="${P.ice.base}" opacity=".85"/>` });
-  part(c, fistF, p.fFore, FIST_D, P.steel, { k: 7, rim: true, sc: FIST_SC, inner: line('M-18,-4 C-6,0 8,0 20,-4', 2.6, P.steel.shade) + line('M-16,14 C-4,18 8,18 20,14', 2.6, P.steel.shade) });
+  // weapon arm (viewer's left): over the torso, pauldron with ice crystals on top
+  const shM = T(SH_M), elbM = add(shM, rot([0, UPPER], p.mUpper)), wrM = add(elbM, rot([0, FORE], p.mFore));
+  const fistM = add(wrM, rot([0, FIST], p.mFore));
+  part(c, shM, p.mUpper, capsule(UPPER, 32, 26), P.fur, { rim: true, k: 8 });
+  part(c, shM, p.mUpper, REREBRACE, P.steel, { k: 7, rim: true, sheen: true });
+  for (const d of CRYSTALS) part(c, shM, tt, d, P.ice, { k: 6, sw: 4.5, sc: 1.05 });
+  part(c, shM, tt, PAULDRON, P.plate, { k: 10, rim: true, sheen: true, sc: 1.08, inner: line('M-40,6 C-10,14 24,14 50,6', 3, P.plate.shade) + line('M-36,-14 C-14,-34 20,-36 40,-20', 3, P.plate.hi) });
+  part(c, elbM, p.mFore, capsule(FORE, 27, 22), P.fur, { rim: true, k: 7 });
+  part(c, elbM, p.mFore, VAMBRACE, P.steel, { k: 8, rim: true, sheen: true, inner: `<path d="M-10,36 L0,26 L10,36 L6,92 L-6,92 Z" fill="${P.ice.base}" opacity=".85"/>` });
+  part(c, fistM, p.mFore, FIST_D, P.steel, { k: 7, rim: true, sc: FIST_SC, inner: line('M-18,-4 C-6,0 8,0 20,-4', 2.6, P.steel.shade) + line('M-16,14 C-4,18 8,18 20,14', 2.6, P.steel.shade) });
 
-  return { body: c.out.join(''), pts: c.pts, main: fistF, off: fistB };
+  return { body: c.out.join(''), pts: c.pts, main: fistM, off: fistO };
 }
 
 const DEFS = `<defs><radialGradient id="eyeGlow"><stop offset="0" stop-color="#62D8FF" stop-opacity=".75"/><stop offset="1" stop-color="#62D8FF" stop-opacity="0"/></radialGradient>` +
