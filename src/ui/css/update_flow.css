@@ -408,3 +408,7 @@
 /* the weapon tag on a narrow preview at large text: the name steps down with the width, and never spills out of its tag */
 .pv-relic b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 360px) { .pv-relic b { font-size: min(1rem, 4.2vw); } }
+
+/* Defeat: the secondary "Change loadout" label must stay inside its button at 320 px with large text. */
+.defeat-screen .df-actions .btn.wide:not(.big) { min-width: 0; max-width: 100%; white-space: normal; line-height: 1.1; text-wrap: balance;
+  font-size: clamp(.875rem, 4.2vw, 1.0625rem); padding-inline: 12px; }

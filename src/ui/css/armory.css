@@ -4,7 +4,8 @@
    Motion is transform/opacity only and stops under reduced motion. Loaded last. */
 
 .armory-screen {
-  --ar-h: clamp(156px, 23vh, 212px);
+  /* the stage grows with the text size so the info plate never clips at 125 % text */
+  --ar-h: max(clamp(156px, 23vh, 212px), calc(8.6rem + 62px));
   --ar-dock: 68px;
   --ar-bot: calc(var(--tabbar-h) + 8px);
   background: radial-gradient(120% 45% at 50% 0%, rgba(31, 180, 232, .18), transparent 70%), linear-gradient(#142034, #0f1724 55%, #0a1019);
@@ -63,7 +64,7 @@
 .ar-flash { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(closest-side at var(--ar-cx) 55%, rgba(225, 248, 255, .95), rgba(98, 216, 255, .35) 55%, transparent); }
 
 /* info plate (right) */
-.ar-plate { position: absolute; z-index: 3; right: 12px; top: 8px; bottom: 8px; left: calc(var(--ar-cx) + 62px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; min-width: 0; overflow: hidden; }
+.ar-plate { position: absolute; z-index: 3; right: 12px; top: 8px; bottom: 8px; left: calc(var(--ar-cx) + 62px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; min-width: 0; overflow: hidden; }
 .ar-plate > * { flex: none; }
 .ar-relic { display: grid; place-items: center; width: 70px; height: 56px; flex: none; position: relative; }
 .ar-relic::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--rc, #a4b2c2) 55%, transparent), transparent); }
@@ -194,7 +195,7 @@
 .ar-art.body img, .ar-art.body .he-thumb { height: 82px; width: auto; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .5)); }
 .ar-art.cr { height: 70px; }
 .ar-card.locked .ar-art.body > * { filter: grayscale(.6) brightness(.72); opacity: .85; }
-.ar-name { position: relative; z-index: 1; font-size: .8125rem; line-height: 1.15; letter-spacing: .03em; text-transform: uppercase; max-width: 100%; min-height: 2.3em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; align-self: center; text-shadow: 0 1px 0 #060b13; }
+.ar-name { position: relative; z-index: 1; font-size: .8125rem; line-height: 1.3; padding-bottom: 1px; letter-spacing: .03em; text-transform: uppercase; max-width: 100%; min-height: 2.3em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; align-self: center; text-shadow: 0 1px 0 #060b13; }
 .ar-stats { position: relative; z-index: 1; display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: center; gap: 3px 6px; width: 100%; padding: 0 4px; }
 .ar-stats.one { grid-template-columns: 1fr; justify-content: center; }
 .ar-atkc { font-size: .8125rem; font-weight: 700; color: var(--ivory-dim); }
@@ -319,7 +320,9 @@
 /* ---------------------------------------------------------------- shorter phones */
 @media (max-height: 799px) { .ar-relic { display: none; } }
 @media (max-height: 700px) {
-  .armory-screen { --ar-h: clamp(138px, 24.5vh, 156px); --ar-dock: 56px; }
+  .armory-screen { --ar-h: clamp(128px, 23vh, 150px); --ar-dock: 56px; }
+  /* short phones: the plate keeps name, Power and the hero / source button; rarity reads from the stage glow and the card */
+  .ar-pm, .ar-atk-sub { display: none; }
   /* the dock sits in the column (it never covers the grid), so short phones trade card height for a full card on screen */
   .ar-card { min-height: 148px; padding: 8px 6px 6px; gap: 2px; contain-intrinsic-size: auto 148px; }
   .ar-art { height: 62px; } .ar-art .ar-frame { --ik: 60px; }
@@ -363,8 +366,9 @@
 }
 @media (min-width: 400px) { .ar-card { min-height: 188px; } }
 /* three columns from 390 px: a fresh player sees a full row of the collection under the stage (critic G4) */
+/* auto-fill on a rem width: 3 columns at 390 px with normal text, back to 2 when the text size is raised (names stay readable) */
 @media (min-width: 380px) {
-  .ar-grid:not(.one) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ar-grid:not(.one) { grid-template-columns: repeat(auto-fill, minmax(7.1rem, 1fr)); gap: 8px; }
   .ar-grid:not(.one) .ar-card { min-height: 166px; padding: 10px 5px 7px; contain-intrinsic-size: auto 166px; }
   .ar-grid:not(.one) .ar-art { height: 66px; }
   .ar-grid:not(.one) .ar-art .ar-frame { --ik: 62px; }
