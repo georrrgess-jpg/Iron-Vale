@@ -412,3 +412,16 @@
 /* Defeat: the secondary "Change loadout" label must stay inside its button at 320 px with large text. */
 .defeat-screen .df-actions .btn.wide:not(.big) { min-width: 0; max-width: 100%; white-space: normal; line-height: 1.1; text-wrap: balance;
   font-size: clamp(.875rem, 4.2vw, 1.0625rem); padding-inline: 12px; }
+
+/* 320-359 wide Home header: tighter token pill and tools so the hero name keeps its letters next to a 4-digit balance */
+@media (max-width: 359px) {
+  .home-top { left: 8px; right: 8px; gap: 4px; }
+  .home-tools { gap: 3px; }
+  .home-tools .home-tokens { padding: 0 8px 0 5px; gap: 4px; }
+  .home-tools .home-tokens .coin { width: 18px; height: 18px; }
+  .home-tools .rewards-btn { width: 44px; min-width: 44px; }
+  .home-id .equip-chip { gap: 5px; padding-left: 4px; padding-right: 7px; }
+  .home-id .hm-avatar { width: 32px; height: 32px; }
+  .home-id .hm-names b { font-size: .75rem; letter-spacing: .02em; }
+  .home-id .hm-names span { font-size: .8125rem; }
+}

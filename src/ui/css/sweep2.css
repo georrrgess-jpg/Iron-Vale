@@ -10,7 +10,7 @@
     radial-gradient(125% 95% at 0% 0%, var(--tp-glow), transparent 62%),
     repeating-linear-gradient(90deg, rgba(255,255,255,.014) 0 2px, transparent 2px 4px),
     linear-gradient(180deg, #2c3643 0%, #1e252e 52%, #131920 100%);
-  box-shadow: 0 0 0 1px #0d0816, 0 0 0 2px var(--tp-hair2), 0 10px 24px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,214,190,.26), inset 0 0 0 3px rgba(12,8,20,.5), inset 0 -14px 22px rgba(0,0,0,.28); }
+  box-shadow: 0 0 0 1px #0a0f14, 0 0 0 2px var(--tp-hair2), 0 10px 24px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,214,190,.26), inset 0 0 0 3px rgba(9,14,19,.5), inset 0 -14px 22px rgba(0,0,0,.28); }
 .combat-screen .tp-card.k-guard { --tp-glow: rgba(70,210,200,.22); --tp-ring: rgba(110,230,220,.55); --tp-hair: #b9d8cf; --tp-hair2: rgba(120,220,208,.34); }
 /* rivets */
 .combat-screen .tp-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0; border-radius: inherit;
@@ -43,7 +43,7 @@
 .tp-title { margin: 0; font: 900 1.25rem/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: #ffc3a0; -webkit-text-stroke: 3px #2a1408; paint-order: stroke fill; text-shadow: 0 2px 0 #2a1408, 0 0 12px rgba(255,160,70,.5); }
 .k-guard .tp-title { color: #c9fbf4; -webkit-text-stroke-color: #082a32; text-shadow: 0 2px 0 #082a32, 0 0 12px rgba(100,230,214,.5); }
 .tp-chips { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
-.tp-chip { flex: none; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 7px 3px; border-radius: 999px; font: 800 0.6875rem/1 var(--font-ui); letter-spacing: .03em; color: var(--ivory-dim); background: rgba(8,5,14,.5); border: 1px solid rgba(217,138,92,.38); }
+.tp-chip { flex: none; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 7px 3px; border-radius: 999px; font: 800 0.6875rem/1 var(--font-ui); letter-spacing: .03em; color: var(--ivory-dim); background: rgba(6,9,13,.5); border: 1px solid rgba(217,138,92,.38); }
 .tp-chip.wpn { flex: 0 1 auto; min-width: 0; color: var(--ivory); }
 .tp-chip.atk { color: #ffb58a; border-color: rgba(255,150,90,.6); }
 .tp-chip.perk { color: #ffb48a; border-color: rgba(255,140,80,.6); background: rgba(70,24,8,.5); }
@@ -73,7 +73,7 @@
 
 /* ---- the Perfect-chain meter: sits on the title row, fills gold with each Perfect in a row ---- */
 .tp-line { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.tp-chain { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 18px; padding: 0 8px; border-radius: 999px; position: relative; background: rgba(6,4,12,.5); border: 1px solid rgba(217,138,92,.24); }
+.tp-chain { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 18px; padding: 0 8px; border-radius: 999px; position: relative; background: rgba(5,8,11,.5); border: 1px solid rgba(217,138,92,.24); }
 .tp-chain .segs { display: inline-flex; gap: 5px; }
 .tp-chain .segs i { width: 8px; height: 8px; rotate: 45deg; background: #1d232b; border: 1px solid #6e5780; }
 .tp-chain .segs i.on { background: linear-gradient(135deg, #ffefe6, #f29762 52%, #b9622f); border-color: #ffd2b8; box-shadow: 0 0 6px rgba(255,163,110,.75); }

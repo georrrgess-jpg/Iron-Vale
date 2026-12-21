@@ -220,7 +220,7 @@
 .vc-star small { font-size: 0.75rem; line-height: 1.15; color: var(--ivory-dim); }
 .vc-star.on small { color: var(--ivory); }
 .vc-unlocks { display: flex; gap: 8px; width: 100%; padding-bottom: 2px; }
-.vc-unlock { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 4px; background: linear-gradient(#4f3d63, #382c48); border: 2px solid var(--r-common); }
+.vc-unlock { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 4px; background: linear-gradient(#3d4f63, #2c3948); border: 2px solid var(--r-common); }
 .vc-unlock.r-rare { border-color: var(--r-rare); } .vc-unlock.r-epic { border-color: var(--r-epic); } .vc-unlock.r-legendary { border-color: var(--r-legendary); }
 .vc-unlock.hero, .vc-unlock.trophy { border-color: var(--gold); }
 .vc-unlock > img { width: 40px; height: 40px; object-fit: contain; object-position: 50% 0; }
@@ -255,7 +255,7 @@
   -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
 .rv-reel:has(.rv-card) { opacity: 1; }
 .rv-track { position: absolute; left: 0; top: 30px; display: flex; gap: 10px; will-change: transform; }
-.rv-card { flex: none; width: var(--cw, 130px); height: 188px; border-radius: 4px; border: 3px solid var(--r-common); background: radial-gradient(circle at 50% 35%, #6d5488, #3b2c4b 70%);
+.rv-card { flex: none; width: var(--cw, 130px); height: 188px; border-radius: 4px; border: 3px solid var(--r-common); background: radial-gradient(circle at 50% 35%, #546c88, #2c3a4b 70%);
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 6px 10px; box-shadow: 0 6px 14px rgba(0,0,0,.4); transform-origin: 50% 50%; }
 .rv-card.r-rare { border-color: var(--r-rare); } .rv-card.r-epic { border-color: var(--r-epic); } .rv-card.r-legendary { border-color: var(--r-legendary); box-shadow: 0 0 18px rgba(245,185,66,.35), 0 6px 14px rgba(0,0,0,.4); }
 .rv-card-art { flex: 1 1 0; min-height: 0; display: grid; place-items: center; }

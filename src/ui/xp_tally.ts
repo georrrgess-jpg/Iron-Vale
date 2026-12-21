@@ -149,7 +149,7 @@ export function createXpTally(xp: XpSummary, o: XpTallyOpts = {}): XpTally {
       const t = af.effect?.getComputedTiming().progress;
       if (typeof t !== 'number') return;
       const p = p0 + (p1 - p0) * t;
-      em.emit({ x: bar.offsetLeft + p * barW, y: bar.offsetTop + bar.offsetHeight / 2, n: 1, kind: 'spark', dist: [10, 30], angle: [-160, -20], size: [3, 6], colors: ['#fff3c4', '#ffd36b', '#ffffff'], life: [320, 520], g: 12 });
+      em.emit({ x: bar.offsetLeft + p * barW, y: bar.offsetTop + bar.offsetHeight / 2, n: 1, kind: 'spark', dist: [10, 30], angle: [-160, -20], size: [3, 6], colors: ['#dff6ff', '#7fe0ff', '#ffffff'], life: [320, 520], g: 12 });
     }, 80);
     await sleep(ms);
     window.clearInterval(timer);
@@ -168,7 +168,7 @@ export function createXpTally(xp: XpSummary, o: XpTallyOpts = {}): XpTally {
     an(ringEl, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0.75 }, { transform: 'translate(-50%,-50%) scale(2.1)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.8,.25,1)' });
     an(glow, [{ opacity: 0 }, { opacity: 0.7, offset: 0.25 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' });
     snd('xpPop'); buzz(wraps > 3 ? 6 : 16);
-    if (wraps <= 3) em.emit({ x: badge.offsetLeft + badge.offsetWidth / 2, y: badge.offsetTop + badge.offsetHeight / 2, n: 10, kind: 'spark', dist: [34, 80], size: [4, 8], colors: ['#fff3c4', '#ffd36b', '#ffffff'], life: [450, 800], g: 14 });
+    if (wraps <= 3) em.emit({ x: badge.offsetLeft + badge.offsetWidth / 2, y: badge.offsetTop + badge.offsetHeight / 2, n: 10, kind: 'spark', dist: [34, 80], size: [4, 8], colors: ['#dff6ff', '#7fe0ff', '#ffffff'], life: [450, 800], g: 14 });
     await sleep(wraps > 3 ? 90 : 260);
   }
 
@@ -364,7 +364,7 @@ if (import.meta.env.DEV) {
     for (let l = before.level + 1; l <= after.level; l++) gained.push(l);
     document.querySelector('.lvl-dev')?.remove();
     const t = createXpTally({ rows: p.rows, total, before, after, levelsGained: gained }, { kind: defeat ? 'defeat' : 'win', preview: true });
-    const host = h('div', { class: `victory-screen vs-grouped lvl-dev${defeat ? ' defeat-screen' : ''}`, style: 'position:absolute;inset:0;z-index:40;background:#1b1426;display:flex;flex-direction:column;justify-content:flex-start;padding:60px 18px 0;overflow:auto' },
+    const host = h('div', { class: `victory-screen vs-grouped lvl-dev${defeat ? ' defeat-screen' : ''}`, style: 'position:absolute;inset:0;z-index:40;background:#141c26;display:flex;flex-direction:column;justify-content:flex-start;padding:60px 18px 0;overflow:auto' },
       h('div', { class: 'vs-card' }, h('div', { class: 'vs-head' }, h('b', null, '2-3 Saltgrave Run'), h('span', null, 'Cleared')), t.el),
       h('div', { class: 'vc-actions' }, h('button', { class: 'btn gold big wide glow', type: 'button' }, h('span', null, 'Next mission'))));
     document.getElementById('app')!.append(host);

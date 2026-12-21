@@ -82,7 +82,7 @@ register('mastery', (params) => {
         h('div', { class: 'mp-crest-wrap' }, crest, h('span', { class: `mp-art r-${w.rarity}` }, itemArt(sel, 40))),
         h('div', { class: 'mp-forge-txt' },
           h('small', { class: 'mp-kicker' }, h('i', { class: 'mst-swatch', 'aria-hidden': 'true' }), `${TIER_NAME[tier]} tier · Rank ${st.rank} of 10`),
-          h('h2', { class: 'display' }, st.name),
+          h('h2', { class: 'display', style: `--nch:${Math.max(6, st.name.length)}` }, st.name),
           h('b', { class: 'mp-wname' }, w.name),
           titleLine(st.rank, st.title))),
       h('div', { class: 'mp-xprow' },

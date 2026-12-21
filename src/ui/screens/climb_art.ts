@@ -4,9 +4,9 @@
  */
 const S = (body: string) =>
   `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
-const G = 'fill="currentColor" stroke="#2a1630" stroke-width="2"';
-const L = 'stroke="#2a1630" stroke-width="2"';
-const D = 'fill="#2a1630"';
+const G = 'fill="currentColor" stroke="#17222f" stroke-width="2"';
+const L = 'stroke="#17222f" stroke-width="2"';
+const D = 'fill="#17222f"';
 
 export const BOON_ICON: Record<string, string> = {
   whetstone: S(`<path ${G} d="M6 20 18 6l8 6-12 14z"/><path ${L} d="M12 16l6 4M4 8l3 2M9 4l1 3"/>`),
@@ -19,7 +19,7 @@ export const BOON_ICON: Record<string, string> = {
   hauberk: S(`<path ${G} d="M9 4h14l5 7-4 3v15H8V14l-4-3z"/><path ${L} d="M12 12h8M12 17h8M12 22h8" stroke-dasharray="2 2"/>`),
   palisade: S(`<g ${G}><path d="M5 10l3-6 3 6v18H5z"/><path d="M13 10l3-6 3 6v18h-6z"/><path d="M21 10l3-6 3 6v18h-6z"/></g><path ${L} d="M3 16h26M3 23h26"/>`),
   poultice: S(`<path ${G} d="M9 9h14v3l3 3v13H6V15l3-3z"/><path ${G} d="M11 4h10v5H11z"/><path d="M14 17h4v3h3v4h-3v3h-4v-3h-3v-4h3z" ${D}/>`),
-  parry: S(`<path ${G} d="M4 26 22 8l3-4 3 3-4 3L6 28z"/><path ${G} d="M28 26 10 8 7 4 4 7l4 3 18 18z"/><circle cx="16" cy="16" r="3" fill="#fff6d6" stroke="#2a1630" stroke-width="1.5"/>`),
+  parry: S(`<path ${G} d="M4 26 22 8l3-4 3 3-4 3L6 28z"/><path ${G} d="M28 26 10 8 7 4 4 7l4 3 18 18z"/><circle cx="16" cy="16" r="3" fill="#e6f6ff" stroke="#17222f" stroke-width="1.5"/>`),
   bastion: S(`<path ${G} d="M7 29V10h3V6h3v4h6V6h3v4h3v19z"/><path d="M14 29v-7a2 2 0 0 1 4 0v7z" ${D}/><path ${L} d="M7 15h18"/>`),
   tuning: S(`<path ${G} d="M10 3h4v14a2 2 0 0 0 4 0V3h4v14a6 6 0 0 1-4 5.7V30h-4v-7.3A6 6 0 0 1 10 17z"/><path stroke="currentColor" stroke-width="2" d="M3 8c-1 3-1 6 0 9M29 8c1 3 1 6 0 9"/>`),
   clapper: S(`<path ${G} d="M16 4c-6 0-8 5-8 11v5l-3 4h22l-3-4v-5c0-6-2-11-8-11z"/><circle cx="16" cy="26" r="3" ${G}/><path ${L} d="M16 2v2"/>`),

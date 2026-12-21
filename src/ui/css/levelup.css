@@ -34,7 +34,7 @@
 .rw-ic .ico { width: 70%; height: 70%; color: var(--gold-hi); }
 .rw-ic .ico svg { width: 100%; height: 100%; }
 .rw-ic .lb { --bs: calc(var(--s, 40px) * .86); }
-.rw-frame { width: 78%; aspect-ratio: 1; border-radius: 50%; border: 4px double var(--gold-hi); box-shadow: inset 0 0 0 2px var(--plum), 0 0 8px rgba(245,177,140,.4); }
+.rw-frame { width: 78%; aspect-ratio: 1; border-radius: 50%; border: 4px double var(--teal-hi, #62d8ff); box-shadow: inset 0 0 0 2px var(--plum), 0 0 8px rgba(98,216,255,.4); }
 
 /* ---------------------------------------------------------------- XP tally card (inside the victory card) */
 .vs-xp { container-type: inline-size; --bd: #aebac8; --bd-hi: #f1f5fa; --bd-lo: #36485f; position: relative; display: flex; flex-direction: column; gap: 7px; padding: 9px 10px 9px; border-radius: var(--r-m);
@@ -101,14 +101,17 @@
 .lvu-band em { color: var(--gold-hi); }
 .lvu-rw { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
 .lvu-card { --rc: var(--r-common); flex: 0 0 auto; width: 108px; min-height: 104px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 8px 6px 7px; border-radius: var(--r-m); border: 2px solid var(--rc);
-  background: linear-gradient(color-mix(in srgb, var(--rc) 22%, rgba(15,23,32,.94)), rgba(11,17,24,.94)); box-shadow: 0 0 14px color-mix(in srgb, var(--rc) 40%, transparent); will-change: transform, opacity; }
+  background: linear-gradient(180deg, #22303f 0, #172230 48%, #0f1822 100%); border-color: color-mix(in srgb, var(--rc) 78%, #6f8296);
+  box-shadow: inset 0 1px 0 rgba(218,230,241,.16), inset 0 -3px 0 color-mix(in srgb, var(--rc) 55%, transparent), 0 3px 0 rgba(4,7,11,.6), 0 0 10px color-mix(in srgb, var(--rc) 24%, transparent); will-change: transform, opacity; }
 .lvu-card small { font: 800 var(--fs-xs, .75rem) / 1.1 var(--font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--ivory-dim); }
 .lvu-card b { font: 800 .875rem / 1.15 var(--font-ui); color: var(--ivory); overflow-wrap: anywhere; }
 .lvu-card.r-rare { --rc: var(--r-rare); } .lvu-card.r-epic { --rc: var(--r-epic); } .lvu-card.r-legendary { --rc: var(--r-legendary); }
-.lvu-card.big { width: min(100%, 176px); min-height: 134px; gap: 4px; box-shadow: 0 0 26px color-mix(in srgb, var(--rc) 60%, transparent); }
+.lvu-card.big { width: min(100%, 176px); min-height: 134px; gap: 4px; box-shadow: inset 0 1px 0 rgba(218,230,241,.18), inset 0 -3px 0 color-mix(in srgb, var(--rc) 60%, transparent), 0 3px 0 rgba(4,7,11,.6), 0 0 18px color-mix(in srgb, var(--rc) 34%, transparent); }
 .lvu-card.big b { font-size: 1rem; }
 .lvu-actions { display: grid; justify-items: center; gap: 2px; width: 100%; margin-top: 2px; }
 .lvu-actions .btn { width: min(100%, 300px); }
+/* large text: the big Claim label steps down with the width instead of spilling out of its button */
+.lvu-actions .btn.big { max-width: 100%; min-width: 0; padding-inline: 14px; font-size: min(var(--fs-2xl), 8.2vw); letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lvu-later { color: var(--lavender); min-width: 80px; min-height: 48px; }
 .sig-1 .lvu-banner b, .sig-2 .lvu-banner b, .sig-3 .lvu-banner b { color: #dae6f1; }
 .sig-2 .lvu-rays { width: 720px; height: 720px; }

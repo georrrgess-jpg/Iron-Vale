@@ -96,7 +96,7 @@
 .ik-rim { position: absolute; left: 50%; top: 50%; z-index: 0; width: 160%; aspect-ratio: 1; margin: -80% 0 0 -80%; pointer-events: none;
   background: conic-gradient(from 0deg, #ff2f5f, #ff8ab0 14%, #ffffff 20%, #36e6ff 32%, #2a5bff 44%, #ff2f5f 56%, #ffe4ec 66%, #36e6ff 80%, #ff2f5f); }
 .ik-aurora { position: absolute; inset: 3px; z-index: 0; overflow: hidden; pointer-events: none; border-radius: max(3px, calc(var(--ik) * .1));
-  background: radial-gradient(120% 90% at 50% 110%, rgba(255, 47, 95, .35), transparent 60%), linear-gradient(180deg, #1e0c18, #06121c); }
+  background: radial-gradient(120% 90% at 50% 110%, rgba(255, 47, 95, .35), transparent 60%), linear-gradient(180deg, #0e151c, #06121c); }
 .ik-aurora::before, .ik-aurora::after { content: ''; position: absolute; width: 140%; height: 70%; left: -20%; border-radius: 50%; filter: blur(calc(var(--ik) * .08)); opacity: .75; }
 .ik-aurora::before { top: -18%; background: radial-gradient(closest-side, rgba(54, 230, 255, .85), rgba(54, 230, 255, 0)); }
 .ik-aurora::after { bottom: -22%; background: radial-gradient(closest-side, rgba(255, 47, 95, .85), rgba(255, 47, 95, 0)); }

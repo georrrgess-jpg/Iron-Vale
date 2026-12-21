@@ -105,7 +105,7 @@ html.reduced-anim .mst-aura .rig .wpn, html.reduced .mst-aura .rig .wpn { animat
 .mp-art { position: absolute; right: -8px; bottom: -4px; width: 46px; height: 46px; display: grid; place-items: center; clip-path: var(--chamfer-s);
   background: linear-gradient(#1c2a3e, #0c1420); box-shadow: inset 0 0 0 1.5px var(--rc, var(--r-common)); }
 .mp-art.r-common { --rc: var(--r-common); } .mp-art.r-rare { --rc: var(--r-rare); } .mp-art.r-epic { --rc: var(--r-epic); } .mp-art.r-legendary { --rc: var(--r-legendary); } .mp-art.r-mythic { --rc: var(--r-mythic); }
-.mp-forge-txt { display: grid; gap: 3px; min-width: 0; }
+.mp-forge-txt { display: grid; gap: 3px; min-width: 0; container-type: inline-size; }
 .mp-kicker { display: inline-flex; align-items: center; gap: 7px; font: 800 .75rem/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--tm) 55%, #fff); }
 .mp-forge-txt h2 { margin: 0; font: 900 var(--fs-2xl)/1.05 var(--font-display); color: #fff; overflow-wrap: anywhere; text-shadow: 0 0 18px color-mix(in srgb, var(--tm) 60%, transparent), 0 2px 0 #060b13; }
 .mp-wname { font: 800 var(--fs-m)/1.2 var(--font-ui); color: var(--ivory); }
@@ -343,3 +343,6 @@ html.reduced-anim .mst-line.in, html.reduced .mst-line.in { animation: none; }
 .cmb-txt { display: grid; min-width: 0; } .cmb-txt b { font-size: var(--fs-m); } .cmb-txt small { font-size: var(--fs-xs); color: var(--ivory-dim); overflow-wrap: anywhere; }
 .cmb-go { font: 800 var(--fs-xs)/1 var(--font-ui); color: var(--gold-hi); text-transform: uppercase; letter-spacing: .05em; }
 .card { position: relative; }
+
+/* rank name: one unbroken word, sized to the column by its length ("Grandmaster" at 320 px never splits mid-word) */
+.mp-forge-txt h2 { font-size: min(var(--fs-2xl), calc(100cqi / (var(--nch, 8) * .8))); overflow-wrap: normal; white-space: nowrap; }

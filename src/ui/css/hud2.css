@@ -33,7 +33,7 @@
   box-shadow: 0 2px 0 rgba(0,0,0,.5), 0 3px 7px rgba(0,0,0,.45); }
 .combat-screen .bar.hp.boss { height: 1.7rem; background: linear-gradient(#11151a, #11151a) padding-box, linear-gradient(#ffdac4, #c8652c 46%, #f5b28c 54%, #6a4414) border-box; box-shadow: 0 2px 0 rgba(0,0,0,.5), 0 0 10px rgba(255,150,90,.35), 0 3px 7px rgba(0,0,0,.45); }
 .combat-screen .bar.hp.elite { background: linear-gradient(#11151a, #11151a) padding-box, linear-gradient(#ffd2a0, #b4501e 46%, #f0905a 54%, #6a2410) border-box; }
-.combat-screen .bar.hp .trough { position: absolute; inset: 0; border-radius: 7px; overflow: hidden; background: linear-gradient(#0c0712, #171d24 55%, #101419); box-shadow: inset 0 2px 5px rgba(0,0,0,.75); }
+.combat-screen .bar.hp .trough { position: absolute; inset: 0; border-radius: 7px; overflow: hidden; background: linear-gradient(#080c11, #171d24 55%, #101419); box-shadow: inset 0 2px 5px rgba(0,0,0,.75); }
 .combat-screen .bar.hp .trough::after { content: ''; position: absolute; inset: 0 0 52% 0; background: linear-gradient(rgba(255,255,255,.24), rgba(255,255,255,.03)); pointer-events: none; }
 .combat-screen .bar.hp .trough::before { content: ''; position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; background: rgba(255,255,255,.75); }
 .combat-screen .bar.hp.p-heal .trough::before { background: linear-gradient(rgba(170,255,185,.9), rgba(120,255,150,.25)); animation: hpflash .65s ease-out; }
@@ -49,7 +49,7 @@
 .combat-screen .bar.hp .sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; z-index: 2; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255,255,255,.34), transparent); transform: translateX(-130%) skewX(-18deg); opacity: 0; }
 .combat-screen .bar.hp .sheen.go { animation: hpsheen 1.1s ease-out 1; }
 @keyframes hpsheen { 0% { transform: translateX(-130%) skewX(-18deg); opacity: 1; } 100% { transform: translateX(380%) skewX(-18deg); opacity: 1; } }
-.combat-screen .bar.hp .nts b { position: absolute; top: 0; bottom: 0; width: 2px; z-index: 2; transform: translateX(-1px); background: rgba(18,8,26,.92); box-shadow: 1px 0 0 rgba(255,195,160,.6); }
+.combat-screen .bar.hp .nts b { position: absolute; top: 0; bottom: 0; width: 2px; z-index: 2; transform: translateX(-1px); background: rgba(11,17,23,.92); box-shadow: 1px 0 0 rgba(255,195,160,.6); }
 .combat-screen .bar.hp::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 7px;
   background: radial-gradient(circle at 5px 50%, #ffd7c0 0 1.5px, #8a4924 2.2px, transparent 2.8px), radial-gradient(circle at calc(100% - 5px) 50%, #ffd7c0 0 1.5px, #8a4924 2.2px, transparent 2.8px); }
 .combat-screen .bar.hp::before { content: ''; position: absolute; inset: -3px; border-radius: 11px; pointer-events: none; opacity: 0; box-shadow: 0 0 0 2px #ff4a3a, 0 0 12px 2px rgba(255,60,40,.85); }
@@ -105,14 +105,14 @@
 /* ================= Attack / Guard banners: gem, big number, meter ring, armed glow ================= */
 .combat-screen .cb-bank { gap: 12px; }
 .combat-screen .pill.atk, .combat-screen .pill.grd { position: relative; gap: 6px; padding: 0 12px 0 0; margin-left: 8px; border-radius: 10px 18px 18px 10px; border: 2px solid transparent; overflow: visible;
-  background: linear-gradient(#5b4672, #313a46 55%, #232a34) padding-box, linear-gradient(#f9c2a2, #a86036 50%, #7a4222) border-box; box-shadow: 0 2px 0 #181d23, 0 3px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.14); }
+  background: linear-gradient(#465b72, #313a46 55%, #232a34) padding-box, linear-gradient(#f9c2a2, #a86036 50%, #7a4222) border-box; box-shadow: 0 2px 0 #181d23, 0 3px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.14); }
 .combat-screen .pill .pgem { position: relative; flex: none; margin-right: 2px; height: calc(100% + 8px); aspect-ratio: 1; margin-left: -10px; border-radius: 50%; display: grid; place-items: center;
   background: radial-gradient(circle at 35% 28%, #ffc8a8, #d27a2c 55%, #7a2a1a); box-shadow: 0 2px 4px rgba(0,0,0,.65), inset 0 0 0 1.5px rgba(255,255,255,.35); }
 .combat-screen .pill.grd .pgem { background: radial-gradient(circle at 35% 28%, #d0fbf6, #2fb0aa 55%, #145a5e); }
 .combat-screen .pill .pgem > .ico { width: 55%; height: 55%; color: #fff; filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
 .combat-screen .pill .pgem .ring { position: absolute; inset: -4px; display: block; }
 .combat-screen .pill .pgem .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
-.combat-screen .pill .ring .rt { fill: none; stroke: rgba(10,6,18,.55); stroke-width: 3; }
+.combat-screen .pill .ring .rt { fill: none; stroke: rgba(8,12,16,.55); stroke-width: 3; }
 .combat-screen .pill .ring .rf { fill: none; stroke: #ffb58a; stroke-width: 3; stroke-linecap: butt; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .3s ease-out; }
 .combat-screen .pill.grd .ring .rf { stroke: #7ff6ea; }
 .combat-screen .pill.full .ring .rf { stroke: #ffdcc8; }
@@ -123,7 +123,7 @@
 .combat-screen .pill.armed .pgem::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 9px 1px rgba(255,157,100,.85); }
 .combat-screen .pill.grd.armed .pgem::after { box-shadow: 0 0 9px 1px rgba(110,240,230,.8); }
 /* the pending-damage readout lives inside the Attack banner */
-.combat-screen .pill .pend { display: none; height: auto; padding: 2px 7px 2px 6px; gap: 3px; border-radius: 999px; background: rgba(18,10,26,.72); border: 1px solid rgba(245,178,140,.6); box-shadow: none; }
+.combat-screen .pill .pend { display: none; height: auto; padding: 2px 7px 2px 6px; gap: 3px; border-radius: 999px; background: rgba(12,18,24,.72); border: 1px solid rgba(245,178,140,.6); box-shadow: none; }
 .combat-screen .pill .pend.on { display: inline-flex; }
 .combat-screen .pill .pend .ico { display: none !important; }
 .combat-screen .pill .pend::before { content: '→'; color: #e3a480; font: 900 0.8125rem/1 var(--font-ui); }
@@ -148,7 +148,7 @@
 @keyframes mote { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .75; } 85% { opacity: .45; } 100% { transform: translate(14px, -190px); opacity: 0; } }
 .combat-screen .cb-vig { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; --vc: rgba(255,255,255,.55); background: radial-gradient(ellipse at 50% 58%, transparent 50%, var(--vc) 100%); }
 .combat-screen .cb-vig[data-kind="gold"] { --vc: rgba(255,144,80,.8); } .combat-screen .cb-vig[data-kind="red"] { --vc: rgba(255,40,30,.75); } .combat-screen .cb-vig[data-kind="ko"] { --vc: rgba(15,25,37,.9); }
-.combat-screen .gshadow { position: absolute; left: 6%; right: 6%; bottom: -4px; height: 13px; border-radius: 50%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at center, rgba(8,4,16,.62), rgba(8,4,16,0) 70%); }
+.combat-screen .gshadow { position: absolute; left: 6%; right: 6%; bottom: -4px; height: 13px; border-radius: 50%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at center, rgba(7,10,13,.62), rgba(7,10,13,0) 70%); }
 .combat-screen .haura { position: absolute; left: -12%; right: -12%; top: 8%; bottom: -2%; z-index: -1; border-radius: 50%; pointer-events: none; opacity: 0; --ac: rgba(255,157,100,.8); background: radial-gradient(ellipse at 50% 60%, var(--ac), transparent 66%); }
 .combat-screen .haura[data-kind="red"] { --ac: rgba(255,60,50,.8); } .combat-screen .haura[data-kind="teal"] { --ac: rgba(80,235,225,.75); }
 .combat-screen .fnum.good { color: #c8fbe6; font-size: 2.75rem; text-shadow: 0 3px 0 #0e2a22, 0 0 16px rgba(120,255,200,.6); }

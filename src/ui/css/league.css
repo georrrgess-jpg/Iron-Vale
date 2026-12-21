@@ -258,7 +258,7 @@
 .lg-result { overflow: hidden; }
 .lg-res-veil { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, rgba(9,14,23,.55) 0%, rgba(9,14,23,.15) 22%, rgba(9,14,23,.35) 40%, rgba(9,14,23,.92) 58%, #090e17 100%); }
-.lg-result.loss .lg-res-veil { background: linear-gradient(180deg, rgba(9,14,23,.7) 0%, rgba(20,12,20,.4) 26%, rgba(9,14,23,.5) 40%, rgba(9,14,23,.94) 58%, #090e17 100%); }
+.lg-result.loss .lg-res-veil { background: linear-gradient(180deg, rgba(9,14,23,.7) 0%, rgba(12,16,20,.4) 26%, rgba(9,14,23,.5) 40%, rgba(9,14,23,.94) 58%, #090e17 100%); }
 .lg-res-body { gap: 10px; padding-top: calc(8px + var(--safe-t)); }
 .lg-res-head { display: grid; justify-items: center; gap: 2px; }
 .lg-res-head .ribbon { font-size: clamp(1.5rem, 8vw, 2rem); }
@@ -407,7 +407,7 @@
 .lg-sr-top { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .lg-sr-place { display: grid; gap: 2px; text-align: left; }
 .lg-sr-place small { font: 700 .6875rem/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--teal-hi); }
-.lg-sr-place b { font: 900 2.75rem/1 var(--font-display); color: #fff; text-shadow: 0 0 18px rgba(98,216,255,.6); }
+.lg-sr-place b { font: 900 2.75rem/1.12 var(--font-display); color: #fff; text-shadow: 0 0 18px rgba(98,216,255,.6); }
 .lg-seasonres.podium .lg-sr-place b { text-shadow: 0 0 18px rgba(255,138,76,.8); }
 .lg-sr-place span { font: 700 .875rem/1.2 var(--font-ui); color: var(--ivory-dim); }
 .lg-sr-rw { display: grid; justify-items: center; gap: 6px; }

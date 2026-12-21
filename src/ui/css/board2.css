@@ -4,13 +4,13 @@
 /* ---------- frame + grooves ---------- */
 .combat-screen .board {
   background: repeating-linear-gradient(135deg, rgba(255,255,255,.018) 0 2px, rgba(0,0,0,0) 2px 6px), radial-gradient(130% 110% at 50% 0%, #2f3844 0, #222932 55%, #191e25 100%);
-  border-color: #8a6aa0 #6a4f80 #54406a #7a5d90;
+  border-color: #6a83a0 #4f6680 #40546a #5d7590;
   box-shadow: 0 0 0 2px #171c23, 0 9px 18px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,182,140,.30), inset 0 3px 10px rgba(0,0,0,.7);
   contain: layout style;
 }
 .combat-screen .board .board-fx { contain: paint; }
 .combat-screen .board .cell:not(.tile) {
-  background: radial-gradient(120% 120% at 50% 0%, #191e25 0, #0f0a16 100%);
+  background: radial-gradient(120% 120% at 50% 0%, #191e25 0, #0b1015 100%);
   box-shadow: inset 0 2px 4px rgba(0,0,0,.85), inset 0 -1px 0 rgba(255,214,190,.07), 0 1px 0 rgba(255,214,190,.06), 0 0 0 1px rgba(0,0,0,.35);
 }
 

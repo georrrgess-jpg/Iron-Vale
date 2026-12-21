@@ -7,7 +7,7 @@
   transition: transform var(--dur-fast) var(--ease-out); }
 .pursuit-strip:active { transform: translateY(2px); }
 .pursuit-strip:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 3px; }
-.ps-art { grid-row: 1 / span 2; width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--r-s); background: rgba(20,14,30,.55); border: 2px solid var(--r-common); overflow: hidden; }
+.ps-art { grid-row: 1 / span 2; width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--r-s); background: rgba(15,22,29,.55); border: 2px solid var(--r-common); overflow: hidden; }
 .ps-art.r-rare { border-color: var(--r-rare); } .ps-art.r-epic { border-color: var(--r-epic); } .ps-art.r-legendary { border-color: var(--r-legendary); }
 .ps-main { display: grid; gap: 3px; min-width: 0; }
 .ps-goal { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
@@ -40,7 +40,7 @@
 
 .jr-goal { display: flex; flex-direction: column; gap: 8px; }
 .jr-goal-top { display: flex; gap: 12px; align-items: center; }
-.jr-goal-art { flex: none; width: 100px; height: 100px; display: grid; place-items: center; border-radius: var(--r-m); background: rgba(20,14,30,.5); border: 2px solid var(--r-common); overflow: hidden; }
+.jr-goal-art { flex: none; width: 100px; height: 100px; display: grid; place-items: center; border-radius: var(--r-m); background: rgba(15,22,29,.5); border: 2px solid var(--r-common); overflow: hidden; }
 .jr-goal-art.r-rare { border-color: var(--r-rare); } .jr-goal-art.r-epic { border-color: var(--r-epic); } .jr-goal-art.r-legendary { border-color: var(--r-legendary); }
 .jr-goal-txt { min-width: 0; display: grid; gap: 4px; }
 .jr-goal-txt small { font-size: var(--fs-xs); color: var(--gold-hi); text-transform: uppercase; letter-spacing: .05em; }
@@ -69,7 +69,7 @@
 .jr-body .btn.sm { min-height: var(--hit); }
 .jr-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .jr-pick-item { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 8px; border-radius: var(--r-m); text-align: left; color: var(--ivory);
-  background: rgba(40,30,55,.85); border: 2px solid var(--r-common); }
+  background: rgba(30,42,55,.85); border: 2px solid var(--r-common); }
 .jr-pick-item.r-rare { border-color: var(--r-rare); } .jr-pick-item.r-epic { border-color: var(--r-epic); } .jr-pick-item.r-legendary { border-color: var(--r-legendary); }
 .jr-pick-item.on { box-shadow: var(--glow-sel); }
 .jr-pick-item span { display: grid; min-width: 0; }
@@ -93,7 +93,7 @@
 .jr-contract.st-locked { opacity: .6; }
 
 .jr-trial { display: grid; grid-template-columns: 64px 1fr; gap: 6px 10px; align-items: start; }
-.jr-trial-art { width: 64px; height: 64px; display: grid; place-items: center; border-radius: var(--r-s); background: rgba(20,14,30,.5); border: 2px solid var(--r-common); overflow: hidden; }
+.jr-trial-art { width: 64px; height: 64px; display: grid; place-items: center; border-radius: var(--r-s); background: rgba(15,22,29,.5); border: 2px solid var(--r-common); overflow: hidden; }
 .jr-trial-art.r-rare { border-color: var(--r-rare); } .jr-trial-art.r-epic { border-color: var(--r-epic); } .jr-trial-art.r-legendary { border-color: var(--r-legendary); }
 .jr-trial-txt { display: grid; gap: 2px; min-width: 0; }
 .jr-trial-txt small { font-size: var(--fs-xs); color: var(--ivory-dim); }
