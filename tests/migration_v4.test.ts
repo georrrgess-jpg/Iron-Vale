@@ -3,7 +3,7 @@ import {
   BACKUP_KEY, SAVE_KEY, SAVE_VERSION, createNewSave, loadSave, parseSave, validateSave, type StorageAdapter,
 } from '../src/core/save';
 import { allocateTx, canPursue, completeMission, pursuitCandidates, pursuitInfo, reconcileMilestones, setPursuit } from '../src/core/progression';
-import { CHAPTER_BOUNTY_TOKENS } from '../src/core/balance';
+import { CHAPTER_BOUNTY_TOKENS, STAR_MILESTONE_TOKENS } from '../src/core/balance';
 import { MISSIONS } from '../src/core/content/campaign';
 import type { SaveState } from '../src/core/types';
 
@@ -68,7 +68,8 @@ describe('save v4 migration', () => {
     const played = clearThrough(createNewSave(1, 4), 'c2m8');
     const v3 = { ...asV3(played), tokens: 11 };
     const s = parseSave(JSON.stringify(v3))!.save;
-    expect(s.tokens).toBe(11 + CHAPTER_BOUNTY_TOKENS[0] + CHAPTER_BOUNTY_TOKENS[1]);
+    // + the Frostforge 12-star milestones of both chapters (clearThrough earns every star)
+    expect(s.tokens).toBe(11 + CHAPTER_BOUNTY_TOKENS[0] + CHAPTER_BOUNTY_TOKENS[1] + STAR_MILESTONE_TOKENS.half(1) + STAR_MILESTONE_TOKENS.half(2));
     expect(s.entitlements).toEqual(expect.arrayContaining(['ms.c1m8.bounty.v1', 'ms.c2m8.bounty.v1', 'ms.c1m8.hero.bast.v1', 'ms.c2m8.weapon.rosethorn_pike.v1']));
     expect(s.unlockedHeroes).toEqual(['garrick', 'bast', 'kite']);
     // the live path grants the bounty on a first boss clear, and never on a replay
@@ -128,8 +129,8 @@ describe('selected pursuit', () => {
     const p = pursuitInfo(s);
     expect(p).toMatchObject({ itemId: 'garrick_duskguard', chosen: true, tokenPrice: 60, tokensNeeded: 45, tokenProgress: 0.25, purchasable: false });
     expect(p.routes).toEqual(['Victory Chests from Ashgate onward', 'Token catalog: 60 tokens']);
-    // epic tier: Ruin + Moonsworn; the owned starter is the only Common, so its 55% is redistributed (F-12)
-    expect(p.chestChance).toBeCloseTo((0.12 / 0.45) / 2, 6);
+    // epic tier: Ruin + Moonsworn; the owned starter is the only Common, so its 58% moves to Rare (F-12, Frostforge)
+    expect(p.chestChance).toBeCloseTo(0.092 / 2, 6); // Frostforge: the empty Common weight lands on Rare, Epic keeps 9.2%
     const wayfarer = pursuitInfo(setPursuit(s, 'garrick_wayfarer'));
     expect(wayfarer.routes).toContain('Chapter 1 contract reward');
   });
@@ -162,7 +163,7 @@ describe('pre-migration original is kept (F-10) and the upgrade is announced onc
     const st = memStorage({ [SAVE_KEY]: JSON.stringify(asV3(played)) });
     loadSave(st, 0, 1);
     const n = JSON.parse(st.data.get(MIGRATION_NOTICE_KEY)!);
-    expect(n).toMatchObject({ fromVersion: 3, tokens: CHAPTER_BOUNTY_TOKENS[0], items: [], heroes: [] });
+    expect(n).toMatchObject({ fromVersion: 3, tokens: CHAPTER_BOUNTY_TOKENS[0] + STAR_MILESTONE_TOKENS.half(1), items: [], heroes: [] });
     expect(migrationNotice(asV3(createNewSave(1, 2)))).toBeNull(); // nothing added: no "Welcome back" (G-11)
     expect(migrationNotice({ ...createNewSave(1, 2) } as unknown as Record<string, unknown>)).toBeNull();
   });

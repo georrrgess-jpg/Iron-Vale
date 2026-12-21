@@ -19,9 +19,10 @@ const TONE: Record<Tone, { main: string; hi: string; n: number }> = {
   rare: { main: '#6db4ff', hi: '#d4ebff', n: 12 },
   epic: { main: '#b98cff', hi: '#f0e0ff', n: 18 },
   legendary: { main: '#ffc247', hi: '#fff3c4', n: 28 },
-  gold: { main: '#f5c45a', hi: '#fff3c4', n: 10 },
+  mythic: { main: '#ff2f5f', hi: '#36e6ff', n: 40 },
+  gold: { main: '#ff8a4c', hi: '#ffd9bf', n: 10 },
 };
-const CONFETTI = ['#ffd36b', '#ff7aa8', '#6fd8ff', '#8cf0a8', '#c9a2ff', '#fff3c4'];
+const CONFETTI = ['#ff8a4c', '#62d8ff', '#1fb4e8', '#ffb68a', '#eef5fc', '#9fe8ff'];
 
 const reduced = () => store.reduced;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -395,7 +396,7 @@ export function createEmitter(layer: HTMLElement, o: { max: number; low: () => b
       const sz = rnd(...(s.size ?? [6, 12]));
       el.className = 'ub-p ' + (s.kind ?? 'spark');
       el.style.width = el.style.height = `${sz.toFixed(1)}px`;
-      el.style.setProperty('--pc', (s.colors ?? ['#fff3c4'])[i % (s.colors?.length ?? 1)]);
+      el.style.setProperty('--pc', (s.colors ?? ['#ffd9bf'])[i % (s.colors?.length ?? 1)]);
       layer.appendChild(el);
       live++; made++;
       const [a0, a1] = s.angle ?? [0, 360];

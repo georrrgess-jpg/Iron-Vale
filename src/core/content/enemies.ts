@@ -12,6 +12,7 @@
  *  3 slow (tempo 1.4) / fast (tempo 0.7) guard rhythm  8 alternating tempo across boss phases
  *  4 two reserved cells for the next tray             9 stance switches (rows vs cols)
  *  5 shielded / exposed alternation                   10 combination of the above, three phases
+ *  11 (Frostforge) every depth-pass move: Barrier, Stones, Hex, Mend, Windup, Enrage
  *
  * Challenge missions use `elite()` copies (id suffix `_elite`); art can key off `baseEnemyId()`.
  */
@@ -264,6 +265,53 @@ const C10_BOSS = boss(10, 'c10_dread_regent', 'The Hollow King', 300, 6, [
   { name: 'Broken Crown', notice: 'The crown shatters — the Regent re-armors and shifts stance.', restoreArmor: true, pattern: [i10('Crown Breaker', 25, { hits: 2, interruptible: true }), i10('Pyre Edict', 16, { status: 'burn' }), i10('Swift Verdict', 15, { tempo: FAST })] },
 ], [thorns(3, 2, 10), reserved(1, 3), { kind: 'stance', every: 3 }]);
 
+// ---------------- Chapter 11: The Frostforge (Frostforge update: every rule at once, cold and fire) ----------------
+const i11 = mk(11);
+/*
+ * The glacier-locked forge under the old crown. No new rule: each foe leans on one of the depth-pass moves the player has
+ * already met (Barrier, Stones, Hex, Mend, Windup, Enrage), and the boss chains them across three phases. The art reuses
+ * earlier sprites through ENEMY_ART (below) with a colour grade, so the chapter costs no new bitmaps.
+ */
+// Rime Golem: the summoner. Ice Spill drops stone blocks; Frost Wall absorbs a strike that does not break its armor.
+const C11_A = regular(11, 'c11_rime_golem', 'Rime Golem', 150, 4, [
+  i11('Frost Slam', 12), i11('Ice Spill', 10, { stones: 2 }), i11('Glacial Fist', 13), i11('Frost Wall', 9, { barrier: 14 }),
+]);
+// Ember Wraith: enrages at half HP, gathers embers (windup) before a heavy double volley.
+const C11_B = regular(11, 'c11_ember_wraith', 'Ember Wraith', 125, 0, [
+  i11('Cinder Flick', 10), i11('Gather Embers', 0, { windup: true }), i11('Ember Storm', 21, { hits: 2 }), i11('Searing Touch', 11, { status: 'burn' }),
+], undefined, { enrage: ENRAGE });
+/** Chapter 11 variants (like chapter 1): missions 3-5 each bring a foe the chapter has not shown yet. */
+export const C11_FROST_ACOLYTE = regular(11, 'c11_rime_adept', 'Frost Acolyte', 130, 2, [
+  i11('Rime Bolt', 11), i11('Frost Hex', 12, { hex: true }), i11('Chill Mend', 7, { heal: 16, interruptible: true }),
+]);
+export const C11_FORGE_SENTINEL = regular(11, 'c11_forge_sentinel', 'Forge Sentinel', 160, 5, [
+  i11('Anvil Bash', 12), i11('Rime Wall', 10, { barrier: 16 }), i11('Raise Hammer', 0, { windup: true }), i11('Quench Strike', 25, { interruptible: true }),
+]);
+const C11_BOSS = boss(11, 'c11_rimeforged_king', 'The Rimeforged King', 300, 6, [
+  { name: 'Cold Anvil', notice: 'The Rimeforged King raises a frozen hammer. Break its armor to cancel the Glacier Fall, and to shatter its Rime Wall.',
+    pattern: [i11('Frost Toss', 13), i11('Raise Hammer', 0, { windup: true }), i11('Glacier Fall', 23, { interruptible: true }), i11('Rime Wall', 10, { barrier: 16 })] },
+  { name: 'Shattering Ice', notice: 'The forge ice splits! Stone blocks rain on your board and its glare seals your fullest row.',
+    pattern: [i11('Ice Spill', 12, { stones: 2 }), i11('Frozen Glare', 13, { hex: true }), i11('Twin Shards', 18, { hits: 2 })] },
+  { name: 'Heart of the Forge', notice: 'The old fire wakes. Armor restored, and it mends in the flames unless you break its armor.', restoreArmor: true,
+    pattern: [i11('Frostfire', 18, { status: 'burn' }), i11('Molten Mend', 9, { heal: 20, interruptible: true }), i11('Forgefall', 25, { hits: 2, interruptible: true })] },
+]);
+
+/**
+ * Art reuse (Frostforge, no new bitmaps): enemy base id -> the sprite it borrows and a CSS filter colour grade.
+ * `baseEnemyId` resolves the sprite; `enemyTint` gives the grade (screens apply it to the foe image or its box).
+ */
+export const ENEMY_ART: Readonly<Record<string, { sprite: string; tint: string }>> = {
+  c11_rime_golem: { sprite: 'c5_slag_golem', tint: 'hue-rotate(168deg) saturate(1.25) brightness(1.06)' },
+  c11_ember_wraith: { sprite: 'c6_shard_wraith', tint: 'hue-rotate(185deg) saturate(1.5) brightness(1.02)' },
+  c11_rime_adept: { sprite: 'c8_storm_acolyte', tint: 'hue-rotate(-18deg) saturate(1.3) brightness(1.08)' },
+  c11_forge_sentinel: { sprite: 'c6_glass_sentinel', tint: 'hue-rotate(160deg) saturate(1.35) contrast(1.05)' },
+  c11_rimeforged_king: { sprite: 'c5_furnace_king', tint: 'hue-rotate(172deg) saturate(1.3) brightness(1.08) contrast(1.04)' },
+};
+/** CSS filter colour grade of a borrowed-sprite enemy ('' for enemies with their own art). */
+export function enemyTint(id: string): string {
+  return ENEMY_ART[stripVariant(id)]?.tint ?? '';
+}
+
 export interface ChapterRoster {
   chapter: number;
   regulars: [EnemyDef, EnemyDef];
@@ -281,6 +329,7 @@ export const ROSTER: readonly ChapterRoster[] = [
   { chapter: 8, regulars: [C8_A, C8_B], boss: C8_BOSS },
   { chapter: 9, regulars: [C9_A, C9_B], boss: C9_BOSS },
   { chapter: 10, regulars: [C10_A, C10_B], boss: C10_BOSS },
+  { chapter: 11, regulars: [C11_A, C11_B], boss: C11_BOSS },
 ];
 
 /** Tougher copy for challenge missions: +10% HP, +8% damage, same pattern shape. */
@@ -297,6 +346,10 @@ export function elite(e: EnemyDef): EnemyDef {
 
 /** Strip variant suffixes so art/audio can key off the base enemy. */
 export function baseEnemyId(id: string): string {
+  const b = stripVariant(id);
+  return ENEMY_ART[b]?.sprite ?? b;
+}
+function stripVariant(id: string): string {
   // a Veteran copy of a variant ('..._warden_elite') strips both suffixes
   let b = id;
   for (let k = 0; k < 2; k++) b = b.replace(/_(elite|novice|initiate|acolyte|recruit|warden)$/, '');
@@ -332,6 +385,6 @@ export const TRIAL_ENEMIES: Readonly<Record<string, EnemyDef>> = {
   dawn_perfect: { id: 'practice_dummy', name: 'Sun Dummy', maxHp: 140, armor: 0, pattern: [i1('Straw Swing', 6), i1('Wobble', 0)] },
 };
 
-const all: EnemyDef[] = [C1_NOVICE_CULTIST, C1_ASH_INITIATE, C1_ASH_ACOLYTE, C1_SENTRY_RECRUIT, C1_BELL_WARDEN, PRACTICE_DUMMY];
+const all: EnemyDef[] = [C1_NOVICE_CULTIST, C1_ASH_INITIATE, C1_ASH_ACOLYTE, C1_SENTRY_RECRUIT, C1_BELL_WARDEN, C11_FROST_ACOLYTE, C11_FORGE_SENTINEL, PRACTICE_DUMMY];
 for (const r of ROSTER) all.push(r.regulars[0], r.regulars[1], r.boss, elite(r.regulars[0]), elite(r.regulars[1]));
 export const ENEMIES: Readonly<Record<string, EnemyDef>> = Object.fromEntries(all.map((e) => [e.id, e]));

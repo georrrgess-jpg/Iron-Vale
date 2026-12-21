@@ -15,12 +15,12 @@ import type { EncounterDef, HeroId, Loadout, MissionDef, Rarity, SaveState, Skin
 import { CRESTS, DEFAULT_SKIN, SKINS, WEAPONS, getCrest, getHero, getSkin, getWeapon, itemKind, itemName, itemRarity, tokenPrice } from './content/items';
 import {
   CHAPTERS, MISSIONS, PRACTICE_ENCOUNTER, bossMissionId, chapterMissions, chapterOf, frontierMission, getMission, highestUnlockedChapter,
-  isMissionCleared, isMissionUnlocked, nextMission,
+  isMissionCleared, isMissionUnlocked, nextMission, recommendedLevel,
 } from './content/campaign';
 import { applyWinMastery, type MasteryAward } from './mastery';
 import { awardDefeatXp, awardWinXp, summaryOf, type XpSummary } from './xp';
-import { awardItem, catalog, computeOdds, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_MAX, MASTERY_THRESHOLDS } from './chest';
-import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS } from './balance';
+import { awardItem, catalog, computeOdds, grantVault, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_MAX, MASTERY_THRESHOLDS } from './chest';
+import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS, STAR_ARMOR_CHAPTERS, STAR_MILESTONE_TOKENS } from './balance';
 import { abandonProgressEvents, contractsForChapter, currentContractChapter, nextContract, recordProgressEvents, rewardLabel } from './contracts';
 import { CHALLENGES, IRONBOUND_SKIN, challengeLockText, challengeRecord, challengeRewardText, challengeUnlocked, setProfileCrest } from './challenges';
 
@@ -140,9 +140,22 @@ export const MILESTONES: readonly MilestoneDef[] = (() => {
     if (m.id === bossMissionId(2)) {
       out.push({ id: `ms.c2.stars24.${KINGSGUARD_SKIN}.v1`, text: 'Earn all 24 stars in Chapter 2', grant: { kind: 'skin', id: KINGSGUARD_SKIN }, met: (s) => chapterStars(s, 2) >= 24 });
     }
+    // Frostforge: star milestones in every chapter (12 stars, and 24 where no armor set is earned)
+    if (m.kind === 'boss') {
+      const ch = m.chapter;
+      out.push({ id: starMilestoneId(ch, 12), text: `Earn 12 stars in Chapter ${ch}`, grant: { kind: 'tokens', amount: STAR_MILESTONE_TOKENS.half(ch) }, met: (s) => chapterStars(s, ch) >= 12 });
+      if (!STAR_ARMOR_CHAPTERS.includes(ch)) {
+        out.push({ id: starMilestoneId(ch, 24), text: `Earn all 24 stars in Chapter ${ch}`, grant: { kind: 'tokens', amount: STAR_MILESTONE_TOKENS.full(ch) }, met: (s) => chapterStars(s, ch) >= 24 });
+      }
+    }
   }
   return out;
 })();
+
+/** Entitlement id of a chapter star milestone (12 or 24 stars). */
+export function starMilestoneId(chapter: number, stars: 12 | 24): string {
+  return `ms.c${chapter}.stars${stars}.tokens.v1`;
+}
 
 /**
  * Grant every fixed milestone whose condition is met and whose entitlement is missing, exactly once.
@@ -182,6 +195,8 @@ export interface CompletionSummary {
   newStars: number;
   /** id of the chest added to save.chests (tutorial or normal), null when nothing granted. */
   chestId: string | null;
+  /** Aurora Vault granted by this completion (first boss clear), if any. */
+  vaultId?: string;
   tutorialChest: boolean;
   fixedRewards: Array<{ kind: 'weapon' | 'skin' | 'hero'; id: string; duplicate: boolean; masteryGain: number; tokenGain: number }>;
   heroesUnlocked: HeroId[];
@@ -303,6 +318,13 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
     s = { ...s, chests: [...s.chests, makeChest(s, chestId, mission.chapter, missionId)] };
   }
   summary.chestId = chestId;
+  // Aurora Vault (Stream C): the premium chest for every boss's first clear (idempotent per boss).
+  if (summary.firstClear && mission.kind === 'boss') {
+    const vid = `vault_boss_c${mission.chapter}`;
+    const before = s;
+    s = grantVault(s, vid, mission.chapter, missionId);
+    if (s !== before) summary.vaultId = vid;
+  }
 
   // Fixed milestones (v4 entitlements): records the unlocks above and grants the chapter bounty once.
   const ms = reconcileMilestones(s);
@@ -849,4 +871,75 @@ export function pursuitTiers(save: SaveState): PursuitTiers {
     long = { tier: 'Collection', title: 'Complete the armory', detail: `Own every weapon and armor set (${of(have, total, 'items')}).`, progress: [have, total], unit: 'items', action: { label: 'Armory', route: 'armory', params: {} } };
   }
   return { short, chapter, long };
+}
+
+// ---------------- Frostforge: chapter brief (campaign progression spine) ----------------
+
+/** One reward on a chapter's track: star milestones and the boss's first-clear rewards. */
+export interface BriefReward {
+  kind: 'weapon' | 'skin' | 'hero' | 'tokens' | 'mode';
+  id?: string;
+  amount?: number;
+  label: string;
+  /** stars needed (star track), or undefined for boss rewards */
+  stars?: number;
+  got: boolean;
+}
+
+/** Everything the campaign shows about a chapter in one place: what it asks, what it pays, how far you are. */
+export interface ChapterBrief {
+  chapter: number;
+  region: string;
+  boss: string;
+  goal: string;
+  state: 'locked' | 'open' | 'cleared';
+  /** how to open a locked chapter */
+  lockText: string | null;
+  recommendedLevel: number;
+  stars: number;
+  missionsCleared: number;
+  /** the first unlocked, uncleared mission in this chapter (null when all are cleared or it is locked) */
+  nextMissionId: string | null;
+  starTrack: BriefReward[];
+  /** paid on the boss's first clear */
+  bossRewards: BriefReward[];
+}
+
+export function chapterBrief(save: SaveState, chapter: number): ChapterBrief {
+  const meta = CHAPTERS[chapter - 1];
+  const ms = chapterMissions(chapter);
+  const bossId = bossMissionId(chapter);
+  const cleared = isMissionCleared(save, bossId);
+  const open = isMissionUnlocked(save, ms[0].id);
+  const stars = chapterStars(save, chapter);
+  const ent = new Set(save.entitlements ?? []);
+  const prevBoss = chapter > 1 ? CHAPTERS[chapter - 2] : null;
+  const starTrack: BriefReward[] = [
+    { kind: 'tokens', amount: STAR_MILESTONE_TOKENS.half(chapter), label: `${STAR_MILESTONE_TOKENS.half(chapter)} tokens`, stars: 12, got: ent.has(starMilestoneId(chapter, 12)) },
+  ];
+  if (STAR_ARMOR_CHAPTERS.includes(chapter)) {
+    const skin = chapter === 1 ? LANTERNGUARD_SKIN : KINGSGUARD_SKIN;
+    starTrack.push({ kind: 'skin', id: skin, label: `${itemName(skin)} armor`, stars: 24, got: save.ownedSkins.includes(skin) });
+  } else {
+    starTrack.push({ kind: 'tokens', amount: STAR_MILESTONE_TOKENS.full(chapter), label: `${STAR_MILESTONE_TOKENS.full(chapter)} tokens`, stars: 24, got: ent.has(starMilestoneId(chapter, 24)) });
+  }
+  const bossRewards: BriefReward[] = [];
+  const sig = getWeapon(meta.signatureWeapon);
+  if (sig) bossRewards.push({ kind: 'weapon', id: sig.id, label: sig.name, got: cleared });
+  if (meta.heroUnlock) bossRewards.push({ kind: 'hero', id: meta.heroUnlock, label: `${getHero(meta.heroUnlock)?.name ?? meta.heroUnlock} joins`, got: cleared });
+  const bounty = CHAPTER_BOUNTY_TOKENS[chapter - 1] ?? 0;
+  if (bounty > 0) bossRewards.push({ kind: 'tokens', amount: bounty, label: `${bounty} tokens`, got: cleared });
+  if (meta.modeUnlock) bossRewards.push({ kind: 'mode', label: meta.modeUnlock, got: cleared });
+  const next = ms.find((m) => isMissionUnlocked(save, m.id) && !isMissionCleared(save, m.id));
+  return {
+    chapter, region: meta.region, boss: meta.boss, goal: meta.goal,
+    state: cleared ? 'cleared' : open ? 'open' : 'locked',
+    lockText: open ? null : prevBoss ? `Defeat ${prevBoss.boss} (${chapter - 1}-8) to open ${meta.region}.` : 'Locked',
+    recommendedLevel: recommendedLevel(chapter),
+    stars,
+    missionsCleared: ms.filter((m) => isMissionCleared(save, m.id)).length,
+    nextMissionId: next?.id ?? null,
+    starTrack,
+    bossRewards,
+  };
 }

@@ -152,6 +152,7 @@ register('level', (params) => {
       lines.push(h('div', { class: 'lvh-next big' }, carrotChip(st.nextBig, 28),
         h('span', { class: 'lvh-nt' }, h('b', null, `${rewardText(st.nextBig).title} at Level ${st.nextBig.level}`), h('small', null, `${fmt(st.xpToNextBig)} XP, ${missions(est.toNextBig)}`))));
     }
+    const miles = st.maxed ? null : milestones(st.level);
     if (st.maxed) lines.push(h('div', { class: 'lvh-next' }, h('span', { class: 'lvh-nt' }, h('b', null, 'You reached the top'), h('small', null, 'Every Warden reward is yours to keep'))));
     let claimBtn: HTMLButtonElement | null = null;
     if (n) {
@@ -162,8 +163,31 @@ register('level', (params) => {
     const el2 = h('section', { class: `panel lv-hero${st.maxed ? ' maxed' : ''}`, style: bandStyle(st.level) },
       h('div', { class: 'lvh-top' }, badge,
         h('div', { class: 'lvh-id' }, h('small', null, `Level ${st.level}`), h('h2', { class: 'display' }, st.title), xpLine)),
-      bar, ...lines, claimBtn, chestBtn);
+      bar, ...lines, miles, claimBtn, chestBtn);
     return el2;
+  };
+
+  /**
+   * Milestones ahead: the next rank title, Epic+ Chest, perk and frame, each with its level and how far it is. Tapping one
+   * scrolls the track to it. Makes "what does levelling unlock" readable at a glance.
+   */
+  const milestones = (level: number): HTMLElement | null => {
+    const KINDS: Array<{ kind: LevelReward['kind']; label: string }> = [
+      { kind: 'title', label: 'Next rank' }, { kind: 'epicChest', label: 'Big chest' }, { kind: 'perk', label: 'Next perk' }, { kind: 'frame', label: 'Next frame' },
+    ];
+    const tiles: HTMLElement[] = [];
+    for (const k of KINDS) {
+      let at = 0;
+      for (let l = level + 1; l <= LEVEL_MAX; l++) if (rewardForLevel(l)?.kind === k.kind) { at = l; break; }
+      if (!at) continue;
+      const r = rewardForLevel(at)!;
+      const t = h('button', { class: `lvh-mile rar-${tone(r)}`, type: 'button', 'aria-label': `${k.label}: ${rewardText(r).title} at level ${at}, ${at - level} level${at - level === 1 ? '' : 's'} away` },
+        h('span', { class: 'lvh-mile-ic' }, rewardIcon(r, 30)),
+        h('span', { class: 'lvh-mile-t' }, h('small', null, k.label), h('b', null, rewardText(r).title), h('em', { class: 'num' }, `Lv ${at} · ${at - level} to go`)));
+      t.addEventListener('click', () => { sfx('tap'); buzz(6); centerOn(rowOf(at), true, true); });
+      tiles.push(t);
+    }
+    return tiles.length ? h('div', { class: 'lvh-miles' }, ...tiles) : null;
   };
 
   // ------------------------------------------------------------ how to earn XP

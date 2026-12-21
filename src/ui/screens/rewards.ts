@@ -16,8 +16,9 @@ import { buildRig } from '../rig';
 import { battleBgKey, mercyFor } from './preview';
 import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
 import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
-import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIMIT, type ChestOdds } from '../../core/chest';
+import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIMIT, MYTHIC_PITY_LIMIT, type ChestOdds } from '../../core/chest';
 import { createUnbox, artDecor, rarityBanner, type UnboxCtl, type ResultParts } from '../unbox';
+import { chestEl, chestTierOf, CHEST_NAME, type ChestTier } from '../chest_art';
 import { victoryMasteryBlock, rankUpMoment, rewardChips as rankChips } from '../mastery';
 import { createXpTally, type XpTally } from '../xp_tally';
 import { celebrateXp, levelUpBusy } from '../levelup';
@@ -38,7 +39,7 @@ import { bestStrikeLine } from '../../core/damage_explain';
 import type { ChestOutcome, Rarity, TimingGrade } from '../../core/types';
 import type { XpSummary } from '../../core/level';
 
-const RARITY_LABEL: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
+const RARITY_LABEL: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mythic: 'Mythic' };
 
 function rays(cls = ''): HTMLElement { return h('div', { class: 'rw-rays ' + cls }); }
 
@@ -65,18 +66,23 @@ export function oddsModal(odds: ChestOdds): void {
   const pct = oddsPct;
   const rows = odds.items.slice().sort((a, b) => b.chance - a.chance || a.id.localeCompare(b.id)).map((it) =>
     h('div', { class: `odds-row ik-odds r-${it.rarity}` }, kitIcon({ kind: 'item', id: it.id }, 40), h('span', { class: 'n' }, itemName(it.id), it.kind === 'skin' ? h('small', null, ' skin') : null), h('b', { class: 'num' }, pct(it.chance))));
-  const tiers = (['common', 'rare', 'epic', 'legendary'] as Rarity[]).map((r) => h('div', { class: `odds-tier r-${r}` }, h('span', { class: 'ik-ot' }, rarityGem(r), RARITY_LABEL[r]), h('b', { class: 'num' }, pct(odds.rarity[r]))));
+  // Mythic shows only when this chest can actually drop one (so a 0% row never teases)
+  const shown = (['common', 'rare', 'epic', 'legendary', 'mythic'] as Rarity[]).filter((r) => (r !== 'mythic' && !(odds.vault && r === 'common')) || (odds.rarity[r] ?? 0) > 0);
+  const tiers = shown.map((r) => h('div', { class: `odds-tier r-${r}` }, h('span', { class: 'ik-ot' }, rarityGem(r), RARITY_LABEL[r]), h('b', { class: 'num' }, pct(odds.rarity[r] ?? 0))));
+  const vault = !!odds.vault;
   const pity = odds.tutorial
     ? 'Tutorial chest: a guaranteed new weapon. It does not change the Epic+ counter.'
-    : odds.guaranteedDraw
-      ? 'This chest is a guaranteed Epic or Legendary.'
-      : `Epic or better guaranteed within ${odds.pityLimit} chests • ${odds.pity}/${odds.pityLimit - 1} without one.`;
-  openModal(h('div', { class: 'panel odds-panel' },
-    ribbon('Chest odds', true),
+    : vault
+      ? odds.guaranteedDraw ? 'This Aurora Vault is a guaranteed Mythic.' : `Aurora Vault: never Common. A Mythic is guaranteed within ${odds.pityLimit} vaults • ${odds.pity}/${odds.pityLimit - 1} without one.`
+      : odds.guaranteedDraw
+        ? 'This chest is a guaranteed Epic or better.'
+        : `Epic or better guaranteed within ${odds.pityLimit} chests • ${odds.pity}/${odds.pityLimit - 1} without one.`;
+  openModal(h('div', { class: `panel odds-panel${vault ? ' odds-vault' : ''}` },
+    ribbon(vault ? 'Aurora Vault odds' : 'Chest odds', true),
     h('div', { class: 'odds-tiers' }, ...tiers),
     odds.tutorial ? h('p', { class: 'odds-note' }, pity) : h('div', { class: 'ik-pity', role: 'img', 'aria-label': pity },
-      chestArt(odds.guaranteedDraw ? 'epic' : 'victory', 40),
-      h('span', { class: 'ik-pity-t' }, h('small', null, odds.guaranteedDraw ? 'Guaranteed' : 'Epic+ guarantee'), h('b', null, odds.guaranteedDraw ? 'Epic or Legendary inside' : `${Math.max(1, odds.pityLimit - odds.pity)} chest${odds.pityLimit - odds.pity === 1 ? '' : 's'} at most`),
+      chestArt(vault ? 'vault' : odds.guaranteedDraw ? 'epic' : 'victory', 40),
+      h('span', { class: 'ik-pity-t' }, h('small', null, odds.guaranteedDraw ? 'Guaranteed' : vault ? 'Mythic guarantee' : 'Epic+ guarantee'), h('b', null, odds.guaranteedDraw ? (vault ? 'Mythic inside' : 'Epic or better inside') : `${Math.max(1, odds.pityLimit - odds.pity)} ${vault ? 'vault' : 'chest'}${odds.pityLimit - odds.pity === 1 ? '' : 's'} at most`),
         h('span', { class: 'ik-pity-bar', 'aria-hidden': 'true' }, ...Array.from({ length: odds.pityLimit }, (_, i) => h('i', { class: i < odds.pity ? 'on' : i === odds.pityLimit - 1 ? 'goal' : '' }))))),
     h('div', { class: 'odds-list scroll-y' }, ...rows),
     h('p', { class: 'odds-note dim' }, 'Items within a tier are equally likely. Owned skins are excluded; duplicate weapons convert into mastery.'),
@@ -147,7 +153,8 @@ export function revealBlock(kind: 'skin' | 'crest', id: string, size = 150): HTM
 export function rewardLine(r: { kind: string; id?: string; amount?: number; chapter?: number }): HTMLElement {
   if ((r.kind === 'weapon' || r.kind === 'skin') && r.id) return h('div', { class: `vs-line r-${itemRarity(r.id) ?? 'common'}` }, itemArt(r.id, 34), h('span', null, h('small', null, r.kind === 'weapon' ? 'New weapon' : 'New skin'), h('b', null, itemName(r.id))));
   if (r.kind === 'crest' && r.id) return h('div', { class: 'vs-line crest' }, img(r.id) ? h('img', { src: img(r.id), alt: '' }) : h('i', { class: 'rv-crest fallback sm' }), h('span', null, h('small', null, 'New crest'), h('b', null, getCrest(r.id)?.name ?? 'Boss crest')));
-  if (r.kind === 'chest') return h('div', { class: 'vs-line chest' }, h('img', { src: img('chest_closed'), alt: '' }), h('span', null, h('small', null, 'Victory Chest'), h('b', null, r.chapter ? `${CHAPTERS[r.chapter - 1]?.region ?? 'Chapter'} chest` : 'Chest')));
+  if (r.kind === 'vault') return h('div', { class: 'vs-line chest r-mythic' }, chestEl('vault', 40), h('span', null, h('small', null, 'Aurora Vault'), h('b', null, 'Premium chest')));
+  if (r.kind === 'chest') return h('div', { class: 'vs-line chest' }, chestEl('victory', 40), h('span', null, h('small', null, 'Victory Chest'), h('b', null, r.chapter ? `${CHAPTERS[r.chapter - 1]?.region ?? 'Chapter'} chest` : 'Chest')));
   if (r.kind === 'tokens') return h('div', { class: 'vs-line tokens' }, h('i', { class: 'coin' }), h('span', null, h('small', null, 'Tokens'), h('b', { class: 'num' }, `+${r.amount ?? 0}`)));
   return h('div', { class: 'vs-line' }, h('span', null, h('b', null, r.id ?? r.kind)));
 }
@@ -175,13 +182,16 @@ register('victory', (params) => {
   const st = stage(battleBgKey(chest?.chapter ?? chapter), 3 / 2);
   el.append(st.el, h('div', { class: 'rw-veil' }));
 
-  const top = h('div', { class: 'rw-top' }, ribbon(chestOnly ? 'Victory Chest' : 'Victory'));
+  const top = h('div', { class: 'rw-top' }, ribbon(chestOnly ? (chest?.kind === 'vault' ? 'Aurora Vault' : 'Victory Chest') : 'Victory'));
   const scene = h('div', { class: 'vc-scene' });
   const lo = s.loadout;
   const weapon = getWeapon(lo.weapon);
   const rig = buildRig({ hero: lo.hero, skin: lo.skin, weapon: lo.weapon, family: weapon?.family, pose: 'victory', height: 300, breathe: true });
   rig.classList.add('vc-hero');
-  const chestImg = h('img', { class: 'vc-chest', src: img('chest_closed'), alt: 'Victory chest' });
+  const chestTier: ChestTier = chestTierOf(chest);
+  const chestImg = chestEl(chestTier, 0, 'vc-chest');
+  chestImg.removeAttribute('aria-hidden');
+  chestImg.setAttribute('aria-label', CHEST_NAME[chestTier]);
   const chestWrap = h('div', { class: 'vc-chestwrap' }, chestImg);
   const crest = h('div', { class: 'vs-crest', html: CREST_SVG });
   const crestGlint = h('i', { class: 'vs-crest-glint' });
@@ -196,8 +206,9 @@ register('victory', (params) => {
   const odds = chest ? computeOdds(store.save, chest) : null;
   const oddsHint = () => {
     return h('button', { class: 'vc-hint', type: 'button', 'aria-label': 'View chest odds', onclick: () => oddsModal(odds!) },
-      chestArt(chest!.epicPlus || odds!.guaranteedDraw ? 'epic' : 'victory', 30),
-      chest!.tutorial || odds!.guaranteedDraw ? h('span', null, chest!.tutorial ? 'Guaranteed new weapon' : 'Epic or better inside!')
+      chestArt(chestTierOf(chest, odds!.guaranteedDraw), 30),
+      chest!.kind === 'vault' ? h('span', { class: 'ik-cta-t' }, h('b', null, 'Aurora Vault'), h('small', null, odds!.guaranteedDraw ? 'Mythic inside!' : 'Never Common • Mythic chance'))
+      : chest!.tutorial || odds!.guaranteedDraw ? h('span', null, chest!.tutorial ? 'Guaranteed new weapon' : 'Epic or better inside!')
         : h('span', { class: 'ik-cta-t' }, h('b', null, 'Weapon or skin inside'), h('small', null, (() => { const l = (() => { try { return pityStatus(store.save).left; } catch { return 10; } })(); return l <= 1 ? 'Next one is Epic+' : `Epic+ within ${l}`; })())),
       h('i', { class: 'vc-odds' }, 'Odds'));
   };
@@ -206,7 +217,7 @@ register('victory', (params) => {
   if (chestOnly || !m) {
     // Home chest pill: the chest offer alone (unchanged flow)
     const info = h('div', { class: 'vc-info' });
-    if (chest) info.append(h('div', { class: 'vc-banner' }, h('span', null, `${CHAPTERS[chest.chapter - 1]?.region ?? 'Victory'} chest`)));
+    if (chest) info.append(h('div', { class: 'vc-banner' }, h('span', null, chest.kind === 'vault' ? 'Aurora Vault' : `${CHAPTERS[chest.chapter - 1]?.region ?? 'Victory'} chest`)));
     if (chest) {
       const count = store.save.chests.length;
       actions.append(oddsHint(), button('Open', 'gold big wide glow', openChest),
@@ -233,12 +244,12 @@ register('victory', (params) => {
       const count = store.save.chests.length;
       // Open chest: the chest's tier art, the count, and the pity line (what the next opening is working toward)
       const left = (() => { try { return pityStatus(store.save).left; } catch { return 10; } })();
-      const pity = chest.tutorial ? 'Guaranteed new weapon' : odds?.guaranteedDraw ? 'Epic or better inside!' : left <= 1 ? 'Next one is Epic+' : `Epic+ within ${left}`;
+      const pity = chest.kind === 'vault' ? 'Aurora Vault • Mythic chance' : chest.tutorial ? 'Guaranteed new weapon' : odds?.guaranteedDraw ? 'Epic or better inside!' : left <= 1 ? 'Next one is Epic+' : `Epic+ within ${left}`;
       const label = count > 1 ? `Open chest • ${count}` : 'Open chest';
       const openBtn = freshChest
         ? button(h('span', { class: 'ik-cta-t' }, h('b', null, label), h('small', null, pity)), 'gold big wide glow vs-open-chest ik-chestcta vs-open-primary', openChest)
         : button(h('span', { class: 'ik-cta-t' }, h('b', null, label), h('small', null, pity)), 'plum vs-open-chest ik-chestcta', openChest);
-      openBtn.prepend(chestArt(chest.epicPlus || odds?.guaranteedDraw ? 'epic' : 'victory', freshChest ? 44 : 38));
+      openBtn.prepend(chestArt(chestTierOf(chest, odds?.guaranteedDraw), freshChest ? 44 : 38));
       openBtn.setAttribute('aria-label', `Open chest${count > 1 ? `, ${count} waiting` : ''}. ${pity}`);
       if (freshChest) {
         const nextBtn = button(nm ? 'Next mission' : 'Continue', 'plum vs-next-sec', () => { goNextMission(); }, 'swords');
@@ -503,7 +514,7 @@ function lootRow(entries: LootEntry[], summary: CompletionSummary): { el: HTMLEl
     void flyToCounter(from, 'tokens', n, { before: Math.max(0, store.save.tokens - n) });
   };
   const skip = () => { for (const t of tiles) { t.el.classList.remove('face-down'); t.el.classList.add('face-up'); } };
-  const STEP = [260, 340, 560, 760];
+  const STEP = [260, 340, 560, 760, 980];
   const ms = tiles.reduce((a, t) => a + STEP[rarityRank(t.rar)], 0) + 300;
   const play = async () => {
     // bring the row up into the free band above the sticky buttons before the first flip
@@ -555,6 +566,12 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   if (loot) {
     card.append(loot.el);
     Object.assign(card, { lootPlay: loot.play, lootSkip: loot.skip, lootMs: loot.ms });
+  }
+
+  // Aurora Vault earned by this clear (first boss clear): a premium chest that waits with the others
+  if (summary.vaultId && s.chests.some((c) => c.id === summary.vaultId)) {
+    card.append(h('div', { class: 'vs-sec vs-vault', role: 'status' }, chestArt('vault', 54),
+      h('span', { class: 'vs-vault-t' }, h('small', null, 'Boss bounty'), h('b', null, 'Aurora Vault'), h('em', null, 'Never Common • the only Mythic source'))));
   }
 
   // Weapon mastery of the weapon that won (+ any duplicate mastery from this clear)
@@ -633,12 +650,14 @@ register('reveal', (params) => {
   let outcome: ChestOutcome | null = store.save.pendingReveal;
   let odds: ChestOdds | null = null;
   let chapter = 1;
+  let tierArt: ChestTier = store.save.pendingReveal?.chest === 'vault' ? 'vault' : 'victory';
 
   if (!outcome) {
     const chest = store.save.chests.find((c) => c.id === params?.chestId) ?? store.save.chests[0];
     if (chest) {
       odds = computeOdds(store.save, chest);
       chapter = chest.chapter;
+      tierArt = chestTierOf(chest, odds.guaranteedDraw);
       const r = openChest(store.save, chest.id);
       if (r.outcome) { store.set(r.save); outcome = r.outcome; } // committed before any animation
     }
@@ -655,13 +674,14 @@ register('reveal', (params) => {
   const st = stage(battleBgKey(chapter), 3 / 2);
   st.el.classList.add('rw-dim');
   // The title never names the item: the reveal is the surprise (the chest's light only hints at it, in the last beat).
-  const top = h('div', { class: 'rw-top' }, ribbon('Victory Chest'));
+  const top = h('div', { class: 'rw-top' }, ribbon(CHEST_NAME[tierArt === 'free' ? 'victory' : tierArt]));
   const skip = h('button', { class: 'rvl-skip', type: 'button', 'aria-label': 'Skip to the result' }, 'Skip');
   const oddsBtn = odds && !odds.tutorial ? iconBtn('info', 'Chest odds', () => oddsModal(odds!), 'sm rv-odds') : null;
   let shown = false;
   const ub: UnboxCtl = createUnbox(out, {
     quick: quickDup,
     chain: sitting.length,
+    chest: tierArt,
     onBlast: (ctl) => {
       if (shown) return;
       shown = true;
@@ -764,7 +784,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
     details.append(h('div', { class: 'rs-progress' }, h('div', { class: 'rs-row' }, h('b', null, 'Collection'), h('span', { class: 'num' }, `${owned} / ${WEAPONS.length} weapons`)),
       h('div', { class: 'rs-bar' }, h('i', { style: { width: `${(owned / WEAPONS.length) * 100}%` } }))));
   }
-  if (!out.tutorial && out.guaranteed) details.prepend(h('div', { class: 'rs-row gold' }, h('b', null, 'Guaranteed Epic+ chest')));
+  if (!out.tutorial && out.guaranteed) details.prepend(h('div', { class: 'rs-row gold' }, h('b', null, out.chest === 'vault' ? 'Guaranteed Mythic vault' : 'Guaranteed Epic+ chest')));
   // Path to the selected pursuit (tokens toward its fixed price), or a prompt when this item completed it.
   try {
     const pi = pursuitInfo(s);
@@ -851,7 +871,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   if (pity) extra.push(pity);
   if (sitting.length > 1) {
     // The sitting so far: every item as a rarity-framed thumb, then a one-line tally (new items, best pull, tokens from duplicates).
-    const order: Rarity[] = ['legendary', 'epic', 'rare', 'common'];
+    const order: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'common'];
     const best = order.find((r) => sitting.some((x) => x.rarity === r)) ?? 'common';
     const toks = sitting.reduce((n, x) => n + (x.dup ? x.tokens : 0), 0), fresh = sitting.filter((x) => x.isNew).length;
     const bits = [`${sitting.length} chests`, fresh ? `${fresh} new` : '', `best ${best}`, toks ? `+${toks} tokens` : ''].filter(Boolean);
@@ -901,7 +921,12 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
 /** The pity/odds tip under the stats, only from what the committed outcome and the balance table say (nothing invented). */
 function pityLine(out: ChestOutcome): HTMLElement | null {
   if (out.tutorial) return null;
-  const high = out.rarity === 'epic' || out.rarity === 'legendary';
+  if (out.chest === 'vault') {
+    const left = MYTHIC_PITY_LIMIT - (store.save.mythicPity ?? 0);
+    if (out.rarity === 'mythic') return h('p', { class: 'ub-pity' }, h('b', null, out.guaranteed ? 'Vault guarantee: Mythic.' : 'A Mythic from the vault!'), ' Mythic counter reset.');
+    return h('p', { class: 'ub-pity' }, 'Aurora Vault. ', h('b', null, `Mythic guaranteed ${left <= 1 ? 'in your next vault' : `within ${left} vaults`}.`));
+  }
+  const high = out.rarity === 'epic' || out.rarity === 'legendary' || out.rarity === 'mythic';
   const gift = out.guaranteed && out.pityAfter === out.pityBefore;
   const pityDraw = out.guaranteed && !gift;
   const left = PITY_LIMIT - out.pityAfter;
@@ -1012,24 +1037,26 @@ if (import.meta.env.DEV) {
   const ITEM: Record<Rarity, { weapon: string; skin: string }> = {
     common: { weapon: 'gatekeeper', skin: 'garrick_vanguard' }, rare: { weapon: 'cindermaul', skin: 'garrick_wayfarer' },
     epic: { weapon: 'riftbreaker', skin: 'garrick_duskguard' }, legendary: { weapon: 'dawnspike', skin: 'garrick_duskguard' },
+    mythic: { weapon: WEAPONS.find((w) => w.rarity === 'mythic')?.id ?? 'dawnspike', skin: 'garrick_duskguard' },
   };
   /** `__unbox('legendary', { duplicate: true, skin: true, pityBefore: 9 })` opens a preview reveal of that rarity (no real chest is spent). */
-  const preview = (rarity: Rarity = 'legendary', o: { duplicate?: boolean; skin?: boolean; pityBefore?: number; reduced?: boolean } = {}) => {
-    const dup = !!o.duplicate, gain = { common: 1, rare: 2, epic: 4, legendary: 8 }[rarity];
+  const preview = (rarity: Rarity = 'legendary', o: { duplicate?: boolean; skin?: boolean; pityBefore?: number; reduced?: boolean; vault?: boolean } = {}) => {
+    const dup = !!o.duplicate, gain = { common: 1, rare: 2, epic: 4, legendary: 8, mythic: 15 }[rarity] ?? 1;
     const s = JSON.parse(JSON.stringify(store.save));
     s.pendingReveal = { txId: `dev${Date.now()}`, itemKind: o.skin ? 'skin' : 'weapon', itemId: o.skin ? ITEM[rarity].skin : ITEM[rarity].weapon, rarity, guaranteed: false, tutorial: false,
-      duplicate: dup, masteryGain: dup ? gain : 0, tokenGain: dup ? gain : 0, pityBefore: o.pityBefore ?? 3, pityAfter: rarity === 'epic' || rarity === 'legendary' ? 0 : (o.pityBefore ?? 3) + 1 };
+      duplicate: dup, masteryGain: dup ? gain : 0, tokenGain: dup ? gain : 0, pityBefore: o.pityBefore ?? 3, pityAfter: rarity === 'epic' || rarity === 'legendary' || rarity === 'mythic' ? 0 : (o.pityBefore ?? 3) + 1,
+      ...(o.vault || rarity === 'mythic' ? { chest: 'vault' } : {}) };
     store.set(s);
     app.push('reveal', { from: 'home' });
   };
   Object.assign(window as unknown as Record<string, unknown>, { __unbox: preview });
   // ?unbox=legendary (optionally &dup=1&skin=1) opens the preview once the shell is up
   const qs = new URLSearchParams(location.search), want = qs.get('unbox');
-  if (want && ['common', 'rare', 'epic', 'legendary'].includes(want)) {
+  if (want && ['common', 'rare', 'epic', 'legendary', 'mythic'].includes(want)) {
     const t = window.setInterval(() => {
       if (!(window as unknown as { __iv?: unknown }).__iv) return;
       window.clearInterval(t);
-      window.setTimeout(() => preview(want as Rarity, { duplicate: qs.get('dup') === '1', skin: qs.get('skin') === '1' }), 600);
+      window.setTimeout(() => preview(want as Rarity, { duplicate: qs.get('dup') === '1', skin: qs.get('skin') === '1', vault: qs.get('vault') === '1' }), 600);
     }, 100);
   }
 }

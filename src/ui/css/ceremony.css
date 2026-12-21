@@ -4,12 +4,12 @@
 /* ---------------------------------------------------------------- announcements */
 .an-note { will-change: transform, opacity; }
 .an-note.an-tap { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
-.an-note.an-tap:focus-visible { outline: 3px solid var(--gold-hi, #ffe2a0); outline-offset: 2px; }
+.an-note.an-tap:focus-visible { outline: 3px solid var(--gold-hi, #ffc1a0); outline-offset: 2px; }
 .ik-toast.ft-intro { padding-right: 44px; max-width: min(96%, 380px); }
 .ik-toast.ft-intro .ik-t-txt b { font-size: .875rem; white-space: nowrap; }
 .ik-toast.ft-intro .an-x { right: 0; }
 .an-x { position: absolute; right: 4px; top: 50%; width: 44px; height: 44px; margin-top: -22px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; }
-.an-x::before, .an-x::after { content: ''; position: absolute; width: 14px; height: 2px; border-radius: 2px; background: rgba(255, 240, 214, .85); transform: rotate(45deg); }
+.an-x::before, .an-x::after { content: ''; position: absolute; width: 14px; height: 2px; border-radius: 2px; background: rgba(225,235,244,.85); transform: rotate(45deg); }
 .an-x::after { transform: rotate(-45deg); }
 .an-x:active { background: rgba(255, 255, 255, .1); }
 .ik-toast.an-banner .ik-t-txt small { font-size: .875rem; }
@@ -21,22 +21,22 @@
 .xt-row.pre { opacity: 0; background: none; border-color: transparent; }
 .xt-row { transition: opacity .2s ease-out; }
 /* the inline level-up row: badge, "Level up 7!", the reward chip (paid at once) */
-.xt-row.xt-lvrow { grid-column: 1 / -1; justify-content: flex-start; gap: 8px; min-height: 32px; border-color: rgba(255, 214, 120, .6);
-  background: linear-gradient(90deg, rgba(255, 200, 90, .24), rgba(255, 200, 90, .06)); color: #fff3cf; }
-.xt-row.xt-lvrow .xt-lab b { color: var(--gold-hi, #ffe2a0); text-transform: uppercase; letter-spacing: .06em; }
+.xt-row.xt-lvrow { grid-column: 1 / -1; justify-content: flex-start; gap: 8px; min-height: 32px; border-color: rgba(255,167,120,.6);
+  background: linear-gradient(90deg, rgba(255,148,90,.24), rgba(255,148,90,.06)); color: #dce8f2; }
+.xt-row.xt-lvrow .xt-lab b { color: var(--gold-hi, #ffc1a0); text-transform: uppercase; letter-spacing: .06em; }
 .xt-lvb { flex: none; }
-.xt-lvchip { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border-radius: 999px; background: rgba(20, 12, 30, .55); border: 1px solid rgba(255, 214, 120, .45); }
-.xt-lvchip b { font: 900 .875rem/1 var(--font-ui); color: #ffe9a8; }
+.xt-lvchip { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border-radius: 3px; background: rgba(9,15,21,.55); border: 1px solid rgba(255,167,120,.45); }
+.xt-lvchip b { font: 900 .875rem/1 var(--font-ui); color: #ffc6a8; }
 /* the inline mastery rank-up row on the mastery block */
-.mst-inline-rank { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; padding: 6px 8px; border-radius: 10px;
-  border: 1px solid rgba(255, 214, 120, .55); background: linear-gradient(90deg, rgba(255, 200, 90, .2), rgba(255, 200, 90, .05)); }
-.mst-inline-rank > b { font-size: .9375rem; letter-spacing: .03em; color: var(--gold-hi, #ffe2a0); }
+.mst-inline-rank { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; padding: 6px 8px; border-radius: 4px;
+  border: 1px solid rgba(255,167,120,.55); background: linear-gradient(90deg, rgba(255,148,90,.2), rgba(255,148,90,.05)); }
+.mst-inline-rank > b { font-size: .9375rem; letter-spacing: .03em; color: var(--gold-hi, #ffc1a0); }
 .mst-ir-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; }
 .mst-ir-ok { display: inline-flex; align-items: center; gap: 3px; font: 800 .75rem/1 var(--font-ui); font-style: normal; color: #b9f3c4; }
 .mst-ir-ok .vs-check { width: 16px; height: 16px; }
 
 /* the sticky action stack is opaque: card text never shows through under Next mission / Open chest */
-.victory-screen.vs-grouped .vc-actions { background: linear-gradient(rgba(27, 24, 40, 0), rgba(27, 24, 40, .98) 14px, rgb(27, 24, 40)); }
+.victory-screen.vs-grouped .vc-actions { background: linear-gradient(rgba(17,22,29,0), rgba(17,22,29,.98) 14px, rgb(17,22,29)); }
 /* the card can always scroll fully clear of the sticky stack */
 .victory-screen.vs-grouped .vs-card { margin-bottom: 6px; }
 .victory-screen.vs-grouped { scroll-padding-bottom: 180px; }
@@ -52,17 +52,17 @@
 /* ---------------------------------------------------------------- skin reveal: name and rarity from the first frame */
 .rsl-art.skin { position: relative; }
 .rsl-skin-tag { position: absolute; left: 50%; bottom: 6px; z-index: 4; transform: translateX(-50%); display: grid; justify-items: center; gap: 1px; padding: 4px 14px;
-  border-radius: 10px; background: rgba(18, 10, 28, .78); border: 1px solid rgba(255, 226, 160, .5); white-space: nowrap; pointer-events: none; }
-.rsl-skin-tag small { font: 800 .6875rem/1.1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-hi, #ffe2a0); }
+  border-radius: 4px; background: rgba(8,13,20,.78); border: 1px solid rgba(255,193,160,.5); white-space: nowrap; pointer-events: none; }
+.rsl-skin-tag small { font: 800 .6875rem/1.1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-hi, #ffc1a0); }
 .rsl-skin-tag.r-epic small { color: #e2c4ff; }
 .rsl-skin-tag.r-legendary small { color: #ffd36b; }
 .rsl-skin-tag.r-rare small { color: #a9dcff; }
-.rsl-skin-tag b { font: 700 1rem/1.1 var(--font-display); color: #fff4e0; }
+.rsl-skin-tag b { font: 700 1rem/1.1 var(--font-display); color: #e9f0f6; }
 
 /* ---------------------------------------------------------------- title: the quiet row reads over the foliage */
-.title-screen .ti-row { position: relative; isolation: isolate; padding: 0 4px; border-radius: 999px; }
-.title-screen .ti-row::before { content: ''; position: absolute; inset: 2px -2px; z-index: -1; border-radius: 999px;
-  background: linear-gradient(180deg, rgba(20, 12, 32, .62), rgba(20, 12, 32, .78)); box-shadow: 0 2px 12px rgba(6, 2, 14, .45); border: 1px solid rgba(255, 226, 160, .16); }
+.title-screen .ti-row { position: relative; isolation: isolate; padding: 0 4px; border-radius: 3px; }
+.title-screen .ti-row::before { content: ''; position: absolute; inset: 2px -2px; z-index: -1; border-radius: 3px;
+  background: linear-gradient(180deg, rgba(9,15,22,.62), rgba(9,15,22,.78)); box-shadow: 0 2px 12px rgba(3,5,9,.45); border: 1px solid rgba(255,193,160,.16); }
 .title-screen .ti-row.first::before { display: none; }
-.title-screen .ti-row .ti-link { color: #fff0d6; text-decoration-color: rgba(255, 224, 160, .6); text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
-.title-screen .ti-ver { text-shadow: 0 1px 2px rgba(0, 0, 0, .9); color: rgba(255, 240, 214, .85); }
+.title-screen .ti-row .ti-link { color: #e1ebf4; text-decoration-color: rgba(255,193,160,.6); text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.title-screen .ti-ver { text-shadow: 0 1px 2px rgba(0, 0, 0, .9); color: rgba(225,235,244,.85); }

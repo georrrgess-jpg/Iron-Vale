@@ -114,6 +114,9 @@ const RAW: Raw[] = [
   { id: 'c10.boss_wins', chapter: 10, title: 'Crownbreaker', task: 'Defeat 3 chapter bosses', mode: 'cumulative', target: 3, match: { kind: 'boss_won' } },
   { id: 'c10.perfect_guards4', chapter: 10, title: 'Unbroken', task: 'Make 4 Perfect guards', mode: 'single', target: 4, match: { kind: 'guard', grade: 'perfect' } },
   { id: 'c10.twin_win', chapter: 10, title: 'Last Duel', task: 'Win 5 fights with twin blades', mode: 'cumulative', target: 5, match: { kind: 'encounter_won', family: 'twin' } },
+  { id: 'c11.barrier_break', chapter: 11, title: 'Thaw the Forge', task: 'Break enemy armor 8 times', mode: 'cumulative', target: 8, match: { kind: 'armor_break' } },
+  { id: 'c11.perfect_guards5', chapter: 11, title: 'Glacier Wall', task: 'Make 5 Perfect guards', mode: 'single', target: 5, match: { kind: 'guard', grade: 'perfect' } },
+  { id: 'c11.bow_win', chapter: 11, title: 'Frost Arrow', task: 'Win 4 fights with a bow', mode: 'cumulative', target: 4, match: { kind: 'encounter_won', family: 'bow' } },
 ];
 
 export const CONTRACTS: readonly ContractDef[] = RAW.map(({ task, ...r }) => ({

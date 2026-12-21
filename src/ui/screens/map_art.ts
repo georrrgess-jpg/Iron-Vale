@@ -1,86 +1,87 @@
 /**
- * Campaign map art: inline-SVG markers (gilded medallion, horned boss crest, challenge diamond, chained seal), the laurel,
+ * Campaign map art (Frostforge): inline-SVG markers (chamfered steel waypoint, ember boss crest, challenge diamond, iron seal), the frost trim,
  * the shared gradient defs, the trail geometry and the per-region ambient particle kinds. Static markup only, no raster files.
  */
 import type { MissionDef } from '../../core/types';
 
-/** Gradient defs shared by every marker (referenced as url(#nd-...)); mounted once inside the map canvas. */
+/** Gradient defs shared by every marker (referenced as url(#nd-...)); mounted once inside the map canvas. Frostforge palette:
+ *  midnight steel bodies, glacier-cyan edges for the path, ember for bosses and challenges. */
 export const MAP_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-<linearGradient id="nd-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".45" stop-color="#e9b445"/><stop offset="1" stop-color="#9a6416"/></linearGradient>
-<radialGradient id="nd-face" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#fffaf0"/><stop offset=".65" stop-color="#f0dcae"/><stop offset="1" stop-color="#cfa56a"/></radialGradient>
-<radialGradient id="nd-face-b" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#7a2438"/><stop offset=".7" stop-color="#4a1124"/><stop offset="1" stop-color="#2a0814"/></radialGradient>
-<linearGradient id="nd-vio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e6ff"/><stop offset=".5" stop-color="#bd97ea"/><stop offset="1" stop-color="#7a52ab"/></linearGradient>
-<radialGradient id="nd-iron" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#7d6e8c"/><stop offset=".7" stop-color="#4a3d58"/><stop offset="1" stop-color="#2c2236"/></radialGradient>
-<linearGradient id="nd-steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7d2e4"/><stop offset="1" stop-color="#7d7691"/></linearGradient>
-<linearGradient id="nd-leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b8f0a0"/><stop offset="1" stop-color="#3f9a55"/></linearGradient>
+<linearGradient id="nd-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9F7FF"/><stop offset=".35" stop-color="#8FD9F5"/><stop offset=".7" stop-color="#3C6F92"/><stop offset="1" stop-color="#1E3550"/></linearGradient>
+<linearGradient id="nd-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B4362"/><stop offset=".6" stop-color="#18263A"/><stop offset="1" stop-color="#0F1724"/></linearGradient>
+<radialGradient id="nd-glow" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#62D8FF" stop-opacity=".55"/><stop offset="1" stop-color="#62D8FF" stop-opacity="0"/></radialGradient>
+<linearGradient id="nd-ember" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE1C9"/><stop offset=".38" stop-color="#FF9A5C"/><stop offset=".75" stop-color="#C4541F"/><stop offset="1" stop-color="#6E2A0E"/></linearGradient>
+<radialGradient id="nd-face-b" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#5A2414"/><stop offset=".65" stop-color="#2A1410"/><stop offset="1" stop-color="#140A0A"/></radialGradient>
+<linearGradient id="nd-iron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A5D78"/><stop offset="1" stop-color="#1A2536"/></linearGradient>
+<linearGradient id="nd-iron-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1C293C"/><stop offset="1" stop-color="#0B111B"/></linearGradient>
+<linearGradient id="nd-frost" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9FBFF"/><stop offset="1" stop-color="#36A9D8"/></linearGradient>
 </defs></svg>`;
 
-const OUT = '#4a2f18';
-
-/** Pin tail under a round marker so it reads as a banner-pin hovering over its ground spot. */
-const tail = (fill: string, stroke = OUT) => `<path d="M23 55 32 69 41 55z" fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>`;
+const DARK = '#08101A';
+/** Regular octagon (flat top) around (cx, cy) with radius r: the Frostforge chamfered marker shape. */
+function oct(cx: number, cy: number, r: number): string {
+  const a = r * 0.924, b = r * 0.383, f = (n: number) => n.toFixed(1);
+  return `M${f(cx - b)} ${f(cy - a)}H${f(cx + b)}L${f(cx + a)} ${f(cy - b)}V${f(cy + b)}L${f(cx + b)} ${f(cy + a)}H${f(cx - b)}L${f(cx - a)} ${f(cy + b)}V${f(cy - b)}Z`;
+}
+/** Chevron pin under a marker so it reads as a waypoint hovering over its ground spot. */
+const tail = (fill: string, cx = 32, y = 59) => `<path d="M${cx - 6} ${y}L${cx} ${y + 9}L${cx + 6} ${y}z" fill="${fill}" stroke="${DARK}" stroke-width="2" stroke-linejoin="round"/>`;
 
 function frameMission(): string {
-  return `<svg class="nd-frame" viewBox="0 0 64 72" aria-hidden="true">${tail('url(#nd-gold)')}
-<circle cx="32" cy="32" r="29" fill="url(#nd-gold)" stroke="${OUT}" stroke-width="2.5"/>
-<circle cx="32" cy="32" r="25.5" fill="none" stroke="rgba(255,250,220,.7)" stroke-width="1.2" stroke-dasharray="1.2 3.4" stroke-linecap="round"/>
-<circle cx="32" cy="32" r="21.5" fill="url(#nd-face)" stroke="#8a5a2a" stroke-width="1.6"/>
-<path d="M11 24A23 23 0 0 1 28 9" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  return `<svg class="nd-frame" viewBox="0 0 64 72" aria-hidden="true">${tail('url(#nd-rim)')}
+<path d="${oct(32, 32, 29)}" fill="url(#nd-rim)" stroke="${DARK}" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="${oct(32, 32, 23.5)}" fill="url(#nd-face)" stroke="#0B1420" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="${oct(32, 32, 23.5)}" fill="url(#nd-glow)"/>
+<path d="${oct(32, 32, 21)}" fill="none" stroke="rgba(98,216,255,.35)" stroke-width="1"/>
+<path d="M15 12.5H30" stroke="rgba(255,255,255,.85)" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 }
 
 function frameBoss(): string {
-  const horn = (s: number) => `<path transform="${s < 0 ? 'translate(80 0) scale(-1 1)' : ''}" d="M19 31C8 28 6 15 11 5c2 8 7 12 14 13z" fill="url(#nd-gold)" stroke="${OUT}" stroke-width="2" stroke-linejoin="round"/>`;
+  const crest = 'M40 3L50 13L71 10L67 36L62 60L40 84L18 60L13 36L9 10L30 13Z';
   return `<svg class="nd-frame" viewBox="0 0 80 88" aria-hidden="true">
-${horn(1)}${horn(-1)}
-<path d="M30 14 33 4l7 7 7-7 3 10z" fill="url(#nd-gold)" stroke="${OUT}" stroke-width="2" stroke-linejoin="round"/>
-<path d="M31 68 40 86 49 68z" fill="url(#nd-gold)" stroke="${OUT}" stroke-width="2.2" stroke-linejoin="round"/>
-<circle cx="40" cy="42" r="31" fill="url(#nd-gold)" stroke="${OUT}" stroke-width="2.8"/>
-<circle cx="40" cy="42" r="27" fill="none" stroke="rgba(255,235,170,.75)" stroke-width="1.3" stroke-dasharray="1.2 3.6" stroke-linecap="round"/>
-<circle cx="40" cy="42" r="23" fill="url(#nd-face-b)" stroke="#e9b445" stroke-width="2"/>
-<path d="M17 32A25 25 0 0 1 36 17" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+<path d="${crest}" fill="url(#nd-ember)" stroke="${DARK}" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M40 9L48 17L65 15L62 37L57.5 57.5L40 77L22.5 57.5L18 37L15 15L32 17Z" fill="none" stroke="rgba(255,225,201,.55)" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="${oct(40, 42, 22.5)}" fill="url(#nd-face-b)" stroke="#FFB68A" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M27 21.5H43" stroke="rgba(255,255,255,.7)" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 }
 
 function frameChallenge(): string {
-  return `<svg class="nd-frame" viewBox="0 0 64 72" aria-hidden="true">
-<path d="M26 57 32 70 38 57z" fill="url(#nd-vio)" stroke="#3b2360" stroke-width="2.2" stroke-linejoin="round"/>
-<path d="M32 2 61 32 32 62 3 32z" fill="url(#nd-gold)" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-<path d="M32 9 54 32 32 55 10 32z" fill="url(#nd-vio)" stroke="#4f2f7a" stroke-width="1.8" stroke-linejoin="round"/>
-<path d="M32 9 54 32" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2" stroke-linecap="round"/></svg>`;
+  return `<svg class="nd-frame" viewBox="0 0 64 72" aria-hidden="true">${tail('url(#nd-ember)', 32, 58)}
+<path d="M32 2L62 32L32 62L2 32Z" fill="url(#nd-ember)" stroke="${DARK}" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M32 9.5L54.5 32L32 54.5L9.5 32Z" fill="url(#nd-face)" stroke="#0B1420" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M32 9.5L54.5 32L32 54.5L9.5 32Z" fill="url(#nd-glow)" opacity=".7"/>
+<path d="M14 26L30 10" stroke="rgba(255,255,255,.75)" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 }
 
 function frameLocked(): string {
-  const links = (rot: number) => {
-    let s = '';
-    for (let i = -3; i <= 3; i++) s += `<ellipse cx="${32 + i * 7.4}" cy="32" rx="4.6" ry="2.7" transform="rotate(${i % 2 ? 0 : 90} ${32 + i * 7.4} 32)" fill="none" stroke="url(#nd-steel)" stroke-width="2.2"/>`;
-    return `<g transform="rotate(${rot} 32 32)">${s}</g>`;
-  };
-  return `<svg class="nd-frame" viewBox="0 0 64 72" aria-hidden="true">${tail('#4a3d58', '#1f1829')}
-<circle cx="32" cy="32" r="29" fill="url(#nd-iron)" stroke="#1f1829" stroke-width="2.5"/>
-<circle cx="32" cy="32" r="24" fill="none" stroke="rgba(180,160,200,.35)" stroke-width="1.2" stroke-dasharray="1.2 3.6"/>
-${links(35)}${links(-35)}</svg>`;
+  return `<svg class="nd-frame" viewBox="0 0 64 72" aria-hidden="true">${tail('#26364D')}
+<path d="${oct(32, 32, 29)}" fill="url(#nd-iron)" stroke="${DARK}" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="${oct(32, 32, 23.5)}" fill="url(#nd-iron-face)" stroke="#0B1420" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="${oct(32, 32, 21)}" fill="none" stroke="rgba(169,189,211,.18)" stroke-width="1" stroke-dasharray="2 3"/></svg>`;
 }
 
 export function frameFor(kind: MissionDef['kind'], locked: boolean): string {
-  if (locked) return kind === 'boss' ? frameBoss().replace(/url\(#nd-gold\)/g, 'url(#nd-iron)').replace('url(#nd-face-b)', '#1b1424') : frameLocked();
+  if (locked) return kind === 'boss' ? frameBoss().replace('url(#nd-ember)', 'url(#nd-iron)').replace('url(#nd-face-b)', 'url(#nd-iron-face)').replace('#FFB68A', '#4A5D78') : frameLocked();
   return kind === 'boss' ? frameBoss() : kind === 'challenge' ? frameChallenge() : frameMission();
 }
 
-/** Crossed swords glyph for challenge faces. */
+/** Crossed blades glyph for challenge faces (steel edges, ember grips). */
 export const SWORDS_GLYPH = (() => {
   const one = (m: boolean) => { const X = (x: number) => (m ? 32 - x : x); const L = (x1: number, y1: number, x2: number, y2: number, w: number, c: string) => `<path d="M${X(x1)} ${y1}L${X(x2)} ${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
-    return L(6, 5, 21, 20, 5.4, '#2a1630') + L(18, 24, 26, 16, 5.4, '#2a1630') + L(6, 5, 21, 20, 2.6, '#f1eefa') + L(18, 24, 26, 16, 2.8, '#f0b53a') + `<circle cx="${X(26.5)}" cy="${26.5}" r="2.6" fill="#f0b53a" stroke="#2a1630" stroke-width="1.4"/>`; };
+    return L(6, 5, 21, 20, 5.4, DARK) + L(18, 24, 26, 16, 5.4, DARK) + L(6, 5, 21, 20, 2.6, '#EEF5FC') + L(18, 24, 26, 16, 2.8, '#FF8A4C') + `<circle cx="${X(26.5)}" cy="${26.5}" r="2.6" fill="#FF8A4C" stroke="${DARK}" stroke-width="1.4"/>`; };
   return `<svg viewBox="0 0 32 32" aria-hidden="true">${one(false)}${one(true)}</svg>`;
 })();
 
-/** A wreath of leaves hugging the lower rim of a cleared marker. */
+/** Cleared marker trim: a ring of frost shards hugging the lower rim (replaces the old leaf laurel). */
 export function laurel(): string {
   let s = '';
   for (let side = 0; side < 2; side++) {
-    for (let i = 0; i < 6; i++) {
-      const a = (112 + i * 21) * Math.PI / 180; // degrees from +x, clockwise (SVG y down)
-      const x = 32 + Math.cos(a) * 31 * (side ? -1 : 1), y = 32 + Math.sin(a) * 31;
-      const rot = (side ? 180 - (112 + i * 21) : 112 + i * 21) + 90;
-      s += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="5.2" ry="2.5" transform="rotate(${rot.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="url(#nd-leaf)" stroke="#1f5a34" stroke-width=".9"/>`;
+    for (let i = 0; i < 5; i++) {
+      const deg = 118 + i * 22;
+      const a = deg * Math.PI / 180;
+      const x = 32 + Math.cos(a) * 30.5 * (side ? -1 : 1), y = 32 + Math.sin(a) * 30.5;
+      const rot = (side ? 180 - deg : deg) + 90;
+      const len = 5.4 - i * 0.5;
+      s += `<path d="M0 ${-len}L1.9 0L0 ${len}L-1.9 0Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)})" fill="url(#nd-frost)" stroke="${DARK}" stroke-width=".8"/>`;
     }
   }
   return `<svg class="nd-laurel" viewBox="0 0 64 64" aria-hidden="true">${s}</svg>`;
@@ -112,4 +113,5 @@ export const REGION_FX: ReadonlyArray<{ kind: FxKind; color: string; birds: bool
   { kind: 'sparks', color: '#8fe3ff', birds: false },
   { kind: 'petals', color: '#f3eefa', birds: false },
   { kind: 'ash', color: '#c9a8ff', birds: false },
+  { kind: 'embers', color: '#62D8FF', birds: false },
 ];

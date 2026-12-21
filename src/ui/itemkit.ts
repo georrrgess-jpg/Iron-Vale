@@ -22,13 +22,14 @@ import { img, has } from '../game/assets';
 import { sfx, buzz } from '../game/audio';
 import { store } from '../app/store';
 import { itemArt, compactNum } from './components';
+import { chestEl, type ChestTier } from './chest_art';
 import { countUp, bump, gainTokens, gainHook, bannerHook, rewardBurst } from './juice';
 import { itemName, itemRarity, itemKind, getCrest, getHero, getSkin, WEAPONS, SKINS } from '../core/content/items';
 import type { Rarity } from '../core/types';
 
 export type { Rarity };
-export const RARITY_WORD: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
-const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+export const RARITY_WORD: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mythic: 'Mythic' };
+const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 export const rarityRank = (r: Rarity): number => RANK[r] ?? 0;
 const reduced = () => store.reduced;
 
@@ -72,9 +73,16 @@ export function rarityFrame(r: Rarity, art?: Node | null, o: { size?: number; ge
   const size = o.size ?? 56;
   const el = h('span', { class: `ik-frame r-${r}${size < 40 ? ' xs' : size < 60 ? ' sm' : ''}${o.locked ? ' locked' : ''}${o.cls ? ' ' + o.cls : ''}`, style: `--ik:${size}px`, 'aria-hidden': 'true' });
   if (r === 'legendary') el.append(h('i', { class: 'ik-burst' }));
+  // mythic: a slow crimson/cyan aurora behind the art and a rotating prismatic rim (the most epic frame in the game)
+  if (r === 'mythic') el.append(h('i', { class: 'ik-rim' }), h('i', { class: 'ik-aurora' }));
   if (art) el.append(h('span', { class: 'ik-art' }, art));
   if (o.gem !== false && size >= 34) el.append(rarityGem(r));
-  if (r === 'epic' || r === 'legendary') { el.append(h('i', { class: 'ik-foil' })); if (r === 'legendary') el.append(h('i', { class: 'ik-twinkle' })); watchSparkle(el); }
+  if (r === 'epic' || r === 'legendary' || r === 'mythic') {
+    el.append(h('i', { class: 'ik-foil' }));
+    if (r !== 'epic') el.append(h('i', { class: 'ik-twinkle' }));
+    if (r === 'mythic' && size >= 40) el.append(h('i', { class: 'ik-twinkle b' }));
+    watchSparkle(el);
+  }
   return el;
 }
 
@@ -93,12 +101,15 @@ export function xpIcon(size = 20, cls = ''): HTMLElement {
   return h('i', { class: `ik-xp${cls ? ' ' + cls : ''}`, style: `width:${size}px;height:${size}px`, 'aria-hidden': 'true', html: XP_SVG });
 }
 
-export type ChestTier = 'victory' | 'epic' | 'free';
-/** The chest picture by tier: Victory (gold light), Epic+ (violet aura, star seal), free (teal light). */
+export type { ChestTier };
+/**
+ * The chest picture by tier, drawn in code (ui/chest_art.ts): Victory (steel + glacier trim + ember core), Epic+ (violet
+ * crystal star seal), free (frost steel, cyan core), Aurora Vault (obsidian, crimson/cyan crystal crown, prismatic heart).
+ */
 export function chestArt(tier: ChestTier = 'victory', size = 40, cls = ''): HTMLElement {
-  const el = h('span', { class: `ik-chest t-${tier}${cls ? ' ' + cls : ''}`, style: `--ik:${size}px`, 'aria-hidden': 'true' },
-    h('img', { src: img('chest_closed'), alt: '', draggable: 'false' }));
-  if (tier === 'epic') el.append(h('i', { class: 'ik-seal' }, rarityGem('epic')));
+  const el = h('span', { class: `ik-chest t-${tier}${cls ? ' ' + cls : ''}`, style: `--ik:${size}px`, 'aria-hidden': 'true' }, chestEl(tier, size));
+  if (tier === 'epic' && size >= 30) el.append(h('i', { class: 'ik-seal' }, rarityGem('epic')));
+  if (tier === 'vault') watchSparkle(el);
   return el;
 }
 
@@ -111,11 +122,11 @@ function artFor(kind: string, id: string, size: number): HTMLElement {
 }
 
 // ---------------------------------------------------------------- reward model
-export type RewardKind = 'tokens' | 'xp' | 'chest' | 'epicChest' | 'freeChest' | 'item' | 'weapon' | 'skin' | 'crest' | 'trophy' | 'hero'
+export type RewardKind = 'tokens' | 'xp' | 'chest' | 'epicChest' | 'freeChest' | 'vault' | 'item' | 'weapon' | 'skin' | 'crest' | 'trophy' | 'hero'
   | 'mastery' | 'perk' | 'frame' | 'title' | 'star' | 'rank';
 export interface RewardSpec { kind: RewardKind; amount?: number; id?: string; label?: string; rarity?: Rarity }
 
-const KIND_RARITY: Partial<Record<RewardKind, Rarity>> = { chest: 'rare', epicChest: 'epic', freeChest: 'rare', crest: 'legendary', trophy: 'epic', hero: 'legendary', title: 'legendary', frame: 'rare', perk: 'rare', mastery: 'rare', rank: 'rare' };
+const KIND_RARITY: Partial<Record<RewardKind, Rarity>> = { chest: 'rare', epicChest: 'epic', freeChest: 'rare', vault: 'mythic', crest: 'legendary', trophy: 'epic', hero: 'legendary', title: 'legendary', frame: 'rare', perk: 'rare', mastery: 'rare', rank: 'rare' };
 /** Rarity used to frame a reward. */
 export function rewardRarityOf(r: RewardSpec): Rarity {
   if (r.rarity) return r.rarity;
@@ -132,8 +143,8 @@ export function rewardIcon(r: RewardSpec, size = 40, o: { frame?: boolean } = {}
   const inner = Math.round(size * 0.82);
   if (k === 'tokens') return h('span', { class: 'ik-ico k-tokens', style: `--ik:${size}px`, 'aria-hidden': 'true' }, coinIcon(Math.round(size * (size >= 34 ? 0.66 : 0.86))), size >= 34 && (r.amount ?? 0) >= 50 ? coinIcon(Math.round(size * 0.46), 'ik-coin2') : null);
   if (k === 'xp') return h('span', { class: 'ik-ico k-xp', style: `--ik:${size}px`, 'aria-hidden': 'true' }, xpIcon(Math.round(size * 0.8)));
-  if (k === 'chest' || k === 'epicChest' || k === 'freeChest') {
-    const c = chestArt(k === 'epicChest' ? 'epic' : k === 'freeChest' ? 'free' : 'victory', inner);
+  if (k === 'chest' || k === 'epicChest' || k === 'freeChest' || k === 'vault') {
+    const c = chestArt(k === 'epicChest' ? 'epic' : k === 'freeChest' ? 'free' : k === 'vault' ? 'vault' : 'victory', inner);
     return o.frame && size >= 34 ? rarityFrame(rewardRarityOf(r), c, { size, gem: false, cls: 'ik-ico k-chest' }) : h('span', { class: 'ik-ico k-chest', style: `--ik:${size}px`, 'aria-hidden': 'true' }, c);
   }
   if ((k === 'item' || k === 'weapon' || k === 'skin') && r.id) return rarityFrame(rewardRarityOf(r), itemArt(r.id, inner), { size, cls: 'ik-ico k-item' });
@@ -155,6 +166,7 @@ export function rewardWords(r: RewardSpec): { title: string; amount: string } {
     case 'chest': return { title: r.label ?? 'Victory Chest', amount: n > 1 ? `×${n}` : '' };
     case 'epicChest': return { title: r.label ?? 'Epic+ Chest', amount: n > 1 ? `×${n}` : '' };
     case 'freeChest': return { title: r.label ?? 'Free chest', amount: '' };
+    case 'vault': return { title: r.label ?? 'Aurora Vault', amount: n > 1 ? `×${n}` : '' };
     case 'item': case 'weapon': case 'skin': return { title: r.id ? itemName(r.id) : r.label ?? '', amount: '' };
     case 'crest': return { title: r.id ? getCrest(r.id)?.name ?? 'Crest' : 'Crest', amount: '' };
     case 'hero': return { title: r.id ? getHero(r.id)?.name ?? 'Hero' : 'Hero', amount: '' };
@@ -226,8 +238,8 @@ export function flipIn(tile: HTMLElement, r: Rarity, o: { delay?: number; sound?
   const done = () => { tile.classList.remove('face-down'); tile.classList.add('face-up'); };
   if (reduced()) { done(); return Promise.resolve(); }
   const rank = RANK[r];
-  const hold = [0, 60, 260, 420][rank];
-  const half = [110, 150, 180, 210][rank];
+  const hold = [0, 60, 260, 420, 640][rank];
+  const half = [110, 150, 180, 210, 240][rank];
   return new Promise((resolve) => {
     window.setTimeout(() => {
       // anticipation: higher tiers shiver before they turn
@@ -241,10 +253,11 @@ export function flipIn(tile: HTMLElement, r: Rarity, o: { delay?: number; sound?
           done();
           if (o.sound !== false) {
             if (rank >= 2) sfx('rarityBurst', { rarity: r }); else if (rank === 1) sfx('reveal'); else sfx('pick');
-            buzz(rank >= 3 ? [20, 30, 40] : rank === 2 ? [14, 20] : 8);
+            buzz(rank >= 4 ? [30, 30, 50, 30, 70] : rank >= 3 ? [20, 30, 40] : rank === 2 ? [14, 20] : 8);
+            if (rank >= 4) sfx('ubMythic', { step: 1 });
           }
           frame.animate([{ transform: 'scaleX(0.04) scale(1)' }, { transform: `scaleX(1) scale(${1.1 + rank * 0.04})`, offset: 0.6 }, { transform: 'none' }], { duration: half + 140, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-          if (rank >= 1) rewardBurst(frame, { rarity: r, count: [0, 8, 14, 22][rank], radius: [0, 60, 80, 110][rank], sound: false });
+          if (rank >= 1) rewardBurst(frame, { rarity: r, count: [0, 8, 14, 22, 30][rank], radius: [0, 60, 80, 110, 140][rank], sound: false });
           if (rank >= 2) frame.classList.add('ik-glint-now');
           window.setTimeout(() => frame.classList.remove('ik-glint-now'), 900);
           resolve();
@@ -443,6 +456,7 @@ export function rewardToastFor(msg: string): boolean {
   }
   m = /^\+(\d[\d,]*) tokens$/.exec(msg);
   if (m) { const n = Number(m[1].replace(/,/g, '')); rewardToast({ kind: 'tokens', amount: n }, { title: 'Tokens', text: fmtGain(n) }); return true; }
+  if (msg === 'Aurora Vault added') { rewardToast({ kind: 'vault' }, { title: 'Reward', text: 'Aurora Vault' }); return true; }
   if (msg === 'Victory Chest added') { rewardToast({ kind: 'chest' }, { title: 'Reward', text: 'Victory Chest' }); return true; }
   m = /^Claimed (\d+): (.+)$/.exec(msg);
   if (m) {

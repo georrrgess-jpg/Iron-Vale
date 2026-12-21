@@ -24,8 +24,8 @@ const run = (o: Partial<RunStats>): RunStats => ({ ...EMPTY_RUN_STATS, ...o });
 
 describe('chapter contracts', () => {
   it('has three stable tasks per chapter, each with a reward and a mode stated in its text', () => {
-    for (let c = 1; c <= 10; c++) expect(CONTRACTS.filter((x) => x.chapter === c)).toHaveLength(3);
-    expect(new Set(CONTRACTS.map((c) => c.id)).size).toBe(30);
+    for (let c = 1; c <= 11; c++) expect(CONTRACTS.filter((x) => x.chapter === c)).toHaveLength(3);
+    expect(new Set(CONTRACTS.map((c) => c.id)).size).toBe(33);
     expect(CONTRACTS.map((c) => c.id).slice(0, 3)).toEqual(['c1.twin_win', 'c1.good_guards3', 'c1.armor_break']);
     for (const c of CONTRACTS) {
       expect(c.reward).toBeTruthy();

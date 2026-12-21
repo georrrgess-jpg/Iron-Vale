@@ -24,6 +24,7 @@ import { getWeapon, itemName, itemRarity, getHero } from '../../core/content/ite
 import { playMusic, sfx, buzz } from '../../game/audio';
 import * as saveCore from '../../core/save';
 import { flyToCounter } from '../itemkit';
+import { leagueDock } from './league';
 
 export function mapKey(chapter: number): string {
   return img(`bg_map_c${chapter}`) ? `bg_map_c${chapter}` : 'bg_map_c1';
@@ -114,13 +115,14 @@ register('home', () => {
     const card = h('button', { class: 'mission-card panel', type: 'button', 'aria-label': `${resuming ? 'Mission in progress' : 'Next mission'}: ${ch.region}, ${missionLabel(missionId)}. Open campaign` },
       thumb,
       h('div', { class: 'mc-text' },
+        h('span', { class: 'mc-kicker' }, resuming ? 'In progress' : 'Next mission'),
         h('div', { class: 'mc-region display' }, ch.region),
         h('span', { class: 'subribbon small' }, `${m.chapter}-${m.index} • ${m.name}${fight}`),
         oddsText),
       loot);
     card.addEventListener('click', () => app.reset('campaign'));
 
-    const play = button(resuming ? 'Resume' : 'Play', 'big wide glow', () => {
+    const play = button(resuming ? 'Resume' : 'Play', 'big wide gold glow', () => {
       if (resuming) app.push('combat', { resume: true });
       else app.push('preview', { missionId });
     });
@@ -141,6 +143,7 @@ register('home', () => {
     if (topGoal) kids.push(nextUpCard(topGoal, rerender));
     body.replaceChildren(...kids);
     stagger(body, { cap: 6 });
+    try { leagueDock(el, body); } catch { /* the Proving Grounds tile never blocks Home */ }
     requestAnimationFrame(() => placeHero());
   };
 

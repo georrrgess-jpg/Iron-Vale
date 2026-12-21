@@ -12,11 +12,12 @@
 .coin::after { display: none !important; }
 .fxp.coin, .ub-p.coin { box-shadow: 0 0 10px rgba(255, 205, 90, .65) !important; }
 
-/* ---------------------------------------------------------------- tier variables (same values as the Armory cards) */
-.ik-frame, .ik-tile, .ik-chip, .ik-toast, .ik-rlabel { --bd1: #aab1c2; --bd2: #6b7287; --cb1: #4b4363; --cb2: #33293f; --bw: 2px; --gl: rgba(184, 193, 207, .0); }
-.ik-frame.r-rare, .r-rare > .ik-frame, .ik-chip.r-rare, .ik-toast.r-rare { --bd1: #bfe4ff; --bd2: #2f74c4; --cb1: #34508a; --cb2: #222d58; --gl: rgba(77, 179, 255, .45); }
-.ik-frame.r-epic, .r-epic > .ik-frame, .ik-chip.r-epic, .ik-toast.r-epic { --bd1: #f6d98a; --bd2: #8d44d4; --cb1: #5b3585; --cb2: #301f4d; --bw: 2.5px; --gl: rgba(192, 124, 255, .55); }
-.ik-frame.r-legendary, .r-legendary > .ik-frame, .ik-chip.r-legendary, .ik-toast.r-legendary { --bd1: #fff3c4; --bd2: #e29a22; --cb1: #8e5d26; --cb2: #4b2b22; --bw: 3px; --gl: rgba(255, 189, 66, .65); }
+/* ---------------------------------------------------------------- tier variables (Frostforge: midnight steel plates, rarity edge light) */
+.ik-frame, .ik-tile, .ik-chip, .ik-toast, .ik-rlabel { --bd1: #c6d3e2; --bd2: #55667e; --cb1: #23324a; --cb2: #121b2a; --bw: 2px; --gl: rgba(164, 178, 194, 0); }
+.ik-frame.r-rare, .r-rare > .ik-frame, .ik-chip.r-rare, .ik-toast.r-rare { --bd1: #bfe0ff; --bd2: #2a78d8; --cb1: #173a66; --cb2: #0d1a30; --gl: rgba(59, 157, 255, .45); }
+.ik-frame.r-epic, .r-epic > .ik-frame, .ik-chip.r-epic, .ik-toast.r-epic { --bd1: #e6c8ff; --bd2: #8a3ee0; --cb1: #33205c; --cb2: #130d28; --bw: 2.5px; --gl: rgba(179, 92, 255, .55); }
+.ik-frame.r-legendary, .r-legendary > .ik-frame, .ik-chip.r-legendary, .ik-toast.r-legendary { --bd1: #ffe2b0; --bd2: #e8861a; --cb1: #4a2c12; --cb2: #1a120c; --bw: 3px; --gl: rgba(255, 164, 36, .65); }
+.ik-frame.r-mythic, .r-mythic > .ik-frame, .ik-chip.r-mythic, .ik-toast.r-mythic { --bd1: #ff2f5f; --bd2: #36e6ff; --cb1: #3a0f26; --cb2: #071824; --bw: 3px; --gl: rgba(255, 47, 95, .6); }
 
 /* ---------------------------------------------------------------- gems: shape by tier */
 .ik-gem { display: inline-block; flex: none; width: 12px; height: 12px; background: linear-gradient(135deg, #fff 0%, var(--rc, #b8c1cf) 45%, var(--rcl, #4a4a5a) 100%); }
@@ -272,3 +273,113 @@
 .vc-hint .ik-cta-t { flex: 1 1 auto; min-width: 0; }
 .vc-hint .ik-cta-t b { white-space: normal; font-weight: 700; }
 .vc-hint .vc-odds { flex: none; }
+
+
+/* ================================================================ Frostforge pass (Stream C): crisp steel plates, edge light, mythic aurora */
+.ik-gem.g-mythic { --rc: #ff2f5f; --rcl: #36e6ff; width: 15px; height: 15px; background: conic-gradient(from 210deg, #ff2f5f, #ffd0f0, #36e6ff, #2a5bff, #ff2f5f);
+  clip-path: polygon(50% 0, 64% 30%, 100% 50%, 64% 70%, 50% 100%, 36% 70%, 0 50%, 36% 30%); filter: drop-shadow(0 0 3px rgba(255, 47, 95, .8)); }
+.ik-rlabel.r-common { color: #c9d4e1; } .ik-rlabel.r-rare { color: #8cc8ff; } .ik-rlabel.r-epic { color: #d9b2ff; } .ik-rlabel.r-legendary { color: #ffc46a; }
+.ik-rlabel.r-mythic { background: linear-gradient(90deg, #ff5a80, #ffd0f0 45%, #6ff0ff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .7)); }
+.ik-rlabel.r-mythic .ik-gem { filter: none; }
+.ik-rlabel.kind { color: var(--teal-hi, #62d8ff); }
+
+/* the plate: crisp corners, a hairline inner edge, the tier's light on the rim */
+.ik-frame { border-radius: max(5px, calc(var(--ik) * .12));
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--bd2) 40%, transparent), transparent) center / 84% 84% no-repeat padding-box,
+    linear-gradient(180deg, var(--cb1), var(--cb2)) padding-box, linear-gradient(150deg, var(--bd1), var(--bd2) 70%) border-box;
+  box-shadow: 0 2px 0 rgba(3, 6, 12, .6), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 10px var(--gl); }
+.ik-frame.r-common { background: radial-gradient(closest-side, rgba(200, 214, 230, .16), transparent) center / 82% 82% no-repeat padding-box, linear-gradient(180deg, var(--cb1), var(--cb2)) padding-box, linear-gradient(150deg, var(--bd1), var(--bd2)) border-box; box-shadow: 0 2px 0 rgba(3, 6, 12, .6), inset 0 1px 0 rgba(255, 255, 255, .1); }
+.ik-frame.r-epic { box-shadow: 0 2px 0 rgba(3, 6, 12, .6), 0 0 12px rgba(179, 92, 255, .4), inset 0 0 0 1px rgba(230, 200, 255, .14); }
+.ik-frame.r-legendary { box-shadow: 0 2px 0 rgba(3, 6, 12, .6), 0 0 16px rgba(255, 164, 36, .5), inset 0 0 0 1px rgba(255, 226, 176, .3); }
+/* rare: cut-corner hairline instead of rivets */
+.ik-frame.r-rare::before { border-radius: max(3px, calc(var(--ik) * .08)); border: 1px solid rgba(191, 224, 255, .28); background: none;
+  clip-path: polygon(14% 0, 86% 0, 100% 14%, 100% 86%, 86% 100%, 14% 100%, 0 86%, 0 14%); }
+/* epic / legendary / mythic: forged corner brackets */
+.ik-frame.r-epic::before { --bc: #e6c8ff; }
+.ik-frame.r-legendary::before { --bc: #ffe2b0; }
+.ik-frame.r-mythic::before { content: ''; position: absolute; inset: 3px; z-index: 2; pointer-events: none; --bl: max(7px, calc(var(--ik) * .22)); --bc: #ffffff;
+  background:
+    linear-gradient(var(--bc), var(--bc)) left top / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) left top / 2px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) right top / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) right top / 2px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) left bottom / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) left bottom / 2px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) right bottom / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) right bottom / 2px var(--bl) no-repeat;
+  filter: drop-shadow(0 0 2px rgba(54, 230, 255, .9)); }
+.ik-burst { background: repeating-conic-gradient(rgba(255, 196, 106, .55) 0 7deg, transparent 7deg 22deg); }
+
+/* mythic: rotating prismatic rim (an oversized conic disc turned by transform, masked by the frame) + drifting aurora plate */
+.ik-frame.r-mythic { border: 0; background: #070b14; box-shadow: 0 2px 0 rgba(3, 6, 12, .6), 0 0 14px rgba(255, 47, 95, .55), 0 0 22px rgba(54, 230, 255, .35); }
+.ik-rim { position: absolute; left: 50%; top: 50%; z-index: 0; width: 160%; aspect-ratio: 1; margin: -80% 0 0 -80%; pointer-events: none;
+  background: conic-gradient(from 0deg, #ff2f5f, #ff8ab0 14%, #ffffff 20%, #36e6ff 32%, #2a5bff 44%, #ff2f5f 56%, #ffd0f0 66%, #36e6ff 80%, #ff2f5f); }
+.ik-aurora { position: absolute; inset: 3px; z-index: 0; overflow: hidden; pointer-events: none; border-radius: max(3px, calc(var(--ik) * .1));
+  background: radial-gradient(120% 90% at 50% 110%, rgba(255, 47, 95, .35), transparent 60%), linear-gradient(180deg, #2a0c20, #06121c); }
+.ik-aurora::before, .ik-aurora::after { content: ''; position: absolute; width: 140%; height: 70%; left: -20%; border-radius: 50%; filter: blur(calc(var(--ik) * .08)); opacity: .75; }
+.ik-aurora::before { top: -18%; background: radial-gradient(closest-side, rgba(54, 230, 255, .85), rgba(54, 230, 255, 0)); }
+.ik-aurora::after { bottom: -22%; background: radial-gradient(closest-side, rgba(255, 47, 95, .85), rgba(255, 47, 95, 0)); }
+.ik-frame.r-mythic.xs .ik-aurora::before, .ik-frame.r-mythic.xs .ik-aurora::after { filter: none; }
+.ik-frame.r-mythic .ik-foil { background: linear-gradient(118deg, transparent 18%, rgba(255, 80, 130, .18) 36%, rgba(255, 255, 255, .14) 50%, rgba(54, 230, 255, .2) 64%, transparent 82%); }
+.ik-twinkle.b { top: auto; right: auto; bottom: 10%; left: 12%; filter: drop-shadow(0 0 3px #36e6ff); }
+.ik-frame.r-mythic .ik-twinkle:not(.b) { filter: drop-shadow(0 0 3px #ff2f5f); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-rim { animation: ik-spin 5.5s linear infinite; }
+  html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-aurora::before { animation: ik-aur-a 6s ease-in-out infinite alternate; }
+  html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-aurora::after { animation: ik-aur-b 7.5s ease-in-out infinite alternate; }
+  html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-foil::after { animation: ik-sheen 4.2s ease-in-out infinite; }
+  html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-twinkle { animation: ik-twinkle 2.6s ease-in-out infinite; }
+  html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-twinkle.b { animation-delay: -1.3s; }
+}
+@keyframes ik-aur-a { from { transform: translateX(-14%) scaleX(.9); } to { transform: translateX(14%) scaleX(1.1); } }
+@keyframes ik-aur-b { from { transform: translateX(12%) scaleY(1.1); } to { transform: translateX(-12%) scaleY(.9); } }
+.reduced .ik-rim, .reduced .ik-aurora::before, .reduced .ik-aurora::after { animation: none !important; }
+
+/* tiles, chips, toasts and counters on midnight steel (no plum) */
+.ik-tile .ik-name { color: var(--ivory, #eef5fc); text-shadow: 0 1px 0 rgba(3, 6, 12, .8); }
+.ik-tile .ik-sub { color: var(--ivory-dim, #a9bdd3); }
+.ik-tile.r-mythic .ik-name { background: linear-gradient(90deg, #ff7a9a, #ffffff 50%, #7af2ff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+.ik-new { background: var(--gold, #ff8a4c); border-color: #ffd9bf; border-radius: 3px; }
+.ik-tag { background: linear-gradient(rgba(8, 12, 20, .55), rgba(8, 12, 20, .92)); color: #cfe6ff; }
+.ik-tile.face-down .ik-frame { --bd1: #9fe8ff; --bd2: #1f4f74; --cb1: #1c2a40; --cb2: #0c131f; --bw: 2px; box-shadow: 0 2px 0 rgba(3, 6, 12, .6), 0 0 10px rgba(98, 216, 255, .25); }
+.ik-tile.face-down .ik-frame::before { background: radial-gradient(circle, rgba(159, 232, 255, .9) 0 9%, transparent 10%) center / 100% 100% no-repeat,
+    repeating-linear-gradient(45deg, rgba(159, 232, 255, .08) 0 4px, transparent 4px 9px), radial-gradient(circle, rgba(98, 216, 255, .22), transparent 70%); }
+.ik-tile.face-down .ik-frame::after { background: #9fe8ff; clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%); }
+.ik-tile.charging.r-mythic .ik-frame { box-shadow: 0 0 0 2px #ff2f5f, 0 0 26px rgba(255, 47, 95, .9), 0 0 40px rgba(54, 230, 255, .6); }
+.ik-chip { border-radius: 4px; clip-path: var(--chamfer-s); background: linear-gradient(180deg, rgba(34, 50, 74, .96), rgba(16, 24, 38, .96)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+.ik-chip > b.num { color: #ffd2b4; text-shadow: 0 1px 0 rgba(40, 12, 0, .8), 0 0 6px rgba(255, 138, 76, .35); }
+.ik-chip.k-tokens { border-color: rgba(255, 164, 90, .7); }
+.ik-chip.r-mythic { border-color: #ff2f5f; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px rgba(54, 230, 255, .4); }
+.ik-toast { border-radius: 6px; background: linear-gradient(180deg, #1e2c42, #0f1724) padding-box, linear-gradient(150deg, var(--bd1), var(--bd2)) border-box; }
+.ik-toast.r-common { background: linear-gradient(180deg, #1e2c42, #0f1724) padding-box, linear-gradient(150deg, #9fe8ff, #1f6c96) border-box; }
+.ik-toast.r-mythic { box-shadow: 0 6px 18px rgba(0, 0, 0, .5), 0 0 16px rgba(255, 47, 95, .55), 0 0 26px rgba(54, 230, 255, .35); }
+.ik-t-txt small { color: var(--teal-hi, #62d8ff); }
+.ik-t-txt b.num { color: #ffd2b4; }
+
+/* ---------------------------------------------------------------- code-drawn chests (ui/chest_art.ts) */
+:where(.ca-chest) { position: relative; display: inline-block; flex: none; width: var(--ca, 100%); aspect-ratio: 224 / 180; line-height: 0; }
+.ca-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .55)); }
+.ca-svg .ca-lid { transform-box: fill-box; transform-origin: 50% 100%; }
+.ik-chest { width: var(--ik); height: var(--ik); }
+.ik-chest > .ca-chest { width: 100%; }
+.ik-chest::before { background: radial-gradient(closest-side, rgba(255, 138, 76, .42), rgba(98, 216, 255, .12) 70%, transparent); }
+.ik-chest.t-epic::before { background: radial-gradient(closest-side, rgba(179, 92, 255, .7), rgba(150, 80, 230, .22) 60%, transparent); }
+.ik-chest.t-free::before { background: radial-gradient(closest-side, rgba(54, 230, 255, .5), transparent); }
+.ik-chest.t-vault::before { inset: -10%; background: radial-gradient(closest-side, rgba(255, 47, 95, .55), rgba(54, 230, 255, .3) 55%, transparent); }
+.ik-seal { background: radial-gradient(circle at 40% 35%, #4a2a7a, #170c2c); border-color: #e6c8ff; border-radius: 3px; transform: rotate(45deg) scale(.8); }
+.ik-seal .ik-gem { transform: rotate(-45deg); }
+.ca-svg.t-vault .ca-prism { transform-box: fill-box; transform-origin: 50% 50%; }
+.ca-svg.t-vault .ca-core { transform-box: fill-box; transform-origin: 50% 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced) .ik-chest.t-vault.ik-on .ca-core { animation: ca-core 2.4s ease-in-out infinite; }
+  html:not(.reduced) .ik-chest.t-vault.ik-on::before { animation: ca-vault-glow 3.2s ease-in-out infinite; }
+}
+@keyframes ca-core { 0%, 100% { opacity: .7; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes ca-vault-glow { 0%, 100% { opacity: .7; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+/* victory: the Aurora Vault bounty row */
+.vs-vault { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 4px; clip-path: var(--chamfer-s);
+  background: radial-gradient(80% 120% at 0% 50%, rgba(255,47,95,.28), transparent 70%), radial-gradient(80% 120% at 100% 50%, rgba(54,230,255,.22), transparent 70%), rgba(10,16,28,.8);
+  box-shadow: inset 0 0 0 1px rgba(255,47,95,.55), inset 0 0 0 2px rgba(54,230,255,.2); }
+.vs-vault-t { display: grid; gap: 2px; min-width: 0; text-align: left; }
+.vs-vault-t small { font: 800 .6875rem/1.1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: #9ff3ff; }
+.vs-vault-t b { font: 900 1.0625rem/1.1 var(--font-display); letter-spacing: .06em; background: linear-gradient(90deg, #ff7a9a, #fff 50%, #7af2ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vs-vault-t em { font: 700 .75rem/1.2 var(--font-ui); font-style: normal; color: var(--ivory-dim, #a9bdd3); }
+.odds-vault { box-shadow: 0 0 0 1px rgba(255,47,95,.5), 0 0 30px rgba(255,47,95,.25), 0 0 40px rgba(54,230,255,.15); }
+.odds-row.r-mythic { border-left-color: var(--r-mythic, #ff2f5f); background: linear-gradient(90deg, rgba(255,47,95,.22), rgba(54,230,255,.1) 60%, rgba(0,0,0,.2)); }
+.odds-row.r-mythic .n { background: linear-gradient(90deg, #ff8aa6, #fff 50%, #8af4ff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }

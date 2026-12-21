@@ -18,12 +18,12 @@ function progressThrough(lastBossCleared: number): Pick<SaveState, 'progress'> {
 }
 
 describe('campaign structure', () => {
-  it('has exactly 80 missions, 10 chapters, 10 bosses', () => {
-    expect(MISSIONS).toHaveLength(80);
-    expect(new Set(MISSIONS.map((m) => m.id)).size).toBe(80);
-    expect(CHAPTERS).toHaveLength(10);
+  it('has exactly 88 missions, 11 chapters, 11 bosses', () => {
+    expect(MISSIONS).toHaveLength(88);
+    expect(new Set(MISSIONS.map((m) => m.id)).size).toBe(88);
+    expect(CHAPTERS).toHaveLength(11);
     const bosses = MISSIONS.filter((m) => m.kind === 'boss');
-    expect(bosses).toHaveLength(10);
+    expect(bosses).toHaveLength(11);
     for (const b of bosses) {
       expect(b.index).toBe(8);
       expect(b.encounters).toHaveLength(1);
@@ -34,7 +34,7 @@ describe('campaign structure', () => {
 
   it('uses the exact chapter-1 mission names and per-chapter mission kinds', () => {
     expect(MISSIONS.filter((m) => m.chapter === 1).map((m) => m.name)).toEqual(CH1_NAMES);
-    for (let c = 1; c <= 10; c++) {
+    for (let c = 1; c <= 11; c++) {
       const ms = MISSIONS.filter((m) => m.chapter === c);
       expect(ms.map((m) => m.kind)).toEqual(['standard', 'standard', 'standard', 'standard', 'standard', 'challenge', 'challenge', 'boss']);
       for (const m of ms.filter((x) => x.kind !== 'boss')) expect(m.encounters).toHaveLength(2);
@@ -47,7 +47,8 @@ describe('campaign structure', () => {
     let id: string | null = FIRST_MISSION;
     while (id) { seen.push(id); id = nextMission(id); }
     expect(seen).toEqual(MISSIONS.map((m) => m.id));
-    expect(nextMission('c10m8')).toBeNull();
+    expect(nextMission('c10m8')).toBe('c11m1');
+    expect(nextMission('c11m8')).toBeNull();
     expect(chapterOf('c7m3')).toBe(7);
   });
 

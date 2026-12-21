@@ -5,6 +5,7 @@ import { sfx, buzz, unlockAudio } from '../game/audio';
 import type { Rarity } from '../core/types';
 import { getWeapon, getSkin, itemKind, itemName, itemRarity } from '../core/content/items';
 import { baseEnemyId } from '../core/content/enemies';
+import { WEAPON_TINT } from './rig_data';
 import { store } from '../app/store';
 import { HAMMER_MAX_CHARGES } from '../core/combat';
 import { createStrikeSession, frame, tap, timingView, eventTime, isFinished } from '../core/timing';
@@ -70,6 +71,8 @@ export function itemArtKey(id: string): string {
   if (id === 'twin_fangs') return 'wpn_twin_fangs_pair';
   if (itemKind(id) === 'weapon') {
     if (has('wpn_' + id)) return 'wpn_' + id;
+    const tinted = WEAPON_TINT[id];
+    if (tinted) return itemArtKey(tinted.from);
     const fam = getWeapon(id)?.family;
     return ({ greatsword: 'wpn_gatekeeper', twin: 'wpn_twin_fangs_pair', hammer: 'wpn_cindermaul', spear: 'wpn_dawnspike', bow: 'wpn_gatekeeper' } as Record<string, string>)[fam ?? ''] ?? 'wpn_gatekeeper';
   }
@@ -97,7 +100,9 @@ export function itemArt(id: string, box: number, opts: { diagonal?: boolean; loc
   } else {
     Object.assign(im.style, { height: `${box * 0.98}px`, width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.45))' });
   }
-  wrap.appendChild(im);
+  // Frostforge weapons reuse a sprite with a colour grade (rig_data WEAPON_TINT), on an inner layer so card / aura filters still apply
+  const tint = isWeapon ? WEAPON_TINT[id]?.tint : undefined;
+  wrap.appendChild(tint ? h('span', { class: 'item-tint', style: { display: 'grid', placeItems: 'center', filter: tint } }, im) : im);
   return wrap;
 }
 
@@ -148,7 +153,7 @@ export function stage(bgKey: string, aspect: number): { el: HTMLElement; layout:
 }
 
 // ---------------- settings ----------------
-const SG = 'fill="currentColor" stroke="#2a1630" stroke-width="2"';
+const SG = 'fill="currentColor" stroke="#0a1119" stroke-width="2"';
 const SI = (body: string) => `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
 /** Settings-only glyphs, so every row reads differently at a glance. */
 const SET_ICONS = {

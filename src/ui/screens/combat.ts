@@ -32,9 +32,10 @@ import { GUARD_REDUCTION } from '../../core/timing';
 import { DamageFx, planDamage, tallyFromBreakdown, splitHits, type DmgSpec, type DmgPlan, type Geo } from '../damage_fx';
 import { battleBgKey } from './preview';
 import { climbFight, climbSave, climbFinish, climbFightTray } from './climb';
+import { leagueFight, leagueSave, leagueFinish } from './league';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
-  resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, BOARD_CLEAR_UNITS, flatGuard, stanceForTurn, jamRisk, legalPlacements, BRACE_GUARD, SHELL_GUARD, type CombatContext, type PlacementPreview,
+  resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, BOARD_CLEAR_UNITS, flatGuard, stanceForTurn, jamRisk, legalPlacements, BRACE_GUARD, SHELL_GUARD, RIME_UNITS, type CombatContext, type PlacementPreview,
 } from '../../core/combat';
 import {
   createStrikeSession, createDefenseSession, frame, tap, isFinished, eventTime, pause as pauseSess, resume as resumeSess, timingView, sessionGrades, restorePulseGrades,
@@ -64,7 +65,7 @@ const mergeStats = (a: Stats, b: Stats): Stats => ({
 });
 const STATUS_LABEL: Record<StatusId, string> = { burn: 'Burn', weaken: 'Weaken', seal: 'Seal' };
 const STATUS_TEXT: Record<StatusId, string> = { burn: '2 damage at the end of this turn and the next', weaken: 'Your guard from clears is halved', seal: 'Ability cooldown +2' };
-const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shell: 'shield', focus: 'eye', lantern: 'bolt', ward: 'heart', swap: 'dice' };
+const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shell: 'shield', focus: 'eye', lantern: 'bolt', ward: 'heart', swap: 'dice', rime: 'swords' };
 
 /** Animation budgets (ms), see the overhaul brief's table. */
 const T = { pickup: 75, snap: 90, invalidReturn: 130, cancelReturn: 110, clear: 400, clearReduced: 170, counter: 220, handoff: 180, hitPause: 50 };
@@ -138,10 +139,13 @@ register('combat', (params) => {
     const stub = h('div', { class: 'combat-screen' });
     return { el: stub, onShow: () => { setTimeout(() => app.replace('climbrun'), 0); } };
   }
+  // Proving Grounds bout (src/core/league.ts, screens/league.ts): like the Belfry, the bout owns its loadout and live state.
+  const league = !practice && !trial && !challenge && !climb && params?.league ? leagueFight(store.save) : null;
+  if (params?.league && !league) return { el: h('div', { class: 'combat-screen' }), onShow: () => { setTimeout(() => app.replace('league'), 0); } };
   let runStats: RunStats = { ...EMPTY_RUN_STATS };
   /** Trials and challenges fold every combat-core event list into their run tally. */
   const track = (events: readonly CombatEvent[]) => { if (trial || challenge) runStats = tallyRunStats(runStats, events, state); };
-  const sandbox = !!practice || !!trial || !!challenge || !!climb;
+  const sandbox = !!practice || !!trial || !!challenge || !!climb || !!league;
 
   let mission: MissionDef | undefined;
   let encIndex = 0;
@@ -157,13 +161,13 @@ register('combat', (params) => {
   /** Grades already committed in the open timing prompt; saved immediately so a reload never replays them. */
   type PendingTiming = NonNullable<ActiveEnc['pendingTiming']>;
   let pendingTiming: PendingTiming | null = null;
-  const lo = climb ? climb.loadout : practice ? practice.loadout : trial ? trial.sess.loadout : challenge ? challenge.sess.loadout : store.save.loadout;
+  const lo = climb ? climb.loadout : league ? league.loadout : practice ? practice.loadout : trial ? trial.sess.loadout : challenge ? challenge.sess.loadout : store.save.loadout;
   const resumeAe = (params?.resume || params?.retry) && store.save.activeEncounter && !sandbox ? (store.save.activeEncounter as ActiveEnc) : null;
   const weaponId = resumeAe ? resumeAe.combat.weapon : lo.weapon;
   const weapon = getWeapon(weaponId)!;
   const heroId: HeroId = resumeAe ? resumeAe.combat.hero : lo.hero;
   const heroDef = getHero(heroId)!;
-  const skin = climb ? climb.loadout.skin : challenge ? challenge.sess.loadout.skin : heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
+  const skin = climb ? climb.loadout.skin : league ? league.loadout.skin : challenge ? challenge.sess.loadout.skin : heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
   /** Mastery opening perks (campaign fights only; never practice, trials or Boss Challenges) */
   const mpOpening = () => {
     const p = perksForRank(masteryStatus(store.save, weapon.id).rank);
@@ -171,7 +175,7 @@ register('combat', (params) => {
     const losses = mission ? store.save.mercy?.[mission.id] ?? 0 : 0;
     return { openingGuard: p.guard, openingUnits: p.units, dealHelp: Math.min(1, losses / 3) };
   };
-  const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier, ...(climb ? { mods: climb.mods } : {}) });
+  const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier, ...(climb ? { mods: climb.mods } : league ? { mods: league.mods } : {}) });
 
   if (practice) {
     encounter = PRACTICE_ENCOUNTER;
@@ -182,10 +186,11 @@ register('combat', (params) => {
   } else if (challenge) {
     encounter = challenge.sess.encounter;
     state = createCombat(encounter, { hero: heroId, weapon, maxHp: challenge.sess.maxHp, seed: (Date.now() >>> 0) });
-  } else if (climb) {
-    encounter = climb.encounter;
-    state = climb.state;
-    pendingTiming = (climb.timing as PendingTiming | null) ?? null;
+  } else if (climb || league) {
+    const a = (climb ?? league)!;
+    encounter = a.encounter;
+    state = a.state;
+    pendingTiming = (a.timing as PendingTiming | null) ?? null;
   } else if (resumeAe) {
     const ae = resumeAe;
     mission = getMission(ae.missionId)!;
@@ -216,6 +221,7 @@ register('combat', (params) => {
 
   const persist = () => {
     if (climb) { climbSave(state, pendingTiming); return; }
+    if (league) { leagueSave(state, pendingTiming); return; }
     if (sandbox || !mission) return;
     const ae: ActiveEnc = { missionId: mission.id, encounterIndex: encIndex, combat: state, hpCarry, txId, prior, progressTally: tally };
     if (pendingTiming) ae.pendingTiming = pendingTiming;
@@ -300,7 +306,7 @@ register('combat', (params) => {
   const fxa = h('div', { class: 'fx-layer fx-arena' });
   el.append(fx, fxa);
 
-  const st = stage(battleBgKey(mission?.chapter ?? climb?.chapter ?? 1), 1280 / 850);
+  const st = stage(battleBgKey(mission?.chapter ?? climb?.chapter ?? league?.chapter ?? 1), 1280 / 850);
   arena.appendChild(st.el);
   const heroBox = h('div', { class: 'cb-hero' });
   const foeBox = h('div', { class: 'cb-foe' });
@@ -330,8 +336,8 @@ register('combat', (params) => {
   /** Arena atmosphere: a rim-light vignette that pulses on impacts, and a few drifting light motes (CSS only, paused while a prompt is live). */
   const vig = h('div', { class: 'cb-vig', 'aria-hidden': 'true' });
   const motes = h('div', { class: 'cb-motes', 'aria-hidden': 'true' }, ...Array.from({ length: 4 }, (_, i) => h('i', { style: { left: `${12 + i * 24}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${9 + (i % 3) * 3}s` } })));
-  const CH_TINT = ['#c98aff', '#7fd0a0', '#ffb36b', '#7fc6ff', '#ff8f7e', '#e6d27a', '#a6e3ff', '#ff9ad0'];
-  arena.style.setProperty('--rim', CH_TINT[((mission?.chapter ?? climb?.chapter ?? 1) - 1 + CH_TINT.length) % CH_TINT.length]);
+  const CH_TINT = ['#62d8ff', '#7fd0a0', '#ff9a5c', '#7fc6ff', '#ff8f7e', '#ffb468', '#a6e3ff', '#ff6f8f'];
+  arena.style.setProperty('--rim', CH_TINT[((mission?.chapter ?? climb?.chapter ?? league?.chapter ?? 1) - 1 + CH_TINT.length) % CH_TINT.length]);
   arena.append(motes, heroBox, foeBox, vig, hud);
 
   let busy = false;
@@ -780,7 +786,7 @@ register('combat', (params) => {
 
   let topKey = '';
   const renderTop = () => {
-    const title = climb ? climb.title : practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def.title}` : challenge ? `Challenge • ${challenge.def.title}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
+    const title = climb ? climb.title : league ? league.title : practice ? `Practice • ${weapon.name}` : trial ? `Trial • ${trial.def.title}` : challenge ? `Challenge • ${challenge.def.title}` : mission ? `${mission.chapter}-${mission.index} ${mission.name}` : 'Battle';
     const sub = !sandbox && mission && mission.encounters.length > 1 ? `Fight ${encIndex + 1}/${mission.encounters.length} • Turn ${state.turn}` : `Turn ${state.turn}`;
     // trials: a persistent goal chip (turn budget or counter) replaces the plain turn count
     const goal = trial ? trialGoalStatus(trial.id, runStats, state.turn) : null;
@@ -1127,8 +1133,8 @@ register('combat', (params) => {
     }
   };
 
-  /** Rarity colours for clear sparkle accents (tier 3+ is always gold). */
-  const RARITY_TINT: Record<string, string> = { common: '#eef3fb', rare: '#8fd0ff', epic: '#d6a4ff', legendary: '#ffd36a' };
+  /** Rarity colours for clear sparkle accents (tier 3+ always burns ember-white). */
+  const RARITY_TINT: Record<string, string> = { common: '#eef5fc', rare: '#8fcbff', epic: '#d6a4ff', legendary: '#ffc56a', mythic: '#ff8aa4', hot: '#ffd2b0' };
   /**
    * The clear: sweep + pop + shards on the board, a board nudge scaled by lines, a callout, the streak, sound and
    * haptics, and arcs of sparks that fly to the Attack counter (and the readout) so each clear visibly feeds the strike.
@@ -1137,7 +1143,7 @@ register('combat', (params) => {
     const red = reduced();
     const total = clears.reduce((n, c) => n + c.rows.length + c.cols.length, 0);
     const tier = Math.max(1, Math.min(4, total));
-    const tint = total >= 3 ? RARITY_TINT.legendary : RARITY_TINT[(weapon as { rarity?: string }).rarity ?? 'common'] ?? RARITY_TINT.common;
+    const tint = total >= 3 ? RARITY_TINT.hot : RARITY_TINT[(weapon as { rarity?: string }).rarity ?? 'common'] ?? RARITY_TINT.common;
     for (const c of clears) {
       const lines = c.rows.length + c.cols.length;
       board.flashClear(c.cells, colorOf, c.rows, red ? T.clearReduced : T.clear, { cols: c.cols, lines, tint, reduced: red, lowFx: fxLow, maxShards: fxLow ? 6 : undefined });
@@ -2100,6 +2106,7 @@ register('combat', (params) => {
     if (trial) { finishTrial(true); return; }
     if (challenge) { finishChallenge(true); return; }
     if (climb) { await wait(reduced() ? 80 : 650); exiting = true; climbFinish(state); return; }
+    if (league) { await wait(reduced() ? 80 : 650); exiting = true; leagueFinish(state); return; }
     if (encounter.tutorial && !store.save.flags[`tut:${encounter.tutorial}`]) store.setFlag(`tut:${encounter.tutorial}`);
     emitProgress(true);
     if (mission && encIndex < mission.encounters.length - 1) {
@@ -2236,6 +2243,7 @@ register('combat', (params) => {
     if (trial) { finishTrial(false); return; }
     if (challenge) { finishChallenge(false); return; }
     if (climb) { await wait(reduced() ? 80 : 500); exiting = true; climbFinish(state); return; }
+    if (league) { await wait(reduced() ? 80 : 500); exiting = true; leagueFinish(state); return; }
     emitProgress(false);
     // Retry mercy: count this loss (boss and challenge missions; the retry keeps its active encounter).
     // Also pays the small consolation XP (capped per mission and per day, see core/level.ts); `xp` goes to the defeat screen.
@@ -2271,7 +2279,7 @@ register('combat', (params) => {
       button('Resume', 'wide', () => closeModal()),
       button('Settings', 'plum wide', () => { keepPaused = true; closeModal(); openSettings(() => openPause(true)); }),
       button('Damage guide', 'plum wide', () => { keepPaused = true; closeModal(); openDamageGuide(() => openPause(true)); }),
-      button(sandbox && !climb ? (trial ? 'Exit trial' : challenge ? 'Exit challenge' : 'Exit practice') : 'Save and exit', 'plum wide', () => { closeModal(); exitCombat(); }),
+      button(sandbox && !climb && !league ? (trial ? 'Exit trial' : challenge ? 'Exit challenge' : 'Exit practice') : 'Save and exit', 'plum wide', () => { closeModal(); exitCombat(); }),
       h('div', { class: 'pause-sep' }),
       toggle('Sound', 'sound', !store.muted, (v) => store.toggleMute(!v)),
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })));
@@ -2665,7 +2673,7 @@ register('combat', (params) => {
   /** The hero staggers when hit: a quick tilt-and-recover on the individual `rotate` property (composes with the lunge / guard motion). */
   const hurtWobble = () => { if (!reduced() && store.save.settings.shake) void anim(heroBox, [{ rotate: '0deg' }, { rotate: '-5deg', offset: 0.25 }, { rotate: '3deg', offset: 0.55 }, { rotate: '-1.5deg', offset: 0.8 }, { rotate: '0deg' }], { duration: 340, easing: 'ease-out' }); };
   /** Shake moves only scenery and actors (never the HUD, the board or any hit target). */
-  const shake = (t: HTMLElement, amt = 1) => { if (!reduced() && store.save.settings.shake) void anim(t, [{ translate: '0 0' }, { translate: `${-6 * amt}px ${2 * amt}px` }, { translate: `${5 * amt}px ${-2 * amt}px` }, { translate: `${-3 * amt}px ${amt}px` }, { translate: '0 0' }], { duration: 220 }); };
+  const shake = (t: HTMLElement, amt = 1) => { if (!reduced() && store.save.settings.shake) void anim(t, [{ translate: '0 0' }, { translate: `${-7 * amt}px ${2.5 * amt}px` }, { translate: `${6 * amt}px ${-2 * amt}px` }, { translate: `${-3.5 * amt}px ${1.2 * amt}px` }, { translate: `${1.5 * amt}px ${-0.5 * amt}px` }, { translate: '0 0' }], { duration: 240, easing: 'cubic-bezier(.2,.7,.3,1)' }); };
   const screenFlash = (kind: 'perf' | 'hurt') => {
     if (reduced() || !store.save.settings.flash || (fxLow && kind === 'perf')) return;
     const f = fxEl(`flash-${kind}`);
@@ -2898,7 +2906,7 @@ register('combat', (params) => {
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 /** What each hero skill does, in a few words (the bottom button and its one-time coach line). */
 const ABILITY_SHORT: Record<string, string> = {
-  brace: `+${BRACE_GUARD} Guard`, shell: `+${SHELL_GUARD} Guard`, focus: 'wider timing', lantern: 'clear 2 tiles', ward: 'stop a status', swap: 'swap a piece',
+  brace: `+${BRACE_GUARD} Guard`, shell: `+${SHELL_GUARD} Guard`, focus: 'wider timing', lantern: 'clear 2 tiles', ward: 'stop a status', swap: 'swap a piece', rime: `+${RIME_UNITS} Attack`,
 };
 
 function mechanicNotice(enc: EncounterDef): string {

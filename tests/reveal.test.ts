@@ -17,7 +17,7 @@ describe('reveal reel strip', () => {
   });
 
   it('neighbours of the pointer follow the disclosed odds (no scripted near-misses)', () => {
-    const counts: Record<Rarity, number> = { common: 0, rare: 0, epic: 0, legendary: 0 };
+    const counts: Record<Rarity, number> = { common: 0, rare: 0, epic: 0, legendary: 0, mythic: 0 };
     let n = 0;
     for (let i = 0; i < 6000; i++) {
       // a common result: the cards either side of the pointer must not skew toward Epic/Legendary

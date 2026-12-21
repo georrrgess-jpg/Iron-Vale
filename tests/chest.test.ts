@@ -102,9 +102,14 @@ describe('odds display', () => {
   it('normal odds total 100% and match the published weights', () => {
     const s = withChests(noStarter(createNewSave(0, 1)), 1);
     const odds = computeOdds(s, s.chests[0]);
-    expect(odds.rarity).toEqual({ common: 0.55, rare: 0.3, epic: 0.12, legendary: 0.03 });
+    // Frostforge odds: Legendary is genuinely rare; no Mythic is in the chapter 1 pool, so its sliver settles onto Legendary
+    expect(odds.rarity.common).toBeCloseTo(0.58, 10);
+    expect(odds.rarity.rare).toBeCloseTo(0.303, 10);
+    expect(odds.rarity.epic).toBeCloseTo(0.092, 10);
+    expect(odds.rarity.legendary).toBeCloseTo(0.025, 10);
+    expect(odds.rarity.mythic).toBe(0);
     expect(odds.items.reduce((a, b) => a + b.chance, 0)).toBeCloseTo(1, 10);
-    expect(odds.items.find((i) => i.id === 'gatekeeper')!.chance).toBeCloseTo(0.55);
+    expect(odds.items.find((i) => i.id === 'gatekeeper')!.chance).toBeCloseTo(0.58);
     // rare tier: twin_fangs, cindermaul, wayfarer -> 10% each
     expect(odds.items.find((i) => i.id === 'twin_fangs')!.chance).toBeCloseTo(0.1);
     expect(odds.guaranteedDraw).toBe(false);
@@ -114,8 +119,11 @@ describe('odds display', () => {
     const s = { ...withChests(noStarter(createNewSave(0, 1)), 1), pity: 9 };
     const odds = computeOdds(s, s.chests[0]);
     expect(odds.guaranteedDraw).toBe(true);
-    expect(odds.rarity).toEqual({ common: 0, rare: 0, epic: 0.8, legendary: 0.2 });
-    expect(odds.items.find((i) => i.id === 'dawnspike')!.chance).toBeCloseTo(0.2);
+    expect(odds.rarity.common).toBe(0);
+    expect(odds.rarity.rare).toBe(0);
+    expect(odds.rarity.epic).toBeCloseTo(0.87, 10);
+    expect(odds.rarity.legendary).toBeCloseTo(0.13, 10);
+    expect(odds.items.find((i) => i.id === 'dawnspike')!.chance).toBeCloseTo(0.13);
     expect(odds.items.find((i) => i.id === 'gatekeeper')!.chance).toBe(0);
     expect(odds.items.reduce((a, b) => a + b.chance, 0)).toBeCloseTo(1, 10);
   });
@@ -129,7 +137,7 @@ describe('skin eligibility', () => {
     expect(odds.items.map((i) => i.id)).not.toContain('garrick_wayfarer');
     expect(odds.items.map((i) => i.id)).not.toContain('garrick_duskguard');
     expect(odds.items.find((i) => i.id === 'twin_fangs')!.chance).toBeCloseTo(0.15);
-    expect(odds.items.find((i) => i.id === 'riftbreaker')!.chance).toBeCloseTo(0.12);
+    expect(odds.items.find((i) => i.id === 'riftbreaker')!.chance).toBeCloseTo(0.092);
     for (let seed = 0; seed < 200; seed++) {
       const o = openChest(owned, owned.chests[0].id, seed).outcome!;
       expect(o.itemKind).toBe('weapon');
@@ -281,9 +289,11 @@ describe('owned starter is not a chest drop (F-12)', () => {
     const odds = computeOdds(s, s.chests[0]);
     expect(odds.items.map((i) => i.id)).not.toContain('gatekeeper');
     expect(odds.rarity.common).toBe(0);
-    expect(odds.rarity.rare).toBeCloseTo(0.3 / 0.45, 10);
-    expect(odds.rarity.epic).toBeCloseTo(0.12 / 0.45, 10);
-    expect(odds.rarity.legendary).toBeCloseTo(0.03 / 0.45, 10);
+    // Frostforge: an empty tier's weight lands on the nearest LOWER tier (Common has none, so Rare takes it): the starter's
+    // share never inflates Epic or Legendary.
+    expect(odds.rarity.rare).toBeCloseTo(0.883, 10);
+    expect(odds.rarity.epic).toBeCloseTo(0.092, 10);
+    expect(odds.rarity.legendary).toBeCloseTo(0.025, 10);
     expect(odds.items.reduce((a, b) => a + b.chance, 0)).toBeCloseTo(1, 10);
     for (let seed = 0; seed < 300; seed++) expect(openChest(s, s.chests[0].id, seed).outcome!.itemId).not.toBe('gatekeeper');
   });
@@ -291,8 +301,8 @@ describe('owned starter is not a chest drop (F-12)', () => {
   it('later chapters keep a real Common tier (Gaffs from chapter 3)', () => {
     const s = withChests(createNewSave(0, 1), 1, 3);
     const odds = computeOdds(s, s.chests[0]);
-    expect(odds.rarity.common).toBeCloseTo(0.55, 10);
-    expect(odds.items.find((i) => i.id === 'harbor_hooks')!.chance).toBeCloseTo(0.55, 10);
+    expect(odds.rarity.common).toBeCloseTo(0.58, 10);
+    expect(odds.items.find((i) => i.id === 'harbor_hooks')!.chance).toBeCloseTo(0.58, 10);
     expect(odds.items.map((i) => i.id)).not.toContain('gatekeeper');
   });
 });

@@ -123,14 +123,16 @@ describe('completeMission', () => {
     expect(s.ownedSkins).toContain(KINGSGUARD_SKIN);
   });
 
-  it('a full campaign run unlocks every hero and signature weapon, 80 chests', () => {
-    const s = clearThrough(createNewSave(0, 1), 'c10m8');
-    expect(Object.values(s.progress).filter((p) => p.cleared)).toHaveLength(80);
+  it('a full campaign run unlocks every hero and signature weapon, 88 chests + 11 vaults', () => {
+    const s = clearThrough(createNewSave(0, 1), 'c11m8');
+    expect(Object.values(s.progress).filter((p) => p.cleared)).toHaveLength(88);
     expect(s.unlockedHeroes.sort()).toEqual(HEROES.map((h) => h.id).sort());
     for (const w of WEAPONS.filter((x) => x.signatureBoss)) expect(s.ownedWeapons).toContain(w.id);
-    expect(s.trophies).toHaveLength(10);
-    expect(s.chests).toHaveLength(80);
-    expect(s.selectedMission).toBe('c10m8');
+    expect(s.trophies).toHaveLength(11);
+    // 88 Victory Chests + one Aurora Vault per boss first clear (11 bosses)
+    expect(s.chests.filter((c) => c.kind !== 'vault')).toHaveLength(88);
+    expect(s.chests.filter((c) => c.kind === 'vault')).toHaveLength(11);
+    expect(s.selectedMission).toBe('c11m8');
   });
 
   it('failMission grants nothing and is idempotent', () => {

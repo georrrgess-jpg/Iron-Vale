@@ -40,6 +40,8 @@ type Sfx =
   | 'ubDrop' | 'ubCharge' | 'ubCreak' | 'ubBurst' | 'ubStamp'
   // chest unboxing, second pass: heartbeat pulse, chain/lock snap, item rising out of the chest, NEW / duplicate stamp
   | 'ubBeat' | 'ubSnap' | 'ubHero' | 'ubNew'
+  // Frostforge loot: the Mythic tear (fake-out break + aurora choir) and the Aurora Vault's crystal chime on landing
+  | 'ubMythic' | 'ubVault'
   // player level: XP tally tick ladder, bar-fill sweep, badge pop, level-up fanfare and the bigger band ceremony
   | 'xpTick' | 'xpFill' | 'xpPop' | 'levelFanfare' | 'levelBand'
   // damage pop sounds (layered by tier: tick, thwack, thump, boom; Perfect bell; tally ticks; heal chime)
@@ -670,8 +672,9 @@ function starPop(n: number): void {
 
 /** Chest landing by rarity: soft puff, bright chime, big bloom, huge reveal. */
 function rarityBurst(rarity: string): void {
-  const r = ['common', 'rare', 'epic', 'legendary'].indexOf(rarity.toLowerCase());
-  const tier = r < 0 ? 0 : r;
+  const r = ['common', 'rare', 'epic', 'legendary', 'mythic'].indexOf(rarity.toLowerCase());
+  const tier = r < 0 ? 0 : Math.min(3, r);
+  if (r === 4) ubMythic(1);
   if (tier === 0) { pv(660, 0.22, 'sine', 0.08, 0, 760, 0.15); burst(0, 0.12, 0.05, 'bandpass', 900, 1800, 1, false, 0.1); return; }
   const roots = [0, 659.25, 587.33, 523.25][tier];
   const notes = tier === 1 ? [0, 4, 7] : tier === 2 ? [0, 4, 7, 12] : [0, 4, 7, 12, 16];
@@ -915,7 +918,7 @@ function confetti(): void {
 }
 
 // ---------------- chest unboxing voices ----------------
-const UB_TIER: Record<string, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+const UB_TIER: Record<string, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 /** A synth brass note: two detuned saws through a lowpass that opens on the attack (fanfare body). */
 function brass(at: number, f: number, dur: number, vol: number): void {
   if (!ctx) return;
@@ -962,7 +965,31 @@ function ubCharge(ms: number, rarity: string, part: number): void {
   const tell = dur * 0.62 - base;
   if (tier === 1) { pv(1568, 0.5, 'sine', 0.06, tell, undefined, 0.35); pv(2093, 0.4, 'sine', 0.035, tell + 0.08, undefined, 0.35); }
   if (tier === 2) padSwell(tell - 0.1, [220, 329.63, 440, 554.37], dur - tell - base, 0.4, 0.045);
-  if (tier === 3) { padSwell(tell - 0.15, [196, 293.66, 392, 493.88, 587.33], dur - tell - base, 0.5, 0.05); ring(tell, 392, 0.08, 1.2, [1, 2, 3.01]); }
+  if (tier >= 3) { padSwell(tell - 0.15, [196, 293.66, 392, 493.88, 587.33], dur - tell - base, 0.5, 0.05); ring(tell, 392, 0.08, 1.2, [1, 2, 3.01]); }
+}
+/**
+ * The Mythic tear: the legendary tell breaks. A sub drop, a reversed-feeling noise swell, a glassy Lydian shimmer
+ * and a two-choir aurora pad (crimson low, cyan high) that hangs over the reveal.
+ */
+function ubMythic(part: number): void {
+  if (part === 1) {
+    // crystalline aurora tail, a beat after the burst
+    for (let i = 0; i < 12; i++) pv(semis(1174.66, [0, 6, 11, 14, 18, 23][i % 6]) * (1 + Math.random() * 0.006), 0.5, 'sine', 0.04 * (1 - i / 16), 0.2 + i * 0.12, undefined, 0.5);
+    padSwell(0.1, [146.83, 220, 277.18, 415.3, 554.37, 830.61], 0.6, 2.6, 0.05);
+    return;
+  }
+  thump(0, 52, 1.2, 1.0, 0.6); thump(0.02, 38, 1.4, 0.6, 0.7);
+  riser(0, 0.55, 0.09, 300, 12000, 1.6, 'bandpass');
+  burst(0.5, 0.6, 0.22, 'highpass', 1800, 11000, 1, true, 0.4);
+  ring(0.52, 293.66, 0.14, 2.4, [1, 2, 3.01, 4.2, 5.4]);
+  [0, 6, 11, 18].forEach((n, i) => brass(0.55 + i * 0.05, semis(146.83, n), 1.8, 0.07));
+  duck(3, -8);
+}
+/** Aurora Vault landing: a cold crystal chord over a heavy stone knock. */
+function ubVault(): void {
+  thump(0, 70, 0.5, 0.8, 0.4); burst(0, 0.3, 0.1, 'lowpass', 900, 300, 0.7, false, 0.2);
+  [0, 7, 11, 18].forEach((n, i) => pv(semis(1046.5, n), 0.9, 'sine', 0.05, 0.05 + i * 0.05, undefined, 0.5));
+  ring(0.03, 1567.98, 0.06, 1.4, [1, 2.76, 5.4]);
 }
 /**
  * Heartbeat pulse for the charge: a "lub-dub" that gets higher, tighter and louder with progress `k` (0..1);
@@ -987,7 +1014,7 @@ function ubSnap(n: number, rarity: string): void {
 function ubHero(rarity: string): void {
   const tier = UB_TIER[rarity] ?? 0;
   riser(0, 0.5 + tier * 0.12, 0.05 + 0.015 * tier, 1800, 9000, 1.2, 'highpass');
-  const steps = [[0, 7], [0, 4, 7], [0, 4, 7, 12], [0, 4, 7, 12, 16]][tier];
+  const steps = [[0, 7], [0, 4, 7], [0, 4, 7, 12], [0, 4, 7, 12, 16], [0, 6, 11, 14, 18, 23]][Math.min(4, tier)];
   steps.forEach((n, i) => pv(semis(880, n), 0.45, 'sine', 0.05, 0.04 + i * 0.07, undefined, 0.4));
 }
 /** NEW! stamp: a bright two-note chime over a stamp knock; a duplicate gets the softer coin-like version. */
@@ -1281,6 +1308,8 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'ubNew': ubNew((opt.step ?? 0) === 1); break;
     case 'ubBurst': ubBurst(opt.rarity ?? 'common', opt.step ?? 0); break;
     case 'ubStamp': ubStamp(opt.rarity ?? 'common'); break;
+    case 'ubMythic': ubMythic(opt.step ?? 0); break;
+    case 'ubVault': ubVault(); break;
     // menu chrome (UI bus, soft)
     case 'menuOpen': tone(440, 0.16, 'sine', 0.1, 0, 760, 0.01, uiBus); tone(1320, 0.1, 'sine', 0.035, 0.05, undefined, 0.01, uiBus); break;
     case 'menuClose': tone(700, 0.14, 'sine', 0.09, 0, 400, 0.005, uiBus); break;
@@ -1354,5 +1383,46 @@ export function climbSfx(name: ClimbSfx, opt: { n?: number } = {}): void {
     case 'climbRecord': [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.3, 'triangle', 0.1, i * 0.08)); ring(0.32, 1568, 0.08, 1.2, [1, 2.76, 5.4]); break;
     case 'climbUnlock': ring(0, 196, 0.12, 1.6, [1, 2.0, 2.76]); ring(0.45, 294, 0.1, 1.4, [1, 2.0, 2.76]); ring(0.9, 392, 0.1, 1.6, [1, 2.0, 2.76, 5.4]); break;
     case 'climbFall': tone(392, 0.5, 'sine', 0.1, 0, 196, 0.02); ring(0.2, 147, 0.08, 1.4, [1, 2.0]); break;
+  }
+}
+
+// ---------------- Proving Grounds (ranked league) sounds: additive, all names prefixed `league` ----------------
+export type LeagueSfx = 'leagueSelect' | 'leagueVersus' | 'leagueGlory' | 'leaguePromote' | 'leagueTierUp' | 'leagueDemote' | 'leagueShield' | 'leagueSeason';
+/** League sounds. `n`: tier index (0 Iron .. 5 Frost) for promotions, step index for leagueGlory ticks. */
+export function leagueSfx(name: LeagueSfx, opt: { n?: number } = {}): void {
+  if (!ctx) return;
+  const n = Math.max(0, opt.n ?? 0);
+  switch (name) {
+    case 'leagueSelect': tone(jitter(880, 0.02), 0.08, 'triangle', 0.06, 0, 1318.5, 0.004, uiBus); noise(0.04, 0.05, 4200, 2, 0); break;
+    // two blades meet: a low thump, a metallic scrape and a bright clang
+    case 'leagueVersus':
+      thump(0, 110, 0.25, 0.4, 0.35);
+      burst(0.02, 0.28, 0.08, 'bandpass', 3200, 1400, 3, true, 0.25);
+      ring(0.12, 523.25, 0.1, 1.2, [1, 2.76, 5.4, 8.93]);
+      ring(0.14, 784, 0.06, 0.9, [1, 2.76]);
+      break;
+    case 'leagueGlory': tone(PENTA[Math.min(PENTA.length - 1, n)] * 2, 0.08, 'sine', 0.06, 0, undefined, 0.003, uiBus); break;
+    // promotion: a rising brass-like arpeggio over a deep swell, brighter with the tier
+    case 'leaguePromote': {
+      const root = 261.63 * Math.pow(2, Math.min(5, n) / 12);
+      thump(0, 70, 0.45, 0.35, 0.5);
+      [1, 1.25, 1.5, 2].forEach((m, i) => { tone(root * m, 0.55, 'sawtooth', 0.035, 0.08 + i * 0.11, undefined, 0.02); tone(root * m, 0.6, 'triangle', 0.06, 0.08 + i * 0.11, undefined, 0.01); });
+      ring(0.55, root * 4, 0.08, 1.6, [1, 2.76, 5.4]);
+      burst(0.5, 0.6, 0.04, 'highpass', 5000, 9000, 1, false, 0.4);
+      break;
+    }
+    // a new tier: the promotion fanfare, then a held chord and shimmering bells
+    case 'leagueTierUp': {
+      const root = 196 * Math.pow(2, Math.min(5, n) / 12);
+      thump(0, 55, 0.6, 0.45, 0.6);
+      [1, 1.5, 2, 2.5, 3].forEach((m, i) => tone(root * m, 1.4 - i * 0.12, 'triangle', 0.07, 0.1 + i * 0.09, undefined, 0.02));
+      [1, 1.26, 1.5].forEach((m) => tone(root * 2 * m, 1.8, 'sine', 0.05, 0.6, undefined, 0.2));
+      PENTA.forEach((f, i) => tone(f * 4, 0.25, 'sine', 0.035, 0.7 + i * 0.07));
+      ring(1.0, root * 8, 0.07, 1.8, [1, 2.76, 5.4]);
+      break;
+    }
+    case 'leagueDemote': tone(392, 0.5, 'triangle', 0.08, 0, 262, 0.02); tone(294, 0.7, 'sine', 0.06, 0.2, 196, 0.03); break;
+    case 'leagueShield': ring(0, 660, 0.1, 0.9, [1, 2.0, 3.0]); thump(0, 140, 0.15, 0.3, 0.4); break;
+    case 'leagueSeason': [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => tone(f, 0.6, 'triangle', 0.08, i * 0.1)); ring(0.55, 1567.98, 0.09, 1.6, [1, 2.76, 5.4]); break;
   }
 }

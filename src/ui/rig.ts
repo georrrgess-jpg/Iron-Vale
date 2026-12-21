@@ -174,7 +174,10 @@ export function buildRig(o: RigOpts): HTMLDivElement {
       transformOrigin: `${p.ox}px ${p.oy}px`, transform: `rotate(${p.rot}deg)${p.art.mirror ? ' scaleX(-1)' : ''}`,
     });
     el.dataset.part = p.part;
-    return el;
+    if (!p.art.tint) return el;
+    // Frostforge colour grade on a wrapper, so aura / state filters on the weapon image still compose with it
+    el.style.position = 'absolute';
+    return h('span', { class: 'wpn-tint', style: { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', filter: p.art.tint } }, el);
   };
   for (const p of g.weapons) if (p.behind) root.appendChild(weaponEl(p));
   root.appendChild(bodyImg);

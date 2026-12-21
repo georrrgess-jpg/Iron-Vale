@@ -12,31 +12,41 @@
  * shockwaves, legendary = staged fake-out, god-rays, flash, particle fountain, coin rain, fanfare.
  * Everything animates transform/opacity only; particles come from one pooled emitter (<= 40 live, 14 on a slow device).
  * Reduced motion: no drop, shake, flash or particles; a short fade keeps the rarity colour and banner.
+ *
+ * Frostforge pass: the chest is code-drawn (ui/chest_art.ts, tier art incl. the Aurora Vault) and its lid is torn off
+ * on the blast; the seal is frost-steel; light leaks glacier-cyan until the tell. The item leaves the chest as a face-down
+ * card that flips to its face mid-flight. Mythic (tier 4) is staged as a legendary fake-out that TEARS: the amber light
+ * cracks into crimson + cyan, an aurora floods the screen, a prismatic ring bursts screen-wide and the word MYTHIC slams in.
  */
 import { h } from './dom';
-import { img } from '../game/assets';
+import { chestSvg, type ChestTier } from './chest_art';
 import { sfx, buzz, unlockAudio } from '../game/audio';
 import { store } from '../app/store';
 import { itemArt } from './components';
 import { createEmitter, shakeNode, watchFrameBudget, flyTo } from './juice';
 import type { ChestOutcome, Rarity } from '../core/types';
 
-const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 /** Per-tier pacing (ms) and intensity. */
 const TIER = {
   common:    { charge: 1000, hit: 0,   rise: 520,  hold: 0,   freeze: 0,   stamp: 60,  banner: 160, chip: 130, acts: 110, flash: 0.22, shake: 0,  rings: 0, hero: 1.2 },
   rare:      { charge: 1350, hit: 70,  rise: 620,  hold: 170, freeze: 60,  stamp: 100, banner: 230, chip: 180, acts: 150, flash: 0.4,  shake: 3,  rings: 1, hero: 1.45 },
   epic:      { charge: 1850, hit: 100, rise: 760,  hold: 360, freeze: 110, stamp: 150, banner: 320, chip: 260, acts: 210, flash: 0.6,  shake: 8,  rings: 2, hero: 1.7 },
   legendary: { charge: 2700, hit: 200, rise: 960,  hold: 640, freeze: 190, stamp: 230, banner: 520, chip: 400, acts: 480, flash: 1,    shake: 13, rings: 3, hero: 1.9 },
+  mythic:    { charge: 3600, hit: 280, rise: 1100, hold: 900, freeze: 260, stamp: 260, banner: 600, chip: 440, acts: 560, flash: 1,    shake: 16, rings: 3, hero: 2.0 },
 } as const;
 const COL: Record<Rarity, string[]> = {
-  common: ['#fff6dc', '#ffe9a8', '#ffffff'],
-  rare: ['#7cc4ff', '#cfeaff', '#4db3ff'],
-  epic: ['#c98bff', '#f0dcff', '#8e4bff', '#ffffff'],
-  legendary: ['#ffd25a', '#fff3c4', '#ffb23c', '#ffe9a0'],
+  common: ['#eef5fc', '#c9d6e4', '#ffffff'],
+  rare: ['#5fb0ff', '#cfe6ff', '#3b9dff'],
+  epic: ['#c58bff', '#f0e0ff', '#9a45ff', '#ffffff'],
+  legendary: ['#ffb43c', '#ffe2b0', '#ff9a1a', '#fff0d6'],
+  mythic: ['#ff2f5f', '#36e6ff', '#ffffff', '#ff8ab0', '#9ff3ff'],
 };
-const STEEL = ['#c4bfd8', '#8a859e', '#ffffff'];
-const GOLD = ['#ffd25a', '#c98a1f', '#fff3c4'];
+/** Frost-steel shards from the seal; the chest's ember-trimmed debris. */
+const STEEL = ['#bcd7ee', '#6f8aa8', '#ffffff', '#9fe8ff'];
+const GOLD = ['#ff8a4c', '#62d8ff', '#ffe0c8'];
+/** Per-tier lookups that index arrays by tier (0..4). */
+const T5 = (a: readonly number[], t: number) => a[Math.min(a.length - 1, t)];
 const AUTO_OPEN_MS = 5000;
 const PIPS = 20;
 
@@ -72,7 +82,7 @@ function beatTimes(k: number, tier: number): number[] {
   let t = k * 0.07, gap = Math.max(130, k * 0.21);
   while (t < k - 90) {
     const f = t / k;
-    if (!(tier === 3 && f > 0.5 && f < 0.64)) out.push(t);
+    if (!(tier >= 3 && f > 0.5 && f < 0.64) && !(tier >= 4 && f > 0.8 && f < 0.88)) out.push(t);
     gap = Math.max(105, gap * 0.83); t += gap;
   }
   return out;
@@ -93,12 +103,14 @@ function shakeFrames(charge: number, tier: number, still?: [number, number]): Ke
   return f;
 }
 
-export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: number; onBlast: (c: UnboxCtl) => void }): UnboxCtl {
-  const rar = out.rarity, tier = RANK[rar], T = TIER[rar];
+export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: number; chest?: ChestTier; onBlast: (c: UnboxCtl) => void }): UnboxCtl {
+  const rar: Rarity = RANK[out.rarity] === undefined ? 'common' : out.rarity, tier = RANK[rar], T = TIER[rar];
+  const mythic = tier >= 4;
+  const chestTier: ChestTier = o.chest ?? (out.chest === 'vault' ? 'vault' : 'victory');
   const reduced = () => store.reduced;
   const flashOn = () => store.save.settings.flash;
   const budget = watchFrameBudget();
-  const outer = h('div', { class: `rvl-stage ub r-${rar}` });
+  const outer = h('div', { class: `rvl-stage ub r-${rar} t-${chestTier}${mythic ? ' ub-fake' : ''}` });
   /** The camera: everything lives in here, oversized by 16px so a shake or push never shows an edge. */
   const root = h('div', { class: 'ub-cam' });
   outer.append(root);
@@ -114,8 +126,11 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     lay('ub-aura n'), lay('ub-aura t'), lay('ub-rays n'), lay('ub-rays t'), lay('ub-vortex'), ...shafts, lay('ub-dust'),
     pips, lay('ub-pulse'), lay('ub-burst'), lay('ub-hold'),
     lay('ub-bloom'), lay('ub-ring a'), lay('ub-ring b'), lay('ub-ring c'), lay('ub-streak'), bolts);
-  const closed = h('img', { class: 'ub-closed', src: img('chest_closed'), alt: '', draggable: 'false' });
-  const opened = h('img', { class: 'ub-open', src: img('chest_open'), alt: '', draggable: 'false' });
+  // the code-drawn chest: one SVG whose lid is torn off on the blast
+  const closed = h('div', { class: 'ub-art', html: chestSvg(chestTier) });
+  const lid = closed.querySelector<SVGGElement>('.ca-lid');
+  const inner = closed.querySelector<SVGPathElement>('.ca-inner');
+  const opened = lay('ub-crack');
   const seal = h('i', { class: 'ub-seal', 'aria-hidden': 'true' });
   seal.innerHTML = SEAL_SVG + '<i class="ub-star"></i>';
   const body = h('div', { class: 'ub-body' }, closed, opened, lay('ub-seam n'), lay('ub-seam t'), seal, lay('ub-key n'), lay('ub-key t'), lay('ub-leak n'), lay('ub-leak t'));
@@ -124,11 +139,15 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
   const promptTxt = h('b', null, 'Tap to open');
   const prompt = h('div', { class: 'rvl-prompt', 'aria-hidden': 'true' }, h('span', { class: 'ub-pill' }, fill, promptTxt));
   const dim = lay('ub-dim'), vig = lay('ub-vig'), flash = lay('ub-flash'), room = lay('ub-room'), parts = h('div', { class: 'ub-parts', 'aria-hidden': 'true' });
+  // mythic only: a full-screen aurora, a prismatic ring that bursts past the screen edges, and the MYTHIC word slam
+  const aurora = mythic ? h('div', { class: 'ub-aurora', 'aria-hidden': 'true' }, h('i', { class: 'a1' }), h('i', { class: 'a2' }), h('i', { class: 'a3' })) : null;
+  const prism = mythic ? lay('ub-prism') : null;
+  const mword = mythic ? h('div', { class: 'ub-mword', 'aria-hidden': 'true' }, h('b', null, 'Mythic')) : null;
   const motes = h('div', { class: 'rvl-motes', 'aria-hidden': 'true' },
     ...Array.from({ length: 10 }, (_, i) => h('i', { style: `left:${(i * 37 + 11) % 96}%;--dur:${(5 + (i * 7) % 5).toFixed(1)}s;--del:${(-((i * 13) % 9)).toFixed(1)}s;--sz:${3 + (i * 5) % 5}px;--dx:${((i % 5) - 2) * 9}px` })));
   const chain = o.chain ?? 0;
   const streakPill = chain >= 1 ? h('div', { class: 'ub-chainpill', 'aria-hidden': 'true' }, h('b', null, `Chest ${chain + 1}`), h('span', null, 'in a row')) : null;
-  root.append(h('div', { class: 'rvl-glow' }), room, dim, motes, vig, chestBtn, prompt, parts, flash);
+  root.append(h('div', { class: 'rvl-glow' }), room, dim, ...(aurora ? [aurora] : []), motes, vig, chestBtn, prompt, parts, ...(prism ? [prism] : []), flash, ...(mword ? [mword] : []));
   if (streakPill) outer.append(streakPill);
   const em = createEmitter(parts, { max: 40, low: budget.low });
   const q = <E extends Element>(sel: string, from: ParentNode = chestBtn) => Array.from(from.querySelectorAll<E>(sel));
@@ -168,9 +187,10 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
       a.onfinish = () => chestBtn.classList.add('ready');
       later(() => {
         sfx('ubDrop'); buzz(18);
+        if (chestTier === 'vault') sfx('ubVault');
         const c = centre();
         A(q('.ub-dust')[0], [{ transform: 'translate(-50%, 0) scale(.3, .12)', opacity: 0.8 }, { transform: 'translate(-50%, 0) scale(1.7, .5)', opacity: 0 }], { duration: 620, easing: 'ease-out' });
-        em.emit({ x: c.x, y: c.y + c.h * 0.36, n: 8, kind: 'spark', dist: [30, 90], angle: [-200, 20], g: 10, life: [500, 800], size: [5, 9], colors: ['#d9c9a8', '#bfae92'] });
+        em.emit({ x: c.x, y: c.y + c.h * 0.36, n: 8, kind: 'spark', dist: [30, 90], angle: [-200, 20], g: 10, life: [500, 800], size: [5, 9], colors: ['#9fb6cc', '#6f8aa8'] });
         // the chain seal rattles on landing
         A(seal, [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)', offset: 0.25 }, { transform: 'translateY(2px)', offset: 0.55 }, { transform: 'none' }], { duration: 420, easing: 'ease-out', fill: 'none' });
         shakeNode(root, 3, 220);
@@ -187,7 +207,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     const c = centre();
     sfx('tick'); buzz(7);
     A(chestBtn, [{ transform: 'scale(1)' }, { transform: 'scale(1.03)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out', fill: 'none' });
-    em.emit({ x: c.x + rnd(-c.w * 0.25, c.w * 0.25), y: c.y, n: 2, kind: 'spark', dist: [30, 70], angle: [-160, -20], g: 20, life: [350, 600], size: [4, 7], colors: ['#ffe9a8', '#fff'] });
+    em.emit({ x: c.x + rnd(-c.w * 0.25, c.w * 0.25), y: c.y, n: 2, kind: 'spark', dist: [30, 70], angle: [-160, -20], g: 20, life: [350, 600], size: [4, 7], colors: ['#9fe8ff', '#fff'] });
   };
 
   // ------------------------------------------------------------ phase 2: charge (heartbeat, chains, tell)
@@ -220,7 +240,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
       if (si >= 0) snap(si, f);
     }, t));
     if (reduced()) { outer.classList.add('tell'); pipEls.forEach((p) => p.classList.add('on')); later(blast, 260); return; }
-    const still: [number, number] | undefined = tier === 3 ? [0.5, 0.64] : undefined;
+    const still: [number, number] | undefined = tier >= 3 ? [0.5, 0.64] : undefined;
     A(body, shakeFrames(k, tier, still), { duration: k, easing: 'linear' });
     A(fill, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: k, easing: 'cubic-bezier(.4,0,.9,.7)' });
     A(dim, [{ opacity: 0 }, { opacity: 0.7 }], { duration: k });
@@ -232,21 +252,38 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     const tellAt = k * 0.64;
     later(() => {
       outer.classList.add('tell');
-      q('.t', root).forEach((e) => A(e, [{ opacity: 0 }, { opacity: e.classList.contains('ub-rays') ? [0, 0.35, 0.5, 0.9][tier] : 1 }], { duration: 320, easing: 'ease-out' }));
+      q('.t', root).forEach((e) => A(e, [{ opacity: 0 }, { opacity: e.classList.contains('ub-rays') ? T5([0, 0.35, 0.5, 0.9, 0.95], tier) : 1 }], { duration: 320, easing: 'ease-out' }));
       neutral.forEach((e) => A(e, [{ opacity: lvl(e)[1] }, { opacity: 0 }], { duration: 320 }));
       // the room takes on the item's colour: light pools from the floor and leaks out of the seams
-      A(room, [{ opacity: 0 }, { opacity: [0.25, 0.45, 0.65, 0.9][tier] }], { duration: k - tellAt, easing: 'ease-in' });
+      A(room, [{ opacity: 0 }, { opacity: T5([0.25, 0.45, 0.65, 0.9, 0.95], tier) }], { duration: k - tellAt, easing: 'ease-in' });
       if (tier >= 1) shafts.forEach((s, i) => A(s, [{ opacity: 0, transform: `rotate(var(--a)) scaleY(0)` }, { opacity: 0.55, transform: `rotate(var(--a)) scaleY(var(--l))` }], { duration: 420 + i * 40, easing: 'ease-out' }));
       if (tier === 2) A(q('.ub-vortex')[0], [{ opacity: 0, transform: 'translate(-50%,-50%) rotate(0) scale(1.3)' }, { opacity: 0.45, transform: 'translate(-50%,-50%) rotate(-240deg) scale(.9)' }], { duration: k - tellAt });
-      if (tier === 3) A(q('.ub-rays.t')[0], [{ opacity: 0, transform: 'rotate(0) scale(.7)' }, { opacity: 0.9, transform: 'rotate(30deg) scale(1.2)' }], { duration: k - tellAt });
+      if (tier >= 3) A(q('.ub-rays.t')[0], [{ opacity: 0, transform: 'rotate(0) scale(.7)' }, { opacity: 0.9, transform: 'rotate(30deg) scale(1.2)' }], { duration: k - tellAt });
       shakeNode(root, 1.5 + tier, 200);
     }, tellAt);
-    if (tier === 3) {
+    if (mythic) later(() => tear(k), k * 0.84);
+    if (tier >= 3) {
       later(() => { sfx('ubCreak'); buzz([20, 40, 20]); A(dim, [{ opacity: 0.5 }, { opacity: 0.9 }, { opacity: 0.5 }], { duration: k * 0.14 }); }, k * 0.5);
       // the heart stops, then one huge beat as it restarts
       later(() => { sfx('ubBeat', { n: 100, rarity: rar }); buzz([40, 30, 40]); A(pulse, [{ opacity: 1, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.9)' }], { duration: 520, easing: 'ease-out', fill: 'none' }); }, k * 0.64);
     }
     later(() => hold(), k);
+  };
+
+  /** Mythic only: the legendary light cracks. Crimson + cyan break through the seams, the aurora floods in. */
+  const tear = (k: number) => {
+    if (done || !mythic) return;
+    outer.classList.remove('ub-fake');
+    outer.classList.add('ub-tear');
+    sfx('ubMythic', { step: 0 }); buzz([60, 40, 90, 40, 120]);
+    if (reduced()) return;
+    const c = centre();
+    A(opened, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.2 }, { opacity: 0.9, transform: 'translate(-50%,-50%) scale(1.05)' }], { duration: k * 0.16 + 260, easing: 'ease-out' });
+    if (aurora) A(aurora, [{ opacity: 0 }, { opacity: 0.85 }], { duration: k * 0.16, easing: 'ease-in' });
+    if (flashOn()) A(flash, [{ opacity: 0 }, { opacity: 0.7, offset: 0.1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
+    A(root, [{ transform: 'scale(1.06)' }, { transform: 'scale(1.11)' }], { duration: k * 0.16, easing: 'ease-in' });
+    shakeNode(root, 9, 360);
+    em.emit({ x: c.x, y: c.y - c.h * 0.1, n: 12, kind: 'shard', dist: [80, 220], colors: COL.mythic, size: [6, 12], g: 80, spin: 520, life: [700, 1200] });
   };
 
   /** A chain half or the padlock gives way: it whips off along its own direction while link chips scatter. */
@@ -276,9 +313,13 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     const t = T.freeze;
     if (t <= 0) { blast(); return; }
     outer.classList.add('held');
+    if (mword && !reduced()) {
+      A(mword, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(2.6)', letterSpacing: '.6em' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.96)', offset: 0.4 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.25)' }],
+        { duration: t + 760, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    }
     A(q('.ub-hold')[0], [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.9)' }], { duration: Math.max(60, t * 0.6), easing: 'ease-out' });
     sfx('ubBeat', { n: 100, rarity: rar });
-    freeze(t);
+    freeze(t, mword ?? undefined);
     later(blast, t);
   };
 
@@ -292,23 +333,33 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     const low = budget.low();
     outer.classList.toggle('ub-low', low);
     sfx('ubBurst', { rarity: rar });
-    if (tier === 3) later(() => sfx('ubBurst', { rarity: rar, step: 1 }), 220);
-    buzz(tier === 3 ? [30, 30, 60, 30, 90] : tier === 2 ? [25, 25, 50] : tier === 1 ? [20, 20, 30] : 20);
+    if (tier >= 3) later(() => sfx('ubBurst', { rarity: rar, step: 1 }), 220);
+    if (mythic) later(() => sfx('ubMythic', { step: 1 }), 380);
+    buzz(mythic ? [40, 30, 80, 30, 120, 30, 160] : tier === 3 ? [30, 30, 60, 30, 90] : tier === 2 ? [25, 25, 50] : tier === 1 ? [20, 20, 30] : 20);
     const colors = COL[rar];
     if (reduced()) { o.onBlast(ctl); return; }
     body.getAnimations().forEach((a) => a.cancel());
     // any chain still on the chest flies off with the lid
     SEAL_PIECES.forEach((_, i) => snap(i, 1));
     const c = centre();
+    // the lid is torn off: up, back and away; the chest's inside lights up in the item's colour
+    if (lid) A(lid, [{ transform: 'none', opacity: 1 }, { transform: `translate(${tier >= 3 ? -6 : -3}%, -70%) rotate(-14deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(-18%, ${tier >= 2 ? -240 : -150}%) rotate(-38deg) scale(.86)`, opacity: 0 }],
+      { duration: 640 + tier * 90, easing: 'cubic-bezier(.2,.7,.4,1)' });
+    if (inner) A(inner, [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0.85 }], { duration: 900, easing: 'ease-out' });
+    if (mythic && !budget.low()) {
+      // a prismatic ring that bursts past the screen edges, then the aurora holds behind the reveal
+      if (prism) A(prism, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.1) rotate(0deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.1) rotate(40deg)', offset: 0.35 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(2.6) rotate(90deg)' }], { duration: 1300, easing: 'cubic-bezier(.15,.7,.3,1)' });
+      if (aurora) A(aurora, [{ opacity: 0.85 }, { opacity: 1, offset: 0.2 }, { opacity: 0.75 }], { duration: 1800, easing: 'ease-out' });
+    }
     const topY = c.y - c.h * 0.12;
     // light bloom + flash (flash respects the Screen flash setting)
     A(q('.ub-bloom')[0], [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.3)', offset: 0.3 }, { opacity: 0, transform: `translate(-50%,-50%) scale(${2 + tier * 0.7})` }], { duration: 650 + tier * 220, easing: 'ease-out' });
     A(q('.ub-hold')[0], [{ opacity: 1, transform: 'translate(-50%,-50%) scale(.9)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.6)' }], { duration: 260, easing: 'ease-out' });
     if (flashOn()) {
       const f = T.flash;
-      A(flash, tier === 3
+      A(flash, tier >= 3
         ? [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.95, offset: 0.3 }, { opacity: 0 }]
-        : [{ opacity: 0 }, { opacity: f, offset: 0.15 }, { opacity: 0 }], { duration: tier === 3 ? 800 : 420 + tier * 120, easing: 'ease-out' });
+        : [{ opacity: 0 }, { opacity: f, offset: 0.15 }, { opacity: 0 }], { duration: tier >= 3 ? 800 + (mythic ? 300 : 0) : 420 + tier * 120, easing: 'ease-out' });
       // screen-space radial burst + lens streaks (rare and up)
       if (tier >= 1) {
         A(q('.ub-burst')[0], [{ opacity: 0.95, transform: 'translate(-50%,-50%) scale(.25) rotate(0deg)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${1.7 + tier * 0.4}) rotate(${8 + tier * 6}deg)` }], { duration: 560 + tier * 140, easing: 'cubic-bezier(.1,.7,.3,1)' });
@@ -316,7 +367,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
       }
     }
     A(vig, [{ opacity: 0 }, { opacity: tier >= 2 ? 0.95 : 0.4 + tier * 0.15, offset: 0.2 }, { opacity: 0 }], { duration: 700 + tier * 350 });
-    A(room, [{ opacity: [0.25, 0.45, 0.65, 0.9][tier] }, { opacity: 0.6 + tier * 0.1, offset: 0.2 }, { opacity: 0 }], { duration: 900 + tier * 300 });
+    A(room, [{ opacity: T5([0.25, 0.45, 0.65, 0.9, 0.95], tier) }, { opacity: Math.min(1, 0.6 + tier * 0.1), offset: 0.2 }, { opacity: 0 }], { duration: 900 + tier * 300 });
     // chest pop: squash then the lid is open
     A(body, [{ transform: 'scale(.94, 1.08)' }, { transform: 'scale(1.1, .92)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' });
     // shockwaves
@@ -328,12 +379,12 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
         q('.ub-bolts', fx).forEach((b) => { A(b, [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.2, offset: 0.2 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0.8, offset: 0.7 }, { opacity: 0 }], { duration: 900 }); });
       }
     }
-    if (tier === 3) {
+    if (tier >= 3) {
       A(q('.ub-rays.t')[0], [{ opacity: 0.9, transform: 'rotate(30deg) scale(1.2)' }, { opacity: 1, transform: 'rotate(70deg) scale(2)', offset: 0.35 }, { opacity: 0.45, transform: 'rotate(160deg) scale(2.2)' }], { duration: 2400, easing: 'linear' });
     }
     // camera: releases the push-in (common/epic), a light punch (rare), a slow push + big shake (legendary)
     if (tier === 1) A(root, [{ transform: 'scale(1.045)' }], { duration: 650, easing: 'ease-out' });
-    else if (tier === 3) A(root, [{ transform: 'scale(1.07)' }], { duration: 1500, easing: 'cubic-bezier(.2,.6,.3,1)' });
+    else if (tier >= 3) A(root, [{ transform: `scale(${mythic ? 1.09 : 1.07})` }], { duration: 1500, easing: 'cubic-bezier(.2,.6,.3,1)' });
     else A(root, [{ transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
     shakeNode(root, T.shake, 340 + tier * 110);
     // particles: gold debris from the lid, then the tier's own burst
@@ -345,13 +396,15 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
       mk(12, 'shard', [110, 270], { size: [7, 13], g: 130, spin: 480, life: [900, 1500] }); mk(6, 'spark', [70, 180]);
       em.emit({ x: c.x, y: topY, n: 4, kind: 'coin', dist: [90, 200], angle: [-125, -55], g: 330, size: [13, 18], colors: ['#ffd25a'], spin: 600, life: [1000, 1500] });
     }
-    if (tier === 3) {
+    if (tier >= 3) {
       mk(10, 'spark', [120, 300], { size: [5, 11], g: 60, life: [900, 1500] });
       mk(8, 'shard', [120, 320], { size: [8, 14], g: 120, spin: 520, life: [1000, 1700] });
       mk(5, 'star', [90, 200], { size: [12, 18], life: [1100, 1700] });
       const W = root.clientWidth;
       for (let i = 0; i < 12; i++) later(() => {
-        em.emit({ x: rnd(10, W - 10), y: -24, n: 1, kind: i % 3 ? 'coin' : 'ember', dist: [60, 100], angle: [78, 102], g: root.clientHeight * 0.8, life: [1300, 1900], size: i % 3 ? [14, 20] : [5, 9], colors: i % 3 ? ['#ffd25a'] : ['#ffb23c', '#ffe9a0'], spin: 700 });
+        // legendary: ember coin rain; mythic: a rain of crimson + cyan crystal shards
+        if (mythic) em.emit({ x: rnd(10, W - 10), y: -24, n: 1, kind: i % 2 ? 'shard' : 'star', dist: [60, 100], angle: [78, 102], g: root.clientHeight * 0.8, life: [1300, 1900], size: i % 2 ? [8, 14] : [10, 16], colors: [COL.mythic[i % 2], '#ffffff'], spin: 700 });
+        else em.emit({ x: rnd(10, W - 10), y: -24, n: 1, kind: i % 3 ? 'coin' : 'ember', dist: [60, 100], angle: [78, 102], g: root.clientHeight * 0.8, life: [1300, 1900], size: i % 3 ? [14, 20] : [5, 9], colors: i % 3 ? ['#ffd25a'] : ['#ff8a4c', '#ffd2b4'], spin: 700 });
       }, 300 + i * 150);
     }
     // the impact frame holds for a beat before the item comes out
@@ -395,7 +448,11 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     // the item is lit by its own light: the charge-time darkness lifts while it hovers
     A(dim, [{ opacity: 0.7 }, { opacity: 0.28 + (3 - tier) * 0.06, offset: 0.3 }, { opacity: 0.2 + (3 - tier) * 0.05 }], { duration: tHold + hold_ + 400, easing: 'ease-out' });
     // the clone: out of the chest on an arc, a hover in the light, then a settle onto the card spot
-    const clone = h('div', { class: 'ub-clone', style: `left:${tx - p.artSize / 2}px;top:${ty - p.artSize / 2}px;width:${p.artSize}px;height:${p.artSize}px` }, itemArt(out.itemId, p.artSize, { diagonal: !p.skin && out.itemKind === 'weapon' }));
+    // the item leaves the chest as a face-down card (Frostforge sigil, edged in the tier colour) and flips mid-flight
+    const face = h('div', { class: 'ub-face f' }, itemArt(out.itemId, p.artSize, { diagonal: !p.skin && out.itemKind === 'weapon' }));
+    const back = h('div', { class: 'ub-face b', 'aria-hidden': 'true' }, h('i', { class: 'ub-sig' }));
+    const flip = h('div', { class: 'ub-flip' }, face, back);
+    const clone = h('div', { class: 'ub-clone', style: `left:${tx - p.artSize / 2}px;top:${ty - p.artSize / 2}px;width:${p.artSize}px;height:${p.artSize}px` }, flip);
     root.append(clone);
     const beam = h('i', { class: 'ub-beam', style: `left:${c.x}px;top:${c.y}px;height:${Math.max(40, c.y - hy + 40)}px` });
     root.insertBefore(beam, chestBtn.nextSibling);
@@ -424,6 +481,15 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     ], { duration: dur, delay: D0 - 40, easing: 'cubic-bezier(.12,.8,.3,1)' });
     clone.style.setProperty('--ubd', `${tArr}`);
     sfx('ubHero', { rarity: rar });
+    // the flip: face-down through the lift, turns as it reaches the light (later and slower for the higher tiers)
+    const flipAt = outMs * (0.55 + tier * 0.06) + hold_ * 0.25, flipMs = 260 + tier * 60;
+    const fd = flipAt + flipMs;
+    E(flip, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: flipAt / fd }, { transform: 'rotateY(-12deg) scale(1.08)', offset: (flipAt + flipMs * 0.75) / fd }, { transform: 'rotateY(0deg)' }],
+      { duration: fd, delay: D0 - 40, easing: 'cubic-bezier(.5,0,.3,1)' });
+    later(() => {
+      sfx(tier >= 2 ? 'rarityBurst' : tier === 1 ? 'reveal' : 'pick', { rarity: rar }); buzz(tier >= 3 ? [24, 20, 36] : 12);
+      if (tier >= 1) em.emit({ x: hx, y: hy, n: 4 + tier * 3, kind: tier >= 3 ? 'star' : 'spark', dist: [50, 120 + tier * 30], colors: COL[rar], size: [6, 12], life: [600, 1000] });
+    }, D0 - 40 + flipAt + flipMs * 0.5);
     // sparkle trail along the lift (positions follow the straight path from chest to hero point)
     const nTrail = 4 + tier * 2;
     if (tier >= 1) for (let i = 0; i < nTrail; i++) later(() => {
@@ -432,7 +498,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     }, D0 + (outMs * i) / nTrail);
     // freeze-frame stamp when the item reaches the hover point (epic, legendary): the scene stops, the item keeps its hit
     if (hold_ > 0 && T.freeze > 0 && tier >= 2) later(() => {
-      sfx('ubStamp', { rarity: rar }); buzz(tier === 3 ? [50, 20, 70] : 40);
+      sfx('ubStamp', { rarity: rar }); buzz(tier >= 3 ? [50, 20, 70] : 40);
       freeze(T.freeze, clone);
       A(clone.firstElementChild ?? clone, [{ transform: 'scale(1)' }, { transform: 'scale(1.1)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: T.freeze + 160, easing: 'ease-out', fill: 'none' });
       em.emit({ x: hx, y: hy, n: 6 + tier * 3, kind: 'star', dist: [70, 170], colors: COL[rar], size: [10, 16], life: [800, 1300] });
@@ -486,13 +552,13 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
       sfx('ubNew', { step: p.dup ? 1 : 0 }); buzz(p.dup ? 12 : [14, 20, 24]);
       if (!p.dup) { const sr = loc(stampEl.getBoundingClientRect()); em.emit({ x: sr.x, y: sr.y, n: 5, kind: 'star', dist: [30, 80], colors: ['#fff3c4', '#ffd25a'], size: [8, 13], life: [500, 800] }); }
     }, tNew + 120);
-    if (tier === 3) {
+    if (tier >= 3) {
       later(() => { sfx('glint'); em.emit({ x: tx, y: ty, n: 8, kind: 'star', dist: [90, 180], colors: COL[rar], size: [10, 16], life: [900, 1400] }); }, tActs);
       later(() => { const ab = loc(p.actions.getBoundingClientRect()); em.emit({ x: ab.x, y: ab.t, n: 8, kind: 'spark', dist: [40, 110], angle: [-170, -10], g: 20, colors: COL[rar], size: [4, 8] }); p.actions.classList.add('ub-flourish'); }, tActs + 380);
     }
     if (tier >= 2) later(() => { sfx('coinTick', { n: 3 }); }, tArr + 30);
     later(() => { entering = false; waiting?.classList.remove('ub-wait'); tilt(p.art); }, tActs + 260, true);
-    later(() => { gone = true; outer.remove(); }, tEnd + (tier === 3 ? 1800 : 700), true);
+    later(() => { gone = true; outer.remove(); }, tEnd + (tier >= 3 ? 1800 : 700), true);
     tiltArt = p.art;
   };
 
@@ -555,8 +621,9 @@ export function artDecor(rar: Rarity): HTMLElement[] {
     Array.from({ length: 12 }, (_, i) => `<path d="M100 8 l4 9 -4 9 -4 -9z" transform="rotate(${i * 30} 100 100)"/>`).join('') + '</g><g class="tk">' +
     Array.from({ length: 36 }, (_, i) => `<path d="M100 4v6" transform="rotate(${i * 10} 100 100)"/>`).join('') + '</g></svg>';
   out.push(rune);
-  if (rar === 'epic' || rar === 'legendary') out.push(h('i', { class: 'ub-foil', 'aria-hidden': 'true' }), h('i', { class: 'ub-edge', 'aria-hidden': 'true' }));
-  if (rar === 'legendary') out.push(h('i', { class: 'ub-orbit', 'aria-hidden': 'true' }, h('b'), h('b'), h('b')));
+  if (rar === 'epic' || rar === 'legendary' || rar === 'mythic') out.push(h('i', { class: 'ub-foil', 'aria-hidden': 'true' }), h('i', { class: 'ub-edge', 'aria-hidden': 'true' }));
+  if (rar === 'legendary' || rar === 'mythic') out.push(h('i', { class: 'ub-orbit', 'aria-hidden': 'true' }, h('b'), h('b'), h('b')));
+  if (rar === 'mythic') out.push(h('i', { class: 'ub-caur', 'aria-hidden': 'true' }));
   return out;
 }
 

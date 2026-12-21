@@ -11,7 +11,6 @@ import { h, svg, toast, append } from '../dom';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { sfx, buzz, playMusic } from '../../game/audio';
-import { img } from '../../game/assets';
 import { ICONS } from '../icons';
 import { button, itemArt, rarityTag, familyLabel, FAMILY_PERK, FAMILY_SHORT, ribbon, compactNum } from '../components';
 import { buildRig } from '../rig';
@@ -25,15 +24,14 @@ import type { HeroId, Rarity, WeaponFamily } from '../../core/types';
 import { masteryStatus, rewardText, rankName, rewardForRank, claimableCount } from '../../core/mastery';
 import { rankCrest, openMastery } from '../mastery';
 import { CHALLENGE_LIST, challengeRecord } from '../core_adapters';
-import { bodyThumb } from './preview';
-import { skinProgress } from './heroes';
-import { rarityGem, itemTile, coinIcon, fmtNum, rewardIcon as kitIcon } from '../itemkit';
+import { skinProgress, heroThumb } from './heroes';
+import { rarityGem, rarityFrame, itemTile, coinIcon, fmtNum, rewardIcon as kitIcon } from '../itemkit';
 
 type Tab = 'weapons' | 'skins' | 'crests';
 type Sort = 'rarity' | 'attack' | 'mastery' | 'newest';
 const FAMILIES: Array<WeaponFamily | 'all'> = ['all', 'greatsword', 'twin', 'hammer', 'spear', 'bow'];
-const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
-const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 const SORTS: Array<{ id: Sort; label: string }> = [
   { id: 'rarity', label: 'Rarity' }, { id: 'attack', label: 'Attack' }, { id: 'mastery', label: 'Mastery' }, { id: 'newest', label: 'Newest' },
 ];
@@ -58,7 +56,7 @@ const CREST_EMBLEM: Record<string, string> = {
 };
 export function crestMark(id: string, size: number, locked = false): HTMLElement {
   const emb = CREST_EMBLEM[id] ?? '<circle cx="20" cy="20" r="6"/>';
-  return svg(`<svg viewBox="0 0 40 46" width="${size}" height="${Math.round(size * 1.15)}" aria-hidden="true"><defs><linearGradient id="cg${locked ? 'l' : 'o'}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${locked ? '#6a627a' : '#6f4a9a'}"/><stop offset="1" stop-color="${locked ? '#3c3648' : '#2e1d4a'}"/></linearGradient></defs><path d="M20 2l16 5v14c0 10-7 18-16 23C11 39 4 31 4 21V7z" fill="url(#cg${locked ? 'l' : 'o'})" stroke="${locked ? '#8b8499' : '#f0c868'}" stroke-width="2.2" stroke-linejoin="round"/><path d="M20 6l12 3.8V21c0 8-5.4 14.6-12 18.6C13.4 35.6 8 29 8 21V9.8z" fill="none" stroke="${locked ? '#6d667c' : '#b98a3e'}" stroke-width="1"/><g fill="${locked ? '#9a93a8' : '#ffe9a8'}" stroke="${locked ? '#9a93a8' : '#ffe9a8'}" stroke-linecap="round" stroke-linejoin="round">${emb}</g></svg>`, 'ar-crestmark' + (locked ? ' locked' : ''));
+  return svg(`<svg viewBox="0 0 40 46" width="${size}" height="${Math.round(size * 1.15)}" aria-hidden="true"><defs><linearGradient id="cg${locked ? 'l' : 'o'}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${locked ? '#4a5566' : '#2c4a6e'}"/><stop offset="1" stop-color="${locked ? '#232a35' : '#0f1c2e'}"/></linearGradient></defs><path d="M20 2l16 5v14c0 10-7 18-16 23C11 39 4 31 4 21V7z" fill="url(#cg${locked ? 'l' : 'o'})" stroke="${locked ? '#7d8899' : '#62d8ff'}" stroke-width="2.2" stroke-linejoin="round"/><path d="M20 6l12 3.8V21c0 8-5.4 14.6-12 18.6C13.4 35.6 8 29 8 21V9.8z" fill="none" stroke="${locked ? '#5d6776' : '#1f7fae'}" stroke-width="1"/><g fill="${locked ? '#8a95a6' : '#ffb68a'}" stroke="${locked ? '#8a95a6' : '#ffb68a'}" stroke-linecap="round" stroke-linejoin="round">${emb}</g></svg>`, 'ar-crestmark' + (locked ? ' locked' : ''));
 }
 
 export function weaponSource(id: string): string {
@@ -104,6 +102,30 @@ function rankBar(weaponId: string): HTMLElement {
     segs.push(h('i', { style: `--f:${Math.round(fill * 100) / 100}` }));
   }
   return h('span', { class: 'ar-rbar', 'aria-hidden': 'true' }, ...segs);
+}
+
+/**
+ * Attack compared with the equipped weapon as two bars on one scale (the strongest weapon in the game = full), the gap as a
+ * chip, and the family perk beside it. Across families the bars still show, but the chip says to weigh perks, not raw Attack.
+ */
+function statCompare(id: string, atk: number, eqId: string, eqAtk: number, d: number | null, isEq: boolean, have: boolean): HTMLElement {
+  const s = store.save;
+  const w = getWeapon(id)!, eq = getWeapon(eqId)!;
+  const top = Math.max(1, ...WEAPONS.map((x) => weaponAttack(s, x.id)));
+  const bar = (label: string, v: number, cls: string, sub?: string) => h('div', { class: `ar-cmp-row ${cls}` },
+    h('span', { class: 'ar-cmp-l' }, h('b', null, label), sub ? h('small', null, sub) : null),
+    h('span', { class: 'ar-cmp-bar', 'aria-hidden': 'true' }, h('i', { style: `--f:${Math.min(1, v / top).toFixed(3)}` })),
+    h('b', { class: 'ar-cmp-v num' }, fmt(v)));
+  const same = w.family === eq.family;
+  const verdict = isEq ? h('span', { class: 'ar-cmp-chip eq' }, svg(ICONS.check, 'ico'), 'Equipped')
+    : !same ? h('span', { class: 'ar-cmp-chip side' }, famIcon(w.family, 'ar-fam sm'), `${familyLabel(w.family)} vs ${familyLabel(eq.family)}: weigh the ability`)
+      : d === null ? h('span', { class: 'ar-cmp-chip even' }, 'Same Attack')
+        : h('span', { class: `ar-cmp-chip ${d > 0 ? 'up' : 'down'}` }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))} Attack`);
+  return h('div', { class: 'ar-cmp', role: 'group', 'aria-label': `Attack ${fmt(atk)}${isEq ? '' : `, equipped ${eq.name} ${fmt(eqAtk)}`}` },
+    h('div', { class: 'ar-cmp-h' }, h('small', null, 'Attack'), verdict),
+    bar(have ? 'This weapon' : 'Its Attack', atk, 'me', w.name),
+    isEq ? null : bar('Equipped', eqAtk, 'eq', eq.name),
+    h('div', { class: 'ar-cmp-perk' }, h('small', null, 'Ability'), h('b', null, FAMILY_SHORT[w.family])));
 }
 
 register('armory', (params) => {
@@ -344,11 +366,12 @@ register('armory', (params) => {
     if (tab === 'weapons') {
       const owned = WEAPONS.filter((w) => s.ownedWeapons.includes(w.id));
       const by = (r: Rarity) => ({ have: owned.filter((w) => w.rarity === r).length, all: WEAPONS.filter((w) => w.rarity === r).length });
+      const tiers = RARITIES.filter((r) => by(r).all > 0);
       summary.replaceChildren(
         h('div', { class: 'ar-sum-top' }, h('b', { class: 'num' }, `${owned.length} / ${WEAPONS.length}`), h('span', null, 'weapons collected')),
         h('div', { class: 'ar-sum-bar', role: 'progressbar', 'aria-label': 'Weapons collected', 'aria-valuemin': '0', 'aria-valuemax': String(WEAPONS.length), 'aria-valuenow': String(owned.length) },
-          ...RARITIES.map((r) => { const c = by(r); return h('i', { class: `r-${r}`, style: `flex:${c.all};--f:${c.all ? c.have / c.all : 0}` }); })),
-        h('div', { class: 'ar-sum-r' }, ...RARITIES.map((r) => { const c = by(r); return h('span', { class: `r-${r}${c.have === c.all ? ' full' : ''}`, 'aria-label': `${cap(r)} ${c.have} of ${c.all}` }, gem(r), h('b', { class: 'num' }, `${c.have}/${c.all}`)); })));
+          ...tiers.map((r) => { const c = by(r); return h('i', { class: `r-${r}`, style: `flex:${c.all};--f:${c.all ? c.have / c.all : 0}` }); })),
+        h('div', { class: 'ar-sum-r' }, ...tiers.map((r) => { const c = by(r); return h('span', { class: `r-${r}${c.have === c.all ? ' full' : ''}`, 'aria-label': `${cap(r)} ${c.have} of ${c.all}` }, gem(r), h('b', { class: 'num' }, `${c.have}/${c.all}`)); })));
     } else if (tab === 'skins') {
       const ownedN = SKINS.filter((k) => s.ownedSkins.includes(k.id)).length;
       summary.replaceChildren(h('div', { class: 'ar-sum-top' }, h('b', { class: 'num' }, `${ownedN} / ${SKINS.length}`), h('span', null, 'skins collected')),
@@ -393,7 +416,7 @@ register('armory', (params) => {
     card.dataset.canEquip = have && !isEq ? '1' : '0';
     append(card, [
       gem(w.rarity), hidden ? null : famIcon(w.family),
-      h('span', { class: 'ar-art' }, hidden ? h('span', { class: 'ar-q display' }, '?') : itemArt(w.id, 60)),
+      h('span', { class: 'ar-art' }, rarityFrame(hidden ? 'common' : w.rarity, hidden ? h('span', { class: 'ar-q display' }, '?') : itemArt(w.id, 56), { size: 74, gem: false, locked: !have && !hidden, cls: 'ar-frame' })),
       h('b', { class: 'ar-name display' }, hidden ? '???' : w.name),
       have
         ? h('span', { class: 'ar-stats' }, h('span', { class: 'ar-atkc' }, 'ATK ', h('b', { class: 'num' }, fmt(weaponAttack(s, w.id))), gain !== null && gain > 0 ? h('em', { class: 'up' }, `▲${fmt(gain)}`) : gain !== null ? h('em', { class: 'down' }, `▼${fmt(Math.abs(gain))}`) : null),
@@ -422,7 +445,7 @@ register('armory', (params) => {
       'aria-label': `${k.name}, ${getHero(k.hero as HeroId)?.name ?? ''} skin, ${k.rarity}${inUse ? ', in use' : ''}${own ? '' : ', not owned'}${isNew ? ', new' : ''}` });
     card.dataset.canEquip = own && !inUse && heroOpen ? '1' : '0';
     append(card, [gem(k.rarity),
-      h('span', { class: 'ar-art body' }, h('img', { src: img(bodyThumb(k.hero, k.id)), alt: '', draggable: 'false' })),
+      h('span', { class: 'ar-art body' }, heroThumb(k.hero, k.id, 82)),
       h('b', { class: 'ar-name display' }, k.name),
       h('span', { class: 'ar-stats one' }, h('span', { class: 'ar-atkc' }, getHero(k.hero as HeroId)?.name ?? '')),
       own ? null : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, heroOpen ? shortSkinSource(k.source, k.unlockText) : `Unlock ${getHero(k.hero as HeroId)?.name ?? 'hero'}`)),
@@ -634,10 +657,7 @@ register('armory', (params) => {
           hidden ? h('p', null, 'Its region is not discovered yet. Clear missions to explore further and it will reveal itself.') : null)));
     }
     if (!hidden) {
-      out.push(h('div', { class: 'ar-s-stats' },
-        row('Attack', h('span', { class: 'num' }, fmt(atk), d !== null ? h('em', { class: d > 0 ? 'up' : 'down' }, ` ${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}`) : null)),
-        isEq ? null : row('Equipped', `${eq.name} · ${fmt(eqAtk)}${eq.family !== w.family ? ` (${familyLabel(eq.family)})` : ''}`, 'dim'),
-        row('Ability', FAMILY_SHORT[w.family])));
+      out.push(statCompare(w.id, atk, eq.id, eqAtk, d, isEq, have));
       out.push(h('div', { class: 'ar-s-perk' }, svg(ICONS.bolt, 'ico'), h('div', null, h('b', null, 'What it does'), h('p', null, w.description), h('p', { class: 'sm' }, `${familyLabel(w.family)} ability: ${FAMILY_PERK[w.family]}`),
         guide ? h('p', { class: 'sm' }, guide.text) : null)));
     }
@@ -668,7 +688,7 @@ register('armory', (params) => {
     const [frac, cap2] = own ? [] : skinProgress(k.id, k.source);
     const entry = own ? undefined : catalog(s).find((e) => e.id === k.id);
     const out: HTMLElement[] = [h('div', { class: `ar-s-hero r-${k.rarity}` },
-      h('span', { class: 'ar-s-art body' }, h('img', { src: img(bodyThumb(k.hero, k.id)), alt: '' })),
+      h('span', { class: 'ar-s-art body' }, heroThumb(k.hero, k.id, 106)),
       h('div', { class: 'ar-s-id' }, h('h2', { class: 'display' }, k.name),
         h('div', { class: 'ar-s-tags' }, rarityTag(k.rarity), h('span', { class: 'ar-fl' }, `${heroName} skin`), s.loadout.skin === k.id ? h('span', { class: 'ar-badge eq' }, 'In use') : null, s.newItems.includes(k.id) ? h('span', { class: 'ar-badge new' }, 'NEW') : null)))];
     out.push(h('div', { class: 'ar-s-perk' }, svg(ICONS.check, 'ico'), h('div', null, h('b', null, 'Cosmetic only'), h('p', null, 'Changes how the hero looks. It never changes attack, guard or abilities.'))));

@@ -60,6 +60,8 @@ export const ABILITY_COOLDOWN = 4;
 export const BRACE_GUARD = 6;
 export const SHELL_GUARD = 8;
 export const KITE_TIMING_WIDEN = 0.4;
+/** Sable's Rimelance: Attack and armor break banked for this turn's strike. */
+export const RIME_UNITS = 2;
 export const VELA_MAX_REMOVALS = 2;
 export const ARMOR_HP_FACTOR = 0.8;
 export const SHIELDED_FACTOR = 0.5;
@@ -127,13 +129,14 @@ export interface AbilityArgs {
   slot?: number;
 }
 
-export const HERO_ABILITY: Readonly<Record<HeroId, { id: 'brace' | 'shell' | 'focus' | 'lantern' | 'ward' | 'swap'; label: string }>> = {
+export const HERO_ABILITY: Readonly<Record<HeroId, { id: 'brace' | 'shell' | 'focus' | 'lantern' | 'ward' | 'swap' | 'rime'; label: string }>> = {
   garrick: { id: 'brace', label: 'Brace' },
   bast: { id: 'shell', label: 'Shell' },
   kite: { id: 'focus', label: 'Focus' },
   vela: { id: 'lantern', label: 'Lantern' },
   brann: { id: 'ward', label: 'Ward' },
   nyx: { id: 'swap', label: 'Swap' },
+  sable: { id: 'rime', label: 'Rimelance' },
 };
 
 // ---------------------------------------------------------------- helpers
@@ -792,7 +795,8 @@ export function anchorsForSlot(state: CombatState, slot: number): number[] {
  * used on turn T, it is ready again at the start of turn T + 4.
  * garrick Brace +6 guard above cap; bast Shell +8; kite widens both timing windows 40% this turn;
  * vela removes 1–2 occupied cells (args.cells; no clear rewards); brann cancels the current
- * intent's status (damage remains); nyx replaces the unplaced piece in args.slot with a fixed 2-cell bar.
+ * intent's status (damage remains); nyx replaces the unplaced piece in args.slot with a fixed 2-cell bar;
+ * sable banks +2 Attack and +2 armor break for this turn's strike (a named perk, so the damage breakdown shows it).
  */
 export function useAbility(state: CombatState, ctx: CombatContext, args: AbilityArgs = {}): ActionResult {
   if (state.phase !== 'placement' && state.phase !== 'jam') return reject(state, `cannot use ability in phase '${state.phase}'`);
@@ -831,6 +835,9 @@ export function useAbility(state: CombatState, ctx: CombatContext, args: Ability
       s.tray[slot] = { shapeId: bar.shapeId, cells: bar.cells.map((c) => [c[0], c[1]] as const), id: `${old.id}n`, color: old.color };
       break;
     }
+    case 'sable':
+      addPerk(s, events, 'trait', RIME_UNITS, `Rimelance: +${RIME_UNITS} Attack`);
+      break;
   }
   s.abilityCooldown = abilityCooldown(ABILITY_COOLDOWN, ctx.mods);
   events.push({ type: 'ability', hero: s.hero, label });

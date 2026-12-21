@@ -26,16 +26,16 @@ import { equip, markSeen, chapterStars, selectMission } from '../../core/progres
 import { catalog } from '../../core/chest';
 import { heroMasteryStatus, heroRankName, heroRewardForRank, rewardText } from '../../core/mastery';
 import { HERO_RANK_WINS, HERO_RANK_NAMES } from '../../core/balance';
-import { ABILITY_COOLDOWN, BRACE_GUARD, SHELL_GUARD, KITE_TIMING_WIDEN, VELA_MAX_REMOVALS, WARD_BLOCK } from '../../core/combat';
+import { ABILITY_COOLDOWN, BRACE_GUARD, SHELL_GUARD, KITE_TIMING_WIDEN, VELA_MAX_REMOVALS, WARD_BLOCK, RIME_UNITS } from '../../core/combat';
 import { GUARD_CAP } from '../../core/board';
 import { DAMAGE_TERMS } from '../../core/damage_explain';
-import { rankCrest, claimHero, rewardChips } from '../mastery';
+import { heroCrest, claimHero, rewardChips, heroTierOf } from '../mastery';
 import { motion, popIn, enterList, DUR, EASE } from '../motion';
 import { confirmBuy } from './collection';
 import type { HeroId, Rarity } from '../../core/types';
 import '../css/heroes.css';
 
-const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shell: 'shield', focus: 'eye', lantern: 'bolt', ward: 'heart', swap: 'dice' };
+const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shell: 'shield', focus: 'eye', lantern: 'bolt', ward: 'heart', swap: 'dice', rime: 'swords' };
 const T = DAMAGE_TERMS;
 
 /** The ability in plain words: what it does, the one rule worth knowing, and when it shines. */
@@ -53,6 +53,8 @@ export function abilityPlain(hero: HeroId): { what: string; rule: string; when: 
       rule: 'Status effects (seals, poison and the like) are often worse than the damage.', when: 'Use it against attacks that carry an effect.' };
     case 'swap': return { kind: 'Board', what: 'Turns one piece in your tray into a small 2-cell bar.',
       rule: 'Small pieces fit almost anywhere, which keeps a full board alive.', when: 'Use it when a piece will not fit.' };
+    case 'rime': return { kind: T.attack, what: `Banks ${RIME_UNITS} ${T.attack} and ${RIME_UNITS} armor break for this turn's Strike.`,
+      rule: 'It counts even if you clear nothing, so the Strike always lands; timing still multiplies it.', when: 'Use it on an armored foe, or to finish one off.' };
     default: return { kind: '', what: getHero(hero)?.ability.description ?? '', rule: '', when: '' };
   }
 }
@@ -140,7 +142,7 @@ register('heroes', (params) => {
       h('b', { class: 'ar-pname display' }, tab === 'skins' && skin ? skin.name : hd.name),
       tab === 'skins' && skin ? h('span', { class: 'ar-pm' }, rarityTag(skin.rarity)) : null,
       unlocked(heroSel)
-        ? h('span', { class: 'he-rank' }, rankCrest(hs.rank, { size: 34, progress: hs.progress, label: `Hero rank ${hs.rank}, ${hs.name}` }), h('span', null, h('b', null, hs.name), h('small', { class: 'num' }, `${hs.wins} win${hs.wins === 1 ? '' : 's'}`)))
+        ? h('span', { class: 'he-rank' }, heroCrest(hs.rank, { size: 40, progress: hs.progress, label: `Hero rank ${hs.rank}, ${hs.name}` }), h('span', null, h('b', null, hs.name), h('small', { class: 'num' }, `${hs.wins} win${hs.wins === 1 ? '' : 's'}`)))
         : h('span', { class: 'he-lockchip' }, svg(ICONS.lock, 'ico'), `Clear Chapter ${hd.unlockChapter}`),
       h('span', { class: 'he-abchip' }, svg(ICONS[ABILITY_ICON[ab.id] ?? 'shield'], 'ico'), h('b', null, ab.name), h('small', null, abilityPlain(heroSel).kind)),
       isEq && tab === 'heroes' ? h('span', { class: 'he-eq' }, svg(ICONS.check, 'ico'), 'Equipped') : null]);
@@ -199,9 +201,9 @@ register('heroes', (params) => {
       'aria-pressed': String(id === heroSel), 'data-hero': id,
       'aria-label': `${hd.name}${open ? `, rank ${hs.rank} ${hs.name}` : `, locked, clear Chapter ${hd.unlockChapter}`}${isEq ? ', equipped' : ''}${isNew ? ', new' : ''}` });
     append(card, [
-      h('span', { class: 'he-card-art' }, h('img', { src: img(bodyThumb(id, heroSkin(id))), alt: '', draggable: 'false' })),
+      h('span', { class: 'he-card-art' }, heroThumb(id, heroSkin(id), 72)),
       h('b', { class: 'he-card-name' }, hd.name),
-      open ? h('span', { class: 'he-card-sub' }, rankCrest(hs.rank, { size: 20, progress: hs.progress }), h('span', null, hs.name))
+      open ? h('span', { class: 'he-card-sub' }, heroCrest(hs.rank, { size: 22, progress: hs.progress }), h('span', null, hs.name))
         : h('span', { class: 'he-card-sub lock' }, svg(ICONS.lock, 'ico'), h('span', null, `Ch. ${hd.unlockChapter}`)),
       isEq ? h('span', { class: 'he-card-eq', 'aria-hidden': 'true' }, svg(ICONS.check, 'ico')) : null,
       isNew ? h('span', { class: 'ar-new' }, 'NEW') : null,
@@ -284,8 +286,8 @@ register('heroes', (params) => {
       const reached = hs.rank >= r;
       const ready = hs.claimable.includes(r);
       const state = ready ? 'ready' : reached ? 'done' : r === hs.rank + 1 ? 'next' : 'locked';
-      const li = h('li', { class: `he-lr ${state}`, 'aria-label': `Rank ${r} ${name}, ${HERO_RANK_WINS[i]} wins${rw ? `: ${rewardText(rw)}` : ''}. ${ready ? 'Ready to claim' : reached ? 'Reached' : 'Locked'}` },
-        h('span', { class: 'he-lr-node' }, reached && !ready ? svg(ICONS.check, 'ico') : h('b', { class: 'num' }, String(r))),
+      const li = h('li', { class: `he-lr ${state} t-${heroTierOf(r)}`, 'aria-label': `Rank ${r} ${name}, ${HERO_RANK_WINS[i]} wins${rw ? `: ${rewardText(rw)}` : ''}. ${ready ? 'Ready to claim' : reached ? 'Reached' : 'Locked'}` },
+        h('span', { class: 'he-lr-node' }, heroCrest(r, { size: 40, progress: reached ? 1 : r === hs.rank + 1 ? hs.progress : 0 }), reached && !ready ? svg(ICONS.check, 'ico he-lr-ck') : null),
         h('span', { class: 'he-lr-t' }, h('b', null, name), h('small', { class: 'num' }, r === 1 ? 'Start' : `${HERO_RANK_WINS[i]} wins`)),
         h('span', { class: 'he-lr-rw' }, ...(rw ? rewardChips(rw) : [])));
       return li;
@@ -323,7 +325,7 @@ register('heroes', (params) => {
       'aria-pressed': String(k.id === skinSel), 'data-skin': k.id,
       'aria-label': `${k.name}, ${k.rarity}${inUse ? ', in use' : ''}${own ? '' : ', not owned'}${isNew ? ', new' : ''}` });
     append(card, [h('i', { class: `ar-gem g-${k.rarity}`, 'aria-hidden': 'true' }),
-      h('span', { class: 'ar-art body' }, h('img', { src: img(bodyThumb(k.hero, k.id)), alt: '', draggable: 'false' })),
+      h('span', { class: 'ar-art body' }, heroThumb(k.hero, k.id, 82)),
       h('b', { class: 'ar-name display' }, k.name),
       own ? h('span', { class: 'ar-stats one' }, h('span', { class: 'ar-atkc' }, k.rarity[0].toUpperCase() + k.rarity.slice(1)))
         : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, entry?.purchasable ? `${entry.price} tokens` : shortUnlock(k.source, k.unlockText))),
@@ -451,6 +453,18 @@ register('heroes', (params) => {
     onHide: () => { window.removeEventListener('resize', onResize); if (swingTimer) { clearTimeout(swingTimer); swingTimer = 0; } },
   };
 });
+
+/**
+ * A hero's standing portrait for cards and rows. Uses the shared body-thumbnail key (preview.ts `bodyThumb`); when a hero has no
+ * raster body of its own (a new hero drawn as SVG through the rig), the rig itself is drawn at the thumbnail height instead of
+ * falling back to another hero's picture.
+ */
+export function heroThumb(hero: string, skin: string, height: number, cls = 'he-thumb'): HTMLElement {
+  const key = bodyThumb(hero, skin);
+  if (key.startsWith(`${hero}_`)) return h('img', { class: cls, src: img(key), alt: '', draggable: 'false' });
+  const rig = buildRig({ hero: hero as HeroId, skin: skin || defaultSkin(hero as HeroId), weapon: null, pose: 'idle', height, breathe: false });
+  return h('span', { class: `${cls} he-thumb-rig`, style: { height: `${height}px`, width: rig.style.width } }, rig);
+}
 
 function defaultSkin(hero: HeroId): string {
   return SKINS.find((k) => k.hero === hero && k.source === 'default')?.id ?? `${hero}_default`;

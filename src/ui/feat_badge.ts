@@ -10,7 +10,7 @@ import { store } from '../app/store';
 import { sfx, buzz } from '../game/audio';
 import { getFeat, pinnedBadges, badgeTier, featSummary, featViews, type FeatGroup, type TierName } from '../core/feats';
 
-const INK = '#2a1630';
+const INK = '#0a1119';
 
 /** Group outlines in a 48 x 48 box. */
 const SHAPE: Record<FeatGroup, string> = {
@@ -71,7 +71,7 @@ function ensureDefs(): void {
   const box = document.createElement('div');
   box.setAttribute('aria-hidden', 'true');
   box.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-  box.innerHTML = `<svg width="0" height="0" focusable="false"><defs>${grad('fb-bronze', '#f2b27a', '#c97a3e', '#7e4520')}${grad('fb-silver', '#ffffff', '#c9d3df', '#7d8796')}${grad('fb-gold', '#fff3b0', '#f2c440', '#a86e12')}${grad('fb-locked', '#6d6378', '#4b4257', '#2f2838')}${grad('fb-enamel', '#5a3a78', '#3b2552', '#26163a')}</defs></svg>`;
+  box.innerHTML = `<svg width="0" height="0" focusable="false"><defs>${grad('fb-bronze', '#f2b27a', '#c97a3e', '#7e4520')}${grad('fb-silver', '#ffffff', '#c9d3df', '#7d8796')}${grad('fb-gold', '#fff3b0', '#f2c440', '#a86e12')}${grad('fb-locked', '#5f6b7a', '#414c5b', '#283240')}${grad('fb-enamel', '#25507a', '#183757', '#0e2238')}</defs></svg>`;
   document.body.appendChild(box);
 }
 
@@ -83,7 +83,7 @@ export function badgeSvg(featId: string, tier: TierName | null): string {
   const glyph = GLYPH[f?.glyph ?? 'star'] ?? GLYPH.star;
   return `<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" class="fb-svg">`
     + `<path d="${shape}" fill="${metal}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>`
-    + `<path d="${shape}" transform="${INSET}" fill="${tier ? 'url(#fb-enamel)' : '#2b2433'}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" opacity="${tier ? 1 : 0.9}"/>`
+    + `<path d="${shape}" transform="${INSET}" fill="${tier ? 'url(#fb-enamel)' : '#1a2331'}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" opacity="${tier ? 1 : 0.9}"/>`
     + `<g class="fb-g" transform="translate(13.2 13.2) scale(.9)" style="--m:${metal}">${glyph}</g>`
     + `<path class="fb-shine" d="${shape}" transform="${INSET}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1"/>`
     + `</svg>`;

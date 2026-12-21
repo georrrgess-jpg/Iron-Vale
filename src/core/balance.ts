@@ -12,17 +12,21 @@ import type { Rarity } from './types';
 
 // ---------------------------------------------------------------- Victory Chests
 
-/** Normal rarity weights (percent, total 100). */
-export const NORMAL_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 55, rare: 30, epic: 12, legendary: 3 };
+/** Normal rarity weights (percent, total 100). Frostforge: Legendary is genuinely rare, Mythic a sliver. */
+export const NORMAL_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 58, rare: 30.3, epic: 9.2, legendary: 2.3, mythic: 0.2 };
 /** Weights for the guaranteed tenth opening. */
-export const PITY_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 0, rare: 0, epic: 80, legendary: 20 };
+export const PITY_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 0, rare: 0, epic: 87, legendary: 12.5, mythic: 0.5 };
+/** Aurora Vault (premium milestone chest): never Common, and the only real Mythic source. */
+export const VAULT_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 0, rare: 46, epic: 40, legendary: 11, mythic: 3 };
+/** Aurora Vault mythic guarantee: the Nth vault opened without a Mythic is a Mythic (when one is eligible). */
+export const MYTHIC_PITY_LIMIT = 15;
 /** Openings per guarantee cycle: the 10th opening after nine low-tier results is Epic+. */
 export const PITY_LIMIT = 10;
 
 // ---------------------------------------------------------------- Mastery and tokens
 
 /** Mastery points a duplicate weapon grants, by rarity. */
-export const MASTERY_POINTS: Readonly<Record<Rarity, number>> = { common: 1, rare: 2, epic: 4, legendary: 8 };
+export const MASTERY_POINTS: Readonly<Record<Rarity, number>> = { common: 1, rare: 2, epic: 4, legendary: 8, mythic: 15 };
 /** Cumulative mastery points for levels 1, 2 and 3. */
 export const MASTERY_THRESHOLDS = [5, 15, 30] as const;
 /** Attack multiplier at mastery level 0..3. */
@@ -35,7 +39,7 @@ export const MASTERED_TOKEN_RATE = 2;
 // ---------------------------------------------------------------- Token catalog
 
 /** Fixed catalog prices for weapons, by rarity. */
-export const WEAPON_TOKEN_PRICE: Readonly<Record<Rarity, number>> = { common: 20, rare: 30, epic: 60, legendary: 120 };
+export const WEAPON_TOKEN_PRICE: Readonly<Record<Rarity, number>> = { common: 20, rare: 30, epic: 60, legendary: 120, mythic: 450 };
 /** Fixed catalog prices for chest skins, by skin id. Milestone and default skins are not sold. */
 export const SKIN_TOKEN_PRICE: Readonly<Record<string, number>> = {
   garrick_wayfarer: 30,
@@ -53,7 +57,26 @@ export const SKIN_TOKEN_PRICE: Readonly<Record<string, number>> = {
  * Tokens granted once on the first clear of each chapter boss ("chapter bounty", index = chapter - 1).
  * Introduced in save v4; accounts that already cleared a boss receive the missing bounty once on migration.
  */
-export const CHAPTER_BOUNTY_TOKENS: readonly number[] = [20, 20, 25, 25, 30, 30, 35, 35, 40, 40];
+export const CHAPTER_BOUNTY_TOKENS: readonly number[] = [20, 20, 25, 25, 30, 30, 35, 35, 40, 40, 45];
+
+/**
+ * Frostforge: chapter star milestones. Every chapter pays tokens at 12 stars (half) and, where no armor is earned there,
+ * at 24 stars (all). Granted once as v4-style entitlements (progression.ts MILESTONES), so saves that already hold the
+ * stars receive them on load. About 340 tokens for a 100% campaign: a reason to replay for stars, not a second economy.
+ */
+export const STAR_MILESTONE_TOKENS = {
+  half: (chapter: number): number => 5 + chapter,
+  full: (chapter: number): number => 10 + 2 * chapter,
+} as const;
+/** Chapters whose 24-star reward is an armor set instead of tokens (Sunsworn, Paladin). */
+export const STAR_ARMOR_CHAPTERS: readonly number[] = [1, 2];
+
+/**
+ * Recommended player level when starting chapter 1..11 (advisory; shown on the campaign brief and mission preview).
+ * Read off scripts/sim_level.ts: the level a player who clears each mission once (two stars, modest skill) holds at the
+ * chapter's first mission, rounded down a little so the number is a fair floor rather than a wall.
+ */
+export const RECOMMENDED_LEVEL: readonly number[] = [1, 9, 15, 20, 25, 29, 33, 36, 39, 42, 45];
 
 // ---------------------------------------------------------------- Chapter contracts
 
@@ -96,6 +119,9 @@ export const CONTRACT_REWARDS: Readonly<Record<string, ContractReward>> = {
   'c10.boss_wins': { kind: 'chest' },
   'c10.perfect_guards4': { kind: 'tokens', amount: 40 },
   'c10.twin_win': { kind: 'chest' },
+  'c11.barrier_break': { kind: 'chest' },
+  'c11.perfect_guards5': { kind: 'tokens', amount: 45 },
+  'c11.bow_win': { kind: 'chest' },
 };
 
 /** Seen-event bookkeeping: claimed (closed) missions older than this many newest are pruned. */
@@ -129,14 +155,14 @@ export const BOSS_DAMAGE_FACTOR = 1;
 /** Extra per-chapter boss damage multiplier (1 when absent). Raised with the board specials update (gems, combos, board clears and mechanic moves made bosses ~25 points easier).
  * Chapter 10: shorter, harder-hitting final boss (HP x0.85, damage x1.13) so planning shows (planned ~80-85% vs casual ~65-75%).
  * Chapters 1-2 raised again with the rarity step (Wolffangs 11 / Bellbreaker 11 Attack, docs/balance_report.md "Part I"). */
-export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.38, 2: 1.19, 3: 1.31, 4: 1.13, 5: 1.14, 6: 1.06, 7: 0.97, 8: 1.02, 9: 1.0, 10: 1.13 };
+export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.38, 2: 1.19, 3: 1.31, 4: 1.13, 5: 1.14, 6: 1.06, 7: 0.97, 8: 1.02, 9: 1.0, 10: 1.13, 11: 1.06 };
 /** Extra per-chapter boss HP multiplier on top of BOSS_HP_FACTOR (shield and twin-weapon chapters). */
-export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 6: 0.92, 7: 0.87, 9: 1.1, 10: 0.85 };
+export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 6: 0.92, 7: 0.87, 9: 1.1, 10: 0.85, 11: 0.8 };
 /**
  * Per-chapter multiplier on every regular (and Veteran) enemy intent's damage, on top of ENEMY_DAMAGE_PER_CHAPTER.
  * Found with `scripts/sim_combat.ts --fights`: two chained fights with no heal cost too much HP from chapter 6 on.
  */
-export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 7: 0.82, 8: 0.95, 9: 0.98, 10: 0.65 };
+export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 7: 0.82, 8: 0.95, 9: 0.98, 10: 0.65, 11: 0.82 };
 /** Weapon base attack overrides by id (tuning; the authored value in content/items.ts is the default). */
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
   // bows: the open-board perk fires almost every tray, so their Attack sits 2 below the other families

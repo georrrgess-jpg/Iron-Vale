@@ -72,7 +72,7 @@ describe('Belfry economy fixes', () => {
 });
 
 describe('weapon rarity steps (P1-9)', () => {
-  const rank = { common: 0, rare: 1, epic: 2, legendary: 3 } as const;
+  const rank = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 } as const;
   it('within a family and region, a rarer weapon never has less Attack', () => {
     const pool = WEAPONS.filter((w) => !w.fixedUnlock);
     for (const a of pool) for (const b of pool) {

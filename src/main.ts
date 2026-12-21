@@ -58,6 +58,13 @@ import './ui/css/feats.css';
 // the Belfry (climb mode): hub, floor map, boon draft, run summary
 import './ui/screens/climb';
 import './ui/css/climb.css';
+// the Proving Grounds (ranked league): hub, bouts, results, promotion ceremony
+import './ui/screens/league';
+import './ui/css/league.css';
+// Frostforge combat restyle (crystal blocks, energy sweep, steel HUD) loads after every other combat stylesheet
+import './ui/css/combat_frost.css';
+// the Frostforge shell layer (chamfered frames for menus, Home, rows and counters) comes after everything
+import './ui/css/frostforge.css';
 import { maybeCelebratePending } from './ui/levelup';
 
 store.init();

@@ -27,9 +27,9 @@ export interface Piece extends PieceShape {
 /** Tray of exactly three slots; null once placed. */
 export type Tray = [Piece | null, Piece | null, Piece | null];
 
-export type HeroId = 'garrick' | 'bast' | 'kite' | 'vela' | 'brann' | 'nyx';
+export type HeroId = 'garrick' | 'bast' | 'kite' | 'vela' | 'brann' | 'nyx' | 'sable';
 export type WeaponFamily = 'greatsword' | 'twin' | 'hammer' | 'spear' | 'bow';
-export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 
 export type WeaponId =
   | 'gatekeeper'
@@ -112,7 +112,7 @@ export interface HeroDef {
   id: HeroId;
   name: string;
   identity: string;
-  ability: { id: 'brace' | 'shell' | 'focus' | 'lantern' | 'ward' | 'swap'; name: string; description: string };
+  ability: { id: 'brace' | 'shell' | 'focus' | 'lantern' | 'ward' | 'swap' | 'rime'; name: string; description: string };
   unlockChapter: number; // 0 = available immediately; n = clear chapter n
   maxHp: number;
 }
@@ -377,6 +377,8 @@ export interface ChestOutcome {
   tokenGain: number;
   pityBefore: number;
   pityAfter: number;
+  /** chest type the outcome came from (absent = Victory Chest) */
+  chest?: 'vault';
 }
 
 /**
@@ -439,7 +441,9 @@ export interface SaveState {
   mastery: Record<string, number>; // weapon id -> cumulative points
   tokens: number;
   pity: number; // consecutive normal openings without epic+
-  chests: Array<{ id: string; chapter: number; pool: string[]; tutorial?: WeaponId; source: string; /** guaranteed Epic or better (Mastery reward); never moves the pity counter */ epicPlus?: boolean }>;
+  chests: Array<{ id: string; chapter: number; pool: string[]; tutorial?: WeaponId; source: string; /** guaranteed Epic or better (Mastery reward); never moves the pity counter */ epicPlus?: boolean; /** premium chest type (Frostforge): 'vault' = Aurora Vault */ kind?: 'vault' }>;
+  /** Aurora Vaults opened since the last Mythic (Frostforge; absent = 0) */
+  mythicPity?: number;
   /** committed but not yet fully revealed outcome */
   pendingReveal: ChestOutcome | null;
   /** mission completion tx ids already claimed (idempotency) */
@@ -498,6 +502,8 @@ export interface SaveState {
   savedAt?: number;
   /** Belfry climb mode (src/core/run.ts): active run, records, income caps. Optional and additive. */
   climb?: import('./run').ClimbSave;
+  /** Proving Grounds ranked league (src/core/league.ts): Glory, season, live fight, rewards paid. Optional and additive. */
+  league?: import('./league').LeagueSave;
   rngSeed: number;
 }
 

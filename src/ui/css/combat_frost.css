@@ -1,0 +1,452 @@
+/* ================= Frostforge combat (Stream B): crystal blocks, energy sweep, steel HUD =================
+   Imported after every other combat stylesheet (main.ts, last). It restyles; it never changes layout metrics the
+   audits measure (track geometry, board size, button heights). Everything animated is transform / opacity only. */
+
+/* ---------------------------------------------------------------- palette per block colour
+   Each colour has an identity: c1 glacier jade, c2 ruby, c3 sun amber, c4 sapphire. The same variables drive the
+   tile, its ghost, the clear pop and its shards. */
+.c1, .tile.c1 { --t-hi: #d4fff9; --t-face: #1fe0d0; --t-mid: #13bdb3; --t-lo: #0a8a86; --t-deep: #054746; --t-rgb: 31,224,208; }
+.c2, .tile.c2 { --t-hi: #ffe0e6; --t-face: #ff4f6d; --t-mid: #f02e55; --t-lo: #b8163e; --t-deep: #5e0820; --t-rgb: 255,79,109; }
+.c3, .tile.c3 { --t-hi: #fff4d2; --t-face: #ffb420; --t-mid: #ff9a12; --t-lo: #cc6a06; --t-deep: #6a3302; --t-rgb: 255,180,32; }
+.c4, .tile.c4 { --t-hi: #e2ebff; --t-face: #5a8cff; --t-mid: #3f6ff5; --t-lo: #2846c8; --t-deep: #121f6a; --t-rgb: 90,140,255; }
+
+/* ---------------------------------------------------------------- board frame: forged steel, glacier hairline */
+.combat-screen .board {
+  --tile-r: min(5px, calc(var(--cell) * .13));
+  border: 2px solid #2c4364; border-radius: 12px;
+  background:
+    linear-gradient(rgba(98,216,255,.045) 1px, transparent 1px) 0 0 / 100% calc(var(--cell) + var(--gap)),
+    radial-gradient(120% 90% at 50% 0%, #182a43 0%, #0f1b2d 55%, #0a1220 100%);
+  box-shadow: 0 0 0 1px #050a12, 0 10px 24px rgba(0,0,0,.55), 0 0 22px rgba(31,180,232,.10), inset 0 0 0 1px rgba(98,216,255,.16), inset 0 3px 12px rgba(0,0,0,.6);
+}
+.combat-screen .cb-mid[data-combo="2"] .board { box-shadow: 0 0 0 1px #050a12, 0 0 0 3px rgba(98,216,255,.35), 0 0 14px rgba(98,216,255,.35), inset 0 0 0 1px rgba(98,216,255,.2), inset 0 3px 12px rgba(0,0,0,.6); }
+.combat-screen .cb-mid[data-combo="3"] .board { box-shadow: 0 0 0 1px #050a12, 0 0 0 3px rgba(255,138,76,.55), 0 0 18px rgba(255,138,76,.5), inset 0 0 0 1px rgba(255,182,138,.25), inset 0 3px 12px rgba(0,0,0,.6); }
+.combat-screen .cb-mid[data-combo="4"] .board { box-shadow: 0 0 0 1px #050a12, 0 0 0 3px rgba(255,160,100,.8), 0 0 26px rgba(255,138,76,.75), inset 0 0 0 1px rgba(255,210,180,.35), inset 0 3px 12px rgba(0,0,0,.6); }
+.combat-screen .cb-mid[data-combo="5"] .board { box-shadow: 0 0 0 1px #050a12, 0 0 0 3px #fff, 0 0 0 5px rgba(98,216,255,.8), 0 0 32px rgba(255,138,76,.95), inset 0 0 0 1px rgba(255,255,255,.4), inset 0 3px 12px rgba(0,0,0,.6); }
+
+/* empty socket: a recessed steel well with a faint cold rim */
+.combat-screen .board .cell:not(.tile) {
+  background: linear-gradient(180deg, #08101c 0%, #0d1828 100%);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.8), inset 0 0 0 1px rgba(98,216,255,.07), 0 1px 0 rgba(160,210,255,.05);
+}
+
+/* ---------------------------------------------------------------- the crystal block
+   Four bevel facets (one conic gradient: lit top, mid right, shaded bottom, lit-mid left) under a raised table
+   with a soft vertical gradient and the colour's rune. One static paint per tile; no per-frame work. */
+.tile {
+  border-radius: var(--tile-r, 5px); overflow: hidden;
+  background:
+    var(--rune, none) center / 44% no-repeat,
+    linear-gradient(165deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,0) 46%) center / 62% 62% no-repeat,
+    linear-gradient(180deg, var(--t-face) 0%, var(--t-mid) 55%, var(--t-lo) 100%) center / 62% 62% no-repeat,
+    conic-gradient(from -45deg at 50% 50%, var(--t-hi) 0 25%, var(--t-mid) 0 50%, var(--t-deep) 0 75%, var(--t-face) 0 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), inset 0 1px 0 rgba(255,255,255,.75), 0 0 0 1px rgba(3,8,16,.85), 0 2px 3px rgba(0,0,0,.5);
+}
+/* specular glint on the table's upper-left */
+.tile::before { content: ''; position: absolute; left: 22%; top: 21%; width: 20%; height: 8%; border-radius: 2px; pointer-events: none; transform: skewX(-24deg);
+  background: rgba(255,255,255,.85); box-shadow: none; opacity: .85; }
+.tile.c1 { --rune: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4 20 12 12 20 4 12Z' fill='white' fill-opacity='.16' stroke='white' stroke-opacity='.55' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.tile.c2 { --rune: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6.6' fill='white' fill-opacity='.16' stroke='white' stroke-opacity='.55' stroke-width='1.6'/%3E%3C/svg%3E"); }
+.tile.c3 { --rune: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4.6 19.6 18H4.4Z' fill='white' fill-opacity='.16' stroke='white' stroke-opacity='.6' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.tile.c4 { --rune: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6h12v12H6Z' fill='white' fill-opacity='.16' stroke='white' stroke-opacity='.55' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.piece .tile { color: rgba(4,10,20,.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), inset 0 1px 0 rgba(255,255,255,.75), 0 0 0 1px rgba(3,8,16,.85), 0 3px 5px rgba(0,0,0,.55); }
+/* glyph mode (colour-blind aid): dark, crisp, centred on the table */
+.combat-screen .board .cell.tile { color: rgba(4,10,20,.55); }
+/* gloss sweep (idle and on placement): a cold white band */
+.tile::after { background: linear-gradient(90deg, rgba(255,255,255,0) 40%, rgba(255,255,255,.7) 50%, rgba(255,255,255,0) 60%); }
+
+/* ---------------------------------------------------------------- drag: the lifted piece, ghost and previews */
+.combat-screen .piece.floating.lifted .tile { box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), inset 0 1px 0 rgba(255,255,255,.8), 0 0 0 1px rgba(3,8,16,.85), 0 0 0 3px rgba(98,216,255,.55), 0 12px 12px -3px rgba(0,0,0,.6); }
+.combat-screen .piece.floating.lifted.snapped .tile { box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), inset 0 1px 0 rgba(255,255,255,.85), 0 0 0 1px rgba(3,8,16,.85), 0 0 0 3px rgba(255,255,255,.9), 0 6px 7px -2px rgba(0,0,0,.55); }
+.combat-screen .piece.floating.invalid .tile { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 0 0 1px rgba(3,8,16,.85), 0 0 0 3px rgba(255,90,110,.7), 0 12px 10px -3px rgba(0,0,0,.5); }
+/* valid ghost: the block's crystal at half strength with a bright cut edge */
+.ghost.ok { background: linear-gradient(180deg, rgba(var(--t-rgb), .55), rgba(var(--t-rgb), .28)); box-shadow: inset 0 0 0 2px var(--t-hi), 0 0 10px rgba(var(--t-rgb), .6); }
+.ghost.ok::after { box-shadow: 0 0 12px 2px rgba(var(--t-rgb), .7), inset 0 0 8px rgba(255,255,255,.35); }
+.ghost.bad { background: rgba(255,60,90,.12); border: 2px dashed rgba(255,140,160,.95); }
+.ghost-x { background: #2a0c18; border-color: #ff8ea0; }
+.ghost-x::before, .ghost-x::after { background: #ffe0e6; }
+/* lines that will clear: a glacier rail with a cold light inside */
+.line-mark { border: 2px solid rgba(190,242,255,.95); background: rgba(98,216,255,.10); box-shadow: 0 0 14px rgba(98,216,255,.55), inset 0 0 10px rgba(98,216,255,.25); }
+.cell.willclear { box-shadow: inset 0 0 0 2px #fff, inset 0 0 12px rgba(190,242,255,.8), 0 0 9px rgba(98,216,255,.7); }
+.cell.willclear::after, .cell.tile.willclear::after { background: rgba(225,250,255,.6); }
+.cell.near::after { box-shadow: inset 0 0 0 1px rgba(98,216,255,.6), inset 0 0 8px rgba(98,216,255,.32); }
+.cell.opt { box-shadow: inset 0 0 0 2px var(--teal-hi); }
+
+/* ---------------------------------------------------------------- the clear: white-hot flash, glacier wave, crystal shards */
+.combat-screen .board .cwave.band.row { background: linear-gradient(90deg, rgba(98,216,255,0), rgba(160,236,255,.6) 36%, #fff 50%, rgba(160,236,255,.6) 64%, rgba(98,216,255,0)); }
+.combat-screen .board .cwave.band.col { background: linear-gradient(180deg, rgba(98,216,255,0), rgba(160,236,255,.6) 36%, #fff 50%, rgba(160,236,255,.6) 64%, rgba(98,216,255,0)); }
+.combat-screen .board .cwave.band.hot.row { background: linear-gradient(90deg, rgba(255,138,76,0), rgba(255,182,138,.75) 36%, #fff 50%, rgba(255,182,138,.75) 64%, rgba(255,138,76,0)); }
+.combat-screen .board .cwave.band.hot.col { background: linear-gradient(180deg, rgba(255,138,76,0), rgba(255,182,138,.75) 36%, #fff 50%, rgba(255,182,138,.75) 64%, rgba(255,138,76,0)); }
+.combat-screen .board .cwave.flash { border-radius: 6px; background: linear-gradient(rgba(255,255,255,.95), rgba(190,242,255,.7)); }
+.cfx.tile::after { background: #fff; }
+@keyframes cfxrich2 { 0% { transform: scale(1); opacity: 1; } 22% { transform: scale(1.22); opacity: 1; } 55% { transform: scale(1.05) rotate(calc(var(--r) * .3)); opacity: 1; } 100% { transform: scale(.1) rotate(var(--r)); opacity: 0; } }
+/* shards are cut crystal splinters in the block's colour; accents are four-point stars */
+.combat-screen .board .cshard { border-radius: 0; box-shadow: none; clip-path: polygon(50% 0, 100% 38%, 70% 100%, 12% 80%, 0 30%);
+  background: linear-gradient(160deg, var(--t-hi, #fff) 0%, var(--t-face, #62d8ff) 45%, var(--t-lo, #137fae) 100%); }
+.combat-screen .board .cshard.acc { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); background: #fff; box-shadow: none; }
+.cring { border-width: 3px; box-shadow: 0 0 18px rgba(var(--rc), .75), inset 0 0 14px rgba(var(--rc), .45); }
+.cpuff { background: radial-gradient(ellipse at 50% 50%, rgba(200,240,255,.55), rgba(200,240,255,0) 70%); }
+
+/* ---------------------------------------------------------------- special cells */
+.cell.reserved { background: repeating-linear-gradient(45deg, #0d1828 0 4px, #1a2a40 4px 8px); box-shadow: inset 0 0 0 2px var(--gold); }
+.cell.reserved::after { color: var(--gold-hi); }
+.cell .thorn { color: #fff; background: radial-gradient(circle, #6a2a18 40%, #3a1208 70%); box-shadow: 0 0 0 2px #1a0804, 0 0 0 3.5px var(--gold), 0 0 8px rgba(255,138,76,.55); }
+.cell .thorn.due { color: #ffe0cc; }
+.cell .gem.gem { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 30 16 16 30 2 16z' fill='%23137fae' stroke='%23031624' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M16 2 30 16H2z' fill='%2362d8ff'/%3E%3Cpath d='M16 2 23 16H9z' fill='%23c8f4ff'/%3E%3Cpath d='M9 16h14l-7 14z' fill='%231fb4e8'/%3E%3Cpath d='M12 9.5 14.5 7' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); filter: drop-shadow(0 0 3px rgba(98,216,255,.8)); }
+.cell .gem.heart { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 28 4.5 16.5C.8 12.8 2.6 5 8.4 5c3 0 5.2 2 7.6 4.8C18.4 7 20.6 5 23.6 5c5.8 0 7.6 7.8 3.9 11.5z' fill='%23ff4f6d' stroke='%23400614' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M16 28 4.5 16.5C.8 12.8 2.6 5 8.4 5c3 0 5.2 2 7.6 4.8V28z' fill='%23ff7d93'/%3E%3Cpath d='M7 10.5c.6-1.8 2-2.8 3.6-2.8' stroke='white' stroke-width='1.8' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"); filter: drop-shadow(0 0 3px rgba(255,79,109,.75)); }
+.combat-screen .board .cell.stone:not(.tile) { background: conic-gradient(from -45deg at 50% 50%, #c4d2e2 0 25%, #7d90a8 0 50%, #3a4a60 0 75%, #95a8bf 0 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 0 0 1px rgba(3,8,16,.85), 0 2px 3px rgba(0,0,0,.5); border-radius: var(--tile-r, 5px); }
+.combat-screen .board .cell.stone.cracked:not(.tile) { background: conic-gradient(from -45deg at 50% 50%, #a8b8cb 0 25%, #66788f 0 50%, #2c394c 0 75%, #7d90a8 0 100%); }
+.combat-screen .board .cell.reserved.hexed:not(.tile) { background: repeating-linear-gradient(-45deg, #1d0a16 0 5px, #34102a 5px 10px); box-shadow: inset 0 0 0 2px #ff2f5f, inset 0 0 10px rgba(255,47,95,.45); }
+
+/* ---------------------------------------------------------------- tray: steel sockets */
+.combat-screen .slot {
+  border-radius: 10px; border: 1.5px solid #2c4364;
+  background: radial-gradient(120% 100% at 50% 0%, #1a2b44 0%, #111d2f 60%, #0c1524 100%);
+  box-shadow: inset 0 3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(98,216,255,.08), 0 0 0 1px #050a12;
+}
+.combat-screen .slot:not(.empty):active { border-color: var(--teal-hi); box-shadow: inset 0 3px 8px rgba(0,0,0,.45), 0 0 0 1px #050a12, 0 0 14px rgba(98,216,255,.5); }
+.combat-screen .slot.picked { border-color: var(--teal-hi); box-shadow: 0 0 14px rgba(98,216,255,.55), inset 0 0 0 1px rgba(98,216,255,.3); }
+.combat-screen .slot.nofit { border-color: #3a3f52; }
+.combat-screen .slot.nofit::after { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='3.5' y='7' width='9' height='7' rx='1.6' fill='%23a9bdd3'/><path d='M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7' fill='none' stroke='%23a9bdd3' stroke-width='1.6'/><circle cx='8' cy='10.4' r='1.1' fill='%230f1724'/></svg>") center / contain no-repeat; }
+.combat-screen .slot.empty { border-color: #22344e; }
+
+/* ================================================================ HUD ================================================================ */
+.combat-screen { background: linear-gradient(180deg, #13223a 0%, var(--deep) 42%, #0b121d 100%); }
+.combat-screen .cb-arena { border: 1.5px solid #2f4868; border-radius: 12px; box-shadow: 0 0 0 1px #050a12, inset 0 0 0 1px rgba(98,216,255,.14), 0 8px 18px rgba(0,0,0,.45); }
+.combat-screen .cb-arena::after { background: linear-gradient(rgba(8,14,26,.82), rgba(8,14,26,.45) 62%, transparent); }
+.combat-screen .cb-arena::before { border-radius: 11px; box-shadow: inset 0 0 26px 0 color-mix(in srgb, var(--rim, #62d8ff) 36%, transparent), inset 0 -40px 40px -20px rgba(6,12,22,.55); }
+.combat-screen .cb-motes i { background: var(--rim, #62d8ff); box-shadow: 0 0 5px var(--rim, #62d8ff); }
+.combat-screen .cb-vig[data-kind="gold"] { --vc: rgba(255,138,76,.8); } .combat-screen .cb-vig[data-kind="ko"] { --vc: rgba(4,8,18,.9); }
+.combat-screen .gshadow { background: radial-gradient(ellipse at center, rgba(2,6,14,.65), rgba(2,6,14,0) 70%); }
+.combat-screen .haura { --ac: rgba(255,170,110,.75); }
+.combat-screen .cb-title .cb-sub::before, .combat-screen .cb-title .cb-sub::after { background: linear-gradient(90deg, transparent, var(--teal-hi)); }
+.combat-screen .cb-title small { color: #b9cde3; letter-spacing: .03em; }
+
+/* medallions: brushed steel rings; the foe's is crimson steel, elites and bosses burn ember */
+.combat-screen .medal { background: linear-gradient(160deg, #e8f2ff, #6f88a8 48%, #b4c8de 56%, #3a4f6c); box-shadow: 0 2px 5px rgba(0,0,0,.65), inset 0 0 0 1px rgba(6,12,22,.85), 0 0 0 1px rgba(98,216,255,.25); }
+.combat-screen .medal .pic { background-color: #101b2c; box-shadow: inset 0 2px 5px rgba(0,0,0,.65), 0 0 0 1px rgba(6,12,22,.9); }
+.combat-screen .medal.foe { background: linear-gradient(160deg, #ffd0d8, #b22a44 48%, #e86078 56%, #5a0c1e); box-shadow: 0 2px 5px rgba(0,0,0,.65), inset 0 0 0 1px rgba(6,12,22,.85), 0 0 0 1px rgba(255,79,109,.3); }
+.combat-screen .medal.elite { background: linear-gradient(160deg, #ffe0cc, #d0501c 48%, #ff9a5c 56%, #6a1e06); box-shadow: 0 0 9px rgba(255,120,60,.7), 0 2px 5px rgba(0,0,0,.65), inset 0 0 0 1px rgba(6,12,22,.85); }
+.combat-screen .medal.boss { background: linear-gradient(160deg, #fff, #ff8a4c 40%, #ffd2b0 56%, #8a2e0c); box-shadow: 0 0 0 1.5px #3a1206, 0 0 14px rgba(255,138,76,.85), 0 2px 5px rgba(0,0,0,.65); }
+
+/* HP gauges: steel frame, deep glass trough, vivid fill, no rivets */
+.combat-screen .bar.hp { border-radius: 6px; background: linear-gradient(#08101c, #08101c) padding-box, linear-gradient(180deg, #d8e8fa, #5a7698 46%, #9fbcdc 54%, #24385a) border-box; box-shadow: 0 2px 0 rgba(0,0,0,.45), 0 3px 8px rgba(0,0,0,.45); }
+.combat-screen .bar.hp.boss { background: linear-gradient(#08101c, #08101c) padding-box, linear-gradient(180deg, #fff, #ff8a4c 46%, #ffd2b0 54%, #7a2a0a) border-box; box-shadow: 0 2px 0 rgba(0,0,0,.5), 0 0 12px rgba(255,138,76,.45), 0 3px 8px rgba(0,0,0,.45); }
+.combat-screen .bar.hp.elite { background: linear-gradient(#08101c, #08101c) padding-box, linear-gradient(180deg, #ffd8c4, #c4541f 46%, #ff9a5c 54%, #5a1a06) border-box; }
+.combat-screen .bar.hp .trough { border-radius: 4px; background: linear-gradient(#050a12, #0f1a2a 55%, #0a1320); }
+.combat-screen .bar.hp .fill { background: linear-gradient(180deg, #d4ffd8 0, #5fe07a 26%, #2fb04e 62%, #1b7d36 100%); }
+.combat-screen .bar.hp.enemy .fill { background: linear-gradient(180deg, #ffd0d8 0, #ff4f6d 28%, #d42346 64%, #8a0e2a 100%); }
+.combat-screen .bar.hp.hero.low .fill { background: linear-gradient(180deg, #ffe0cc 0, #ff8a4c 30%, #e0501c 64%, #9a2a0a 100%); }
+.combat-screen .bar.hp .ghost { background: linear-gradient(#fff, #dfeaf7 60%, #a9bdd3); }
+.combat-screen .bar.hp .gov { background: linear-gradient(#e6fbff, #62d8ff 55%, #137fae); box-shadow: 0 -1px 0 rgba(255,255,255,.55), 0 0 6px rgba(98,216,255,.9); }
+.combat-screen .bar.hp.covers { box-shadow: 0 0 0 1.5px var(--teal-hi), 0 0 12px rgba(98,216,255,.8), 0 3px 7px rgba(0,0,0,.45); }
+.combat-screen .bar.hp .nts b { background: rgba(4,8,16,.92); box-shadow: 1px 0 0 rgba(169,189,211,.45); }
+.combat-screen .bar.hp::after { background: none; }
+.combat-screen .bar.hp::before { border-radius: 8px; }
+.combat-screen .armor-row .bar.armor { background: linear-gradient(#08101c, #08101c) padding-box, linear-gradient(#f4f8ff, #6f88a8 46%, #c4d4e6 54%, #33465f) border-box; }
+.combat-screen .armor-row .bar.armor > i { background: repeating-linear-gradient(90deg, transparent 0 5px, rgba(10,20,36,.3) 5px 6px), linear-gradient(#ffffff, #bcd6f0 42%, #6f8fb4); }
+.combat-screen .armor-row .bar.armor b { background: #08101c; }
+.combat-screen .armor-row.broken .abroken, .combat-screen .armor-row.broken .ico { color: var(--gold-hi); }
+.combat-screen .gem em { background: #0a1119; border-color: var(--line-hi); }
+.combat-screen .pips i { background: rgba(6,12,22,.7); border-color: var(--line-hi); }
+.combat-screen .pips i.on { background: var(--gold-hi); border-color: var(--gold); box-shadow: 0 0 5px rgba(255,138,76,.85); }
+.combat-screen .tag { background: rgba(10,18,30,.9); border-color: var(--line-hi); }
+.combat-screen .tag.st-weaken { border-color: #7c8cff; color: #d4dcff; }
+
+/* intent: a crimson threat chip, steel when calm, ember when heavy */
+.combat-screen .intent { border-radius: 4px; clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); padding: 0 12px 0 9px;
+  background: linear-gradient(180deg, #5a1428 0%, #34081a 100%); border: 0; box-shadow: inset 0 0 0 1.5px #ff5f7a, inset 0 1px 0 rgba(255,255,255,.2); }
+.combat-screen .intent::before { border-radius: 0; }
+.combat-screen .intent.heavy { background: linear-gradient(180deg, #6a1e10, #3a0c06); box-shadow: inset 0 0 0 1.5px var(--gold), inset 0 1px 0 rgba(255,255,255,.2); }
+.combat-screen .intent.heavy .dmg { color: #ffe0cc; }
+.combat-screen .intent.calm { background: linear-gradient(180deg, #22354f, #152338); box-shadow: inset 0 0 0 1.5px #5d7fa6, inset 0 1px 0 rgba(255,255,255,.14); }
+.combat-screen .intent.danger { background: linear-gradient(180deg, #8a1230, #46061a); box-shadow: inset 0 0 0 1.5px #ffd0d8, 0 0 0 0 transparent, inset 0 0 12px rgba(255,79,109,.6); }
+.combat-screen .intent .int { background: var(--gold); color: #1a0804; box-shadow: 0 0 0 1px #1a0804; }
+.combat-screen .intent .int .ico { color: #1a0804; }
+.combat-screen .intent .inext { color: #cfe0f5; background: rgba(6,12,22,.7); border-color: rgba(98,216,255,.45); }
+.combat-screen .intent .rhythm i { background: radial-gradient(circle at 35% 30%, #fff, #ff9a5c); }
+
+/* Attack / Guard banks: steel plates, ember and glacier gems */
+.combat-screen .pill.atk, .combat-screen .pill.grd {
+  border-radius: 8px 6px 6px 8px;
+  background: linear-gradient(180deg, #23364f 0%, #172538 55%, #101b2a 100%) padding-box, linear-gradient(180deg, #a6c2e2, #3c5a80 50%, #1f3150) border-box;
+  box-shadow: 0 0 0 1px #050a12, 0 4px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12); }
+.combat-screen .pill .pgem { background: radial-gradient(circle at 35% 28%, #ffe6d6, #ff8a4c 50%, #8a2a0a); box-shadow: 0 2px 5px rgba(0,0,0,.65), inset 0 0 0 1.5px rgba(255,255,255,.35), 0 0 0 1.5px #0a1119; }
+.combat-screen .pill.grd .pgem { background: radial-gradient(circle at 35% 28%, #e6fbff, #1fb4e8 52%, #0a4766); }
+.combat-screen .pill .ring .rt { stroke: rgba(4,8,16,.65); }
+.combat-screen .pill .ring .rf { stroke: var(--gold-hi); }
+.combat-screen .pill.grd .ring .rf { stroke: var(--teal-hi); }
+.combat-screen .pill.full .ring .rf { stroke: #fff; }
+.combat-screen .pill.atk > span, .combat-screen .pill.grd > span { color: #a9bdd3; }
+.combat-screen .pill.atk > b, .combat-screen .pill.grd > b { color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+.combat-screen .pill.atk > em, .combat-screen .pill.grd > em { color: var(--teal-hi); }
+.combat-screen .pill.atk.armed { box-shadow: 0 0 0 1px #050a12, 0 0 14px rgba(255,138,76,.55), inset 0 1px 0 rgba(255,255,255,.12); }
+.combat-screen .pill.grd.armed { box-shadow: 0 0 0 1px #050a12, 0 0 14px rgba(98,216,255,.5), inset 0 1px 0 rgba(255,255,255,.12); }
+.combat-screen .pill.armed .pgem::after { box-shadow: 0 0 10px 1px rgba(255,138,76,.9); }
+.combat-screen .pill.grd.armed .pgem::after { box-shadow: 0 0 10px 1px rgba(98,216,255,.85); }
+.combat-screen .pill.adding { border-color: var(--teal-hi); }
+.combat-screen .pill .pend { background: rgba(6,12,22,.8); border-color: rgba(255,138,76,.65); }
+.combat-screen .pill .pend::before { color: var(--gold-hi); }
+.combat-screen .pill .pend b { color: #fff; }
+.combat-screen .pill .pend.hot { border-color: var(--gold-hi); box-shadow: 0 0 9px rgba(255,138,76,.6); }
+.combat-screen .pill .pend.hot b { color: #fff; text-shadow: 0 0 8px rgba(255,138,76,.95); }
+.combat-screen .pill .pend.lethal { border-color: #ff4f6d; background: rgba(60,8,20,.88); }
+.combat-screen .pill .pend.lethal b { color: #ffe0e6; }
+.combat-screen .pend { background: linear-gradient(rgba(40,18,8,.96), rgba(24,10,4,.96)); border-color: var(--gold); color: var(--gold-hi); }
+.combat-screen .pend b { color: #fff; } .combat-screen .pend small { color: var(--gold-hi); }
+
+/* tutorial coach and notices: steel with a glacier edge */
+.combat-screen .coach { background: linear-gradient(rgba(28,41,60,.97), rgba(15,23,36,.97)); border-color: rgba(98,216,255,.6); }
+.combat-screen .phase-banner b { color: var(--gold-hi); -webkit-text-stroke-color: #1a0804; text-shadow: 0 3px 0 #1a0804, 0 0 16px rgba(255,138,76,.8); }
+.combat-screen .phase-banner em { color: #c8f4ff; background: rgba(10,40,60,.75); border-color: var(--teal-hi); }
+.combat-screen .jam-hint { color: #e6f4ff; background: #13243a; border-color: var(--teal); }
+.combat-screen .boss-intro { background: radial-gradient(120% 100% at 50% 50%, rgba(30,14,18,.94), rgba(4,8,16,.985)); }
+.combat-screen .boss-intro .bi-bar { background: #04080f; }
+.combat-screen .bi-card b { color: var(--gold-hi); -webkit-text-stroke-color: #1a0804; text-shadow: 0 3px 0 #1a0804, 0 0 26px rgba(255,138,76,.9); }
+
+/* Perfect chain chip: glacier first, then ember as it heats */
+.combat-screen .chain.on { color: #e6fbff; background: rgba(8,30,48,.94); border-color: var(--teal); }
+.combat-screen .chain .flame { background: radial-gradient(ellipse at 50% 75%, #fff 0 22%, #9fe8ff 45%, #1fb4e8 80%); box-shadow: 0 0 5px rgba(98,216,255,.9); }
+.combat-screen .chain.t2 { color: #fff0e6; background: rgba(60,24,8,.95); border-color: var(--gold); box-shadow: 0 0 8px rgba(255,138,76,.75); }
+.combat-screen .chain.t3 { background: rgba(92,30,8,.96); border-color: var(--gold-hi); }
+.combat-screen .chain.t4 { color: #fff; background: linear-gradient(#c4541f, #6a1e06); border-color: #fff; box-shadow: 0 0 14px rgba(255,138,76,1), 0 0 3px #fff; }
+.combat-screen .chain.t2 .flame, .combat-screen .chain.t3 .flame, .combat-screen .chain.t4 .flame { background: radial-gradient(ellipse at 50% 75%, #fff 0 22%, #ffb68a 45%, #ff5a1f 80%); box-shadow: 0 0 6px rgba(255,138,76,.9); }
+
+/* ================================================================ floating feedback ================================================================ */
+/* clear callouts: DOUBLE in glacier, TRIPLE in ember, QUAD white-hot with both */
+.combat-screen .callout { color: #c8f4ff; -webkit-text-stroke: 3px #04101c; text-shadow: 0 3px 0 #04101c, 0 0 18px rgba(98,216,255,.9); font-style: italic; letter-spacing: .12em; }
+.combat-screen .callout.t3 { color: #ffd2b0; -webkit-text-stroke-color: #1a0804; text-shadow: 0 3px 0 #1a0804, 0 0 22px rgba(255,138,76,1); }
+.combat-screen .callout.t4 { color: #fff; -webkit-text-stroke-color: #1a0804; text-shadow: 0 3px 0 #1a0804, 0 0 20px rgba(255,138,76,1), 0 0 44px rgba(98,216,255,.85); }
+.combat-screen .callout.pc { color: #fff; text-shadow: 0 3px 0 #04101c, 0 0 18px rgba(98,216,255,1), 0 0 40px rgba(255,138,76,.8); }
+.combat-screen.fx-low .callout.t4 { text-shadow: 0 3px 0 #1a0804; }
+/* turn banner: a slanted steel strip with a glacier edge */
+.combat-screen .turn-banner { color: #fff; -webkit-text-stroke-color: #04101c; border-radius: 0;
+  background: linear-gradient(90deg, rgba(10,18,30,0), rgba(10,18,30,.92) 16%, rgba(10,18,30,.92) 84%, rgba(10,18,30,0)) padding-box;
+  box-shadow: inset 0 1px 0 rgba(98,216,255,.55), inset 0 -1px 0 rgba(98,216,255,.55); text-shadow: 0 2px 0 #04101c, 0 0 16px rgba(98,216,255,.8); }
+.combat-screen .turn-banner small { color: var(--teal-hi); }
+.combat-screen .stamp.ko { color: #fff; -webkit-text-stroke-color: #1a0804; text-shadow: 0 6px 0 #1a0804, 0 0 34px rgba(255,138,76,1), 0 0 60px rgba(98,216,255,.6); }
+.combat-screen.fx-low .stamp.ko { text-shadow: 0 4px 0 #1a0804; }
+.combat-screen .ftext.combo { color: #ffd2b0; text-shadow: 0 2px 0 #1a0804, 0 0 14px rgba(255,138,76,.9); }
+.combat-screen .ftext:not(.lane) { -webkit-text-stroke-color: #04101c; text-shadow: 0 2px 0 #04101c; }
+.combat-screen .ftext.gain { color: #c8f4ff; } .combat-screen .ftext.perk { color: #ffd2b0; }
+.combat-screen .ftext.armor { text-shadow: 0 2px 0 #04101c, 0 0 14px rgba(98,216,255,.9); }
+.combat-screen .grade-pop { background: linear-gradient(rgba(20,32,50,.96), rgba(10,18,30,.96)); }
+.combat-screen .grade-pop.g-perfect { color: #ffd2b0; box-shadow: 0 0 18px rgba(255,138,76,.6), 0 4px 12px rgba(0,0,0,.55); text-shadow: 0 2px 0 #1a0804, 0 0 12px rgba(255,138,76,.8); }
+.combat-screen .grade-pop.g-good { color: #9fe8ff; }
+.combat-screen .gain-badge { background: rgba(8,14,24,.94); border-color: var(--teal-hi); color: #e6fbff; border-radius: 6px; }
+.combat-screen .gain-badge .lines { color: var(--teal-hi); } .combat-screen .gain-badge .dmg { color: var(--gold-hi); }
+
+/* sparks that carry a clear into the counters: ember for Attack, glacier for Guard */
+.combat-screen .fxs.spark { background: radial-gradient(circle, #fff 0 26%, #ffc29a 44%, rgba(255,138,76,0) 72%); filter: drop-shadow(0 0 4px rgba(255,138,76,.9)); }
+.combat-screen .fxs.spark.guard { background: radial-gradient(circle, #fff 0 24%, #9fe8ff 44%, rgba(98,216,255,0) 72%); filter: drop-shadow(0 0 4px rgba(98,216,255,.9)); }
+.combat-screen .fxs.spark.multi { background: radial-gradient(circle, #fff 0 30%, #ffe6d6 46%, rgba(255,160,110,0) 74%); }
+.combat-screen .fxs.spark.break { box-shadow: 0 0 6px rgba(98,216,255,.9); }
+.combat-screen.fx-low .fxs.spark { filter: none; }
+.combat-screen .fxs.css-slash { background: linear-gradient(90deg, transparent, #fff 40%, #9fe8ff 60%, transparent); box-shadow: 0 0 18px #62d8ff; }
+.combat-screen .cb-foe .armor-crack[data-stage="3"] { filter: drop-shadow(0 0 6px rgba(98,216,255,.85)); }
+.combat-screen .screen-flash.perf { background: radial-gradient(circle, #fff, rgba(255,210,180,0) 70%); }
+
+/* damage numbers: the warm "gold" set burns ember-white, the teal set is glacier */
+.combat-screen .fnum.dfx.dfx-c-gold { --g: linear-gradient(180deg, #fff 0, #ffeadc 38%, #ffa266 39%, #f0601e 78%, #b83c0c 100%); --ol: #1a0804; --glow: rgba(255,138,76,.85); --mid: #ffb68a; }
+.combat-screen .fnum.dfx.dfx-c-teal { --g: linear-gradient(180deg, #fff 0, #d8f6ff 38%, #62d8ff 39%, #137fae 100%); --ol: #031624; --glow: rgba(98,216,255,.75); --mid: #9fe8ff; }
+.combat-screen .fnum.dfx.dfx-c-steel { --ol: #04101c; }
+.combat-screen .fnum.dfx { --ol: #1a0a06; }
+.combat-screen .dfx-tag { background: linear-gradient(rgba(20,32,50,.96), rgba(10,18,30,.96)); border-radius: 4px; }
+.combat-screen .dfx-tag.perfect { color: #fff; background: linear-gradient(#c4541f, #5a1a04); box-shadow: 0 0 12px rgba(255,138,76,.75), 0 2px 5px rgba(0,0,0,.55); text-shadow: 0 1px 0 #1a0804; }
+.combat-screen .dfx-tag.good { color: #9fe8ff; }
+.combat-screen .dfx-chip { background: rgba(8,14,24,.95); }
+.combat-screen .dfx-chip.dfx-p-bonus, .combat-screen .dfx-chip.dfx-p-perfect { color: var(--gold-hi); }
+.combat-screen .dfx-ring.dfx-c-gold { border-color: #ffd2b0; --glow: rgba(255,138,76,.9); }
+.combat-screen .dfx-ring.dfx-c-teal { border-color: #c8f4ff; --glow: rgba(98,216,255,.85); }
+.combat-screen .dfx-spark.dfx-c-gold { background: radial-gradient(circle, #fff 0 30%, #ffb68a 55%, rgba(255,138,76,0) 74%); }
+.combat-screen .dfx-spark.dfx-c-teal { background: radial-gradient(circle, #fff 0 30%, #9fe8ff 55%, rgba(98,216,255,0) 74%); }
+
+/* ================================================================ the sweep: an energy rail ================================================================
+   Geometry (track position, border, height) is unchanged, so the cursor still lands at track left + border + f * width. */
+.tscale.sw .ttrack { border-radius: 4px; border: 1.5px solid #3c5a80;
+  background:
+    repeating-linear-gradient(90deg, rgba(98,216,255,.05) 0 1px, transparent 1px 8px),
+    linear-gradient(180deg, #050a12 0%, #0c1626 50%, #122036 100%);
+  box-shadow: inset 0 3px 8px rgba(0,0,0,.8), inset 0 -1px 0 rgba(98,216,255,.18), 0 0 0 1px #03070d, 0 0 14px rgba(31,180,232,.14); }
+/* Good: a glacier energy field with a forward hatch and lit edges */
+.tscale.sw .tband.good { background:
+    repeating-linear-gradient(115deg, rgba(255,255,255,.13) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, rgba(160,236,255,.55) 0%, rgba(31,180,232,.45) 45%, rgba(19,127,174,.7) 100%);
+  box-shadow: inset 2px 0 0 #9fe8ff, inset -2px 0 0 #9fe8ff, inset 0 1px 0 rgba(255,255,255,.4), inset 0 0 10px rgba(98,216,255,.45); }
+/* Perfect: an ember core with a white-hot centre line */
+.tscale.sw .tband.perfect { background:
+    linear-gradient(#fff, #fff) 50% 0 / 2px 100% no-repeat,
+    radial-gradient(70% 120% at 50% 50%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%),
+    linear-gradient(180deg, #ffe6d6 0%, #ff9a5c 40%, #ff6a2a 70%, #b8400e 100%);
+  box-shadow: inset 2px 0 0 #fff, inset -2px 0 0 #fff, inset 0 0 12px rgba(255,210,180,.7), 0 0 0 transparent; }
+.tscale.sw .tband.perfect::before { top: 3px; width: 6px; height: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 6px #fff; }
+.tscale.sw .trule { background: repeating-linear-gradient(90deg, rgba(160,220,255,.35) 0 1px, transparent 1px calc(100% / 16)); }
+.tscale.sw .trule::before { background: repeating-linear-gradient(90deg, rgba(200,240,255,.6) 0 1px, transparent 1px 25%); }
+.tscale.sw .tveil { background: linear-gradient(rgba(255,60,90,.55), rgba(120,10,30,.65)); }
+/* the strike flare across the whole rail on a Perfect / Good (opacity only) */
+.tscale.sw .ttrack::after { content: ''; position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,220,190,.55) 30%, #fff 50%, rgba(255,220,190,.55) 70%, rgba(255,255,255,0)); }
+.tscale.sw.res-perfect .ttrack::after { animation: frflare 420ms ease-out both; }
+.tscale.sw.res-good .ttrack::after { background: linear-gradient(90deg, rgba(98,216,255,0), rgba(160,236,255,.4) 30%, rgba(230,250,255,.85) 50%, rgba(160,236,255,.4) 70%, rgba(98,216,255,0)); animation: frflare 360ms ease-out both; }
+@keyframes frflare { 0% { opacity: 0; transform: scaleX(.2); } 25% { opacity: 1; } 100% { opacity: 0; transform: scaleX(1.1); } }
+.tscale.sw.res-perfect .tband.perfect { box-shadow: inset 2px 0 0 #fff, inset -2px 0 0 #fff, inset 0 0 16px #fff; }
+.tscale.sw.res-good .tband.good { box-shadow: inset 2px 0 0 #e6fbff, inset -2px 0 0 #e6fbff, inset 0 0 14px rgba(190,242,255,.8); }
+
+/* the pointer: a white-hot needle with a cut arrow head and a glacier comet tail */
+.tscale.sw .tcursor .stem { left: -1.5px; width: 3px; border-radius: 1px; background: linear-gradient(180deg, #fff 0%, #e6fbff 50%, #9fe8ff 100%);
+  box-shadow: 0 0 0 1px rgba(3,8,16,.9), 0 0 8px rgba(98,216,255,.95); }
+.tscale.sw .tgem { left: -7px; top: 2px; width: 14px; height: 11px; border-radius: 0; rotate: 0deg; clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: linear-gradient(180deg, #fff 0%, #9fe8ff 60%, #1fb4e8 100%); box-shadow: none; }
+.tscale.sw .tglow { background: radial-gradient(circle, rgba(140,228,255,.55), rgba(98,216,255,0) 70%); }
+.tscale.sw .tping { border-color: #e6fbff; }
+.tscale.sw .ttrail i { border-radius: 4px 0 0 4px; background: linear-gradient(270deg, rgba(160,236,255,.6), rgba(98,216,255,.18) 45%, rgba(98,216,255,0)); }
+.tscale.sw .tcursor.back .ttrail i { border-radius: 0 4px 4px 0; background: linear-gradient(90deg, rgba(160,236,255,.6), rgba(98,216,255,.18) 45%, rgba(98,216,255,0)); }
+.tscale.sw .tcursor.m-perfect .stem { background: linear-gradient(180deg, #fff, #ffe6d6 50%, #ff9a5c); box-shadow: 0 0 0 1px rgba(3,8,16,.9), 0 0 10px rgba(255,138,76,1); }
+.tscale.sw .tcursor.m-perfect .tgem { background: linear-gradient(180deg, #fff, #ffb68a 60%, #ff8a4c); }
+.tscale.sw .tcursor.m-perfect .tglow { background: radial-gradient(circle, rgba(255,210,180,.8), rgba(255,138,76,0) 70%); }
+.tscale.sw .tcursor.m-perfect .tping { border-color: #fff; }
+.tscale.sw .tcursor.m-good .tglow { background: radial-gradient(circle, rgba(160,236,255,.6), rgba(98,216,255,0) 70%); }
+.tscale.sw .tcursor.m-good .tping { border-color: #9fe8ff; }
+.tscale.sw .tcursor.m-miss .stem { background: linear-gradient(180deg, #e0e8f2, #7d8ea6 50%, #4a5a72); box-shadow: 0 0 0 1px rgba(3,8,16,.9); }
+.tscale.sw .tcursor.m-miss .tgem { background: linear-gradient(180deg, #e0e8f2, #7d8ea6); box-shadow: none; }
+.tscale.sw .tcursor.m-miss .tglow { background: radial-gradient(circle, rgba(255,80,110,.4), rgba(255,80,110,0) 70%); }
+.tscale.sw .tcursor.m-miss .tping { border-color: #ff8ea0; }
+.tscale.sw .tspark { background: #fff; }
+.tscale.sw.res-perfect .tspark:nth-child(odd) { background: #ffd2b0; }
+.tscale.sw .tshard { background: linear-gradient(#fff, #ffd2b0); }
+
+/* pass chevrons, Ready, hold and wait chips */
+.tscale.sw .tpass { border-radius: 3px; color: rgba(169,189,211,.5); border-color: rgba(98,216,255,.25); }
+.tscale.sw[data-leg="0"] .tpass.a, .tscale.sw[data-leg="1"] .tpass.b { color: #e6fbff; border-color: var(--teal-hi); background: rgba(31,180,232,.18); box-shadow: 0 0 0 1px rgba(3,8,16,.6), 0 0 8px rgba(98,216,255,.45); }
+.tscale.sw[data-leg="1"] .tpass.a { color: #04101c; border-color: var(--teal); background: rgba(98,216,255,.7); }
+.tscale.sw .tready { color: rgba(190,236,255,.9); }
+.tscale.sw .tdots i { background: var(--teal-hi); }
+.tscale.sw .thold, .tscale.sw .twait { border-radius: 4px; background: rgba(6,12,22,.95); border-color: var(--teal); color: #e6fbff; }
+.tscale.sw .tcoach { border-top-color: var(--gold-hi); }
+
+/* the grade plate: cut corners, the word slams in */
+.tscale.sw .tresult .chip { border: 0; border-radius: 0; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); padding: 0 16px; }
+.tscale.sw .tresult .chip b { font-style: italic; }
+.tscale.sw .tresult .chip.g-perfect { color: #fff; background: linear-gradient(180deg, #ff9a5c 0%, #e0501c 55%, #9a2e08 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(255,220,200,.5); text-shadow: 0 1px 0 #3a0e02, 0 0 10px rgba(255,220,190,.9); }
+.tscale.sw .tresult .chip.g-perfect small { color: #ffe6d6; }
+.tscale.sw .tresult .chip.g-perfect.pop { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(255,220,200,.5); }
+.tscale.sw .tresult .chip.g-good { color: #fff; background: linear-gradient(180deg, #2fb8ec 0%, #137fae 60%, #0a4766 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1px rgba(190,242,255,.45); text-shadow: 0 1px 0 #031624; }
+.tscale.sw .tresult .chip.g-good small { color: #d8f6ff; }
+.tscale.sw .tresult .chip.g-miss { color: #ffb4c0; background: linear-gradient(180deg, #2a1420, #170a12); box-shadow: inset 0 0 0 1px rgba(255,90,120,.55); }
+
+/* ---------------------------------------------------------------- the attack card */
+.combat-screen .tp-card { --tp-glow: rgba(255,138,76,.22); --tp-ring: rgba(255,138,76,.6); --tp-hair: #ff8a4c; --tp-hair2: rgba(255,138,76,.28);
+  border: 0; border-radius: 0; clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  background:
+    radial-gradient(120% 90% at 0% 0%, var(--tp-glow), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, #1f314a 0%, #15233a 50%, #0c1626 100%);
+  box-shadow: inset 0 0 0 1px var(--tp-hair2), inset 0 1px 0 rgba(255,255,255,.14), inset 0 -16px 22px rgba(0,0,0,.3); }
+.combat-screen .tp-card.k-guard { --tp-glow: rgba(31,180,232,.22); --tp-ring: rgba(98,216,255,.6); --tp-hair: #62d8ff; --tp-hair2: rgba(98,216,255,.3); }
+/* corner brackets replace the old rivets */
+.combat-screen .tp-card::before { opacity: 1; border-radius: 0; background:
+    linear-gradient(90deg, var(--tp-hair), transparent) 14px 0 / 34% 2px no-repeat,
+    linear-gradient(270deg, var(--tp-hair), transparent) calc(100% - 14px) 100% / 34% 2px no-repeat,
+    linear-gradient(135deg, transparent 9px, var(--tp-hair) 9px 11px, transparent 11px) 0 0 / 16px 16px no-repeat,
+    linear-gradient(315deg, transparent 9px, var(--tp-hair) 9px 11px, transparent 11px) 100% 100% / 16px 16px no-repeat; }
+.combat-screen .tp-card::after { border-radius: 0; }
+.combat-screen .tp-card[data-res="perfect"]::after { border-color: #ffd2b0; box-shadow: inset 0 0 22px rgba(255,138,76,.6); }
+.combat-screen .tp-card[data-res="good"]::after { border-color: #9fe8ff; box-shadow: inset 0 0 18px rgba(98,216,255,.5); }
+.combat-screen .tp-card[data-res="miss"]::after { border-color: #a8405a; box-shadow: inset 0 0 14px rgba(255,79,109,.3); }
+.combat-screen .tp-card > .tp-sheen { background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,240,230,.55) 50%, rgba(255,255,255,0)); }
+.tp-medal { border-color: var(--gold); background: radial-gradient(circle at 34% 26%, #7a3414, #2a0e04 72%); box-shadow: inset 0 0 0 2px #120602, 0 0 10px var(--tp-ring), 0 2px 4px rgba(0,0,0,.5); }
+.tp-medal .ico { color: #ffd2b0; }
+.tp-medal .ico svg g, .tp-medal .ico svg path { stroke: #1a0804; }
+.k-guard .tp-medal { border-color: var(--teal-hi); background: radial-gradient(circle at 34% 26%, #1f6f96, #06243a 72%); }
+.k-guard .tp-medal .ico { color: #d8f6ff; }
+.k-guard .tp-medal .ico svg g, .k-guard .tp-medal .ico svg path { stroke: #031624; }
+.tp-title { color: #fff; font-style: italic; -webkit-text-stroke-color: #1a0804; text-shadow: 0 2px 0 #1a0804, 0 0 14px rgba(255,138,76,.75); }
+.k-guard .tp-title { color: #fff; -webkit-text-stroke-color: #031624; text-shadow: 0 2px 0 #031624, 0 0 14px rgba(98,216,255,.75); }
+.tp-chip { border-radius: 3px; color: var(--ivory-dim); background: rgba(4,8,16,.55); border-color: rgba(98,216,255,.22); }
+.tp-chip.wpn { color: var(--ivory); }
+.tp-chip.atk { color: var(--gold-hi); border-color: rgba(255,138,76,.6); }
+.tp-chip.perk { color: #ffd2b0; border-color: rgba(255,138,76,.6); background: rgba(60,20,6,.55); }
+.k-guard .tp-chip { border-color: rgba(98,216,255,.35); }
+.k-guard .tp-chip.atk { color: #9fe8ff; border-color: rgba(98,216,255,.6); }
+.tp-num { color: #fff; text-shadow: 0 2px 0 #1a0804, 0 0 16px rgba(255,138,76,.85); }
+.k-guard .tp-num { color: #fff; text-shadow: 0 2px 0 #031624, 0 0 16px rgba(98,216,255,.8); }
+.tp-num[data-g="perfect"] { color: #ffe6d6; text-shadow: 0 2px 0 #1a0804, 0 0 20px rgba(255,138,76,1), 0 0 34px rgba(255,210,180,.7); }
+.tp-num[data-g="good"] { color: #d8f6ff; text-shadow: 0 2px 0 #031624, 0 0 16px rgba(98,216,255,.9); }
+.tp-read small { color: rgba(169,189,211,.8); }
+.tp-chain { border-radius: 3px; background: rgba(4,8,16,.55); border-color: rgba(98,216,255,.22); }
+.tp-chain .segs i { background: #0f1a2a; border-color: #3c5a80; }
+.tp-chain .segs i.on { background: linear-gradient(135deg, #fff, #ffb68a 50%, #ff6a2a); border-color: #ffe6d6; box-shadow: 0 0 6px rgba(255,138,76,.85); }
+.tp-chain .cx { color: #ffd2b0; text-shadow: 0 1px 0 #1a0804, 0 0 8px rgba(255,138,76,.8); }
+.tp-chain.hot { border-color: rgba(255,138,76,.75); background: rgba(50,18,6,.6); }
+.tp-chain.blaze::after { border-radius: 3px; border-color: rgba(255,182,138,.9); box-shadow: 0 0 12px rgba(255,138,76,.75); }
+.combat-screen .tpulses i { background: #0f1a2a; border-color: #3c5a80; }
+.combat-screen .tpulses i.now { background: radial-gradient(circle at 35% 30%, #fff, #c8f4ff 58%, #62d8ff); border-color: #e6fbff; }
+.combat-screen .tpulses i.now::after { border-color: #9fe8ff; }
+.combat-screen .tpulses i.g-perfect { background: radial-gradient(circle at 35% 30%, #fff, #ffb68a 55%, #e0501c); border-color: #ffe6d6; box-shadow: 0 0 8px rgba(255,138,76,.85); }
+.combat-screen .tpulses i.g-good { background: radial-gradient(circle at 35% 30%, #e6fbff, #1fb4e8 60%, #0a4766); border-color: #9fe8ff; box-shadow: 0 0 7px rgba(98,216,255,.6); }
+.combat-screen .tpulses i.g-miss { background: #2a3448; border-color: #56647c; }
+.tpulses .tphit { color: rgba(169,189,211,.85); }
+
+/* the big button: a forged, cut-corner plate. Ember for Strike, glacier for Guard. The halo sits inside the cut. */
+.combat-screen .tbtn { border-radius: 0; border: 0; border-image: none; filter: none; clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+  font-style: italic; letter-spacing: .1em; }
+.combat-screen .tbtn::after, .combat-screen .tbtn::before { border-radius: 0; }
+.combat-screen .tbtn.gold { color: #fff; text-shadow: 0 2px 0 #4a1404, 0 0 12px rgba(255,200,170,.6);
+  background: linear-gradient(180deg, #ffc49a 0%, #ff8a4c 34%, #e85a22 66%, #a8360c 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.55), inset 0 0 0 1.5px rgba(255,230,215,.7), inset 0 -6px 0 rgba(90,22,2,.45), inset 0 -14px 18px rgba(120,30,4,.35); }
+.combat-screen .tbtn.guard { color: #fff; text-shadow: 0 2px 0 #031624, 0 0 12px rgba(200,240,255,.6);
+  background: linear-gradient(180deg, #a6ecff 0%, #3cc4f2 34%, #1792c8 66%, #0a5276 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.55), inset 0 0 0 1.5px rgba(220,248,255,.7), inset 0 -6px 0 rgba(2,30,50,.45), inset 0 -14px 18px rgba(4,40,70,.35); }
+.combat-screen .tbtn.pressed, .combat-screen .tbtn:active { transform: translateY(3px) scale(.985); filter: none; }
+.combat-screen .tbtn.gold.pressed, .combat-screen .tbtn.gold:active { box-shadow: inset 0 2px 0 rgba(255,255,255,.4), inset 0 0 0 1.5px rgba(255,230,215,.6), inset 0 -2px 0 rgba(90,22,2,.4), inset 0 4px 14px rgba(90,22,2,.4); }
+.combat-screen .tbtn.guard.pressed, .combat-screen .tbtn.guard:active { box-shadow: inset 0 2px 0 rgba(255,255,255,.4), inset 0 0 0 1.5px rgba(220,248,255,.6), inset 0 -2px 0 rgba(2,30,50,.4), inset 0 4px 14px rgba(2,30,50,.4); }
+.combat-screen .tbtn .ico svg path, .combat-screen .tbtn .ico svg g { stroke: currentColor; }
+.combat-screen .tb-clip { border-radius: 0; }
+.combat-screen .tb-dim { background: rgba(6,12,22,.55); }
+.combat-screen .tb-halo { inset: 0; z-index: 1; border-radius: 0; border: 0; box-shadow: inset 0 0 0 2px #fff, inset 0 0 22px 4px rgba(255,220,200,.85); }
+.combat-screen .tbtn.guard .tb-halo { box-shadow: inset 0 0 0 2px #fff, inset 0 0 22px 4px rgba(200,244,255,.85); }
+
+/* ================================================================ pauses, low-fx and accessibility ================================================================ */
+.combat-screen.fx-low .tile::before { opacity: .6; }
+.reduced .tscale.sw .ttrack::after { animation: none; display: none; }
+@media (prefers-reduced-motion: reduce) { .tscale.sw .ttrack::after { animation: none; display: none; } }
+@media (prefers-contrast: more), (forced-colors: active) {
+  .tscale.sw .ttrack { border-color: #fff; }
+  .tscale.sw .tband.good { outline: 2px solid #c8f4ff; outline-offset: -2px; }
+  .tscale.sw .tband.perfect { outline: 2px solid #fff; outline-offset: -2px; }
+}
+
+/* ---------------------------------------------------------------- impact on the foe: glacier for Good, ember for Perfect, both for a K.O. */
+.combat-screen .fxs.impact-ring.good { border-color: #c8f4ff; box-shadow: 0 0 14px rgba(98,216,255,.85), inset 0 0 10px rgba(98,216,255,.5); }
+.combat-screen .fxs.impact-ring.perfect { border-color: #ffd2b0; box-shadow: 0 0 20px rgba(255,138,76,.95), inset 0 0 14px rgba(255,210,180,.7); }
+.combat-screen .fxs.impact-ring.ko { border-color: #fff; box-shadow: 0 0 28px rgba(255,138,76,1), 0 0 50px rgba(98,216,255,.6), inset 0 0 20px rgba(255,230,215,.8); }
+.combat-screen .fxs.burst { background: radial-gradient(circle, #fff 0 30%, #ffb68a 55%, rgba(255,138,76,0) 75%); box-shadow: 0 0 8px rgba(255,138,76,.95); }
+.combat-screen.fx-low .fxs.burst, .combat-screen.fx-low .fxs.impact-ring { box-shadow: none; }
+
+/* ---------------------------------------------------------------- placement: a cut-crystal landing frame around the piece (one pooled element) */
+.combat-screen .board .cland { position: absolute; display: none; pointer-events: none; border-radius: 6px; z-index: 2;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 14px 2px rgba(var(--t-rgb, 98,216,255), .85), inset 0 0 12px rgba(var(--t-rgb, 98,216,255), .6);
+  will-change: transform, opacity; animation: frland 300ms cubic-bezier(.2,.8,.3,1) both; }
+@keyframes frland { 0% { opacity: .95; transform: scale(.96); } 100% { opacity: 0; transform: scale(1.12); } }
+.combat-screen.fx-low .board .cland { box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+.reduced .combat-screen .board .cland { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .combat-screen .board .cland { display: none !important; } }
+
+/* ---------------------------------------------------------------- the bank's small chips (combo, streak, bonus guard, warden) and the skill button's state */
+.combat-screen .pill.mini { border-radius: 6px; border: 1.5px solid var(--line-hi); background: linear-gradient(180deg, #1f314a, #121e30); box-shadow: 0 0 0 1px #050a12, inset 0 1px 0 rgba(255,255,255,.1); }
+.combat-screen .pill.mini.done { border-color: var(--teal-hi); }
+.combat-screen .pill.mini.combo, .combat-screen .pill.mini.streak { border-color: rgba(255,138,76,.75); background: linear-gradient(180deg, #3a1a0c, #22100a); color: #ffe6d6; }
+.combat-screen .pill.mini.combo .pips i { border-color: var(--gold-hi); background: transparent; }
+.combat-screen .pill.mini.combo .pips i.on { background: var(--gold-hi); box-shadow: 0 0 6px rgba(255,138,76,.95); }
+.combat-screen .pill.mini.combo .num, .combat-screen .pill.mini.streak .num { color: #fff; }
+.combat-screen .pill.mini.combo.s2, .combat-screen .pill.mini.streak.s2 { box-shadow: 0 0 0 1px #050a12, 0 0 9px rgba(255,138,76,.55); }
+.combat-screen .pill.mini.combo.s3, .combat-screen .pill.mini.streak.s3 { border-color: #ffd2b0; background: linear-gradient(180deg, #8a3410, #4a1606); box-shadow: 0 0 0 1px #050a12, 0 0 16px rgba(255,138,76,.95); }
+.combat-screen .pill.mini.streak.s4, .combat-screen .pill.mini.streak.s5 { border-color: #fff; box-shadow: 0 0 0 1px #050a12, 0 0 18px rgba(255,138,76,1), 0 0 30px rgba(98,216,255,.45); }
+.combat-screen .pill.mini.streak .flame { background: radial-gradient(ellipse at 50% 75%, #fff 0 22%, #ffb68a 45%, #ff5a1f 80%); box-shadow: 0 0 6px rgba(255,138,76,.9); }
+.combat-screen .pill.mini.bonus-guard { border: 1.5px dashed var(--teal-hi); background: linear-gradient(180deg, #1a3a52, #0f2236); color: #e6fbff; }
+.combat-screen .pill.mini.bonus-guard .ico { color: var(--teal-hi); }
+.combat-screen .pill.mini.warden-bank { border-color: #7c9cff; background: linear-gradient(180deg, #24306a, #141c40); }
+.combat-screen .pill.mini.warden-bank .ico, .combat-screen .pill.mini.warden-bank .when { color: #cfd8ff; }
+.combat-screen .pill.mini.warden-bank.live { border-color: var(--gold-hi); box-shadow: 0 0 10px rgba(255,138,76,.55); }
+.combat-screen .btn.ability .ab-state { border-radius: 3px; }
+.combat-screen .btn.ability .ab-state.on { background: linear-gradient(180deg, #ffb68a, #ff8a4c); color: #2a0c02; border-color: #ffe6d6; box-shadow: 0 0 8px rgba(255,138,76,.6); }

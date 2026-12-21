@@ -5,9 +5,9 @@
  *
  * States per tab:
  *  - default   icon + label
- *  - selected  one gliding gem behind a lifted, filled icon, gold label, aria-current=page (not colour only)
+ * *  - selected  one gliding chamfered plate behind a lifted, filled icon, ember keel, bright label, aria-current=page (not colour only)
  *  - pressed   short compression (:active)
- *  - focus     explicit gold ring (:focus-visible)
+ *  - focus     explicit glacier ring (:focus-visible)
  *  - notify    a static dot, only for actionable unclaimed items, cleared when resolved
  */
 import { h } from './dom';

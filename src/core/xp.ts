@@ -20,6 +20,7 @@ import {
   LEVEL_XP_CAP, XP_ACTIVITY, XP_BOSS, XP_CLEAR, XP_DEFEAT_PER_DAY, XP_DEFEAT_PER_MISSION_DAY, XP_DEFEAT_SHARE, XP_FIRST_CLEAR, XP_FIRST_WIN, XP_FLAWLESS,
   XP_LINES, XP_PERFECT, XP_REPEAT_CLEAR, XP_REPEAT_FULL_PER_DAY, XP_REPEAT_TAIL, XP_STAR, HOURGLASS_INTERVAL_MS, type LevelRewardDef, type LevelRewardKind,
 } from './balance';
+import { LEAGUE_FRAMES, leagueFrames } from './league_frames';
 
 // ---------------------------------------------------------------- shapes (published API)
 
@@ -90,7 +91,7 @@ export const levelTitle = (level: number): string => `${levelBandName(level)} ${
 
 // ---------------------------------------------------------------- rewards (data in balance.ts LEVEL_REWARDS)
 
-export const frameName = (id: string): string => LEVEL_FRAMES.find((f) => f.id === id)?.name ?? id;
+export const frameName = (id: string): string => LEVEL_FRAMES.find((f) => f.id === id)?.name ?? LEAGUE_FRAMES[id] ?? id;
 export const perkDef = (id: string) => LEVEL_PERKS.find((p) => p.id === id);
 
 function rewardLabel(d: LevelRewardDef): string {
@@ -146,6 +147,7 @@ export const hasPerk = (save: SaveState, id: string): boolean => activePerks(sav
 export function ownedFrames(save: SaveState): string[] {
   const out: string[] = [];
   LEVEL_REWARDS.forEach((d, i) => { if (d.kind === 'frame' && d.id && levelClaimed(ext(save), i + 2)) out.push(d.id); });
+  out.push(...leagueFrames(save)); // Proving Grounds frames (core/league_frames.ts)
   return out;
 }
 export const profileFrame = (save: SaveState): string | null => { const f = ext(save).profileFrame; return f && ownedFrames(save).includes(f) ? f : null; };

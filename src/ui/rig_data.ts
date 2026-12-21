@@ -12,10 +12,11 @@
  *  - Angles are degrees clockwise from straight up (positive = the tip leans toward the facing direction).
  */
 import type { WeaponFamily } from '../core/types';
+import { svgLayouts } from './hero_art_sable';
 
 export type Pose = 'idle' | 'battle' | 'attack' | 'guard' | 'victory';
 export const ALL_POSES: readonly Pose[] = ['idle', 'battle', 'attack', 'guard', 'victory'];
-export const HEROES_WITH_RIG = ['garrick', 'bast', 'kite', 'vela', 'brann', 'nyx'] as const;
+export const HEROES_WITH_RIG = ['garrick', 'bast', 'kite', 'vela', 'brann', 'nyx', 'sable'] as const;
 
 export interface Hand {
   x: number; y: number; r: number;
@@ -70,6 +71,9 @@ export const LAYOUT: Record<string, Layout> = {
   nyx_battle: L(900, 870, 0.92, hd(0.957, 0.277, 0.05), hd(0.38, 0.51, 0.05)),
   nyx_attack: L(720, 423, 0.6, hd(0.97, 0.34, 0.055), hd(0.35, 0.45, 0.055)),
   nyx_ashen_exile_idle: L(508, 900, 1, hd(0.4, 0.484, 0.04), hd(0.879, 0.569, 0.04)),
+
+  // Sable is code-drawn: her hand anchors come from the same skeleton that draws her (hero_art_sable.ts)
+  ...svgLayouts(),
 };
 
 export interface WeaponArt {
@@ -83,6 +87,8 @@ export interface WeaponArt {
   len: number;
   /** art is drawn facing LEFT (bows: belly on the left, string on the right): mirror it so it faces the hero's way */
   mirror?: boolean;
+  /** Frostforge colour grade (CSS filter) for weapons that reuse another weapon's sprite; drawn on every render of it */
+  tint?: string;
 }
 export interface WeaponDef {
   family: WeaponFamily;
@@ -135,6 +141,25 @@ export const WEAPON_ART: Record<string, WeaponDef> = {
   courtly_pair: pair('wpn_courtly_pair', 151, 512, 0.497, 0.79),
   queens_kiss: pair('wpn_queens_kiss', 157, 512, 0.494, 0.8),
 };
+
+/**
+ * Frostforge weapons: no new bitmaps. Each reuses an existing sprite (same grip data) with a CSS filter colour grade, so
+ * it reads as its own weapon in hand, in icons and on reveal (components.itemArt and rig.buildRig apply `tint`).
+ */
+export const WEAPON_TINT: Readonly<Record<string, { from: string; tint: string }>> = {
+  gloomhooks: { from: 'slagfangs', tint: 'hue-rotate(105deg) saturate(1.2)' },
+  frostbrand: { from: 'gatekeeper', tint: 'hue-rotate(170deg) saturate(1.6) brightness(1.1) drop-shadow(0 0 3px #62D8FF)' },
+  emberwing: { from: 'glasswing', tint: 'hue-rotate(175deg) saturate(2.2) brightness(1.05) drop-shadow(0 0 3px #FF8A4C)' },
+  galeglaive: { from: 'lantern_lance', tint: 'hue-rotate(185deg) saturate(1.6) brightness(1.1)' },
+  hoarfrost_fangs: { from: 'queens_kiss', tint: 'hue-rotate(205deg) saturate(1.2) brightness(1.2) drop-shadow(0 0 4px #9FE8FF)' },
+  starfall: { from: 'skylark', tint: 'hue-rotate(-42deg) saturate(1.9) drop-shadow(0 0 5px #36E6FF)' },
+  auroracleave: { from: 'crownfall', tint: 'hue-rotate(-95deg) saturate(1.5) drop-shadow(0 0 6px #FF2F5F)' },
+  rimeforge: { from: 'kingsforge', tint: 'hue-rotate(175deg) saturate(1.3) brightness(1.08) drop-shadow(0 0 3px #62D8FF)' },
+};
+for (const [id, v] of Object.entries(WEAPON_TINT)) {
+  const d = WEAPON_ART[v.from];
+  WEAPON_ART[id] = { family: d.family, main: { ...d.main, tint: v.tint }, ...(d.off ? { off: { ...d.off, tint: v.tint } } : {}) };
+}
 
 export interface Stance {
   /** angle of the main weapon (when two-handed this is only the fallback if both fists do not fit on the shaft) */

@@ -21,6 +21,7 @@ import { D3_REWARD_LABEL, dailyBoard, ensureDaily3, markDaily3Claimed, D3_BONUS,
 import { makeChest } from './chest';
 import { PITY_LIMIT } from './balance';
 import { activeRun, climbUnlocked, weeklyBest, CLIMB_NAME, FLOORS } from './run';
+import { LEAGUE_NAME, LEAGUE_RANKED_PER_DAY, activeLeagueFight, leagueOf, leagueUnlocked, rankOf, rankedLeft } from './league';
 import { almostFeat, featText, tierReward, rewardLabel as featReward, tierName, TIER_LABEL, featClaimableCount, claimFeats } from './feats';
 
 export type GoalKind = 'almost' | 'ready' | 'next' | 'collect';
@@ -201,6 +202,24 @@ function belfryGoal(save: SaveState, nowMs: number): DirectorGoal | null {
     progress: 0, reward: { icon: 'xp', label: 'XP and tokens' }, cta: { label: 'Open', route: 'climb' }, urgency: U.next - 20,
   };
 }
+/** The Proving Grounds (src/core/league.ts): an open bout or unclaimed season rewards rank high; ranked fights left today are a next step. */
+function leagueGoal(save: SaveState, nowMs: number): DirectorGoal | null {
+  if (!leagueUnlocked(save)) return null;
+  const l = leagueOf(save);
+  const r = rankOf(l.glory ?? 0);
+  if (activeLeagueFight(save)) {
+    return { id: 'league.bout', kind: 'next', title: `${LEAGUE_NAME}: bout in progress`, detail: r.name, progress: clamp01(r.progress), reward: { icon: 'xp', label: 'Glory and XP' }, cta: { label: 'Resume', route: 'league' }, urgency: U.almost + 4 };
+  }
+  if (l.results && !l.results.claimed) {
+    return { id: `league.season.${l.results.key}`, kind: 'collect', title: `Season over: #${l.results.place}`, detail: 'Placement rewards wait', progress: 1, reward: { icon: 'chest', label: 'Season rewards' }, cta: { label: 'Claim', route: 'league' }, urgency: U.collect + 28 };
+  }
+  const left = rankedLeft(save, nowMs);
+  if (left <= 0) return null;
+  return {
+    id: 'league.ranked', kind: 'next', title: `Ranked: ${left} of ${LEAGUE_RANKED_PER_DAY} bouts left`, detail: r.next ? `${r.name}, ${r.next - (l.glory ?? 0)} Glory to ${rankOf(r.next).name}` : r.name,
+    progress: clamp01(r.progress), reward: { icon: 'xp', label: 'Bonus Glory' }, cta: { label: 'Fight', route: 'league' }, urgency: U.next - 15,
+  };
+}
 const missionCta = (save: SaveState, label: string): GoalCta => ({ label, route: 'preview', params: { missionId: homeMission(save) } });
 
 function collectGoals(save: SaveState, nowMs: number): DirectorGoal[] {
@@ -228,6 +247,7 @@ export function nextGoals(save: SaveState, nowMs: number): DirectorGoal[] {
   for (const g of timeGoals(save, nowMs)) add(g);
   for (const f of [levelGoal, masteryGoal, heroGoal, contractGoal, starGoal, featGoal]) { try { add(f(save)); } catch { /* one goal never blocks the rest */ } }
   try { add(belfryGoal(save, nowMs)); } catch { /* optional */ }
+  try { add(leagueGoal(save, nowMs)); } catch { /* optional */ }
   list.push(nextStepGoal(save));
   try { for (const g of collectGoals(save, nowMs)) add(g); } catch { /* optional */ }
   return list.sort((a, b) => b.urgency - a.urgency || (a.id < b.id ? -1 : 1));

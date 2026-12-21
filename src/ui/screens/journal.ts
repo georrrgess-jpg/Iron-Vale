@@ -243,7 +243,7 @@ register('journal', (params) => {
         h('div', { class: 'jt-txt' }, h('small', null, g.tier ?? label), h('b', null, g.title), h('span', null, g.detail),
           g.reward ? h('span', { class: 'jt-reward' }, h('i', { 'aria-hidden': 'true' }, '\u2192 '), g.reward) : null),
         h('div', { class: 'jt-prog' }, bar(n, of, `${g.title} progress`), h('span', { class: 'num' }, `${n} / ${of}${g.unit ? ` ${g.unit}` : ''}`)),
-        act ? button(act.label, 'sm' + (act.label === 'Claim' ? ' gold' : ' plum'), () => {
+        act ? button(act.label, 'sm' + (act.label === 'Claim' ? '' : ' plum'), () => {
           if (act.route === 'journal') { const nt = act.params?.tab as Tab | undefined; if (nt && isTab(nt) && nt !== tab) { tab = nt; picking = false; render(); body.scrollTop = 0; } }
           else app.reset(act.route, act.params);
         }) : null);
@@ -297,7 +297,7 @@ register('journal', (params) => {
     const reward = h('span', { class: 'jr-reward' }, svg(ICONS[v.def.reward.kind === 'chest' ? 'chest' : 'star'], 'ico'), rewardLabel(s, v.def.reward));
     const foot = h('div', { class: 'jr-c-foot' }, reward);
     if (v.status === 'complete') {
-      const claimBtn: HTMLButtonElement = button('Claim', 'gold sm', () => {
+      const claimBtn: HTMLButtonElement = button('Claim', 'sm', () => {
         const at = claimBtn.getBoundingClientRect();
         const origin = { x: at.left + at.width / 2, y: at.top + at.height / 2 };
         const tokensBefore = store.save.tokens;

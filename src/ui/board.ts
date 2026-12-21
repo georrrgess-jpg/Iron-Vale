@@ -70,6 +70,8 @@ export class BoardView {
   private puffPool: HTMLDivElement[] = [];
   private ringPool: HTMLDivElement[] = [];
   private vig: HTMLDivElement | null = null;
+  /** the landing frame drawn around a piece as it sets down (one pooled element) */
+  private land: HTMLDivElement | null = null;
   private vigAnim: Animation | null = null;
   private glinted: HTMLDivElement[] = [];
   private idleTimer = 0;
@@ -472,8 +474,27 @@ export class BoardView {
       used.push(d);
     }
     window.setTimeout(() => { for (const d of used) d.style.display = 'none'; }, 620);
+    this.landFrame(cells);
     if (o.shake !== false && cells.length >= 4) this.thump(cells.length);
   }
+
+  /** A crisp frame around the placed piece's footprint that flares out in the piece's colour (restarts by re-inserting the class). */
+  private landFrame(cells: number[]): void {
+    if (!this.land) { this.land = h('div', { class: 'cland', 'aria-hidden': 'true' }); this.fxLayer.appendChild(this.land); }
+    const rs = cells.map((i) => Math.floor(i / 8)), cs = cells.map((i) => i % 8);
+    const P = this.pitch, pad = this.pad;
+    const t = pad + Math.min(...rs) * P, l = pad + Math.min(...cs) * P;
+    const w = (Math.max(...cs) - Math.min(...cs)) * P + this.cell, hh = (Math.max(...rs) - Math.min(...rs)) * P + this.cell;
+    const m = /\bc(\d)\b/.exec(this.cells[cells[0]].className);
+    const d = this.land;
+    d.className = '';
+    d.style.cssText = `display:block;left:${l - 2}px;top:${t - 2}px;width:${w + 4}px;height:${hh + 4}px;`;
+    // the class change restarts the keyframe without a forced style flush (different class list from the frame before)
+    requestAnimationFrame(() => { d.className = `cland${m ? ` c${m[1]}` : ''}`; });
+    window.clearTimeout(this.landT);
+    this.landT = window.setTimeout(() => { d.style.display = 'none'; d.className = ''; }, 360);
+  }
+  private landT = 0;
 
   /** Tiny settle thump of the whole board for big pieces (1.5-3 px). */
   private thump(n: number): void {
@@ -483,8 +504,8 @@ export class BoardView {
   }
 
   /**
-   * Combo-tier escalation on top of the clear sweep: 2 lines a teal shockwave ring, 3 a gold ring + vignette flash,
-   * 4 two rings, a larger vignette and a spray of gold sparkles. `big` is the perfect-clear celebration.
+   * Combo-tier escalation on top of the clear sweep: 2 lines a glacier shockwave ring, 3 an ember ring + vignette flash,
+   * 4 two rings (ember then glacier), a larger vignette and a spray of white-hot sparkles. `big` is the perfect-clear celebration.
    */
   tierFx(cells: number[], lines: number, o: { reduced?: boolean; lowFx?: boolean; flash?: boolean; big?: boolean } = {}): void {
     if (o.reduced || (lines < 2 && !o.big)) return;
@@ -492,13 +513,13 @@ export class BoardView {
     for (const i of cells) { const c = this.localCenter(i); x += c.x; y += c.y; }
     if (cells.length) { x /= cells.length; y /= cells.length; } else { x = y = this.size / 2; }
     const tier = o.big ? 5 : Math.min(4, lines);
-    const col = tier >= 3 ? '255,220,130' : '130,245,225';
+    const col = tier >= 3 ? '255,150,90' : '110,220,255';
     const rings = tier >= 4 ? 2 : 1;
     const sz = this.size * (tier >= 4 ? 1.35 : 1.0);
     for (let r = 0; r < rings && !o.lowFx || r < 1; r++) {
       let d = this.ringPool.find((q) => q.style.display === 'none');
       if (!d) { if (this.ringPool.length >= 3) break; d = h('div', { class: 'cring' }); d.style.display = 'none'; this.fxLayer.appendChild(d); this.ringPool.push(d); }
-      d.style.cssText = `display:block;left:${x - sz / 2}px;top:${y - sz / 2}px;width:${sz}px;height:${sz}px;--rc:${col};--d:${r * 110}ms;--rt:${420 + tier * 40}ms;`;
+      d.style.cssText = `display:block;left:${x - sz / 2}px;top:${y - sz / 2}px;width:${sz}px;height:${sz}px;--rc:${r ? '140,228,255' : col};--d:${r * 110}ms;--rt:${420 + tier * 40}ms;`;
       const dd = d; window.setTimeout(() => { dd.style.display = 'none'; }, r * 110 + 420 + tier * 40 + 40);
     }
     if (tier >= 4 && !o.lowFx) {
@@ -506,7 +527,7 @@ export class BoardView {
       const n = o.big ? 14 : 8;
       for (let k = 0; k < n; k++) {
         const ang = (k / n) * Math.PI * 2 + 0.3, dist = this.size * (0.18 + (k % 3) * 0.08);
-        if (!this.emit(x, y, 3, true, Math.cos(ang) * dist, Math.sin(ang) * dist * 0.85, k % 2 ? 200 : -200, 40 + (k % 4) * 20, '#ffe08a', used)) break;
+        if (!this.emit(x, y, 3, true, Math.cos(ang) * dist, Math.sin(ang) * dist * 0.85, k % 2 ? 200 : -200, 40 + (k % 4) * 20, k % 2 ? '#ffd2b0' : '#c8f4ff', used)) break;
       }
       window.setTimeout(() => { for (const d of used) d.style.display = 'none'; }, 900);
     }
@@ -526,7 +547,7 @@ export class BoardView {
     this.vigAnim = this.vig.animate([{ opacity: 0 }, { opacity: peak, offset: 0.18 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' });
   }
 
-  /** Perfect clear: the whole board lights gold with a double shockwave and a spray of sparkles. */
+  /** Perfect clear: the whole board flares white-hot with a double shockwave and a spray of sparkles. */
   perfectFx(o: { reduced?: boolean; lowFx?: boolean; flash?: boolean } = {}): void {
     if (o.reduced) return;
     this.tierFx([27, 28, 35, 36], 4, { ...o, big: true });
@@ -547,11 +568,11 @@ export class BoardView {
   /** Multi-line clear accent: a brief rim glow on the board (stronger for 3+ lines). WAAPI, so no forced reflow to restart it. */
   multiAccent(lines: number): void {
     if (lines < 2) return;
-    const col = lines >= 3 ? '255,230,150' : '170,255,210';
+    const col = lines >= 3 ? '255,170,120' : '140,228,255';
     const ring = lines >= 3 ? 5 : 4;
-    const a = (n: number) => `0 0 0 2px #1b1426, 0 0 0 ${ring}px rgba(${col},${n}), 0 0 ${lines >= 3 ? 30 : 22}px rgba(${col},${n * 0.7}), inset 0 2px 8px rgba(0,0,0,.5)`;
-    this.el.animate([{ boxShadow: '0 0 0 2px #1b1426, 0 0 0 0 rgba(0,0,0,0), 0 0 0 rgba(0,0,0,0), inset 0 2px 8px rgba(0,0,0,.5)' }, { boxShadow: a(0.9), offset: 0.3 },
-      { boxShadow: '0 0 0 2px #1b1426, 0 0 0 0 rgba(0,0,0,0), 0 0 0 rgba(0,0,0,0), inset 0 2px 8px rgba(0,0,0,.5)' }], { duration: 320, easing: 'ease-out' });
+    const a = (n: number) => `0 0 0 1px #050a12, 0 0 0 ${ring}px rgba(${col},${n}), 0 0 ${lines >= 3 ? 32 : 22}px rgba(${col},${n * 0.7}), inset 0 3px 12px rgba(0,0,0,.6)`;
+    const rest = '0 0 0 1px #050a12, 0 0 0 0 rgba(0,0,0,0), 0 0 0 rgba(0,0,0,0), inset 0 3px 12px rgba(0,0,0,.6)';
+    this.el.animate([{ boxShadow: rest }, { boxShadow: a(0.95), offset: 0.3 }, { boxShadow: rest }], { duration: 340, easing: 'ease-out' });
   }
 
   cellCenter(i: number): { x: number; y: number } {

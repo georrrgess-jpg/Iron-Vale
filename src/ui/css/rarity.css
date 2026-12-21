@@ -2,15 +2,17 @@
    Tiers read by colour + glow + motion: common = quiet steel, rare = cool blue rim, epic = violet pulse,
    legendary = molten gold with a travelling sheen. Selected stays a teal ring, so rarity never reads as "selected". */
 :root {
-  --rc-common: #b8c1cf; --rc-common-hi: #e6ebf3; --rc-common-lo: #4a4a5a; --rg-common: rgba(184,193,207,0);
-  --rc-rare: #4db3ff;   --rc-rare-hi: #bfe4ff;   --rc-rare-lo: #1d4f8c;   --rg-rare: rgba(77,179,255,.45);
-  --rc-epic: #c07cff;   --rc-epic-hi: #ecd2ff;   --rc-epic-lo: #6a2fa6;   --rg-epic: rgba(192,124,255,.55);
-  --rc-legendary: #ffc545; --rc-legendary-hi: #fff0b8; --rc-legendary-lo: #a8611a; --rg-legendary: rgba(255,189,66,.65);
+  --rc-common: #a4b2c2; --rc-common-hi: #dfe8f2; --rc-common-lo: #3a4a5e; --rg-common: rgba(164,178,194,0);
+  --rc-rare: #3b9dff;   --rc-rare-hi: #bfe0ff;   --rc-rare-lo: #164c8f;   --rg-rare: rgba(59,157,255,.45);
+  --rc-epic: #b35cff;   --rc-epic-hi: #e6c8ff;   --rc-epic-lo: #5b2399;   --rg-epic: rgba(179,92,255,.55);
+  --rc-legendary: #ffa424; --rc-legendary-hi: #ffe2b0; --rc-legendary-lo: #9a5210; --rg-legendary: rgba(255,164,36,.65);
+  --rc-mythic: #ff2f5f; --rc-mythic-hi: #b8f8ff; --rc-mythic-lo: #6a0f2a; --rg-mythic: rgba(255,47,95,.6); --rc-mythic-2: #36e6ff;
 }
 .r-common    { --rc: var(--rc-common);    --rch: var(--rc-common-hi);    --rcl: var(--rc-common-lo);    --rg: var(--rg-common); }
 .r-rare      { --rc: var(--rc-rare);      --rch: var(--rc-rare-hi);      --rcl: var(--rc-rare-lo);      --rg: var(--rg-rare); }
 .r-epic      { --rc: var(--rc-epic);      --rch: var(--rc-epic-hi);      --rcl: var(--rc-epic-lo);      --rg: var(--rg-epic); }
 .r-legendary { --rc: var(--rc-legendary); --rch: var(--rc-legendary-hi); --rcl: var(--rc-legendary-lo); --rg: var(--rg-legendary); }
+.r-mythic    { --rc: var(--rc-mythic);    --rch: var(--rc-mythic-hi);    --rcl: var(--rc-mythic-lo);    --rg: var(--rg-mythic); --rc2: var(--rc-mythic-2); }
 
 /* ---- the rarity tag (used in detail panels, previews, reveal) ---- */
 .rarity { position: relative; overflow: hidden; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; border: 1.5px solid var(--tc, currentColor);
@@ -94,3 +96,49 @@
 .rs-art::before { content: ''; position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, var(--rg) 0%, transparent 66%); pointer-events: none; animation: r-breathe 3.4s ease-in-out infinite; }
 .reduced .rs-art::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .rs-art::before { animation: none; } }
+
+
+/* ================================================================ Frostforge (Stream C): steel tags, midnight cards, mythic aurora */
+.rarity { border-radius: 3px; clip-path: var(--chamfer-s); background: linear-gradient(180deg, var(--tb1, #2a3b55), var(--tb2, #141e2e)); }
+.rarity::before { border-radius: 1px; }
+.rarity.common    { --tc: #dfe8f2; --tb1: #34465f; --tb2: #1c2738; --tg: transparent; }
+.rarity.rare      { --tc: #cfe6ff; --tb1: #2268c0; --tb2: #11376b; --tg: rgba(59,157,255,.55); }
+.rarity.epic      { --tc: #f0e0ff; --tb1: #7c34c8; --tb2: #3e1680; --tg: rgba(179,92,255,.6); }
+.rarity.legendary { --tc: #fff0d6; --tb1: #d97a10; --tb2: #7c3e08; --tg: rgba(255,164,36,.7); }
+.rarity.mythic    { --tc: #ffffff; --tb1: #b0123c; --tb2: #0b4a66; --tg: rgba(255,47,95,.7); border-color: #ff2f5f;
+  background: linear-gradient(100deg, #b0123c, #4a1460 50%, #0b6a8a); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 10px rgba(255,47,95,.6), 0 0 14px rgba(54,230,255,.35); }
+.rarity.mythic::before { background: conic-gradient(#ff2f5f, #fff, #36e6ff, #ff2f5f); border-radius: 0; clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%); width: 11px; height: 11px; }
+.rarity.mythic::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.6), transparent); transform: translateX(-140%) skewX(-20deg); animation: r-sweep 3.6s ease-in-out infinite; pointer-events: none; will-change: transform; }
+
+.card[class*='r-'] { background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--rc) 24%, #23324a) 0%, color-mix(in srgb, var(--rc) 10%, #172234) 62%, #0f1724 100%); }
+.card.r-common { background: radial-gradient(120% 90% at 50% 30%, #2a3b55 0%, #1a2638 60%, #111a28 100%); }
+.card.r-rare, .card.r-epic, .card.r-legendary, .card.r-mythic { border-color: color-mix(in srgb, var(--rc) 78%, #0a111c); box-shadow: 0 var(--edge) 0 #070b12, inset 0 0 0 2px color-mix(in srgb, var(--rc) 26%, transparent), 0 0 12px var(--rg); }
+.card.r-legendary { background: radial-gradient(120% 90% at 50% 30%, #7a4a1a 0%, #3a2616 55%, #141a24 100%); border-color: var(--rc); box-shadow: 0 var(--edge) 0 #070b12, inset 0 0 0 2px rgba(255,226,176,.3), 0 0 18px var(--rg); }
+.card.r-mythic { background: radial-gradient(90% 70% at 20% 10%, rgba(54,230,255,.35), transparent 60%), radial-gradient(90% 70% at 85% 95%, rgba(255,47,95,.45), transparent 60%), linear-gradient(180deg, #24102e, #071622); border-color: #ff2f5f;
+  box-shadow: 0 var(--edge) 0 #070b12, inset 0 0 0 2px rgba(54,230,255,.45), 0 0 16px rgba(255,47,95,.6), 0 0 26px rgba(54,230,255,.3); overflow: clip; }
+.card.r-mythic::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 50%; background: linear-gradient(100deg, transparent, rgba(255,120,170,.22), rgba(255,255,255,.3), rgba(54,230,255,.22), transparent);
+  transform: translateX(-150%) skewX(-18deg); animation: r-shine 4.8s ease-in-out infinite; pointer-events: none; will-change: transform; }
+.card.r-mythic .item-art::before { background: radial-gradient(circle, rgba(255,47,95,.55) 0%, rgba(54,230,255,.25) 45%, transparent 70%); animation: r-breathe 3.2s ease-in-out infinite; }
+.card.r-mythic .item-art::after { content: ''; position: absolute; inset: -22%; border-radius: 50%; z-index: -1; pointer-events: none; animation: spin 12s linear infinite;
+  background: repeating-conic-gradient(rgba(255,47,95,.28) 0 6deg, transparent 6deg 18deg, rgba(54,230,255,.28) 18deg 24deg, transparent 24deg 36deg);
+  mask: radial-gradient(circle, #000 20%, transparent 70%); -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%); }
+.card.sel { border-color: var(--teal-hi, #62d8ff); }
+.card.r-mythic .rlabel { background: linear-gradient(100deg, #b0123c, #0b6a8a); border-color: #ff2f5f; color: #fff; }
+.card.r-mythic .rlabel::before { border-radius: 0; transform: none; width: 9px; height: 9px; background: conic-gradient(#ff2f5f, #fff, #36e6ff, #ff2f5f); clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%); }
+.card .rlabel { border-radius: 3px; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 50%, #0f1724), color-mix(in srgb, var(--rcl) 80%, #0f1724)); }
+
+.col-art.r-epic, .pv-load-art.r-epic, .jr-goal-art.r-epic { background: radial-gradient(circle, #5a2e9a, #1a1230 78%); }
+.col-art.r-legendary, .pv-load-art.r-legendary, .jr-goal-art.r-legendary { background: radial-gradient(circle, #8a4f16, #241a14 80%); box-shadow: 0 0 22px var(--rg), inset 0 0 22px rgba(255,196,106,.35); }
+.col-art.r-rare { background: radial-gradient(circle, #1f5aa0, #102038 78%); }
+.col-art.r-mythic, .pv-load-art.r-mythic, .jr-goal-art.r-mythic { border-color: #ff2f5f; background: radial-gradient(70% 60% at 30% 20%, rgba(54,230,255,.45), transparent 70%), radial-gradient(70% 60% at 70% 90%, rgba(255,47,95,.55), transparent 70%), #0a0f1c;
+  box-shadow: 0 0 22px rgba(255,47,95,.6), 0 0 30px rgba(54,230,255,.3), inset 0 0 18px rgba(54,230,255,.3); }
+.rv-card { background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rc, #888) 30%, #23324a), #0f1724 72%); }
+.rv-card.r-mythic { box-shadow: 0 0 26px rgba(255,47,95,.6), 0 0 34px rgba(54,230,255,.3), 0 6px 14px rgba(0,0,0,.4); }
+.vc-unlock.r-mythic { box-shadow: 0 0 14px rgba(255,47,95,.6), 0 0 20px rgba(54,230,255,.3); }
+.odds-tier.r-rare { background: linear-gradient(rgba(59,157,255,.18), rgba(0,0,0,.25)); }
+.odds-tier.r-epic { background: linear-gradient(rgba(179,92,255,.2), rgba(0,0,0,.25)); }
+.odds-tier.r-legendary { background: linear-gradient(rgba(255,164,36,.22), rgba(0,0,0,.25)); }
+.odds-tier.r-mythic { background: linear-gradient(100deg, rgba(255,47,95,.3), rgba(54,230,255,.22)); box-shadow: 0 0 12px rgba(255,47,95,.5); }
+.rs-art.r-mythic .rs-rays { background: repeating-conic-gradient(rgba(255,47,95,.4) 0deg 7deg, transparent 7deg 20deg, rgba(54,230,255,.4) 20deg 27deg, transparent 27deg 40deg); }
+.reduced .rarity.mythic::after, .reduced .card.r-mythic::after, .reduced .card.r-mythic .item-art::before, .reduced .card.r-mythic .item-art::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .rarity.mythic::after, .card.r-mythic::after, .card.r-mythic .item-art::after { animation: none !important; } }

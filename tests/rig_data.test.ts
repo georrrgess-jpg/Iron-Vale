@@ -5,7 +5,10 @@ import { WEAPONS, HEROES, SKINS } from '../src/core/content/items';
 import { ALL_POSES, HEROES_WITH_RIG, LAYOUT, STANCE, STANCE_TWEAK, WEAPON_ART, GRIP_SPAN } from '../src/ui/rig_data';
 import { bodyKey, layoutFor, rigGeometry, stanceAngle } from '../src/ui/rig';
 
-const SIZES = processed as Record<string, { w: number; h: number }>;
+import { svgSizes } from '../src/ui/hero_art_sable';
+
+/** Painted sprites plus the code-drawn ones (Sable), exactly as the asset registry lists them. */
+const SIZES = { ...(processed as Record<string, { w: number; h: number }>), ...svgSizes() };
 const FAMILIES = ['greatsword', 'twin', 'hammer', 'spear', 'bow'] as const;
 const unit = (n: number) => n >= 0 && n <= 1;
 

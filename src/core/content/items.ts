@@ -162,6 +162,47 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     signatureBoss: 10,
     description: 'The Regent\'s shattered crown, forged into a blade. Multi-line placements double armor break.',
   },
+  // ---- Frostforge update: eight new weapons, one or two arriving in most chapters from 4 on (art: in-place colour
+  // grades of existing sprites, see ui/rig_data.ts WEAPON_ART). Attack follows the rarity step per family (balance.ts). ----
+  {
+    id: 'gloomhooks', name: 'Gloomhooks', family: 'twin', rarity: 'rare', baseAttack: 10, region: 4,
+    description: 'Marsh-green hooks that drink lantern light. Chain clears on back-to-back placements for +1 Attack each.',
+  },
+  {
+    id: 'frostbrand', name: 'Frostbrand', family: 'greatsword', rarity: 'rare', baseAttack: 11, region: 6,
+    description: 'A glacier-blue greatsword. Clear two or more lines with one piece to double its armor break.',
+  },
+  {
+    id: 'emberwing', name: 'Emberwing', family: 'bow', rarity: 'epic', baseAttack: 8, region: 7,
+    trait: 'bell_bonus_unit',
+    description: 'A bow that burns as it sings. Keep 32+ cells open after a clear for +1 Attack; breaking armor adds +1 Attack once per turn.',
+  },
+  {
+    id: 'galeglaive', name: 'Galeglaive', family: 'spear', rarity: 'epic', baseAttack: 10, region: 8,
+    trait: 'warden_bank',
+    description: 'A storm glaive that stores the wind. Row + column clears add +1 Attack; a Perfect guard banks +1 Attack for your next clear (+2 after a strong guard).',
+  },
+  {
+    id: 'hoarfrost_fangs', name: 'Hoarfrost Fangs', family: 'twin', rarity: 'legendary', baseAttack: 12, region: 9,
+    trait: 'dawn_perfect_heal',
+    description: 'Twin fangs of living ice. Chain clears for +1 Attack each; a Perfect Strike heals 2 HP.',
+  },
+  {
+    id: 'starfall', name: 'Starfall', family: 'bow', rarity: 'mythic', baseAttack: 10, region: 10,
+    trait: 'dawn_perfect_heal',
+    description: 'A longbow strung with a falling star, crimson at one tip and aurora at the other. Keep 32+ cells open for +1 Attack; a Perfect Strike heals 2 HP.',
+  },
+  {
+    id: 'auroracleave', name: 'Auroracleave', family: 'greatsword', rarity: 'mythic', baseAttack: 13, region: 6,
+    trait: 'rift_triple_break',
+    description: 'A blade cut from the northern lights. Multi-line placements deal triple armor break.',
+  },
+  // ---- Region 11: The Frostforge ----
+  {
+    id: 'rimeforge', name: 'Rimeforge', family: 'hammer', rarity: 'legendary', baseAttack: 9, region: 11,
+    trait: 'bell_bonus_unit', signatureBoss: 11,
+    description: 'The Rimeforged King\'s frozen hammer. A non-clearing placement stores 1 charge; your next clear releases it for +1 Attack, once per tray. Breaking armor adds +1 Attack once per turn.',
+  },
 ];
 
 /** Weapons with tuned attack values from balance.ts applied. */
@@ -191,6 +232,9 @@ export const HEROES: readonly HeroDef[] = [
   {
     id: 'nyx', name: 'Nyx', identity: 'Snow leopard exile', unlockChapter: 8, maxHp: 120,
     ability: { id: 'swap', name: 'Swap', description: 'Replace one unplaced piece with a 2-cell bar. 4-turn cooldown.' },
+  },  {
+    id: 'sable', name: 'Sable', identity: 'Ice-wolf warden of the Frostforge', unlockChapter: 3, maxHp: 120,
+    ability: { id: 'rime', name: 'Rimelance', description: '+2 Attack and +2 armor break this turn. 4-turn cooldown.' },
   },
 ];
 
@@ -219,6 +263,8 @@ const SKIN_DATA: readonly SkinContent[] = [
   // Nyx
   { id: 'nyx_frostcoat', hero: 'nyx', name: 'Snowpelt', rarity: 'common', source: 'default', unlockText: 'Unlocked with Nyx.' },
   { id: 'nyx_ashen_exile', hero: 'nyx', name: 'Exile', rarity: 'rare', source: 'chest', region: 9, unlockText: 'Victory Chests from Pale Court onward, or 30 tokens.' },
+  // Sable (Frostforge update): code-drawn art, src/ui/hero_art_sable.ts
+  { id: 'sable_rimeguard', hero: 'sable', name: 'Rimeguard', rarity: 'common', source: 'default', unlockText: 'Unlocked with Sable.' },
 ];
 
 /** Skins with their catalog price (balance.ts) attached to chest skins. */
@@ -255,6 +301,7 @@ export const DEFAULT_SKIN: Record<HeroId, string> = {
   vela: 'vela_lamplighter',
   brann: 'brann_tusker',
   nyx: 'nyx_frostcoat',
+  sable: 'sable_rimeguard',
 };
 
 const weaponById = new Map(WEAPONS.map((w) => [w.id, w]));

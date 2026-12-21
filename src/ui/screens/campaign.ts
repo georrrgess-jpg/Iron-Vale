@@ -12,9 +12,10 @@ import { ICONS } from '../icons';
 import { button, iconBtn, itemArt, enemyArtKey, starRow, rarityTag } from '../components';
 import { mapKey } from './home';
 import {
-  CHAPTERS, chapterMissions, getMission, isMissionCleared, isMissionUnlocked, highestUnlockedChapter, frontierMission, prevMission,
+  CHAPTERS, chapterMissions, getMission, isMissionCleared, isMissionUnlocked, highestUnlockedChapter, frontierMission, prevMission, chapterArt, recommendedLevel,
 } from '../../core/content/campaign';
-import { chapterStars, starFlags, selectMission, pursuitInfo, pursuitTiers, missionRewardPreview } from '../../core/progression';
+import { chapterStars, starFlags, selectMission, pursuitInfo, pursuitTiers, missionRewardPreview, chapterBrief, type BriefReward } from '../../core/progression';
+import { levelStatus } from '../../core/xp';
 import { goalIcon, missionHook } from '../goals';
 import { itemName, itemRarity } from '../../core/content/items';
 import type { MissionDef } from '../../core/types';
@@ -34,6 +35,22 @@ export const NODE_POS: Array<[number, number]> = [
   [0.44, 0.895], [0.22, 0.715], [0.40, 0.605], [0.74, 0.525], [0.50, 0.455], [0.29, 0.395], [0.60, 0.305], [0.80, 0.232],
 ];
 const MAP_ASPECT = 1080 / 1910;
+
+/** Map painting of a chapter (chapters without their own borrow one, see campaign.ts `art`) and its colour grade. */
+function chapterMap(c: number): { key: string; filter: string } {
+  const a = chapterArt(c);
+  return { key: mapKey(a.chapter), filter: a.filter };
+}
+function paintMap(bg: HTMLImageElement, c: number): void {
+  const m = chapterMap(c);
+  bg.src = img(m.key);
+  bg.style.filter = m.filter;
+}
+
+/** Level chip tone against the chapter's recommended level: ready, a little under, or well under. */
+function levelTone(level: number, rec: number): 'ok' | 'near' | 'low' {
+  return level >= rec ? 'ok' : level >= rec - 3 ? 'near' : 'low';
+}
 
 /** Stars already shown per mission this session, so a newly earned star pops once (undefined = first sight, no pop). */
 const shownStars = new Map<string, number>();
@@ -141,10 +158,12 @@ register('campaign', () => {
       const open = c.id <= maxCh;
       const done = isMissionCleared(store.save, `c${c.id}m8`);
       const st = chapterStars(store.save, c.id);
-      const b = h('button', { class: 'cp-card' + (c.id === chapter ? ' cur' : '') + (open ? '' : ' locked') + (done ? ' done' : ''), type: 'button', disabled: !open,
-        style: `--p:${c.theme.primary};--a:${c.theme.accent}`, 'aria-label': `Chapter ${c.id} ${c.region}${open ? `, ${st} of 24 stars` : ', locked'}` },
+      const rec = recommendedLevel(c.id);
+      const b = h('button', { class: 'cp-card' + (c.id === chapter ? ' cur' : '') + (open ? '' : ' locked') + (done ? ' done' : '') + (c.id === CHAPTERS.length ? ' new' : ''), type: 'button', disabled: !open,
+        style: `--p:${c.theme.primary};--a:${c.theme.accent}`, 'aria-label': `Chapter ${c.id} ${c.region}${open ? `, ${st} of 24 stars` : `, locked. Defeat the previous chapter boss to open it`}, recommended level ${rec}` },
         h('i', { class: 'num' }, String(c.id)),
-        h('span', { class: 'cp-txt' }, h('b', { class: 'display' }, c.region), h('small', null, open ? `${st}/24 stars` : 'Locked')),
+        h('span', { class: 'cp-txt' }, h('b', { class: 'display' }, c.region),
+          h('small', null, open ? `${st}/24 stars · Lv ${rec}` : c.id === maxCh + 1 ? `Beat ${CHAPTERS[c.id - 2].boss}` : `Lv ${rec}`)),
         done ? svg(ICONS.check, 'ico cp-ok') : !open ? svg(ICONS.lock, 'ico cp-lk') : null);
       b.addEventListener('click', () => { closeModal(); if (c.id !== chapter) setChapter(c.id); });
       return b;
@@ -165,12 +184,74 @@ register('campaign', () => {
     const starIco = svg(ICONS.star, 'ico'); starIco.style.cssText = 'width:15px;height:15px;color:var(--gold-hi)';
     const pips = h('span', { class: 'cmp-pips', 'aria-hidden': 'true' }, ...CHAPTERS.map((c) =>
       h('i', { class: (c.id === chapter ? 'cur ' : '') + (isMissionCleared(store.save, `c${c.id}m8`) ? 'done' : c.id <= maxCh ? 'open' : '') })));
-    const region = h('button', { class: 'cmp-region', type: 'button', 'aria-label': `${meta.region}, chapter ${chapter} of 10. Open the world map` },
+    const region = h('button', { class: 'cmp-region', type: 'button', 'aria-label': `${meta.region}, chapter ${chapter} of ${CHAPTERS.length}. Open the world map` },
       h('h1', { class: 'cmp-name display' }, meta.region),
-      h('span', { class: 'cmp-meta' }, `Chapter ${chapter}/10`, h('i', null, '•'), starIco, h('b', { class: 'num' }, `${stars}/24`), h('s', { class: 'cmp-caret' })),
+      h('span', { class: 'cmp-meta' }, `Chapter ${chapter}/${CHAPTERS.length}`, h('i', null, '•'), starIco, h('b', { class: 'num' }, `${stars}/24`), h('s', { class: 'cmp-caret' })),
       pips);
     region.addEventListener('click', openPicker);
-    header.replaceChildren(prev, region, next);
+    header.replaceChildren(prev, region, next, briefStrip());
+  };
+
+  // ---- Frostforge progression spine: what this chapter asks, what it pays, and the way forward ----
+  /** One compact row under the region title: recommended level, the star track (12 / 24), the boss's loot, and a jump to the frontier. */
+  const briefStrip = (): HTMLElement => {
+    const b = chapterBrief(store.save, chapter);
+    const lv = levelStatus(store.save).level;
+    const tone = levelTone(lv, b.recommendedLevel);
+    const lvChip = h('span', { class: `cb-lv t-${tone}`, title: `Recommended level ${b.recommendedLevel}. You are level ${lv}.` },
+      h('small', null, 'Rec'), h('b', { class: 'num' }, `Lv ${b.recommendedLevel}`));
+    const pct = Math.min(100, (b.stars / 24) * 100);
+    const track = h('span', { class: 'cb-track', style: `--pct:${pct}%` },
+      h('i', { class: 'cb-bar' }, h('i')),
+      ...b.starTrack.map((r) => h('span', { class: 'cb-mark' + (r.got ? ' got' : '') + (r.stars === 24 ? ' end' : ''), style: `--at:${((r.stars ?? 0) / 24) * 100}%` },
+        kitIcon(r.kind === 'skin' ? { kind: 'skin', id: r.id } : { kind: 'tokens', amount: r.amount }, 20), h('small', { class: 'num' }, `${r.stars}`))));
+    const loot = h('span', { class: 'cb-loot' + (b.state === 'cleared' ? ' got' : '') },
+      ...b.bossRewards.filter((r) => r.kind === 'weapon' || r.kind === 'hero').map((r) => kitIcon(r.kind === 'hero' ? { kind: 'hero', id: r.id } : { kind: 'item', id: r.id }, 26)),
+      b.state === 'cleared' ? svg(ICONS.check, 'ico cb-ok') : null);
+    const strip = h('button', { class: `cmp-brief st-${b.state}`, type: 'button', 'aria-label': `Chapter ${chapter} brief: ${b.goal} Recommended level ${b.recommendedLevel}, you are ${lv}. ${b.stars} of 24 stars.` },
+      lvChip, track, loot, h('span', { class: 'cb-more', 'aria-hidden': 'true' }, 'i'));
+    strip.addEventListener('click', () => { sfx('tap'); buzz(6); openBrief(); });
+    // Away from the frontier: one tap back to the next mission to play.
+    const front = getMission(frontierMission(store.save))!;
+    const wrap = h('div', { class: 'cmp-brief-row' }, strip);
+    if (front.chapter !== chapter && !isMissionCleared(store.save, front.id)) {
+      const go = h('button', { class: 'cb-go', type: 'button', 'aria-label': `Go to the next mission, ${front.chapter}-${front.index} ${front.name}` }, h('small', null, 'Next'), h('b', { class: 'num' }, `${front.chapter}-${front.index}`));
+      go.addEventListener('click', () => { sfx('tap'); setChapter(front.chapter); select(front.id); });
+      wrap.append(go);
+    }
+    return wrap;
+  };
+
+  /** The chapter brief sheet: goal, recommended level, progress, star rewards, chapter-complete rewards, and the next mission. */
+  const openBrief = () => {
+    const b = chapterBrief(store.save, chapter);
+    const meta = CHAPTERS[chapter - 1];
+    const lv = levelStatus(store.save).level;
+    const tone = levelTone(lv, b.recommendedLevel);
+    const tile = (r: BriefReward, sub: string) => {
+      const ico = r.kind === 'mode' ? h('span', { class: 'cbr-mode' }, svg(ICONS.campaign, 'ico'))
+        : kitIcon(r.kind === 'tokens' ? { kind: 'tokens', amount: r.amount } : r.kind === 'hero' ? { kind: 'hero', id: r.id } : r.kind === 'skin' ? { kind: 'skin', id: r.id } : { kind: 'item', id: r.id }, 40);
+      return h('div', { class: 'cbr-tile' + (r.got ? ' got' : '') + (r.kind === 'weapon' && r.id ? ` r-${itemRarity(r.id) ?? 'common'}` : '') },
+        h('span', { class: 'cbr-ico' }, ico, r.got ? svg(ICONS.check, 'ico cbr-ok') : null),
+        h('span', { class: 'cbr-txt' }, h('small', null, sub), h('b', null, r.label)));
+    };
+    const next = b.nextMissionId ? getMission(b.nextMissionId)! : null;
+    const action = b.state === 'locked'
+      ? h('div', { class: 'dr-locked' }, svg(ICONS.lock, 'ico'), h('span', null, b.lockText ?? 'Locked'))
+      : next ? button(`Play ${next.chapter}-${next.index} ${next.name}`, 'wide glow', () => { closeModal(); select(next.id); app.push('preview', { missionId: next.id }); })
+        : h('p', { class: 'cb-done' }, svg(ICONS.check, 'ico'), `${meta.region} cleared. Replay missions for stars and chests.`);
+    openModal(h('div', { class: 'panel cb-panel', role: 'dialog', 'aria-label': `Chapter ${chapter} brief` },
+      h('div', { class: 'bc-top' }, h('div', { class: 'ribbon-wrap' }, h('h2', { class: 'ribbon small' }, `Chapter ${chapter}`)), iconBtn('close', 'Close', () => closeModal(), 'sm')),
+      h('div', { class: 'cb-hero', style: `--p:${meta.theme.primary};--a:${meta.theme.accent}` },
+        h('b', { class: 'display' }, meta.region),
+        h('p', null, b.goal),
+        h('div', { class: 'cb-stats' },
+          h('span', { class: `cb-lv t-${tone}` }, h('small', null, 'Recommended'), h('b', { class: 'num' }, `Lv ${b.recommendedLevel}`), h('em', null, `You: Lv ${lv}`)),
+          h('span', { class: 'cb-stat' }, h('small', null, 'Missions'), h('b', { class: 'num' }, `${b.missionsCleared}/8`)),
+          h('span', { class: 'cb-stat' }, h('small', null, 'Stars'), h('b', { class: 'num' }, `${b.stars}/24`)))),
+      h('section', { class: 'cb-sec' }, h('h3', null, 'Star rewards'), h('div', { class: 'cbr-row' }, ...b.starTrack.map((r) => tile(r, `${r.stars} stars${r.got ? ' · earned' : ` · ${Math.max(0, (r.stars ?? 0) - b.stars)} to go`}`)))),
+      h('section', { class: 'cb-sec' }, h('h3', null, `Chapter complete: defeat ${b.boss}`), h('div', { class: 'cbr-grid' }, ...b.bossRewards.map((r) => tile(r, r.kind === 'weapon' ? 'Signature weapon' : r.kind === 'hero' ? 'New hero' : r.kind === 'mode' ? 'Opens' : 'Chapter bounty')))),
+      action));
   };
 
   const renderGoal = () => {
@@ -458,8 +539,7 @@ register('campaign', () => {
     sfx('whoosh');
     // Chapter change: the new region slides in from the side of the arrow that was pressed (transform/opacity only).
     motion(map, [{ opacity: 0.15, transform: `translateX(${dir * 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 320 });
-    const bg = map.querySelector('img.map-bg') as HTMLImageElement;
-    bg.src = img(mapKey(c));
+    paintMap(map.querySelector('img.map-bg') as HTMLImageElement, c);
     const inCh = chapterMissions(c);
     const target = getMission(store.save.selectedMission)?.chapter === c ? store.save.selectedMission
       : (inCh.find((m) => isMissionUnlocked(store.save, m.id) && !isMissionCleared(store.save, m.id)) ?? inCh[0]).id;
@@ -474,7 +554,7 @@ register('campaign', () => {
     showIntro();
   };
 
-  map.appendChild(h('img', { class: 'map-bg', src: img(mapKey(chapter)), alt: '' }));
+  { const bg = h('img', { class: 'map-bg', alt: '' }) as HTMLImageElement; paintMap(bg, chapter); map.appendChild(bg); }
   map.appendChild(h('div', { class: 'map-fade' }));
   map.append(defs, fx, trail, nodeLayer);
 
@@ -515,7 +595,7 @@ register('campaign', () => {
       if (want && want !== selected && getMission(want)) {
         selected = want;
         const c = getMission(want)!.chapter;
-        if (c !== chapter) { chapter = c; (map.querySelector('img.map-bg') as HTMLImageElement).src = img(mapKey(c)); firstShow = true; }
+        if (c !== chapter) { chapter = c; paintMap(map.querySelector('img.map-bg') as HTMLImageElement, c); firstShow = true; }
       }
       renderHeader();
       renderGoal();

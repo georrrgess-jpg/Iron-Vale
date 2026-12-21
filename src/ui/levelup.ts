@@ -16,6 +16,7 @@ import { ICONS } from './icons';
 import { button } from './components';
 import { createEmitter, watchFrameBudget, shakeNode, countUp, gainTokens, squash, confetti, bump } from './juice';
 import { itemRarity } from '../core/content/items';
+import type { Rarity } from '../core/types';
 import { LEVEL_BANDS, LEVEL_BAND_SIZE, LEVEL_MAX } from '../core/balance';
 import { rewardForLevel, claimLevelReward, levelStatus, type LevelReward, type XpSummary } from '../core/level';
 import { rewardIcon as kitIcon, rewardToast } from './itemkit';
@@ -93,7 +94,7 @@ const pendingLevels = (): number[] => Object.keys(store.save.flags).map((k) => (
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const RARITY_OF: Record<string, 'common' | 'rare' | 'epic' | 'legendary'> = { tokens: 'common', chest: 'rare', epicChest: 'epic', skin: 'epic', crest: 'rare', title: 'legendary', frame: 'rare', perk: 'rare' };
 /** Rarity styling of a level reward card. */
-export function rewardRarity(r: LevelReward): 'common' | 'rare' | 'epic' | 'legendary' {
+export function rewardRarity(r: LevelReward): Rarity {
   if (r.kind === 'skin' && r.id) return itemRarity(r.id) ?? 'epic';
   return RARITY_OF[r.kind] ?? 'common';
 }
@@ -165,7 +166,7 @@ function noteSmallLevelUp(from: number, to: number): void {
 /** Rays + shockwave rings + sparks around `host` for the lighter rank moment (and the rank-up modal). */
 export function radiate(host: HTMLElement, o: { tone?: string; hi?: string; big?: boolean } = {}): void {
   if (store.reduced) return;
-  const tone = o.tone ?? '#f5c45a', hi = o.hi ?? '#fff3c4';
+  const tone = o.tone ?? '#ff8a4c', hi = o.hi ?? '#ffd9bf';
   host.style.setProperty('--bd', tone); host.style.setProperty('--bd-hi', hi);
   const rays = h('i', { class: 'lvu-rays sm', 'aria-hidden': 'true' });
   const ringEl = h('i', { class: 'lvu-ring', 'aria-hidden': 'true' });
@@ -176,7 +177,7 @@ export function radiate(host: HTMLElement, o: { tone?: string; hi?: string; big?
   host.append(layer);
   const em = createEmitter(layer, { max: 16, low: () => false });
   const r = host.getBoundingClientRect();
-  em.emit({ x: r.width / 2, y: r.height / 2, n: o.big ? 16 : 12, kind: 'spark', dist: [50, 120], size: [5, 10], colors: [hi, tone, '#fff3c4'], life: [500, 900], g: 16 });
+  em.emit({ x: r.width / 2, y: r.height / 2, n: o.big ? 16 : 12, kind: 'spark', dist: [50, 120], size: [5, 10], colors: [hi, tone, '#ffd9bf'], life: [500, 900], g: 16 });
   em.emit({ x: r.width / 2, y: r.height / 2, n: 4, kind: 'star', dist: [40, 100], size: [9, 14], colors: [hi, tone], life: [600, 1000], g: 20 });
   window.setTimeout(() => { layer.remove(); rays.remove(); ringEl.remove(); }, 1600);
 }
@@ -250,7 +251,7 @@ export function celebrateLevelUp(o: LevelUpOpts): LevelUpCtl {
   /** WAAPI with the instant final frame when fast-forwarding or calm. */
   const an = (el: Element, frames: Keyframe[], opt: KeyframeAnimationOptions) => el.animate(frames, { fill: 'both', ...opt, duration: isFast || calm ? 0 : opt.duration, delay: isFast || calm ? 0 : opt.delay ?? 0 });
   const centre = () => { const a = parts.getBoundingClientRect(), b = badge.getBoundingClientRect(); return { x: b.left + b.width / 2 - a.left, y: b.top + b.height / 2 - a.top }; };
-  const tones = () => { const l = LOOK[bandOf(to)]; return [l.hi, l.c, '#fff3c4', '#ffd36b']; };
+  const tones = () => { const l = LOOK[bandOf(to)]; return [l.hi, l.c, '#ffd9bf', '#62d8ff']; };
   const burst = (n: number, big = false) => {
     const c = centre(), cols = tones();
     em.emit({ x: c.x, y: c.y, n, kind: 'spark', dist: big ? [90, 230] : [70, 170], size: [5, 11], colors: cols, life: [650, 1200], g: 26 });
@@ -410,13 +411,13 @@ export interface RankOpts {
 export function celebrateRank(o: RankOpts): { close: () => void } {
   // passive notes (claims on screens the player keeps using) go through the shared queue: never over a modal, never stacked
   if (o.passive) {
-    const icon = h('span', { class: 'lvu-rank-mini', style: `--bd:${o.tone ?? '#f5c45a'};--bd-hi:${o.hi ?? '#fff3c4'}` }, o.crest ?? h('b', { class: 'num lvu-rank-n' }, String(o.rank)));
+    const icon = h('span', { class: 'lvu-rank-mini', style: `--bd:${o.tone ?? '#ff8a4c'};--bd-hi:${o.hi ?? '#ffd9bf'}` }, o.crest ?? h('b', { class: 'num lvu-rank-n' }, String(o.rank)));
     const t = rewardToast(null, { title: o.title ?? 'Rank up', text: o.name, icon, ms: o.ms ?? 1800, onShow: () => { sfx('levelFanfare', { n: 0 }); buzz([14, 22, 30]); } });
     t.classList.add('r-legendary');
     window.setTimeout(() => o.onDone?.(), 0);
     return { close: () => undefined };
   }
-  const tone = o.tone ?? '#f5c45a', hi = o.hi ?? '#fff3c4';
+  const tone = o.tone ?? '#ff8a4c', hi = o.hi ?? '#ffd9bf';
   const calm = store.reduced;
   const crest = o.crest ?? h('b', { class: 'num lvu-rank-n' }, String(o.rank));
   const rays = h('i', { class: 'lvu-rays sm', 'aria-hidden': 'true' });
@@ -445,7 +446,7 @@ export function celebrateRank(o: RankOpts): { close: () => void } {
     window.setTimeout(() => {
       const a = parts.getBoundingClientRect(), b = crest.getBoundingClientRect();
       const x = b.left + b.width / 2 - a.left, y = b.top + b.height / 2 - a.top;
-      em.emit({ x, y, n: 16, kind: 'spark', dist: [50, 130], size: [5, 10], colors: [hi, tone, '#fff3c4'], life: [500, 900], g: 18 });
+      em.emit({ x, y, n: 16, kind: 'spark', dist: [50, 130], size: [5, 10], colors: [hi, tone, '#ffd9bf'], life: [500, 900], g: 18 });
       em.emit({ x, y, n: 4, kind: 'star', dist: [40, 100], size: [9, 14], colors: [hi, tone], life: [600, 1000], g: 22 });
     }, 160);
   }

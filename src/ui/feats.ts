@@ -123,7 +123,7 @@ register('feats', (params) => {
     main.addEventListener('click', () => { sfx('tap'); buzz(6); openDetail(f.id); });
     let side: HTMLElement;
     if (v.claimable > 0) {
-      side = button(v.claimable > 1 ? `Claim ${v.claimable}` : 'Claim', 'gold sm ft-claim', (e) => { chipPop(main.querySelector('.fbadge')!); claimOne(f.id, e.currentTarget as HTMLElement); });
+      side = button(v.claimable > 1 ? `Claim ${v.claimable}` : 'Claim', 'sm ft-claim', (e) => { chipPop(main.querySelector('.fbadge')!); claimOne(f.id, e.currentTarget as HTMLElement); });
     } else if (!v.done && v.next !== null) side = h('span', { class: 'ft-next' }, rewardChips(tierReward(f, v.next)));
     else side = h('span', { class: 'ft-done', 'aria-hidden': 'true' }, svg(ICONS.check, 'ico'));
     return h('div', { class: `ft-row${v.claimable > 0 ? ' ready' : ''}${v.done ? ' done' : ''}`, 'data-feat': f.id }, main, side);

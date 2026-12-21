@@ -183,7 +183,7 @@
  },
  "bg_title": {
   "alpha": false,
-  "bytes": 159738,
+  "bytes": 169630,
   "h": 1910,
   "kind": "bg",
   "w": 1080
@@ -526,14 +526,14 @@
  },
  "garrick_attack": {
   "alpha": true,
-  "bytes": 60770,
+  "bytes": 61010,
   "h": 484,
   "kind": "sprite",
   "w": 720
  },
  "garrick_battle": {
   "alpha": true,
-  "bytes": 83478,
+  "bytes": 84020,
   "h": 720,
   "kind": "sprite",
   "w": 718
@@ -596,14 +596,14 @@
  },
  "garrick_guard": {
   "alpha": true,
-  "bytes": 73822,
+  "bytes": 73692,
   "h": 720,
   "kind": "sprite",
   "w": 657
  },
  "garrick_idle": {
   "alpha": true,
-  "bytes": 78750,
+  "bytes": 79208,
   "h": 900,
   "kind": "sprite",
   "w": 511
@@ -694,7 +694,7 @@
  },
  "garrick_victory": {
   "alpha": true,
-  "bytes": 73712,
+  "bytes": 74580,
   "h": 900,
   "kind": "sprite",
   "w": 538
@@ -757,7 +757,7 @@
  },
  "logo": {
   "alpha": true,
-  "bytes": 58822,
+  "bytes": 56372,
   "h": 365,
   "kind": "sprite",
   "w": 820
@@ -792,21 +792,21 @@
  },
  "title_fore": {
   "alpha": true,
-  "bytes": 51306,
+  "bytes": 46706,
   "h": 1344,
   "kind": "layer",
   "w": 752
  },
  "title_ruins": {
   "alpha": true,
-  "bytes": 127604,
+  "bytes": 122986,
   "h": 1344,
   "kind": "layer",
   "w": 752
  },
  "title_sky": {
   "alpha": false,
-  "bytes": 24612,
+  "bytes": 32430,
   "h": 1344,
   "kind": "bg",
   "w": 752

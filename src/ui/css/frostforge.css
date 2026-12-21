@@ -1,0 +1,148 @@
+/* ================= Frostforge shell layer =================
+   Loaded after every other stylesheet (src/main.ts). Turns the shared menu surfaces (Home header, level strip, pills,
+   rows, counters, sheets) into the Frostforge kit: chamfered 9-slice frames (border-image tokens from styles.css), hairline
+   glacier edges, cyan for "ready / action", ember only for the one CTA that pays out. Shape changes never move hit
+   targets: sizes stay >= 48 px, and frames never clip children, so badges and dots may still overhang. */
+
+/* ---------------- plates: one quiet row/pill surface ---------------- */
+.pill-btn, .nextup, .rwh-row, .td-row, .td-streak, .td-bonus, .rw-info, .rw-all, .whatsnext, .ms-row, .dl-wait, .next-hint,
+.home-id .equip-chip, .home-tokens, .page-head .token-pill, .token-pill, .dl-bal, .home-lv, .lv-plate, .rwh-chip, .bc-card, .bc-chip {
+  border-radius: 0 !important; background: none !important; border-width: 0 !important; box-shadow: none !important;
+  border-image: var(--ff-plate) 12 fill / 9px !important; }
+.bc-card.open, .pill-btn.ready, .rwh-row.ready, .td-bonus.ready, .rw-all, .nextup.k-ready, .nextup.k-almost, .whatsnext.k-ready, .whatsnext.k-almost, .home-lv.ready, .lv-plate.ready, .td-row.done {
+  border-image-source: var(--ff-plate-ready) !important; }
+.pill-btn.open-chest.ready, .today-pill.ready { border-image-source: var(--ff-plate-ember) !important; color: var(--ivory); }
+.pill-btn.open-chest.ready small, .today-pill.ready small { color: var(--gold-hi); }
+.today-pill.ready .td-dots i { border-color: var(--gold); }
+.today-pill.ready .td-dots i.on { background: var(--gold); }
+.pill-btn.ready small, .rwh-row.ready .rwh-txt small, .ra-txt small, .td-btxt small { color: var(--teal-hi); }
+.pill-btn .pb-ico, .rwh-ico, .ms-ico, .set-ico { color: var(--teal-hi); }
+.pill-btn:active, .rwh-row:active, .nextup:active { transform: translateY(1px) scale(.985); filter: brightness(1.08); }
+
+/* small ember call-to-action tags inside rows */
+.nu-cta, .wn-cta, .rwh-row.ready .rwh-chip, .mr-rec, .lv-claim {
+  border-radius: 0 !important; border-width: 0 !important; box-shadow: none !important; background: none !important;
+  border-image: var(--ff-btn-ember) 14 fill / 6px !important; color: #2a0f02 !important; text-shadow: 0 1px 0 rgba(255,225,200,.45); }
+.rwh-chip { color: var(--ivory-dim); }
+.nu-bar, .td-bar, .next-hint .nh-bar { border-radius: 1px; background: rgba(3,8,14,.7); }
+.nu-bar i, .td-bar i, .next-hint .nh-bar i { border-radius: 1px; background: linear-gradient(90deg, var(--teal-lo), var(--teal-hi)); box-shadow: 0 0 6px rgba(98,216,255,.5); }
+.nu-txt small, .wn-txt small { color: var(--teal-hi); letter-spacing: .14em; }
+.nu-rw em { color: var(--gold-hi); }
+.gi { border-radius: 4px; background: radial-gradient(circle at 50% 35%, #2c4566, #121c2b); border: 1px solid #3a5878; box-shadow: inset 0 1px 0 rgba(170,225,255,.16); }
+.gi-chest { background: radial-gradient(circle at 50% 40%, #33557d, #142034); }
+
+/* ---------------- Home: header ---------------- */
+.home-top { gap: 6px; }
+.home-id .equip-chip { padding: 3px 14px 3px 4px; gap: 9px; min-height: 48px; }
+.hm-avatar { border-radius: 4px; border: 1.5px solid #62d8ff; background: radial-gradient(circle at 50% 30%, #3d6a96, #13202f 75%);
+  box-shadow: 0 0 0 1px #0a1119, 0 0 10px rgba(98,216,255,.35); }
+.hm-avatar > img:first-child { clip-path: inset(0 16.6% 33.3% 16.6%); }
+.hm-avatar[data-frame] { border-color: var(--fr-in, var(--teal-hi)); }
+.hm-names b { color: var(--ivory); letter-spacing: .03em; }
+.hm-names span { color: var(--teal-hi); font-weight: 700; }
+.home-tokens, .page-head .token-pill, .token-pill { padding: 0 12px 0 8px; color: var(--ivory); }
+.home-tokens .num, .token-pill .num { color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.8); }
+.home-tokens .coin, .token-pill .coin { filter: drop-shadow(0 0 4px rgba(255,138,76,.55)); }
+.rail-btn { border-radius: 0; background: none; border: 0; box-shadow: none; color: var(--gold-hi); border-image: var(--ff-btn-steel) 14 fill / 10px; filter: drop-shadow(0 2px 4px rgba(2,6,12,.45)); }
+.rail-btn.ready { background: none; border-image-source: var(--ff-plate-ember); }
+.rail-btn.ready::before { border-radius: 0; border: 0; inset: -5px; border-image: var(--ff-halo-ember) 14 / 10px; }
+.rb-count { border-radius: 3px; clip-path: none; background: linear-gradient(#ff7a5c, #e0432f); border: 1.5px solid #ffd6c9; }
+.rb-dot, .nav-dot { background: radial-gradient(circle at 35% 30%, #ffb39a, #ff5a3c 70%); }
+
+/* ---------------- Home: level strip ---------------- */
+.home-lv { padding: 3px 10px 3px 6px; }
+.home-lv.ready::before { border-radius: 0; border: 0; inset: -4px; border-image: var(--ff-halo-cyan) 14 / 10px; }
+.home-lv .lv-txt b, .lv-carrot b { color: var(--teal-hi); }
+.home-lv .lvx, .lv-plate .lvx { border-radius: 1px; height: 9px; background: rgba(3,8,14,.85); box-shadow: inset 0 0 0 1px rgba(98,216,255,.18); }
+.home-lv .lvx-fill, .lv-plate .lvx-fill { border-radius: 1px; background: linear-gradient(90deg, #137fae, #1fb4e8 55%, #a8ecff); box-shadow: 0 0 8px rgba(98,216,255,.55); }
+.home-lv .lvx-fill::after, .lv-plate .lvx-fill::after { background: radial-gradient(closest-side, #ffffff, rgba(200,240,255,0)); }
+.lv-carrot { border-radius: 4px; background: radial-gradient(circle at 35% 25%, #2c4c70, #121d2c); border: 1px solid #3a5878; }
+.lv-carrot.big { border-color: var(--gold); }
+.lv-gem { background: linear-gradient(135deg, #fff, #ffb68a 45%, #e0542a); box-shadow: 0 0 0 1.5px #6e2a0e; }
+.lv-dot { border-radius: 50%; }
+
+/* ---------------- Home: mission card + Play ---------------- */
+.mission-card { border-image: var(--ff-panel) 16 fill / 13px; padding: 10px; gap: 12px; }
+.mission-card .mc-kicker { font: 800 .6875rem/1 var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--teal-hi); display: flex; align-items: center; gap: 6px; }
+.mission-card .mc-kicker::before { content: ''; width: 6px; height: 6px; transform: rotate(45deg); background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.mission-card .mc-text { gap: 4px; }
+.mission-card .mc-region { font-size: 1.0625rem; line-height: 1.1; letter-spacing: .03em; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+.mission-card .subribbon.small { padding: 3px 8px; font: 700 .8125rem/1.2 var(--font-ui); letter-spacing: .02em; text-transform: none; color: var(--ivory); border-image: none; background: none; }
+.mission-card .mc-odds { font-size: .8125rem; color: var(--ivory-dim); }
+.mission-card .mc-odds b { color: var(--gold-hi); }
+.mission-card .mc-lvup { color: var(--teal-hi); font-style: normal; font-weight: 800; }
+.mission-card .thumb { border-radius: 4px; border: 1.5px solid #3f6a94; box-shadow: inset 0 0 0 1px rgba(0,0,0,.4); }
+.mission-card .loot { border-radius: 4px; border: 1.5px solid #3f6a94; background: radial-gradient(circle at 50% 42%, #33557d, #142034 72%); box-shadow: inset 0 0 14px rgba(98,216,255,.18); }
+.play-cta::before { border-radius: 0; border: 0; inset: -5px -5px; border-image: var(--ff-halo-ember) 14 / 13px; }
+.play-cta.gold { letter-spacing: .14em; }
+.play-cta .ico { color: #2a0f02; }
+
+/* ---------------- daily gift + rewards hub tiles ---------------- */
+.dl-tile { border-radius: 4px; background: radial-gradient(120% 90% at 50% 30%, #2c4566 0%, #1b2a3e 62%, #121c2b 100%); border: 1.5px solid #3a5878; box-shadow: inset 0 1px 0 rgba(170,225,255,.14); }
+.dl-tile.big { background: radial-gradient(120% 90% at 50% 30%, #6b3a26 0%, #3a2420 60%, #10151c 100%); border-color: var(--gold); }
+.dl-tile.today { border-color: var(--teal-hi); box-shadow: 0 0 16px rgba(98,216,255,.5), inset 0 1px 0 rgba(200,240,255,.3); }
+.dl-tile b, .dl-wait b, .dl-streak > span { color: var(--gold-hi); }
+.td-pips i { border-radius: 2px; }
+.td-pips i.on { color: #2a0f02; background: linear-gradient(#ffc39b, #ff8a4c); border-color: #ffe2cc; }
+.td-pips i.now { border-color: var(--teal-hi); color: var(--teal-hi); }
+.td-dots i { border-radius: 2px; transform: rotate(45deg) scale(.8); }
+.td-dots i.on { background: var(--teal-hi); border-color: #e6f7ff; }
+.td-mark i { border-radius: 3px; border-color: #3a5878; }
+.modal-back.td-back > .td-panel.modal { border-radius: 0; }
+
+/* ---------------- page header ---------------- */
+.page-head .ribbon, .page-head .ribbon.small { padding: 8px 22px 10px; }
+
+/* ---------------- settings ---------------- */
+.set-sec h3 { color: var(--teal-hi); letter-spacing: .2em; }
+.set-sec h3::after { background: linear-gradient(90deg, rgba(98,216,255,.45), transparent); }
+.set-ico { color: var(--teal-hi); }
+.lv-plate { padding: 8px 14px; }
+.lvp-txt b { color: var(--ivory); }
+.lvp-go { color: var(--teal-hi); }
+
+/* ---------------- shared bits ---------------- */
+.coin { background: radial-gradient(circle at 34% 28%, #fff1e6 0 10%, #ffb07a 30%, #ff7a3a 62%, #b2461a 100%); border: 1.5px solid #5a2208;
+  box-shadow: inset 0 0 0 1.5px rgba(255,225,200,.55), inset 0 -2px 0 rgba(110,35,5,.45), 0 1px 0 rgba(0,0,0,.4); }
+.coin::after { background: linear-gradient(135deg, #fff3ea, #e8622a); box-shadow: inset 0 0 0 1.5px rgba(110,35,5,.6); }
+.stars .star.on { color: var(--gold-hi); }
+
+/* ---------------- tabs, filter chips, segmented controls: one language ----------------
+   idle = steel chip frame, dim label; selected = deep glacier plate with a bright edge and glow, white label. */
+.jr-tab, .ft-chip, .seg-b {
+  border-radius: 0 !important; background: none !important; border-width: 0 !important; box-shadow: none !important;
+  border-image: var(--ff-chip) 12 fill / 8px !important; color: var(--ivory-dim); }
+.jr-tab.on, .ft-chip.on, .seg-b.on {
+  border-image-source: var(--ff-chip-on) !important; color: #fff !important; text-shadow: 0 1px 0 rgba(2,20,34,.8);
+  filter: drop-shadow(0 0 8px rgba(98,216,255,.35)); }
+.ft-chip.hot:not(.on) { border-image-source: var(--ff-plate-ember) !important; color: var(--gold-hi); }
+.ft-chip { min-width: var(--hit); }
+.jr-tab:active, .ft-chip:active, .seg-b:active { transform: translateY(1px) scale(.98); }
+.seg { border-radius: 0; background: rgba(8,14,23,.72); border: 1px solid #2c4562; box-shadow: inset 0 1px 0 rgba(170,225,255,.06); }
+.jr-ind { border-radius: 0; height: 3px; background: linear-gradient(90deg, rgba(255,138,76,0), var(--gold) 20%, var(--gold-hi) 50%, var(--gold) 80%, rgba(255,138,76,0)) !important; box-shadow: 0 0 8px rgba(255,138,76,.6); }
+
+/* ---------------- list rows and cards ---------------- */
+.ft-row { border-radius: 0 !important; background: none !important; border-width: 0 !important; box-shadow: none !important; border-image: var(--ff-panel) 16 fill / 11px !important; }
+.ft-row.ready { border-image-source: var(--ff-panel-hi) !important; }
+.ft-slot { border-radius: 2px; border-color: #3a5878; }
+.ft-slot.on { border-color: var(--teal-hi); background: radial-gradient(circle, rgba(98,216,255,.16), rgba(8,14,23,.6) 70%); }
+.ft-gh, .jr-sec h2 { color: var(--ivory); }
+.ft-score b { color: #fff; text-shadow: 0 2px 0 #0a1119, 0 0 16px rgba(98,216,255,.35); }
+
+/* icon tiles: a small chamfered glass tile with a cyan glyph */
+.jt-ico { border-radius: 0 !important; border-width: 0 !important; background: none !important; box-shadow: none !important; color: var(--teal-hi) !important;
+  border-image: var(--ff-plate-ready) 12 fill / 8px !important; }
+.jt-ico.sm { border-image-width: 6px !important; }
+.jr-contract.st-claimed .jt-ico.sm { color: var(--hp) !important; }
+
+/* progress: glacier everywhere (ember is for what you can spend or claim) */
+.ps-bar, .jr-bar, .ft-sum-bar, .ft-bar, .fp-bar { border-radius: 1px !important; background: rgba(3,8,14,.75) !important; box-shadow: inset 0 0 0 1px rgba(98,216,255,.14) !important; }
+.ps-bar i, .jr-bar i, .ft-sum-bar i, .ft-bar i, .fp-bar i { border-radius: 1px !important; background: linear-gradient(90deg, #137fae, #1fb4e8 60%, #a8ecff) !important; box-shadow: 0 0 6px rgba(98,216,255,.5); }
+.jr-badge { clip-path: var(--chamfer-s); border-radius: 0; color: #2a0f02; background: linear-gradient(#ffc39b, #ff8a4c); }
+.jr-mode { border-radius: 0; clip-path: var(--chamfer-s); }
+
+.bc-state { border-radius: 0; clip-path: var(--chamfer-s); border: 0; background: rgba(98,216,255,.1); box-shadow: inset 0 0 0 1px rgba(98,216,255,.35); }
+.bc-state.st-mastered { background: rgba(255,138,76,.14); box-shadow: inset 0 0 0 1px rgba(255,138,76,.6); }
+.bc-state.st-new { background: rgba(255,138,76,.14); box-shadow: inset 0 0 0 1px rgba(255,138,76,.6); color: var(--gold-hi); }
+.bc-name b { color: var(--ivory); }
+.bc-rw { border-radius: 2px; background: rgba(8,14,23,.55); box-shadow: inset 0 0 0 1px rgba(98,216,255,.1); }

@@ -1,7 +1,9 @@
 /** Asset registry + real preloading (bytes-based progress, no fake bars). */
 import processed from '../../art/processed.json';
+import { svgArtUri, svgSizes } from '../ui/hero_art_sable';
 
-const LIST = processed as Record<string, { w: number; h: number; bytes: number }>;
+/** Painted art (art/processed.json) plus code-drawn SVG sprites (Sable), which resolve to data: URIs and never hit the network. */
+const LIST = { ...(processed as Record<string, { w: number; h: number; bytes: number }>), ...svgSizes() };
 const BASE = './assets/img/';
 const cache = new Map<string, HTMLImageElement>();
 
@@ -28,6 +30,8 @@ export function inline(key: string): string | undefined {
 
 export function img(key: string): string {
   if (!LIST[key]) return '';
+  const svg = svgArtUri(key);
+  if (svg) return svg;
   if (SINGLE) return inline('img/' + key) ?? '';
   return `${BASE}${key}.webp`;
 }

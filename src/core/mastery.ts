@@ -303,3 +303,48 @@ export function claimableCount(save: SaveState): number {
 export function weaponsByMastery(save: SaveState): MasteryStatus[] {
   return save.ownedWeapons.map((w) => masteryStatus(save, w)).sort((a, b) => b.xp - a.xp);
 }
+
+// ---------------------------------------------------------------- explaining the ladder (UI copy, pure)
+
+/**
+ * Average weapon XP a campaign win pays in play (scripts/sim_mastery.ts: ~3.3 per win at 4 wins a day — the base +1, about half the
+ * Perfect-strike and multi-line bonuses, and the daily +2 spread across the day's wins). Used only for "about N wins" estimates.
+ */
+export const TYPICAL_WIN_XP = 3.3;
+
+/** Rough wins until the next rank (null at max). Never below 1. */
+export function winsToNextRank(st: Pick<MasteryStatus, 'xp' | 'next'>): number | null {
+  if (st.next === null) return null;
+  return Math.max(1, Math.ceil((st.next - st.xp) / TYPICAL_WIN_XP));
+}
+
+/** Rough wins from `xp` to reach `rank` (0 when already there). */
+export function winsToRank(xp: number, rank: number): number {
+  const need = MASTERY_RANK_XP[Math.max(1, Math.min(MASTERY_MAX_RANK, rank)) - 1] - xp;
+  return need <= 0 ? 0 : Math.max(1, Math.ceil(need / TYPICAL_WIN_XP));
+}
+
+export interface MasteryGuideRow { id: XpLine['id'] | 'boss'; label: string; text: string; xp: string }
+/** Where weapon Mastery XP comes from, in the order a win pays it. All numbers from balance.ts. */
+export function masteryXpGuide(): MasteryGuideRow[] {
+  const B = MASTERY_BONUS;
+  return [
+    { id: 'win', label: 'Win a fight', text: 'Any campaign win with the weapon equipped.', xp: '+1' },
+    { id: 'boss', label: 'Fell a boss', text: 'Boss fights pay double.', xp: '+2' },
+    { id: 'strikes', label: 'Perfect strikes', text: `Land ${B.perfectStrikes.need} or more Perfect strikes in the fight.`, xp: `+${B.perfectStrikes.xp}` },
+    { id: 'guards', label: 'Perfect guards', text: `Land ${B.perfectGuards.need} or more Perfect guards in the fight.`, xp: `+${B.perfectGuards.xp}` },
+    { id: 'lines', label: 'Big clears', text: `Clear ${B.multiLine.need} lines with one piece (+${B.multiLine.xp}), or ${B.tripleLine.need} lines (+${B.tripleLine.xp}).`, xp: `+${B.multiLine.xp}-${B.tripleLine.xp}` },
+    { id: 'daily', label: 'First win today', text: 'Your first win of each day pays a bonus.', xp: `+${B.firstOfDay}` },
+  ];
+}
+
+/** Rank tiers by aura: the ranks each tier spans (Steel 1-2, Bronze 3-4, Silver 5-6, Gold 7-9, Prismatic 10). */
+export function masteryTiers(): Array<{ tier: 'steel' | MasteryTrim; from: number; to: number }> {
+  const out: Array<{ tier: 'steel' | MasteryTrim; from: number; to: number }> = [];
+  for (let r = 1; r <= MASTERY_MAX_RANK; r++) {
+    const t = trimForRank(r) ?? 'steel';
+    const last = out[out.length - 1];
+    if (last && last.tier === t) last.to = r; else out.push({ tier: t, from: r, to: r });
+  }
+  return out;
+}
