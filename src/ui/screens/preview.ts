@@ -10,7 +10,10 @@ import { playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, itemArt, enemyArtKey, rarityTag, familyLabel, FAMILY_SHORT, stage } from '../components';
 import { buildRig } from '../rig';
-import { CHAPTERS, getMission } from '../../core/content/campaign';
+import { CHAPTERS, getMission, chapterArt, recommendedLevel } from '../../core/content/campaign';
+import { enemyTint } from '../../core/content/enemies';
+import { levelStatus } from '../../core/xp';
+import type { EnemyDef } from '../../core/types';
 import { masteryStatus } from '../../core/mastery';
 import { rankBadge, auraClass } from '../mastery';
 import { mercyPct, abandonEncounter, starFlags, weaponAttack, masteryInfo, missionRewardPreview } from '../../core/progression';
@@ -22,8 +25,28 @@ import { rewardIcon as kitIcon, rarityLabel, chestArt, rewardChip } from '../ite
 import { missionHook, showOddsInline } from '../goals';
 
 export function battleBgKey(chapter: number): string {
-  return img(`bg_battle_c${chapter}`) ? `bg_battle_c${chapter}` : 'bg_battle_c1';
+  const c = chapterArt(chapter).chapter; // chapters without their own backdrop borrow one (Frostforge: chapter 11)
+  return img(`bg_battle_c${c}`) ? `bg_battle_c${c}` : 'bg_battle_c1';
 }
+/** CSS colour grade for a borrowed battle backdrop ('' when the chapter has its own art). */
+export function battleBgFilter(chapter: number): string {
+  return chapterArt(chapter).filter;
+}
+
+/** Threat tags an enemy brings (the depth-pass moves and rules), so the preview says what to plan for. */
+const THREATS: Array<{ key: string; label: string; test: (e: EnemyDef) => boolean }> = [
+  { key: 'armor', label: 'Armor', test: (e) => e.armor > 0 },
+  { key: 'windup', label: 'Windup', test: (e) => moves(e).some((i) => i.windup) },
+  { key: 'barrier', label: 'Barrier', test: (e) => moves(e).some((i) => (i.barrier ?? 0) > 0) },
+  { key: 'stones', label: 'Stones', test: (e) => moves(e).some((i) => (i.stones ?? 0) > 0) },
+  { key: 'hex', label: 'Hex', test: (e) => moves(e).some((i) => i.hex) },
+  { key: 'mend', label: 'Mend', test: (e) => moves(e).some((i) => (i.heal ?? 0) > 0) },
+  { key: 'double', label: 'Two hits', test: (e) => moves(e).some((i) => i.hits === 2) },
+  { key: 'status', label: 'Status', test: (e) => moves(e).some((i) => !!i.status) },
+  { key: 'enrage', label: 'Enrage', test: (e) => !!e.enrage },
+];
+function moves(e: EnemyDef) { return e.boss ? e.boss.phases.flatMap((p) => p.pattern) : e.pattern; }
+export function threatTags(e: EnemyDef): string[] { return THREATS.filter((t) => t.test(e)).map((t) => t.label); }
 
 /** Veteran's mercy for the next attempt (boss and challenge missions): percent of enemy HP shaved off; 0 means no hint. */
 export function mercyFor(missionId: string): number {
@@ -49,27 +72,32 @@ register('preview', (params) => {
 
     // ---- arena strip: hero vs first enemy ----
     const st = stage(battleBgKey(m.chapter), 1280 / 850);
+    st.el.style.filter = battleBgFilter(m.chapter);
     const arena = h('div', { class: 'pv-arena' }, st.el);
+    const rec = recommendedLevel(m.chapter), lv = levelStatus(s).level;
     // The mission title sits on its own strip under the arena, never across the fighters.
     top.replaceChildren(arena,
       h('div', { class: 'pv-head' }, iconBtn('back', 'Back', () => app.back(), 'sm'), h('span', { class: 'subribbon small' }, `${meta.region} • ${m.chapter}-${m.index}`), h('span')),
-      h('div', { class: 'pv-titlebar' }, h('h1', { class: 'display pv-name' }, m.name), h('span', { class: `pv-kind k-${m.kind}` }, m.kind === 'boss' ? 'Boss' : m.kind === 'challenge' ? 'Challenge' : 'Mission')));
+      h('div', { class: 'pv-titlebar' }, h('h1', { class: 'display pv-name' }, m.name),
+        h('span', { class: `pv-rec t-${lv >= rec ? 'ok' : lv >= rec - 3 ? 'near' : 'low'}`, title: `Recommended level ${rec}, you are level ${lv}` }, `Lv ${rec}`),
+        h('span', { class: `pv-kind k-${m.kind}` }, m.kind === 'boss' ? 'Boss' : m.kind === 'challenge' ? 'Challenge' : 'Mission')));
     requestAnimationFrame(() => {
       st.layout();
       const H = arena.clientHeight;
       const rig = buildRig({ hero: lo.hero, skin: lo.skin, weapon: lo.weapon, family: w.family, pose: 'battle', height: H * 0.62, breathe: true });
       Object.assign(rig.style, { left: '6%', bottom: '8%', top: 'auto' });
       const foeKey = enemyArtKey(m.encounters[0].enemy.id);
-      const foe = h('img', { class: 'pv-foe breath', src: img(foeKey), alt: m.encounters[0].enemy.name, style: { height: `${H * (m.kind === 'boss' ? 0.74 : 0.6)}px` } });
+      const foe = h('img', { class: 'pv-foe breath', src: img(foeKey), alt: m.encounters[0].enemy.name, style: { height: `${H * (m.kind === 'boss' ? 0.74 : 0.6)}px`, filter: enemyTint(m.encounters[0].enemy.id) } });
       arena.append(rig, foe);
     });
 
     // ---- encounters ----
     const encs = h('div', { class: 'pv-encs' }, ...m.encounters.map((e, i) => h('div', { class: 'pv-enc' },
-      h('div', { class: 'pv-enc-art' }, h('img', { src: img(enemyArtKey(e.enemy.id)), alt: '' })),
+      h('div', { class: 'pv-enc-art' }, h('img', { src: img(enemyArtKey(e.enemy.id)), alt: '', style: { filter: enemyTint(e.enemy.id) } })),
       h('div', { class: 'pv-enc-text' },
         h('b', null, e.enemy.name),
-        h('span', null, `${m.encounters.length > 1 ? `Fight ${i + 1} • ` : ''}${e.enemy.maxHp} HP${e.enemy.armor ? ` • Armor ${e.enemy.armor}` : ''}${e.enemy.boss ? ` • ${e.enemy.boss.phases.length} phases` : ''}`)))));
+        h('span', null, `${m.encounters.length > 1 ? `Fight ${i + 1} • ` : ''}${e.enemy.maxHp} HP${e.enemy.armor ? ` • Armor ${e.enemy.armor}` : ''}${e.enemy.boss ? ` • ${e.enemy.boss.phases.length} phases` : ''}`),
+        h('span', { class: 'pv-threats' }, ...threatTags(e.enemy).map((t) => h('i', null, t)))))));
 
     // ---- stars ----
     const flags = starFlags(s, m.id);
@@ -112,7 +140,7 @@ register('preview', (params) => {
     const rr = itemRarity(rp.itemId) ?? 'common';
     const rewardLine = rp.kind === 'tutorial' ? 'Tutorial chest: guaranteed new weapon'
       : rp.kind === 'first_clear' ? 'First-clear reward + Victory Chest' : 'Victory Chest • chance at';
-    const spread = h('span', { class: 'pv-spread' }, ...(['common', 'rare', 'epic', 'legendary'] as Rarity[]).filter((r) => rp.rarity[r] > 0)
+    const spread = h('span', { class: 'pv-spread' }, ...(['common', 'rare', 'epic', 'legendary', 'mythic'] as Rarity[]).filter((r) => rp.rarity[r] > 0)
       .map((r) => h('span', { class: `rarity ${r}` }, `${r[0].toUpperCase()}${r.slice(1)} ${oddsPct(rp.rarity[r])}`)));
     const oddsBtn = h('button', { class: 'pv-odds-btn', type: 'button', 'aria-label': 'Victory Chest odds' }, 'Odds');
     oddsBtn.addEventListener('click', () => oddsModal(computeOdds(store.save, makeChest(store.save, 'preview_probe', m.chapter, 'probe'))));

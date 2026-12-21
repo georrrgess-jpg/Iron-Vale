@@ -7,7 +7,7 @@ import { claimContract, contractView } from '../src/core/contracts';
 import { completeTrial } from '../src/core/trials';
 import { claimHeroReward } from '../src/core/mastery';
 import {
-  allLevelRewards, awardXp, claimAllLevelRewards, claimLevelReward, estimateMissionsToLevel, levelBandName, levelForXp, levelStatus, levelXpFloor,
+  VAULT_LEVELS, allLevelRewards, awardXp, claimAllLevelRewards, claimLevelReward, estimateMissionsToLevel, levelBandName, levelForXp, levelStatus, levelXpFloor,
   ownedFrames, rewardForLevel, setProfileFrame, victoryTally, xpGuide, xpToNextLine, activePerks, profileFrame,
 } from '../src/core/level';
 import { LEVEL_BANDS, LEVEL_MAX, LEVEL_REWARDS, LEVEL_FRAMES, LEVEL_PERKS, LEVEL_XP, LEVEL_BACKFILL_MAX_LEVEL, XP_DEFEAT_PER_DAY, XP_DEFEAT_PER_MISSION_DAY, XP_REPEAT_FULL_PER_DAY, XP_REPEAT_TAIL } from '../src/core/balance';
@@ -399,5 +399,20 @@ describe('guide and estimate', () => {
     const e = estimateMissionsToLevel(fresh());
     expect(e.toNext).toBeGreaterThanOrEqual(1); expect(e.toNext).toBeLessThanOrEqual(2);
     expect(estimateMissionsToLevel(withXp(fresh(), 1e9)).toNext).toBe(0);
+  });
+});
+
+describe('milestone Aurora Vaults', () => {
+  it('levels 20/40/60 pay a bonus vault once, other Epic+ levels do not', () => {
+    const fresh2 = () => createNewSave(1000, 1);
+    expect(VAULT_LEVELS.every((l) => rewardForLevel(l)?.kind === 'epicChest' && rewardForLevel(l)?.vault)).toBe(true);
+    expect(rewardForLevel(10)?.vault).toBeFalsy();
+    let s = { ...fresh2(), xp: levelXpFloor(20) } as SaveState;
+    const r = claimLevelReward(s, 20)!;
+    s = r.save;
+    expect(s.chests.filter((c) => c.kind === 'vault')).toHaveLength(1);
+    expect(claimLevelReward(s, 20)).toBeNull();
+    const r10 = claimLevelReward(s, 10)!;
+    expect(r10.save.chests.filter((c) => c.kind === 'vault')).toHaveLength(1);
   });
 });

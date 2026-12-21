@@ -262,3 +262,9 @@ html.reduced-anim .lvg-chev { transition: none; }
 .hm-avatar[data-frame="frame_pearl"] { --fr: #e9e2f2; --fr-in: #fffaff; }
 .hm-avatar[data-frame="frame_bellmetal"] { --fr: #8fa3a0; --fr-in: #dfe9e4; }
 .hm-avatar[data-frame="frame_regalia"] { --fr: #ff8a4c; --fr-in: #8a1d33; }
+
+/* Milestone bonus: Aurora Vault chip on levels 20/40/60 */
+.lv-vault { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; padding: 2px 8px 2px 4px; align-self: flex-start; max-width: max-content;
+  clip-path: var(--chamfer-s); background: linear-gradient(90deg, rgba(255,47,95,.28), rgba(54,230,255,.22)); color: #fff; }
+.lv-vault b { white-space: nowrap; font-size: 11px; letter-spacing: .04em; text-shadow: 0 0 6px rgba(54,230,255,.6); }
+@media (max-width: 360px) { .lv-vault-long, .lv-vault > :first-child { display: none; } .lv-vault { padding: 2px 6px; } .lv-vault b { font-size: 10px; } }

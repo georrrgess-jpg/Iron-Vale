@@ -19,7 +19,7 @@ import {
 } from '../../core/level';
 import { setProfileFrame, profileFrame } from '../../core/xp';
 import { LEVEL_BAND_SIZE, LEVEL_MAX } from '../../core/balance';
-import { flyToCounter } from '../itemkit';
+import { chestArt, flyToCounter } from '../itemkit';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const tone = (r: LevelReward) => rewardRarity(r);
@@ -115,7 +115,7 @@ register('level', (params) => {
       if (c) chestOf.set(r.level, c.id);
     });
     sfx('claim'); buzz([14, 24, 28, 24, 40]);
-    const ORDER = ['common', 'rare', 'epic', 'legendary'];
+    const ORDER = ['common', 'rare', 'epic', 'legendary', 'mythic'];
     const bigIdx = res.rewards.findIndex((r) => r.big);
     const top = res.rewards.reduce<LevelReward | null>((a, r) => (r.big && (!a || ORDER.indexOf(tone(r)) > ORDER.indexOf(tone(a))) ? r : a), null);
     rewardBurst(btn, { rarity: top && tone(top) !== 'common' ? tone(top) : 'gold', count: 18 });
@@ -236,7 +236,8 @@ register('level', (params) => {
     const sub: string = ready ? `Level ${level} reached` : claimed ? `Level ${level}` : isNext ? `Level ${level}, ${fmt(st.xpToNext)} XP to go` : `Level ${level}, ${fmt(levelXpFloor(level))} XP in total`;
     const iconEl = h('span', { class: 'lv-ico' }, rewardIcon(r, big ? 56 : 40));
     const card = h('div', { class: 'lv-card' }, iconEl,
-      h('span', { class: 'lv-txt2' }, h('b', null, txt.title), h('small', null, sub), r.kind === 'perk' ? h('small', { class: 'perk' }, txt.sub) : null));
+      h('span', { class: 'lv-txt2' }, h('b', null, txt.title), h('small', null, sub), r.kind === 'perk' ? h('small', { class: 'perk' }, txt.sub) : null,
+        r.vault ? h('span', { class: 'lv-vault r-mythic' }, chestArt('vault', 18), h('b', null, '+ ', h('span', { class: 'lv-vault-long' }, 'Aurora '), 'Vault')) : null));
     if (ready) {
       const b = h('button', { class: 'lv-claim-btn', type: 'button', 'aria-label': `Claim level ${level}: ${txt.title}` }, 'Claim');
       b.addEventListener('click', () => claimOne(level, iconEl, row));

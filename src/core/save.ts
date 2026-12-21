@@ -27,7 +27,7 @@ import type {
   CombatPhase, CombatState, ChestOutcome, HeroId, Intent, Piece, SaveState, Settings, TileColor, Tray, TurnBank,
 } from './types';
 import { DEFAULT_SKIN, HEROES, getCrest, getSkin, getWeapon, itemKind } from './content/items';
-import { getMission, frontierMission, highestUnlockedChapter } from './content/campaign';
+import { CHAPTERS, getMission, frontierMission, highestUnlockedChapter } from './content/campaign';
 import { chapterPool } from './chest';
 import { emptyContractSave } from './contracts';
 import { reconcileMilestones } from './progression';
@@ -596,7 +596,7 @@ export function migrateV2toV3(v2: SaveV2): SaveState {
   const tmp = { progress };
   const discovered = highestUnlockedChapter(tmp);
   const chests: SaveState['chests'] = v2.chests.map((c) => {
-    const chapter = c.chapter >= 1 && c.chapter <= 10 ? Math.min(c.chapter, discovered) : discovered;
+    const chapter = c.chapter >= 1 && c.chapter <= CHAPTERS.length ? Math.min(c.chapter, discovered) : discovered;
     if (c.tutorial) {
       const w = typeof c.tutorial === 'string' ? mapItemId(c.tutorial) ?? 'twin_fangs' : 'twin_fangs';
       return { id: c.id, chapter: 1, pool: [w], tutorial: w, source: c.source ?? 'legacy' };

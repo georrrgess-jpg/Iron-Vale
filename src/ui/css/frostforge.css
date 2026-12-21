@@ -146,3 +146,20 @@
 .bc-state.st-new { background: rgba(255,138,76,.14); box-shadow: inset 0 0 0 1px rgba(255,138,76,.6); color: var(--gold-hi); }
 .bc-name b { color: var(--ivory); }
 .bc-rw { border-radius: 2px; background: rgba(8,14,23,.55); box-shadow: inset 0 0 0 1px rgba(98,216,255,.1); }
+
+/* ---------------- Home: compact column on short / narrow screens ----------------
+   The card keeps kicker, region and mission; the reward line moves out of the way so Play stays high and nothing scrolls. */
+.mission-card .subribbon.small { padding: 0; max-width: 100%; white-space: normal; display: block; }
+.mission-card .mc-region { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-height: 760px) {
+  .mission-card { padding: 8px; gap: 10px; }
+}
+@media (max-width: 359px), (max-height: 620px) {
+  .mission-card { grid-template-columns: minmax(0, 1fr) 56px; }
+  .mission-card .thumb { display: none; }
+}
+@media (max-height: 620px) {
+  .mission-card .mc-region { -webkit-line-clamp: 1; font-size: .9375rem; }
+  .mission-card .mc-kicker { display: none; }
+  .home-body .btn.big { min-height: 54px; }
+}

@@ -4,7 +4,7 @@ import { completeMission } from '../src/core/progression';
 import { openChest, awardItem } from '../src/core/chest';
 import {
   applyWinMastery, claimHeroReward, claimWeaponReward, claimableCount, grantWeaponXp, heroMasteryStatus, heroRankForWins,
-  masteryStatus, perksForRank, rankForXp, titleForRank, trimForRank, weaponXp, winXpLines,
+  masteryStatus, perksForRank, rankForXp, titleForRank, trimForRank, weaponXp, winXpLines, winsToRank, winsToNextRank, masteryTiers, masteryXpGuide,
 } from '../src/core/mastery';
 import { MASTERY_RANK_XP, MASTERY_THRESHOLDS } from '../src/core/balance';
 import { masteryLevel } from '../src/core/chest';
@@ -136,5 +136,18 @@ describe('old saves', () => {
     const a = awardItem(s, W);
     expect(a.tokenGain).toBe(2);
     expect(a.save.masteryExtra?.[W]).toBe(1);
+  });
+});
+
+describe('progression helpers', () => {
+  it('estimates wins to the next rank and lists tiers and sources', () => {
+    expect(winsToRank(0, 2)).toBeGreaterThan(0);
+    expect(winsToRank(MASTERY_RANK_XP[3], 3)).toBe(0);
+    expect(winsToRank(0, 10)).toBeGreaterThan(winsToRank(0, 5));
+    expect(winsToNextRank(masteryStatus(base(), W))).toBeGreaterThan(0);
+    const tiers = masteryTiers();
+    expect(tiers[0].from).toBe(1);
+    expect(tiers[tiers.length - 1].to).toBe(10);
+    expect(masteryXpGuide().length).toBeGreaterThan(2);
   });
 });

@@ -9,7 +9,7 @@
  * "welcome back, claim your rewards". See docs/LEVELING.md.
  */
 import type { SaveState } from './types';
-import { awardItem, makeChest } from './chest';
+import { awardItem, grantVault, makeChest } from './chest';
 import { getSkin } from './content/items';
 import { currentChestChapter, type CompletionSummary } from './progression';
 import type { MasteryAward } from './mastery';
@@ -44,6 +44,7 @@ export function claimLevelReward(save: SaveState, level: number): { save: SaveSt
       for (let n = 2; s.chests.some((c) => c.id === id); n++) id = `chest_level_${lv}_${n}`;
       const entry = makeChest(s, id, Math.max(1, currentChestChapter(s)), 'level');
       s = { ...s, chests: [...s.chests, def.kind === 'epicChest' ? { ...entry, epicPlus: true } : entry] };
+      if (def.vault) s = grantVault(s, `level_vault_${lv}`, Math.max(1, currentChestChapter(s)), 'level');
       break;
     }
     case 'skin': {

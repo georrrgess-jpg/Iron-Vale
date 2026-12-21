@@ -1,30 +1,52 @@
-/* update_title: cinematic intro + idle title (owned by the TITLE implementer; loaded after ui.css).
-   Everything animated here is transform / opacity (compositor only). Loops start only once the intro is composed (.ti-idle)
-   and pause when the tab is hidden (.ti-paused). Reduced motion keeps the composed frame with no loops. */
+/* update_title: cinematic intro + idle title, Frostforge style (loaded after ui.css).
+   Midnight steel night: aurora ribbons, cold moonbeams from the upper right, frost mist, a glacier rim light on the hero, ember
+   accents. Everything animated here is transform / opacity (compositor only). Loops start only once the intro is composed
+   (.ti-idle) and pause when the tab is hidden (.ti-paused). Reduced motion keeps the composed frame with no loops. */
 
 /* ---------- structure ---------- */
-.title-screen { background: #170f26; }
+.title-screen { background: #0b1220; }
 .title-screen::after { display: none; }
 .ti-world { position: absolute; inset: 0; isolation: isolate; overflow: hidden; }
 .ti-world .vista { position: absolute; inset: 0; }
 .title-screen .vl { transform-origin: 50% 100%; }
 .ti-mover { position: absolute; inset: 0; transform-origin: 50% 71.8%; }
-.ti-sil { filter: brightness(.12) saturate(.5) drop-shadow(0 0 4px rgba(255, 226, 170, .85)) drop-shadow(0 0 14px rgba(255, 190, 120, .35)); }
+.ti-sil { filter: brightness(.1) saturate(.4) drop-shadow(0 0 4px rgba(150, 235, 255, .9)) drop-shadow(0 0 14px rgba(31, 180, 232, .45)); }
+/* glacier rim light on the hero (cold key from the upper right, a soft cyan halo); dropped on entry-level phones */
+.title-screen .vl-hero > .rig, .title-screen .ti-mover > .rig:not(.ti-sil) { filter: drop-shadow(2px -1px 0 rgba(150, 235, 255, .55)) drop-shadow(0 0 10px rgba(31, 180, 232, .32)); }
+.ti-lite .vl-hero > .rig, .ti-lite .ti-mover > .rig:not(.ti-sil) { filter: none; }
+
+/* aurora: two ribbons of glacier and ember-tinted light high in the sky, breathing slowly */
+.ti-aurora { pointer-events: none; overflow: hidden; }
+.ti-aurora i { position: absolute; left: -20%; width: 140%; height: 26%; }
+.ti-aurora .a { top: 8%; transform: rotate(-9deg);
+  background: radial-gradient(60% 46% at 30% 60%, rgba(98, 216, 255, .55), rgba(98, 216, 255, 0) 70%),
+              radial-gradient(48% 40% at 68% 42%, rgba(54, 230, 200, .42), rgba(54, 230, 200, 0) 72%); }
+.ti-aurora .b { top: 17%; height: 18%; transform: rotate(-5deg); opacity: .8;
+  background: radial-gradient(52% 44% at 56% 50%, rgba(140, 200, 255, .4), rgba(140, 200, 255, 0) 70%),
+              radial-gradient(30% 40% at 86% 60%, rgba(255, 138, 76, .22), rgba(255, 138, 76, 0) 72%); }
+.ti-idle .ti-aurora .a { animation: ti-aur-a 11s ease-in-out infinite alternate; }
+.ti-idle .ti-aurora .b { animation: ti-aur-b 15s ease-in-out infinite alternate; }
+@keyframes ti-aur-a { from { translate: -4% 0; opacity: .75; scale: 1 1; } to { translate: 4% -1%; opacity: 1; scale: 1.06 1.18; } }
+@keyframes ti-aur-b { from { translate: 5% 1%; opacity: .55; } to { translate: -5% 0; opacity: .95; } }
+.ti-lite .ti-aurora .b { display: none; }
 .ti-sil, .ti-mover > .rig { pointer-events: none; }
 .ti-sil.breath { animation: none; }
 
 /* hero spotlight (lives in the hero slot so it follows the frame) */
 .ti-spot { position: absolute; left: 50%; top: 71.8%; width: 78%; height: 34%; translate: -50% -78%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 56%, rgba(255, 240, 196, .6) 0%, rgba(255, 206, 128, .26) 38%, rgba(255, 190, 120, 0) 70%); }
+  background: radial-gradient(ellipse at 50% 56%, rgba(214, 244, 255, .5) 0%, rgba(98, 216, 255, .22) 38%, rgba(31, 180, 232, 0) 70%); }
+/* an ember underglow where the hero stands: the forge in the stone */
+.ti-spot::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 14%; height: 18%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 138, 76, .42), rgba(255, 138, 76, 0)); }
 .ti-spot-pulse { position: absolute; inset: 0; border-radius: inherit; background: inherit; }
 
 /* low mist over the plateau (drifts forever; thick at the start so the hero steps out of it) */
 .ti-mist { position: absolute; left: -12%; width: 124%; top: 56%; height: 24%; pointer-events: none; opacity: 0.2;
-  background: radial-gradient(ellipse 30% 50% at 18% 60%, rgba(255, 226, 244, .75), transparent 70%),
-              radial-gradient(ellipse 34% 46% at 58% 46%, rgba(255, 214, 236, .65), transparent 70%),
-              radial-gradient(ellipse 26% 54% at 90% 62%, rgba(250, 226, 255, .7), transparent 70%); }
+  background: radial-gradient(ellipse 30% 50% at 18% 60%, rgba(214, 240, 255, .8), transparent 70%),
+              radial-gradient(ellipse 34% 46% at 58% 46%, rgba(190, 232, 255, .7), transparent 70%),
+              radial-gradient(ellipse 26% 54% at 90% 62%, rgba(220, 244, 255, .75), transparent 70%); }
 .ti-idle .ti-mist { animation: ti-mist 28s ease-in-out infinite alternate; }
-@keyframes ti-mist { from { translate: 0 0; opacity: .2; } to { translate: 7% 0; opacity: .27; } }
+@keyframes ti-mist { from { translate: 0 0; opacity: .24; } to { translate: 7% 0; opacity: .34; } }
 
 /* god rays from the upper right, two layers breathing against each other */
 .ti-rays { position: absolute; left: -35%; top: -14%; width: 170%; height: 96%; pointer-events: none; opacity: 0.0; transform-origin: 66% 0; }
@@ -36,32 +58,37 @@
 .ti-lite .ti-ray.b, .ti-lite .ti-mist, .ti-lite .ti-spot-pulse { display: none; }
 .ti-lite .ti-ray.a { animation-duration: 26s; }
 .ti-ray.a { background: conic-gradient(from 150deg at 66% 0%,
-  transparent 0deg, rgba(255, 224, 168, 0.40) 6deg, transparent 13deg, transparent 20deg, rgba(255, 210, 150, 0.27) 25deg, transparent 31deg,
-  transparent 40deg, rgba(255, 232, 182, 0.36) 47deg, transparent 55deg, transparent 63deg, rgba(255, 205, 150, 0.23) 70deg, transparent 76deg, transparent 360deg); }
+  transparent 0deg, rgba(190, 236, 255, 0.30) 6deg, transparent 13deg, transparent 20deg, rgba(140, 214, 255, 0.2) 25deg, transparent 31deg,
+  transparent 40deg, rgba(214, 244, 255, 0.27) 47deg, transparent 55deg, transparent 63deg, rgba(120, 200, 255, 0.17) 70deg, transparent 76deg, transparent 360deg); }
 .ti-ray.b { background: conic-gradient(from 158deg at 66% 0%,
-  transparent 0deg, rgba(255, 238, 200, 0.29) 3deg, transparent 8deg, transparent 17deg, rgba(255, 216, 160, 0.31) 22deg, transparent 30deg,
-  transparent 38deg, rgba(255, 226, 176, 0.22) 42deg, transparent 49deg, transparent 58deg, rgba(255, 238, 200, 0.27) 63deg, transparent 69deg, transparent 360deg); }
+  transparent 0deg, rgba(220, 246, 255, 0.22) 3deg, transparent 8deg, transparent 17deg, rgba(150, 220, 255, 0.24) 22deg, transparent 30deg,
+  transparent 38deg, rgba(190, 236, 255, 0.17) 42deg, transparent 49deg, transparent 58deg, rgba(220, 246, 255, 0.2) 63deg, transparent 69deg, transparent 360deg); }
+/* the moon: a cold disc of light high on the right */
 .ti-sun { position: absolute; left: 0; right: 0; top: 0; height: 62%; pointer-events: none;
-  background: radial-gradient(ellipse 62% 70% at 77% -4%, rgba(255, 236, 190, .72) 0%, rgba(255, 214, 160, .34) 34%, rgba(255, 190, 150, 0) 72%); }
+  background: radial-gradient(ellipse 54% 62% at 77% -4%, rgba(214, 242, 255, .55) 0%, rgba(120, 200, 255, .22) 36%, rgba(60, 140, 220, 0) 72%); }
 .ti-idle .ti-sun { animation: ti-sun 7s ease-in-out infinite alternate; }
 @keyframes ti-sun { from { opacity: 1; } to { opacity: .74; } }
 .ti-fx { position: absolute; left: 0; top: 0; pointer-events: none; }
 .ti-vig { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(120% 82% at 50% 46%, rgba(20, 8, 38, 0) 52%, rgba(20, 8, 38, .5) 100%),
-              linear-gradient(to top, rgba(26, 14, 44, .62), rgba(26, 14, 44, 0) 34%); }
-.ti-dim { position: absolute; inset: 0; background: #170f26; pointer-events: none; opacity: 0; }
+  background: radial-gradient(120% 82% at 50% 46%, rgba(6, 12, 24, 0) 52%, rgba(6, 12, 24, .55) 100%),
+              linear-gradient(to top, rgba(9, 16, 30, .7), rgba(9, 16, 30, 0) 36%); }
+.ti-dim { position: absolute; inset: 0; background: #0b1220; pointer-events: none; opacity: 0; }
 .title-screen:not(.playing):not(.composed):not(.mini) .ti-dim { opacity: 1; }
 .ti-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0;
-  background: radial-gradient(60% 34% at 50% 13%, rgba(255, 246, 214, .95), rgba(255, 214, 140, .45) 45%, rgba(255, 190, 110, 0) 75%); }
+  background: radial-gradient(60% 34% at 50% 13%, rgba(240, 252, 255, .95), rgba(98, 216, 255, .45) 45%, rgba(31, 180, 232, 0) 75%); }
 
 /* letterbox */
 .ti-bar { position: absolute; left: 0; right: 0; height: max(8%, calc(var(--safe-t) + 14px)); z-index: 1; pointer-events: none;
-  background: linear-gradient(#08050e, #0d0816); display: none; }
-.ti-bar.bot { bottom: 0; height: max(8%, calc(var(--safe-b) + 14px)); background: linear-gradient(#0d0816, #08050e); }
+  background: linear-gradient(#05090f, #090f1a); display: none; }
+.ti-bar.bot { bottom: 0; height: max(8%, calc(var(--safe-b) + 14px)); background: linear-gradient(#090f1a, #05090f); }
 /* feathered inner edge: the bars read as a soft cinematic mask, never a hard-edged slab sweeping over the art */
-.ti-bar::after { content: ''; position: absolute; left: 0; right: 0; height: 26px; background: linear-gradient(#0d0816, rgba(13, 8, 22, 0)); }
+.ti-bar::after { content: ''; position: absolute; left: 0; right: 0; height: 26px; background: linear-gradient(#090f1a, rgba(9, 15, 26, 0)); }
 .ti-bar.top::after { top: 100%; }
-.ti-bar.bot::after { bottom: 100%; background: linear-gradient(rgba(13, 8, 22, 0), #0d0816); }
+.ti-bar.bot::after { bottom: 100%; background: linear-gradient(rgba(9, 15, 26, 0), #090f1a); }
+/* a hairline of glacier light on the inner edge of each bar */
+.ti-bar.top::before, .ti-bar.bot::before { content: ''; position: absolute; left: 10%; right: 10%; height: 1px; background: linear-gradient(90deg, transparent, rgba(98, 216, 255, .55), transparent); }
+.ti-bar.top::before { bottom: 0; }
+.ti-bar.bot::before { top: 0; }
 .ti-bar.top { top: 0; }
 .title-screen.playing .ti-bar { display: block; }
 
@@ -69,26 +96,33 @@
 .title-screen .logo-wrap { z-index: 2; }
 .ti-logo { position: relative; }
 .ti-logo-glow { position: absolute; left: -22%; right: -22%; top: -42%; bottom: -34%; pointer-events: none; opacity: 0;
-  background: radial-gradient(closest-side, rgba(255, 214, 120, .5), rgba(255, 150, 190, .22) 52%, rgba(255, 150, 190, 0) 100%); }
+  background: radial-gradient(closest-side, rgba(98, 216, 255, .42), rgba(31, 120, 220, .2) 52%, rgba(31, 120, 220, 0) 100%); }
+/* a thin ember underline glows beneath the mark */
+.ti-logo::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 2%; height: 10%; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255, 138, 76, .55), rgba(255, 138, 76, 0)); }
+.title-screen.composed .ti-logo::after, .title-screen.mini .ti-logo::after { opacity: 1; }
+.ti-idle .ti-logo::after { animation: ti-ember 3.2s ease-in-out infinite; }
+@keyframes ti-ember { 0%, 100% { opacity: .7; scale: 1; } 50% { opacity: 1; scale: 1.08 1.2; } }
 .title-screen.composed .ti-logo-glow, .title-screen.playing .ti-logo-glow, .title-screen.mini .ti-logo-glow { opacity: .85; }
 .ti-shine { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .ti-shine i { position: absolute; top: -12%; bottom: -12%; left: 0; width: 46%; opacity: 0;
-  background: linear-gradient(100deg, rgba(255,240,190,0) 0%, rgba(255, 238, 180, .0) 24%, rgba(255, 244, 205, .55) 44%, rgba(255, 255, 255, .98) 49.5%, rgba(255, 255, 255, .98) 50.5%, rgba(255, 244, 205, .55) 56%, rgba(255, 238, 180, 0) 76%, rgba(255,240,190,0) 100%);
+  background: linear-gradient(100deg, rgba(200,240,255,0) 0%, rgba(200, 240, 255, .0) 24%, rgba(190, 236, 255, .55) 44%, rgba(255, 255, 255, .98) 49.5%, rgba(255, 255, 255, .98) 50.5%, rgba(190, 236, 255, .55) 56%, rgba(200, 240, 255, 0) 76%, rgba(200,240,255,0) 100%);
   transform: translateX(-140%) skewX(-18deg); }
 .ti-star { position: absolute; left: 50%; top: 73%; width: 54px; height: 54px; margin: -27px 0 0 -27px; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle, #fff 0 10%, rgba(255, 238, 190, .8) 22%, rgba(255, 210, 120, 0) 55%); }
+  background: radial-gradient(circle, #fff 0 10%, rgba(190, 240, 255, .8) 22%, rgba(98, 216, 255, 0) 55%); }
 .ti-spark { position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px; pointer-events: none; opacity: 0; z-index: 3;
-  background: radial-gradient(circle, #fff 0 8%, rgba(255, 238, 190, .8) 20%, rgba(255, 210, 120, 0) 52%); }
+  background: radial-gradient(circle, #fff 0 8%, rgba(190, 240, 255, .8) 20%, rgba(98, 216, 255, 0) 52%); }
 .ti-star::before, .ti-star::after, .ti-spark::before, .ti-spark::after { content: ''; position: absolute; left: 50%; top: 50%; background: linear-gradient(90deg, rgba(255,255,255,0), #fff 50%, rgba(255,255,255,0)); width: 190%; height: 2px; margin: -1px 0 0 -95%; border-radius: 2px; }
 .ti-star::after, .ti-spark::after { transform: rotate(90deg); }
 .ti-ring { position: absolute; left: 50%; top: 46%; width: 62%; aspect-ratio: 1; margin: -31% 0 0 -31%; border-radius: 50%; pointer-events: none; opacity: 0;
-  background: radial-gradient(closest-side, rgba(255, 240, 200, 0) 56%, rgba(255, 236, 178, .95) 64%, rgba(255, 190, 110, .5) 70%, rgba(255, 190, 110, 0) 78%); }
-.ti-tag { position: relative; left: 50%; translate: -50% 0; width: max-content; max-width: 100vw; margin: 6px 0 0; text-align: center; font: 700 clamp(.75rem, 3.4vw, .8125rem)/1 var(--font-display); letter-spacing: .26em; text-transform: uppercase; color: #fff0c8;
-  text-shadow: 0 1px 0 #2a1235, 0 0 3px rgba(26, 8, 38, .95), 0 0 9px rgba(26, 8, 38, .85), 0 0 14px rgba(255, 190, 110, .45), 0 2px 8px rgba(20, 6, 30, .8); white-space: nowrap; }
-.ti-tag::before, .ti-tag::after { content: ''; display: inline-block; width: 18px; height: 1px; vertical-align: middle; margin: 0 10px 2px;
-  background: linear-gradient(90deg, rgba(255, 220, 150, 0), rgba(255, 220, 150, .85)); }
-.ti-tag::after { background: linear-gradient(90deg, rgba(255, 220, 150, .85), rgba(255, 220, 150, 0)); }
+  background: radial-gradient(closest-side, rgba(220, 246, 255, 0) 56%, rgba(220, 248, 255, .95) 63%, rgba(98, 216, 255, .55) 69%, rgba(255, 138, 76, .25) 74%, rgba(255, 138, 76, 0) 79%); }
+.ti-tag { position: relative; left: 50%; translate: -50% 0; width: max-content; max-width: 100vw; margin: 6px 0 0; text-align: center; font: 700 clamp(.75rem, 3.4vw, .8125rem)/1 var(--font-display); letter-spacing: .26em; text-transform: uppercase; color: #e6f6ff;
+  text-shadow: 0 1px 0 #06101c, 0 0 3px rgba(5, 10, 20, .95), 0 0 9px rgba(5, 10, 20, .85), 0 0 14px rgba(98, 216, 255, .45), 0 2px 8px rgba(4, 8, 16, .8); white-space: nowrap; }
+/* diamond-tipped hairlines either side: glacier fading to an ember point */
+.ti-tag::before, .ti-tag::after { content: ''; display: inline-block; width: 22px; height: 1px; vertical-align: middle; margin: 0 10px 2px;
+  background: linear-gradient(90deg, rgba(98, 216, 255, 0), rgba(98, 216, 255, .9) 80%, #ff8a4c); }
+.ti-tag::after { background: linear-gradient(90deg, #ff8a4c, rgba(98, 216, 255, .9) 20%, rgba(98, 216, 255, 0)); }
 
 @media (max-width: 359px) { .ti-tag::before, .ti-tag::after { display: none; } .ti-tag { letter-spacing: .2em; } }
 
@@ -109,36 +143,48 @@
 .ti-cta { position: relative; width: min(84%, 340px); }
 .title-screen .ti-dock .continue { position: relative; left: auto; bottom: auto; translate: none; width: 100%; z-index: 1; flex-direction: column; gap: 2px; min-height: 68px; padding-block: 6px; }
 .title-screen .ti-dock .continue.long { font-size: clamp(1.1rem, 6vw, 1.35rem); letter-spacing: .03em; }
-.ti-sub { display: block; align-self: stretch; min-width: 0; text-align: center; font: 700 .75rem/1.15 var(--font-ui); letter-spacing: .03em; text-transform: none; color: rgba(255, 247, 224, .92);
-  text-shadow: 0 1px 2px rgba(6, 40, 44, .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ti-sub { display: block; align-self: stretch; min-width: 0; text-align: center; font: 700 .75rem/1.15 var(--font-ui); letter-spacing: .03em; text-transform: none; color: rgba(238, 249, 255, .94);
+  text-shadow: 0 1px 2px rgba(4, 30, 52, .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ti-sub:empty { display: none; }
-.ti-live { display: inline-block; vertical-align: 1px; margin-right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #fff3c4; box-shadow: 0 0 0 2px rgba(255, 220, 130, .35), 0 0 8px 1px rgba(255, 220, 130, .8); }
+.ti-live { display: inline-block; vertical-align: 1px; margin-right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #ffd2b0; box-shadow: 0 0 0 2px rgba(255, 138, 76, .35), 0 0 8px 1px rgba(255, 138, 76, .8); }
 .ti-idle .continue.resuming .ti-live { animation: ti-live 1.6s ease-in-out infinite; }
 @keyframes ti-live { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .45; scale: .75; } }
-.ti-cta-glow, .ti-cta-ring { position: absolute; inset: 0; border-radius: 999px; pointer-events: none; opacity: 0; }
-.ti-cta-glow { z-index: 0; box-shadow: 0 0 34px 8px rgba(95, 240, 224, .5), 0 0 80px 18px rgba(150, 90, 230, .28); }
-.ti-cta-ring { z-index: 0; border: 2px solid rgba(150, 255, 240, .8); }
+.ti-cta-glow, .ti-cta-ring { position: absolute; inset: 0; border-radius: 8px; pointer-events: none; opacity: 0; }
+.ti-cta-glow { z-index: 0; box-shadow: 0 0 30px 6px rgba(31, 180, 232, .5), 0 0 76px 18px rgba(31, 120, 220, .26); }
+/* the ring is a chamfered glacier outline that expands off the button */
+.ti-cta-ring { z-index: 0; inset: -2px; border-radius: 0; clip-path: var(--chamfer); background: linear-gradient(90deg, rgba(150, 235, 255, .9), rgba(255, 138, 76, .7), rgba(150, 235, 255, .9));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); padding: 2px; }
+/* ember corner ticks frame the Play button */
+.ti-cta::before, .ti-cta::after { content: ''; position: absolute; z-index: 2; top: 50%; width: 12px; height: 12px; margin-top: -6px; pointer-events: none; rotate: 45deg;
+  background: linear-gradient(135deg, #ffd2b0, #ff8a4c 55%, #c4541f); box-shadow: 0 0 10px rgba(255, 138, 76, .7); border: 1.5px solid #0a1322; opacity: 0; transition: opacity .3s; }
+.ti-cta::before { left: -7px; }
+.ti-cta::after { right: -7px; }
+.title-screen.can-continue .ti-cta::before, .title-screen.can-continue .ti-cta::after { opacity: 1; }
 .title-screen.can-continue .ti-cta-glow { opacity: .55; }
 .title-screen:not(.playing):not(.composed):not(.mini) .ti-cta-ring { opacity: 0; }
 .ti-row { display: flex; align-items: center; gap: 6px; width: min(94%, 372px); min-height: 48px; }
 .ti-gap { flex: 1 1 auto; min-width: 4px; }
 .title-screen .ti-row .settings { position: relative; right: auto; bottom: auto; flex: none; }
-.ti-link { flex: none; min-height: 48px; min-width: 48px; padding: 0 10px; border: 0; background: none; cursor: pointer; font: 700 .8125rem/1 var(--font-ui); letter-spacing: .05em; color: rgba(255, 240, 214, .82); text-decoration: underline; text-decoration-color: rgba(255, 224, 160, .35); text-underline-offset: 4px;
-  text-shadow: 0 1px 2px rgba(20, 6, 30, .9), 0 0 8px rgba(20, 6, 30, .7); }
+.ti-link { flex: none; min-height: 48px; min-width: 48px; padding: 0 10px; border: 0; background: none; cursor: pointer; font: 700 .8125rem/1 var(--font-ui); letter-spacing: .05em; color: rgba(230, 244, 255, .86); text-decoration: underline; text-decoration-color: rgba(98, 216, 255, .45); text-underline-offset: 4px;
+  text-shadow: 0 1px 2px rgba(4, 8, 16, .9), 0 0 8px rgba(4, 8, 16, .7); }
 .ti-link[hidden], .ti-lv[hidden] { display: none; }
-.ti-lv { position: relative; flex: 0 1 auto; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 6px; border-radius: 999px; cursor: pointer; color: #fff0d2;
-  background: rgba(20, 10, 36, .66); border: 1px solid rgba(255, 224, 160, .3); box-shadow: 0 2px 10px rgba(6, 2, 14, .5); }
-.ti-lv.ready { border-color: rgba(255, 214, 120, .75); box-shadow: 0 2px 10px rgba(6, 2, 14, .5), 0 0 14px rgba(255, 200, 90, .35); }
+.ti-lv { position: relative; flex: 0 1 auto; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 6px; border-radius: 0; clip-path: var(--chamfer-s); cursor: pointer; color: #eef5fc;
+  background: linear-gradient(180deg, rgba(39, 56, 79, .85), rgba(20, 30, 45, .9)); border: 0; box-shadow: var(--edge-glacier); }
+.ti-lv.ready { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255, 138, 76, .7), inset 0 -10px 18px -10px rgba(255, 138, 76, .45); }
 .ti-lvb { flex: none; }
 .ti-lv-t { display: grid; gap: 1px; min-width: 0; text-align: left; line-height: 1.1; }
 .ti-lv-t b { font: 800 .8125rem/1.1 var(--font-ui); letter-spacing: .02em; white-space: nowrap; }
-.ti-lv-t em { font: 700 .75rem/1.1 var(--font-ui); font-style: normal; color: rgba(255, 232, 190, .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
-.ti-lv.ready .ti-lv-t em { color: #ffd978; }
-.ti-lv-dot { position: absolute; right: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: #ff5a7a; border: 2px solid #1a0e2c; box-shadow: 0 0 8px rgba(255, 90, 122, .8); }
+.ti-lv-t em { font: 700 .75rem/1.1 var(--font-ui); font-style: normal; color: rgba(169, 189, 211, .95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
+.ti-lv.ready .ti-lv-t em { color: #ffb68a; }
+.ti-lv-dot { position: absolute; right: 4px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #ff8a4c; border: 2px solid #0f1724; box-shadow: 0 0 8px rgba(255, 138, 76, .9); }
 .ti-idle .ti-lv-dot { animation: ti-live 1.8s ease-in-out infinite; }
-.ti-ver { display: block; font: 700 .75rem/1 var(--font-ui); letter-spacing: .08em; color: rgba(255, 240, 214, .55); text-shadow: 0 1px 2px rgba(20, 6, 30, .9); padding: 2px 0 0; }
-.title-screen .skip { left: 50%; right: auto; top: auto; bottom: calc(4.5% + var(--safe-b)); translate: -50% 0; min-width: 0; min-height: 44px; padding: 0 22px; z-index: 4; border-radius: 999px;
-  background: rgba(14, 8, 24, .72); border: 1px solid rgba(255, 224, 160, .32); box-shadow: 0 2px 10px rgba(6, 2, 14, .55); color: #fff0d2; font: 700 .8125rem/1 var(--font-ui); letter-spacing: .2em; text-shadow: 0 1px 2px rgba(10, 4, 20, .9); }
+.ti-ver { display: block; font: 700 .75rem/1 var(--font-ui); letter-spacing: .08em; color: rgba(169, 189, 211, .7); text-shadow: 0 1px 2px rgba(4, 8, 16, .9); padding: 2px 0 0; }
+.title-screen .skip { left: 50%; right: auto; top: auto; bottom: calc(4.5% + var(--safe-b)); translate: -50% 0; min-width: 0; min-height: 44px; padding: 0 22px; z-index: 4; border-radius: 0; clip-path: var(--chamfer-s);
+  background: rgba(10, 17, 28, .78); border: 0; box-shadow: var(--edge-glacier); color: #e6f6ff; font: 700 .8125rem/1 var(--font-ui); letter-spacing: .2em; text-shadow: 0 1px 2px rgba(4, 8, 16, .9); }
+/* the quiet row reads over the foliage: a frosted steel strip with a glacier hairline */
+.title-screen .ti-dock .ti-row::before { border-radius: 0; clip-path: var(--chamfer-s); border: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 36, .7), rgba(9, 14, 23, .84)); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 0 0 0 1px rgba(98, 216, 255, .2); }
+.title-screen .ti-dock .ti-row .ti-link { color: #e6f4ff; text-decoration-color: rgba(98, 216, 255, .5); }
 .title-screen .skip::after { content: ''; margin: 0; }
 
 /* ---------- idle loops (start once composed) ---------- */
@@ -160,7 +206,7 @@
 @keyframes ti-shine { 0% { opacity: 1; transform: translateX(-140%) skewX(-18deg); } 16%, 100% { opacity: 1; transform: translateX(340%) skewX(-18deg); } }
 /* the button itself stays still (automation and screen readers treat a moving target as unstable); its aura breathes */
 .ti-idle.can-continue .ti-cta-ring { animation: ti-cta-ring 2.6s ease-out infinite; }
-@keyframes ti-cta-ring { 0% { opacity: .75; scale: 1; } 70%, 100% { opacity: 0; scale: 1.1 1.38; } }
+@keyframes ti-cta-ring { 0% { opacity: .8; scale: 1; } 70%, 100% { opacity: 0; scale: 1.08 1.3; } }
 .ti-idle.can-continue .ti-cta-glow { animation: ti-cta-glow 2.6s ease-in-out infinite; }
 @keyframes ti-cta-glow { 0%, 100% { opacity: .55; scale: 1; } 50% { opacity: .95; scale: 1.05; } }
 .ti-paused *, .ti-paused *::before, .ti-paused *::after { animation-play-state: paused !important; }
@@ -168,15 +214,16 @@
 /* ---------- leaving: gate-open transition into Home ---------- */
 .title-screen.leaving { pointer-events: none; }
 .ti-flood { position: absolute; inset: 0; z-index: 70; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle farthest-corner at 50% 60%, #ffe6a4 0%, #f7c88c 14%, #e9a6cf 42%, #9566c8 78%, #523380 100%); }
-/* Screen flash off: a dim plum-gold wash, no bright core */
-.ti-flood.soft { background: radial-gradient(circle farthest-corner at 50% 60%, #c99a6a 0%, #a778a8 40%, #6c4a9a 78%, #3b2662 100%); }
+  background: radial-gradient(circle farthest-corner at 50% 60%, #e9f9ff 0%, #a8e6ff 14%, #4fb8ea 42%, #1d5f9e 78%, #0f2a4a 100%); }
+/* Screen flash off: a dim steel-blue wash, no bright core */
+.ti-flood.soft { background: radial-gradient(circle farthest-corner at 50% 60%, #6f9cc2 0%, #3f6d99 40%, #24446a 78%, #142640 100%); }
 .ti-iris { position: absolute; inset: 0; z-index: 69; pointer-events: none; opacity: 0;
-  background: radial-gradient(closest-side at 50% 60%, rgba(23, 15, 38, 0) 22%, rgba(23, 15, 38, .92) 100%); }
+  background: radial-gradient(closest-side at 50% 60%, rgba(11, 18, 32, 0) 22%, rgba(11, 18, 32, .92) 100%); }
 
 /* ---------- reduced motion: composed frame, no loops, no letterbox ---------- */
 .reduced .ti-mist, .reduced .ti-fx, .reduced .ti-bar, .reduced .ti-flash, .reduced .ti-ring, .reduced .ti-shine, .reduced .ti-spot-pulse { display: none; }
 .reduced .ti-cta-ring, .reduced .ti-star, .reduced .ti-spark, .reduced .ti-cloth { display: none; }
 .reduced .ti-sun { animation: none !important; }
 .reduced .ti-ray, .reduced .ti-logo-glow, .reduced .continue, .reduced .ti-cta-glow, .reduced .vl-ruins, .reduced .vl-hero, .reduced .vl-fore { animation: none !important; }
+.reduced .ti-aurora i, .reduced .ti-logo::after { animation: none !important; }
 .reduced .ti-rays { opacity: .6; }

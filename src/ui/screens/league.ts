@@ -61,13 +61,13 @@ function pageHead(title: string, onBack: () => void, right?: HTMLElement | null)
     h('div', { class: 'ph-slot ph-r' }, right ?? null));
 }
 
-function rewardChips(rw: LeagueReward, size: 'sm' | 'md' = 'sm'): HTMLElement[] {
+function rewardChips(rw: LeagueReward, size: 'sm' | 'md' = 'sm', compact = false): HTMLElement[] {
   const out: HTMLElement[] = [];
-  if (rw.chest) out.push(rewardChip({ kind: rw.chest === 'epic' ? 'epicChest' : 'chest' }, { size }));
+  if (rw.chest) out.push(rewardChip({ kind: rw.chest === 'epic' ? 'epicChest' : 'chest' }, { size, ...(compact ? { text: rw.chest === 'epic' ? 'Epic+' : 'Chest' } : {}) }));
   if (rw.tokens > 0) out.push(rewardChip({ kind: 'tokens', amount: rw.tokens }, { size }));
   if (rw.xp > 0) out.push(rewardChip({ kind: 'xp', amount: rw.xp }, { size }));
-  if (rw.frame) out.push(rewardChip({ kind: 'frame', label: `${LEAGUE_FRAMES[rw.frame]} frame` }, { size, text: `${LEAGUE_FRAMES[rw.frame]} frame` }));
-  if (rw.title) out.push(rewardChip({ kind: 'title', label: rw.title }, { size, text: `Title: ${rw.title}` }));
+  if (rw.frame) out.push(rewardChip({ kind: 'frame', label: `${LEAGUE_FRAMES[rw.frame]} frame` }, { size, text: compact ? 'Frame' : `${LEAGUE_FRAMES[rw.frame]} frame` }));
+  if (rw.title) out.push(rewardChip({ kind: 'title', label: rw.title }, { size, text: compact ? 'Title' : `Title: ${rw.title}` }));
   return out;
 }
 
@@ -279,7 +279,7 @@ register('league', () => {
         emblem(i * 3 + 2, 64, { divs: false, locked: !reached }),
         h('b', null, t.title),
         h('small', { class: 'num' }, `${fmtN(i * 3 * DIV_GLORY)}+`),
-        rwd ? h('div', { class: 'lg-tier-rw' }, ...rewardChips(rwd)) : h('small', { class: 'lg-tier-rw none' }, 'Start'),
+        rwd ? h('div', { class: 'lg-tier-rw' }, ...rewardChips(rwd, 'sm', true)) : h('small', { class: 'lg-tier-rw none' }, 'Start'),
         reached && rwd ? h('span', { class: 'lg-got' }, 'Earned') : null));
     });
     kids.push(h('section', { class: 'lg-card' }, h('h3', { class: 'lg-sub' }, glyph('crown'), 'Tier rewards'), h('p', { class: 'lg-fine left' }, 'Paid once, the first time you reach each tier.'), tiers));
@@ -289,7 +289,7 @@ register('league', () => {
         h('li', null, `Win bouts for Glory. Every ${DIV_GLORY} Glory is a division; three divisions make a tier.`),
         h('li', null, `Your first ${LEAGUE_RANKED_PER_DAY} fights each day are ranked: +${GLORY.ranked} Glory on a win.`),
         h('li', null, 'Champions are tougher but pay more; win streaks add Glory.'),
-        h('li', null, 'You never fall out of a tier, and a fresh promotion is shielded once.'),
+        h('li', null, 'Losses never drop you out of a tier, and a fresh promotion is shielded once.'),
         h('li', null, 'Seasons end every Monday (UTC): placement rewards, then Glory drops one tier.'))));
 
     body.replaceChildren(...kids);
@@ -511,3 +511,29 @@ function promotion(res: LeagueResult): Promise<void> {
     window.setTimeout(() => { rewardBurst(newEm, { rarity: big ? 'legendary' : 'epic', sound: false }); if (big) confetti(newEm, { count: 44 }); }, 900);
   });
 }
+
+// ---------------------------------------------------------------- unlock moment
+
+/** "New mode unlocked" panel, once, the first calm moment on Home or Campaign after the chapter 2 boss falls (after the Belfry's own panel). */
+function announce(): void {
+  store.setFlag('league:announced');
+  leagueSfx('leagueTierUp', { n: 2 }); buzz(40);
+  const panel = h('div', { class: 'panel lg-announce' },
+    h('div', { class: 'lg-ann-art', 'aria-hidden': 'true' }, h('i', { class: 'lg-aurora' }), emblem(15, 96, { divs: false, cls: 'float' }), emblem(17, 128, { divs: false, cls: 'float' }), emblem(9, 96, { divs: false, cls: 'float' })),
+    h('small', null, 'New mode unlocked'),
+    h('h2', { class: 'display' }, `The ${LEAGUE_NAME}`),
+    h('p', null, `Duel rival champions for Glory. Climb from Iron to Frost Champion, win ${LEAGUE_RANKED_PER_DAY} ranked bouts a day, and top the weekly season.`),
+    h('div', { class: 'lg-actions two' },
+      button('Later', 'plum wide', () => closeModal()),
+      button('Enter', 'gold wide glow', () => { closeModal(); app.push('league'); })));
+  openModal(panel);
+}
+let calm = 0;
+window.setInterval(() => {
+  const n = app.topName ?? '';
+  const s = store.save;
+  const waitClimb = !s.flags['climb:announced'];
+  if (s.flags['league:announced'] || waitClimb || (n !== 'home' && n !== 'campaign') || app.modalLayer || s.pendingReveal || !leagueUnlocked(s)) { calm = 0; return; }
+  calm += 400;
+  if (calm >= 2200) { calm = 0; announce(); }
+}, 400);

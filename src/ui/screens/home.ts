@@ -17,16 +17,18 @@ import { levelStrip, welcomeBack } from '../level_home';
 import { maybeCelebratePending } from '../levelup';
 import { levelStatus } from '../../core/level';
 import { profileFrame } from '../../core/xp';
-import { getMission, CHAPTERS } from '../../core/content/campaign';
+import { getMission, CHAPTERS, chapterArt } from '../../core/content/campaign';
 import { homeMission, missionRewardPreview } from '../../core/progression';
 import { oddsModal } from './rewards';
 import { getWeapon, itemName, itemRarity, getHero } from '../../core/content/items';
 import { playMusic, sfx, buzz } from '../../game/audio';
 import * as saveCore from '../../core/save';
 import { flyToCounter } from '../itemkit';
+import { chestEl } from '../chest_art';
 import { leagueDock } from './league';
 
 export function mapKey(chapter: number): string {
+  if (!img(`bg_map_c${chapter}`)) chapter = chapterArt(chapter).chapter; // Frostforge: chapter 11 borrows a painted map
   return img(`bg_map_c${chapter}`) ? `bg_map_c${chapter}` : 'bg_map_c1';
 }
 
@@ -105,7 +107,7 @@ register('home', () => {
     // Reward: a guaranteed item only when guaranteed, otherwise the chest with a real chance (F-12).
     const rp = missionRewardPreview(s, missionId);
     const loot = rp.kind === 'chest'
-      ? h('div', { class: 'loot chest' }, h('img', { src: img('chest_closed'), alt: '' }))
+      ? h('div', { class: 'loot chest' }, chestEl('victory', 54))
       : h('div', { class: 'loot' }, itemArt(rp.itemId, 58));
     // Lead with what a win is sure to pay (item or chest, XP, a level-up); chest odds live in the Odds sheet (critic P1-10).
     const hook = missionHook(missionId);

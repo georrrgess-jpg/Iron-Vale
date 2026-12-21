@@ -877,7 +877,7 @@ export function pursuitTiers(save: SaveState): PursuitTiers {
 
 /** One reward on a chapter's track: star milestones and the boss's first-clear rewards. */
 export interface BriefReward {
-  kind: 'weapon' | 'skin' | 'hero' | 'tokens' | 'mode';
+  kind: 'weapon' | 'skin' | 'hero' | 'tokens' | 'mode' | 'vault';
   id?: string;
   amount?: number;
   label: string;
@@ -928,6 +928,7 @@ export function chapterBrief(save: SaveState, chapter: number): ChapterBrief {
   if (sig) bossRewards.push({ kind: 'weapon', id: sig.id, label: sig.name, got: cleared });
   if (meta.heroUnlock) bossRewards.push({ kind: 'hero', id: meta.heroUnlock, label: `${getHero(meta.heroUnlock)?.name ?? meta.heroUnlock} joins`, got: cleared });
   const bounty = CHAPTER_BOUNTY_TOKENS[chapter - 1] ?? 0;
+  bossRewards.push({ kind: 'vault', label: 'Aurora Vault', got: cleared });
   if (bounty > 0) bossRewards.push({ kind: 'tokens', amount: bounty, label: `${bounty} tokens`, got: cleared });
   if (meta.modeUnlock) bossRewards.push({ kind: 'mode', label: meta.modeUnlock, got: cleared });
   const next = ms.find((m) => isMissionUnlocked(save, m.id) && !isMissionCleared(save, m.id));

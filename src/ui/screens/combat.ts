@@ -30,7 +30,8 @@ import { PlateHud } from '../battle_hud';
 import { explainStrike } from '../../core/damage_explain';
 import { GUARD_REDUCTION } from '../../core/timing';
 import { DamageFx, planDamage, tallyFromBreakdown, splitHits, type DmgSpec, type DmgPlan, type Geo } from '../damage_fx';
-import { battleBgKey } from './preview';
+import { battleBgKey, battleBgFilter } from './preview';
+import { enemyTint } from '../../core/content/enemies';
 import { climbFight, climbSave, climbFinish, climbFightTray } from './climb';
 import { leagueFight, leagueSave, leagueFinish } from './league';
 import {
@@ -307,6 +308,7 @@ register('combat', (params) => {
   el.append(fx, fxa);
 
   const st = stage(battleBgKey(mission?.chapter ?? climb?.chapter ?? league?.chapter ?? 1), 1280 / 850);
+  st.el.style.filter = battleBgFilter(mission?.chapter ?? climb?.chapter ?? league?.chapter ?? 1); // Frostforge: borrowed backdrops are colour-graded (chapter 11)
   arena.appendChild(st.el);
   const heroBox = h('div', { class: 'cb-hero' });
   const foeBox = h('div', { class: 'cb-foe' });
@@ -462,6 +464,7 @@ register('combat', (params) => {
     const boss = !!encounter.enemy.boss;
     const key = state.enemy.id === 'c1_bell_tyrant' && state.enemy.phase > 0 && img('enemy_c1_bell_tyrant_p2') ? 'enemy_c1_bell_tyrant_p2' : enemyArtKey(state.enemy.id);
     foeImg.src = img(key);
+    foeImg.style.filter = enemyTint(state.enemy.id); // Frostforge: borrowed enemy sprites carry a colour grade
     foeImg.style.height = foeHeight();
     foeBox.classList.toggle('elite', state.enemy.id.endsWith('_elite'));
     foeBox.dataset.variant = /_(initiate|acolyte|recruit|warden)(_elite)?$/.exec(state.enemy.id)?.[1] ?? '';

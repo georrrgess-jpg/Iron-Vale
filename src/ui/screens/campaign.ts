@@ -16,6 +16,7 @@ import {
 } from '../../core/content/campaign';
 import { chapterStars, starFlags, selectMission, pursuitInfo, pursuitTiers, missionRewardPreview, chapterBrief, type BriefReward } from '../../core/progression';
 import { levelStatus } from '../../core/xp';
+import { enemyTint } from '../../core/content/enemies';
 import { goalIcon, missionHook } from '../goals';
 import { itemName, itemRarity } from '../../core/content/items';
 import type { MissionDef } from '../../core/types';
@@ -29,6 +30,7 @@ import { climbChip } from './climb';
 import { MAP_DEFS, frameFor, laurel, legPath, SWORDS_GLYPH, REGION_FX, type Pt } from './map_art';
 import { motion } from '../motion';
 import { rewardIcon as kitIcon } from '../itemkit';
+import { chestEl } from '../chest_art';
 
 /** Node positions along the painted path, in painting fractions (shared map composition). */
 export const NODE_POS: Array<[number, number]> = [
@@ -198,24 +200,25 @@ register('campaign', () => {
     const b = chapterBrief(store.save, chapter);
     const lv = levelStatus(store.save).level;
     const tone = levelTone(lv, b.recommendedLevel);
-    const lvChip = h('span', { class: `cb-lv t-${tone}`, title: `Recommended level ${b.recommendedLevel}. You are level ${lv}.` },
+    const lvChip = h('span', { class: `chb-lv t-${tone}`, title: `Recommended level ${b.recommendedLevel}. You are level ${lv}.` },
       h('small', null, 'Rec'), h('b', { class: 'num' }, `Lv ${b.recommendedLevel}`));
     const pct = Math.min(100, (b.stars / 24) * 100);
-    const track = h('span', { class: 'cb-track', style: `--pct:${pct}%` },
-      h('i', { class: 'cb-bar' }, h('i')),
-      ...b.starTrack.map((r) => h('span', { class: 'cb-mark' + (r.got ? ' got' : '') + (r.stars === 24 ? ' end' : ''), style: `--at:${((r.stars ?? 0) / 24) * 100}%` },
+    const track = h('span', { class: 'chb-track', style: `--pct:${pct}%` },
+      h('i', { class: 'chb-bar' }, h('i')),
+      ...b.starTrack.map((r) => h('span', { class: 'chb-mark' + (r.got ? ' got' : '') + (r.stars === 24 ? ' end' : ''), style: `--at:${((r.stars ?? 0) / 24) * 100}%` },
         kitIcon(r.kind === 'skin' ? { kind: 'skin', id: r.id } : { kind: 'tokens', amount: r.amount }, 20), h('small', { class: 'num' }, `${r.stars}`))));
-    const loot = h('span', { class: 'cb-loot' + (b.state === 'cleared' ? ' got' : '') },
+    const loot = h('span', { class: 'chb-loot' + (b.state === 'cleared' ? ' got' : '') },
       ...b.bossRewards.filter((r) => r.kind === 'weapon' || r.kind === 'hero').map((r) => kitIcon(r.kind === 'hero' ? { kind: 'hero', id: r.id } : { kind: 'item', id: r.id }, 26)),
-      b.state === 'cleared' ? svg(ICONS.check, 'ico cb-ok') : null);
+      chestEl('vault', 24, 'chb-vault'),
+      b.state === 'cleared' ? svg(ICONS.check, 'ico chb-ok') : null);
     const strip = h('button', { class: `cmp-brief st-${b.state}`, type: 'button', 'aria-label': `Chapter ${chapter} brief: ${b.goal} Recommended level ${b.recommendedLevel}, you are ${lv}. ${b.stars} of 24 stars.` },
-      lvChip, track, loot, h('span', { class: 'cb-more', 'aria-hidden': 'true' }, 'i'));
+      lvChip, track, loot, h('span', { class: 'chb-more', 'aria-hidden': 'true' }, 'i'));
     strip.addEventListener('click', () => { sfx('tap'); buzz(6); openBrief(); });
     // Away from the frontier: one tap back to the next mission to play.
     const front = getMission(frontierMission(store.save))!;
     const wrap = h('div', { class: 'cmp-brief-row' }, strip);
     if (front.chapter !== chapter && !isMissionCleared(store.save, front.id)) {
-      const go = h('button', { class: 'cb-go', type: 'button', 'aria-label': `Go to the next mission, ${front.chapter}-${front.index} ${front.name}` }, h('small', null, 'Next'), h('b', { class: 'num' }, `${front.chapter}-${front.index}`));
+      const go = h('button', { class: 'chb-go', type: 'button', 'aria-label': `Go to the next mission, ${front.chapter}-${front.index} ${front.name}` }, h('small', null, 'Next'), h('b', { class: 'num' }, `${front.chapter}-${front.index}`));
       go.addEventListener('click', () => { sfx('tap'); setChapter(front.chapter); select(front.id); });
       wrap.append(go);
     }
@@ -229,28 +232,29 @@ register('campaign', () => {
     const lv = levelStatus(store.save).level;
     const tone = levelTone(lv, b.recommendedLevel);
     const tile = (r: BriefReward, sub: string) => {
-      const ico = r.kind === 'mode' ? h('span', { class: 'cbr-mode' }, svg(ICONS.campaign, 'ico'))
+      const ico = r.kind === 'mode' ? h('span', { class: 'chbr-mode' }, svg(ICONS.campaign, 'ico'))
+        : r.kind === 'vault' ? h('span', { class: 'chbr-vault' }, chestEl('vault', 40))
         : kitIcon(r.kind === 'tokens' ? { kind: 'tokens', amount: r.amount } : r.kind === 'hero' ? { kind: 'hero', id: r.id } : r.kind === 'skin' ? { kind: 'skin', id: r.id } : { kind: 'item', id: r.id }, 40);
-      return h('div', { class: 'cbr-tile' + (r.got ? ' got' : '') + (r.kind === 'weapon' && r.id ? ` r-${itemRarity(r.id) ?? 'common'}` : '') },
-        h('span', { class: 'cbr-ico' }, ico, r.got ? svg(ICONS.check, 'ico cbr-ok') : null),
-        h('span', { class: 'cbr-txt' }, h('small', null, sub), h('b', null, r.label)));
+      return h('div', { class: 'chbr-tile' + (r.got ? ' got' : '') + (r.kind === 'weapon' && r.id ? ` r-${itemRarity(r.id) ?? 'common'}` : '') },
+        h('span', { class: 'chbr-ico' }, ico, r.got ? svg(ICONS.check, 'ico chbr-ok') : null),
+        h('span', { class: 'chbr-txt' }, h('small', null, sub), h('b', null, r.label)));
     };
     const next = b.nextMissionId ? getMission(b.nextMissionId)! : null;
     const action = b.state === 'locked'
       ? h('div', { class: 'dr-locked' }, svg(ICONS.lock, 'ico'), h('span', null, b.lockText ?? 'Locked'))
       : next ? button(`Play ${next.chapter}-${next.index} ${next.name}`, 'wide glow', () => { closeModal(); select(next.id); app.push('preview', { missionId: next.id }); })
-        : h('p', { class: 'cb-done' }, svg(ICONS.check, 'ico'), `${meta.region} cleared. Replay missions for stars and chests.`);
-    openModal(h('div', { class: 'panel cb-panel', role: 'dialog', 'aria-label': `Chapter ${chapter} brief` },
+        : h('p', { class: 'chb-done' }, svg(ICONS.check, 'ico'), `${meta.region} cleared. Replay missions for stars and chests.`);
+    openModal(h('div', { class: 'panel chb-panel', role: 'dialog', 'aria-label': `Chapter ${chapter} brief` },
       h('div', { class: 'bc-top' }, h('div', { class: 'ribbon-wrap' }, h('h2', { class: 'ribbon small' }, `Chapter ${chapter}`)), iconBtn('close', 'Close', () => closeModal(), 'sm')),
-      h('div', { class: 'cb-hero', style: `--p:${meta.theme.primary};--a:${meta.theme.accent}` },
+      h('div', { class: 'chb-hero', style: `--p:${meta.theme.primary};--a:${meta.theme.accent}` },
         h('b', { class: 'display' }, meta.region),
         h('p', null, b.goal),
-        h('div', { class: 'cb-stats' },
-          h('span', { class: `cb-lv t-${tone}` }, h('small', null, 'Recommended'), h('b', { class: 'num' }, `Lv ${b.recommendedLevel}`), h('em', null, `You: Lv ${lv}`)),
-          h('span', { class: 'cb-stat' }, h('small', null, 'Missions'), h('b', { class: 'num' }, `${b.missionsCleared}/8`)),
-          h('span', { class: 'cb-stat' }, h('small', null, 'Stars'), h('b', { class: 'num' }, `${b.stars}/24`)))),
-      h('section', { class: 'cb-sec' }, h('h3', null, 'Star rewards'), h('div', { class: 'cbr-row' }, ...b.starTrack.map((r) => tile(r, `${r.stars} stars${r.got ? ' · earned' : ` · ${Math.max(0, (r.stars ?? 0) - b.stars)} to go`}`)))),
-      h('section', { class: 'cb-sec' }, h('h3', null, `Chapter complete: defeat ${b.boss}`), h('div', { class: 'cbr-grid' }, ...b.bossRewards.map((r) => tile(r, r.kind === 'weapon' ? 'Signature weapon' : r.kind === 'hero' ? 'New hero' : r.kind === 'mode' ? 'Opens' : 'Chapter bounty')))),
+        h('div', { class: 'chb-stats' },
+          h('span', { class: `chb-lv t-${tone}` }, h('small', null, 'Recommended'), h('b', { class: 'num' }, `Lv ${b.recommendedLevel}`), h('em', null, `You: Lv ${lv}`)),
+          h('span', { class: 'chb-stat' }, h('small', null, 'Missions'), h('b', { class: 'num' }, `${b.missionsCleared}/8`)),
+          h('span', { class: 'chb-stat' }, h('small', null, 'Stars'), h('b', { class: 'num' }, `${b.stars}/24`)))),
+      h('section', { class: 'chb-sec' }, h('h3', null, 'Star rewards'), h('div', { class: 'chbr-row' }, ...b.starTrack.map((r) => tile(r, `${r.stars} stars${r.got ? ' · earned' : ` · ${Math.max(0, (r.stars ?? 0) - b.stars)} to go`}`)))),
+      h('section', { class: 'chb-sec' }, h('h3', null, `Chapter complete: defeat ${b.boss}`), h('div', { class: 'chbr-grid' }, ...b.bossRewards.map((r) => tile(r, r.kind === 'weapon' ? 'Signature weapon' : r.kind === 'hero' ? 'New hero' : r.kind === 'mode' ? 'Opens' : r.kind === 'vault' ? 'Premium chest' : 'Chapter bounty')))),
       action));
   };
 
@@ -499,7 +503,7 @@ register('campaign', () => {
     dock.classList.toggle('open', detailOpen);
 
     const foes = h('div', { class: 'dk-foes' }, h('small', null, 'Enemies'), h('div', null, ...m.encounters.map((e) =>
-      h('span', { class: 'dr-foe' + (unlocked ? '' : ' hidden'), title: unlocked ? e.enemy.name : '' }, h('img', { src: img(enemyArtKey(e.enemy.id)), alt: unlocked ? e.enemy.name : '' })))));
+      h('span', { class: 'dr-foe' + (unlocked ? '' : ' hidden'), title: unlocked ? e.enemy.name : '' }, h('img', { src: img(enemyArtKey(e.enemy.id)), alt: unlocked ? e.enemy.name : '', style: { filter: enemyTint(e.enemy.id) } })))));
     const obj = (on: boolean, text: string) => {
       const s = svg(ICONS.star, 'star' + (on ? ' on' : '')); s.style.cssText = 'width:16px;height:16px';
       return h('li', { class: on ? 'done' : '' }, s, h('span', null, text));
@@ -518,6 +522,7 @@ register('campaign', () => {
     if (unlocked && !cleared && m.id === frontierMission(store.save)) chips.push(h('span', { class: 'mr-rec' }, 'Recommended next'));
     if (unlocked && rp.kind !== 'chest') chips.push(chip(goalIcon(`item:${rp.itemId}`, 24), `${itemName(rp.itemId)}, guaranteed`, true));
     chips.push(chip(goalIcon('chest', 24), 'Victory Chest'));
+    if (m.kind === 'boss' && !cleared) chips.push(chip(chestEl('vault', 24), 'Aurora Vault, first clear', true));
     try {
       const sg = pursuitTiers(store.save).chapter;
       if (unlocked && sg.unit === 'stars' && sg.reward && getMission(store.save.selectedMission)?.chapter === m.chapter) { const sc = chip(goalIcon('star', 24), `${sg.progress[0]}/${sg.progress[1]} stars: ${sg.reward}`); sc.classList.add('mr-star'); chips.push(sc); }
@@ -624,7 +629,7 @@ function rewardText(r: Reward): string {
 }
 function rewardArt(r: Reward, size: number, dim = false): HTMLElement {
   if (r.kind === 'crest') return crestArt(r.id ?? '', size, dim);
-  if (r.kind === 'chest') return h('span', { class: 'bc-rw-img' }, h('img', { src: img('chest_closed'), alt: '', style: { width: `${size}px` } }));
+  if (r.kind === 'chest') return h('span', { class: 'bc-rw-img' }, chestEl('victory', size));
   if (r.kind === 'tokens') return h('span', { class: 'coin', style: { width: `${size * 0.6}px`, height: `${size * 0.6}px` } });
   if (r.id && (itemKind(r.id) === 'weapon' || getSkin(r.id))) return itemArt(r.id, size, { locked: false });
   return h('span');

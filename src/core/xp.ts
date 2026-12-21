@@ -25,7 +25,7 @@ import { LEAGUE_FRAMES, leagueFrames } from './league_frames';
 // ---------------------------------------------------------------- shapes (published API)
 
 export type XpRow = { key: string; label: string; amount: number };
-export type LevelReward = { level: number; kind: 'tokens' | 'chest' | 'epicChest' | 'skin' | 'crest' | 'title' | 'frame' | 'perk'; amount?: number; id?: string; label: string; big: boolean };
+export type LevelReward = { level: number; kind: 'tokens' | 'chest' | 'epicChest' | 'skin' | 'crest' | 'title' | 'frame' | 'perk'; amount?: number; id?: string; label: string; big: boolean; vault?: boolean };
 export type LevelStatus = {
   level: number; xp: number;
   /** XP floor of this level and of the next (null at the top) */
@@ -110,8 +110,11 @@ function rewardLabel(d: LevelRewardDef): string {
 export function rewardForLevel(level: number): LevelReward | null {
   const d = LEVEL_REWARDS[Math.floor(level) - 2];
   if (!d || level < 2 || level > LEVEL_MAX) return null;
-  return { level, kind: d.kind, ...(d.amount !== undefined ? { amount: d.amount } : {}), ...(d.id !== undefined ? { id: d.id } : {}), label: rewardLabel(d), big: d.kind !== 'tokens' };
+  const vault = d.kind === 'epicChest' && VAULT_LEVELS.includes(Math.floor(level));
+  return { level, kind: d.kind, ...(d.amount !== undefined ? { amount: d.amount } : {}), ...(d.id !== undefined ? { id: d.id } : {}), label: vault ? `${rewardLabel(d)} + Aurora Vault` : rewardLabel(d), big: d.kind !== 'tokens', ...(vault ? { vault: true } : {}) };
 }
+/** Milestone Warden levels whose Epic+ Chest also pays a bonus Aurora Vault (once per level, see claimLevelReward). */
+export const VAULT_LEVELS: readonly number[] = [20, 40, 60];
 /** Every level's reward, 2..LEVEL_MAX (the ladder the UI shows ahead). */
 export const allLevelRewards = (): LevelReward[] => LEVEL_REWARDS.map((_, i) => rewardForLevel(i + 2)!);
 

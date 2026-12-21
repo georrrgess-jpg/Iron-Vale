@@ -406,9 +406,9 @@ function seasonRivals(seed: number, key: string, startGlory: number): RivalSeed[
     [f2, r] = nextFloat(r);
     [av, r] = nextFloat(r);
     const nm = rivalName(mixSeed(rs, 0x77));
-    // spread around where you start: some ahead, most near, a few behind; paces 30..210 Glory a day
+    // spread around where you start: some ahead, most near, a few behind; paces 20..160 Glory a day
     const start = Math.max(0, Math.round(startGlory - 220 + (i / (LEAGUE_RIVALS - 1)) * 480 + (f - 0.5) * 60));
-    const pace = Math.round(30 + f2 * 180);
+    const pace = Math.round(20 + f2 * 140);
     const avatar: RivalRow['avatar'] = av < 0.3 ? { kind: 'hero', id: HEROES[Math.floor(av / 0.3 * HEROES.length) % HEROES.length].id } : { kind: 'enemy', id: enemies[Math.floor(((av - 0.3) / 0.7) * enemies.length) % enemies.length] };
     out.push({ id: `rv${i}`, name: nm.name, epithet: nm.epithet, start, pace, seed: rs, avatar });
   }
@@ -662,7 +662,7 @@ export function forfeitLeagueFight(save: SaveState, nowMs: number): { save: Save
   return finishLeagueFight(save, null, nowMs);
 }
 
-/** Title for the fight HUD, e.g. "Ranked • Steel II". */
+/** Title for the fight HUD, e.g. "Ranked • Glass Fury" (the twist is the rule to remember mid-fight). */
 export function leagueFightTitle(f: LeagueFight): string {
-  return `${f.ranked ? 'Ranked' : 'Spar'} • ${rankOf(f.glory).name}`;
+  return `${f.ranked ? 'Ranked' : 'Spar'} • ${getTwist(f.opp.twist).name}`;
 }

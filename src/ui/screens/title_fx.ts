@@ -1,12 +1,14 @@
 /**
- * Title particles: one small pooled 2D canvas (at most 60 live particles, backing store at DPR 1, additive sprites,
- * no per-frame allocation). Ambient dust, embers and fireflies loop forever at 30 fps once the title is idle; the logo
- * slam borrows free slots for a spark burst. Stops with the tab (visibility) and when the screen is hidden.
+ * Title particles (Frostforge): one small pooled 2D canvas (at most 64 live particles, backing store at DPR 1, additive
+ * sprites, no per-frame allocation). Ambient snow, forge embers and frost glints loop forever at 30 fps once the title is
+ * idle. The logo forge-in borrows free slots: ice shards converge on the logo and land with it, then burst out as
+ * glacier and ember sparks. Stops with the tab (visibility) and when the screen is hidden.
  */
-export const MAX_PARTICLES = 60;
-const AMBIENT = { dust: 18, ember: 12, firefly: 10 };
+export const MAX_PARTICLES = 64;
+const AMBIENT = { dust: 20, ember: 9, firefly: 9 };
 
-const enum K { Dead = 0, Dust = 1, Ember = 2, Firefly = 3, Spark = 4 }
+/** Dust = falling snow, Ember = rising forge sparks, Firefly = frost glints, Spark = burst, Shard = converging ice shard. */
+const enum K { Dead = 0, Dust = 1, Ember = 2, Firefly = 3, Spark = 4, Shard = 5 }
 
 export interface TitleFx {
   resize(): void;
@@ -14,6 +16,8 @@ export interface TitleFx {
   stop(): void;
   /** Spark burst from a point (CSS px inside the canvas). */
   burst(x: number, y: number, n?: number): void;
+  /** Ice shards fly in from around the screen and arrive at (x, y) in `ms` (the logo forge-in). */
+  converge(x: number, y: number, ms: number, n?: number): void;
   /** 0..1 amount of ambient life (ramps up during the intro). */
   setIntensity(v: number): void;
   /** Idle mode draws at 30 fps. */
@@ -97,15 +101,18 @@ function createCloth(art: HTMLImageElement, layer: HTMLElement): { draw(t: numbe
 export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = false): TitleFx {
   const ctx = canvas.getContext('2d', { alpha: true })!;
   const sprites = {
-    dust: sprite('rgba(255,252,240,1)', 'rgba(255,240,255,.7)'),
-    ember: sprite('rgba(255,248,210,1)', 'rgba(255,160,60,.85)'),
-    firefly: sprite('rgba(250,255,200,1)', 'rgba(170,245,110,.75)'),
-    spark: sprite('rgba(255,255,245,1)', 'rgba(255,196,80,.95)'),
+    dust: sprite('rgba(250,253,255,1)', 'rgba(214,240,255,.75)', 32),
+    ember: sprite('rgba(255,236,214,1)', 'rgba(255,138,76,.9)'),
+    firefly: sprite('rgba(240,252,255,1)', 'rgba(98,216,255,.8)'),
+    spark: sprite('rgba(245,253,255,1)', 'rgba(98,216,255,.95)'),
+    hot: sprite('rgba(255,246,232,1)', 'rgba(255,138,76,.95)'),
   };
   const N = MAX_PARTICLES;
   const kind = new Uint8Array(N);
   const x = new Float32Array(N), y = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N);
   const life = new Float32Array(N), age = new Float32Array(N), size = new Float32Array(N), phase = new Float32Array(N);
+  // shards: start point and target (they ease in along a slight arc)
+  const sx = new Float32Array(N), sy = new Float32Array(N), tx = new Float32Array(N), ty = new Float32Array(N);
   let W = 0, H = 0, dpr = 1;
   let raf = 0, last = 0, running = false, idle = false, intensity = 0, skipFrame = false, acc = 0;
 
@@ -115,11 +122,16 @@ export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = fa
   function spawn(i: number, k: K, initial: boolean): void {
     kind[i] = k; age[i] = initial ? rnd(0, 6) : 0; phase[i] = rnd(0, 6.28);
     if (k === K.Dust) {
-      x[i] = rnd(0, W); y[i] = rnd(0.05, 0.85) * H; vx[i] = rnd(-5, 9); vy[i] = rnd(-5, 3); life[i] = rnd(7, 14); size[i] = rnd(4, 9);
+      // snow: falls slowly and sways; a few big soft flakes close to the camera
+      const near = Math.random() < 0.18;
+      x[i] = rnd(-0.05, 1.05) * W; y[i] = initial ? rnd(0, 0.95) * H : rnd(-0.06, 0.1) * H; vx[i] = rnd(-8, 6); vy[i] = near ? rnd(38, 62) : rnd(14, 30);
+      life[i] = rnd(14, 26); size[i] = near ? rnd(9, 14) : rnd(3, 7);
     } else if (k === K.Ember) {
-      x[i] = rnd(0, W); y[i] = initial ? rnd(0.5, 1) * H : rnd(0.85, 1.02) * H; vx[i] = rnd(3, 14); vy[i] = -rnd(18, 46); life[i] = rnd(5, 10); size[i] = rnd(8, 15);
+      // forge sparks rising off the plateau
+      x[i] = rnd(0.12, 0.88) * W; y[i] = initial ? rnd(0.55, 1) * H : rnd(0.8, 1.02) * H; vx[i] = rnd(-6, 12); vy[i] = -rnd(22, 52); life[i] = rnd(4, 8); size[i] = rnd(7, 13);
     } else {
-      x[i] = rnd(0.05, 0.95) * W; y[i] = rnd(0.5, 0.9) * H; vx[i] = rnd(-8, 8); vy[i] = rnd(-8, 4); life[i] = rnd(8, 16); size[i] = rnd(16, 26);
+      // frost glints: brief cyan twinkles in the air and on the stones
+      x[i] = rnd(0.05, 0.95) * W; y[i] = rnd(0.12, 0.85) * H; vx[i] = rnd(-4, 4); vy[i] = rnd(-3, 3); life[i] = rnd(5, 10); size[i] = rnd(12, 22);
     }
   }
 
@@ -167,11 +179,28 @@ export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = fa
         continue;
       }
       let alpha = 0, s = size[i], img = sprites.dust;
+      if (k === K.Shard) {
+        // ease-in flight to the target along a slight arc; brightens as it closes in, gone on arrival
+        const p = a01 * a01 * a01;
+        const px = x[i], py = y[i];
+        const bend = Math.sin(a01 * Math.PI) * phase[i];
+        x[i] = sx[i] + (tx[i] - sx[i]) * p - (ty[i] - sy[i]) * bend * 0.12;
+        y[i] = sy[i] + (ty[i] - sy[i]) * p + (tx[i] - sx[i]) * bend * 0.12;
+        const ddx = x[i] - px, ddy = y[i] - py, len = Math.hypot(ddx, ddy) || 1;
+        const s2 = size[i] * (0.55 + 0.45 * a01);
+        ctx.globalCompositeOperation = 'lighter';
+        for (let q = 3; q >= 0; q--) {
+          ctx.globalAlpha = Math.min(1, 0.25 + a01) * (1 - q * 0.22);
+          const back = q * Math.min(26, len * 2.2);
+          ctx.drawImage(sprites.spark, x[i] - (ddx / len) * back - s2 / 2, y[i] - (ddy / len) * back - s2 / 2, s2, s2);
+        }
+        continue;
+      }
       if (k === K.Spark) {
         const drag = Math.pow(0.3, dt);
         vx[i] *= drag; vy[i] = vy[i] * drag + 260 * dt;
         x[i] += vx[i] * dt; y[i] += vy[i] * dt;
-        alpha = (1 - a01) * (1 - a01); img = sprites.spark;
+        alpha = (1 - a01) * (1 - a01); img = phase[i] > 0.5 ? sprites.hot : sprites.spark;
         const sp = Math.hypot(vx[i], vy[i]);
         s = size[i] * (0.6 + 0.4 * (1 - a01));
         // short streak along the velocity: three stamped copies
@@ -186,8 +215,8 @@ export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = fa
       const fadeIn = Math.min(1, age[i] / 1.2), fadeOut = Math.min(1, (1 - a01) * 4);
       const env = Math.min(fadeIn, fadeOut) * Math.max(0.15, intensity);
       if (k === K.Dust) {
-        x[i] += vx[i] * dt; y[i] += vy[i] * dt;
-        alpha = env * (0.35 + 0.35 * Math.sin(t * 1.3 + phase[i]));
+        x[i] += (vx[i] + Math.sin(t * 0.9 + phase[i]) * 12) * dt; y[i] += vy[i] * dt;
+        alpha = env * (size[i] > 8 ? 0.42 : 0.7);
         img = sprites.dust;
       } else if (k === K.Ember) {
         x[i] += (vx[i] + Math.sin(t * 1.4 + phase[i]) * 10) * dt; y[i] += vy[i] * dt;
@@ -196,8 +225,9 @@ export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = fa
         img = sprites.ember;
       } else {
         x[i] += (vx[i] + Math.sin(t * 0.7 + phase[i]) * 14) * dt; y[i] += (vy[i] + Math.cos(t * 0.9 + phase[i]) * 10) * dt;
-        const blink = 0.5 + 0.5 * Math.sin(t * 1.9 + phase[i] * 2);
-        alpha = env * blink * blink * 0.95;
+        const blink = Math.max(0, Math.sin(t * 2.4 + phase[i] * 2));
+        alpha = env * Math.pow(blink, 6) * 0.95;
+        s = size[i] * (0.5 + 0.5 * blink);
         img = sprites.firefly;
       }
       if (x[i] < -20 || x[i] > W + 20 || y[i] < -20 || y[i] > H + 20) { kind[i] = K.Dead; continue; }
@@ -238,7 +268,23 @@ export function createFx(canvas: HTMLCanvasElement, host: HTMLElement, lite = fa
         const ang = Math.random() * Math.PI * 2, sp = rnd(140, 520) * (0.4 + Math.random() * 0.7);
         kind[slot] = K.Spark; x[slot] = bx + Math.cos(ang) * 6; y[slot] = by + Math.sin(ang) * 4;
         vx[slot] = Math.cos(ang) * sp * 1.15; vy[slot] = Math.sin(ang) * sp * 0.8 - 60;
-        age[slot] = 0; life[slot] = rnd(0.8, 1.6); size[slot] = rnd(18, 38); phase[slot] = 0;
+        // one spark in four is ember-hot; the rest are glacier
+        age[slot] = 0; life[slot] = rnd(0.8, 1.6); size[slot] = rnd(18, 38); phase[slot] = c % 4 === 0 ? 1 : 0;
+      }
+      if (!running && wantRun && !document.hidden) begin();
+    },
+    converge(cx, cy, ms, n = 16) {
+      if (!W) resize();
+      const T = Math.max(0.12, ms / 1000);
+      for (let c = 0; c < (lite ? Math.ceil(n / 2) : n); c++) {
+        let slot = kind.indexOf(K.Dead);
+        if (slot < 0) { slot = kind.indexOf(K.Dust); if (slot < 0) break; }
+        const ang = (c / n) * Math.PI * 2 + rnd(-0.2, 0.2), r = Math.max(W, H) * rnd(0.42, 0.7);
+        kind[slot] = K.Shard;
+        sx[slot] = cx + Math.cos(ang) * r; sy[slot] = cy + Math.sin(ang) * r * 0.75;
+        tx[slot] = cx + rnd(-0.16, 0.16) * W; ty[slot] = cy + rnd(-18, 18);
+        x[slot] = sx[slot]; y[slot] = sy[slot];
+        age[slot] = 0; life[slot] = T * rnd(0.86, 1); size[slot] = rnd(16, 26); phase[slot] = rnd(-1, 1);
       }
       if (!running && wantRun && !document.hidden) begin();
     },

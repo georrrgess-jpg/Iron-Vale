@@ -1,16 +1,21 @@
 /**
- * Startup + Title.
+ * Startup + Title (Frostforge).
  *
- * Boot: the inline splash (index.html: crest, wordmark, real step progress: code, fonts, then the byte-weighted art decode below) stays up
- * while the core art decodes, then fades out over the title (about 0.34 s).
+ * Boot: the inline splash (index.html: frost crest, ice wordmark, real step progress: code, fonts, then the byte-weighted art decode
+ * below) stays up while the core art decodes, then fades out over the title (about 0.34 s).
+ *
+ * The scene is a midnight-steel night over the ruins: an aurora breathes across the sky, moonlight falls from the upper right, snow
+ * drifts, forge embers rise off the plateau and frost mist rolls low. The hero stands in a cold spotlight with a glacier rim light.
  *
  * First launch: a ~3.4 s cinematic, played once (introSeen flag):
  *   0.00-3.0  camera dolly: four depth layers settle with different parallax, a slow truck and a handheld drift
- *   0.00-3.4  god rays swing in, dust and embers drift, banners ripple (canvas cloth), mist clears
- *   0.20-1.60 the hero, a rim-lit silhouette, strides out of the haze into a spotlight and colours in
+ *   0.00-3.4  moonbeams swing in, the aurora wakes, snow and embers drift, banners ripple (canvas cloth), frost mist clears
+ *   0.20-1.60 the hero, a rim-lit silhouette, strides out of the frost haze into the spotlight and colours in
  *   1.45-2.00 letterbox bars lift off (before the logo lands, so nothing crosses it); a glint builds where the logo will land
- *   1.85      LOGO SLAM (lands at 2.02): scale-down hit, gold flash, shockwave ring, spark burst, camera shake, drone + anvil/bell + shimmer
- *   2.0-2.8   metallic shine pass; tagline; weapon glint
+ *   1.45      ice shards fly in from the edges of the screen and converge on the logo's mark
+ *   1.85      LOGO FORGE-IN (lands at 2.02 with the shards): scale-down hit, glacier flash, frost shockwave, glacier + ember spark burst,
+ *             camera shake, drone + anvil/bell + shimmer
+ *   2.0-2.8   ice shine pass; tagline; weapon glint
  *   2.65-3.4  Play rises (interactive from 2.65 s) with its context line; level badge, Save code, Settings and version fade up
  * Tap skips (a crossfade of ~240 ms). While audio is locked (and not muted) the hint reads "Tap for sound": that first tap only switches the
  * sound on, and the sting plays; the next tap skips.
@@ -198,6 +203,9 @@ register('title', () => {
   const flash = h('div', { class: 'ti-flash' });
   const dim = h('div', { class: 'ti-dim' });
   const world = h('div', { class: 'ti-world' }, v.el, sun, rays, ...(reduced ? [] : [canvas]), vig, flash, dim);
+  // aurora: two soft ribbons between the sky and the ruins (static in the dolly, so it reads as the farthest layer)
+  const aurora = h('div', { class: 'vl ti-aurora', 'aria-hidden': 'true' }, h('i', { class: 'a' }), h('i', { class: 'b' }));
+  v.sky.after(aurora);
   const barTop = h('div', { class: 'ti-bar top', 'aria-hidden': 'true' });
   const barBot = h('div', { class: 'ti-bar bot', 'aria-hidden': 'true' });
 
@@ -452,6 +460,9 @@ register('title', () => {
       { opacity: 1, transform: 'none' },
     ], { duration: M.slamLen, delay: M.slam, fill: 'backwards' });
     anim(glow, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: impact, fill: 'backwards' });
+    // a handful of ice shards converge as the logo lands
+    const cm = logoCenter();
+    if (impact > 160) later(impact - 160, () => fx?.converge(cm.x, cm.y, 160, 8));
     slamFx(impact, true);
     if (audioUnlocked()) later(Math.max(0, impact - 60), () => sfx('titleReturn'));
     anim(tag, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: impact + 120, easing: E, fill: 'backwards' });
@@ -490,6 +501,9 @@ register('title', () => {
     void slamA.ready.then(() => { if (slamA.startTime != null) seqAt = Number(slamA.startTime) - T.slam; });
     anim(glow, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: IMPACT, fill: 'backwards' });
     laterAt(IMPACT - 90, () => slamFx(IMPACT - (performance.now() - seqAt)));
+    // the forge-in: ice shards fly in from the screen edges and arrive with the landing
+    laterAt(IMPACT - 560, () => { if (!skipping) fx?.converge(c0.x, c0.y, Math.max(120, IMPACT - (performance.now() - seqAt))); });
+    anim(aurora, [{ opacity: 0 }, { opacity: 1 }], { duration: 2400, delay: 300, easing: 'ease-out', fill: 'backwards' });
     // audio: schedule the sting against the audio clock only if a gesture already unlocked it (spread away from the first frame)
     later(150, () => { if (!stingPlayed && !skipping && playIntroSting(landAt())) stingPlayed = true; });
     // a glint builds where the logo will land
