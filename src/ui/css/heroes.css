@@ -136,7 +136,7 @@
 
 /* shorter / narrower phones */
 @media (max-height: 700px) {
-  .heroes-screen.he { --ar-h: clamp(124px, 23vh, 156px); --ar-dock: 56px; }
+  .heroes-screen.he { --ar-h: clamp(140px, 25vh, 160px); --ar-dock: 56px; }
   .he-abchip small, .he-kicker { display: none; }
   .he-card { width: 88px; min-height: 122px; grid-template-rows: 64px auto auto; }
   .he-card-art { height: 64px; } .he-card-art img, .he-card-art .he-thumb { height: 62px; }

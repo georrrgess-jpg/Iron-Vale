@@ -510,6 +510,7 @@
 .combat-screen.short .plate > .pname { grid-row: 2; position: relative; z-index: 4; align-self: center; padding: 0 0 0 8px; margin-right: 3.2em; font-size: 0.625rem; letter-spacing: .02em; text-align: left; pointer-events: none; }
 .combat-screen.short .plate.hero > .pname { display: none; }
 .combat-screen.short .plate { row-gap: 0; }
+.combat-screen.short .plate .prow.tags { margin-top: 0; }
 
 /* Keystone bonus guard chip (B9): steel with an ember dashed rim, an info glyph says it explains itself on tap */
 .combat-screen .pill.mini.bonus-guard { gap: 4px; border: 1.5px dashed var(--gold); background: linear-gradient(#22354f, #152338); color: #ffe0cc; }

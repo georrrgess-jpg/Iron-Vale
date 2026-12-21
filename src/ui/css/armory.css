@@ -319,7 +319,7 @@
 /* ---------------------------------------------------------------- shorter phones */
 @media (max-height: 799px) { .ar-relic { display: none; } }
 @media (max-height: 700px) {
-  .armory-screen { --ar-h: clamp(120px, 22vh, 150px); --ar-dock: 56px; }
+  .armory-screen { --ar-h: clamp(138px, 24.5vh, 156px); --ar-dock: 56px; }
   /* the dock sits in the column (it never covers the grid), so short phones trade card height for a full card on screen */
   .ar-card { min-height: 148px; padding: 8px 6px 6px; gap: 2px; contain-intrinsic-size: auto 148px; }
   .ar-art { height: 62px; } .ar-art .ar-frame { --ik: 60px; }
@@ -328,7 +328,9 @@
   .ar-foot { min-height: 16px; }
   .ar-dock { padding: 4px 8px; }
   .ar-dock .btn { min-height: 48px; }
-  .ar-info { height: 46px; }
+  .ar-info { height: 48px; }
+  .ar-plate { gap: 2px; top: 4px; bottom: 4px; }
+  .ar-atk { padding-block: 0 1px; } .ar-atk b { font-size: 1.25rem; }
   .ar-tab { min-height: 48px; }
   .ar-sum-bar { display: none; }
   .ar-plate { gap: 3px; top: 6px; bottom: 6px; }
