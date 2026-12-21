@@ -20,16 +20,17 @@ import type { Rarity } from '../core/types';
 import { LEVEL_BANDS, LEVEL_BAND_SIZE, LEVEL_MAX } from '../core/balance';
 import { rewardForLevel, claimLevelReward, levelStatus, type LevelReward, type XpSummary } from '../core/level';
 import { rewardIcon as kitIcon, rewardToast } from './itemkit';
+import { chestEl } from './chest_art';
 
 // ---------------------------------------------------------------- bands
 interface BandLook { name: string; c: string; hi: string; lo: string }
 /** One palette per rank band (Ash, Salt, Slag, Glass, Storm, Crown): main, highlight, shadow. */
 const LOOK: BandLook[] = [
-  { name: 'Ash', c: '#b4aec8', hi: '#f1eefc', lo: '#5d5877' },
+  { name: 'Ash', c: '#a7b6c8', hi: '#eef4fa', lo: '#4a5a6e' },
   { name: 'Salt', c: '#7fc8ee', hi: '#e2f6ff', lo: '#2c6a8d' },
   { name: 'Slag', c: '#ff8a4c', hi: '#ffe0bd', lo: '#9a3d12' },
   { name: 'Glass', c: '#5fe0d2', hi: '#d9fff9', lo: '#15746c' },
-  { name: 'Storm', c: '#a98cff', hi: '#eadfff', lo: '#4a3590' },
+  { name: 'Storm', c: '#4f8cff', hi: '#dce9ff', lo: '#1c3a8a' },
   { name: 'Crown', c: '#f7c24a', hi: '#fff3bf', lo: '#8a5a12' },
 ];
 /** Band index (0 = Ash) of a level. */
@@ -105,6 +106,8 @@ export function rewardIcon(r: LevelReward, size = 40): HTMLElement {
   else if (r.kind === 'skin' && r.id) box.append(kitIcon({ kind: 'skin', id: r.id }, size));
   else if (r.kind === 'tokens' || r.kind === 'chest' || r.kind === 'epicChest' || r.kind === 'frame' || r.kind === 'perk') box.append(kitIcon({ kind: r.kind, amount: r.amount }, size));
   else box.append(svg(ICONS.star, 'ico'));
+  // Warden levels 20/40/60 also grant an Aurora Vault: its chest rides on the Epic+ chest's corner
+  if (r.vault) { box.classList.add('has-vault'); box.append(chestEl('vault', Math.round(size * 0.62), 'rw-vault')); }
   return box;
 }
 

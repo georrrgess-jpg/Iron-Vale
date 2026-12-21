@@ -27,7 +27,7 @@ export function rewardText(r: LevelReward): { title: string; sub: string } {
   switch (r.kind) {
     case 'tokens': return { title: `${r.amount ?? 0} tokens`, sub: 'Spend them in the Armory' };
     case 'chest': return { title: 'Victory Chest', sub: 'Weapons and armor inside' };
-    case 'epicChest': return { title: 'Epic+ Chest', sub: 'Epic or better, guaranteed' };
+    case 'epicChest': return r.vault ? { title: 'Epic+ Chest + Aurora Vault', sub: 'Epic or better, plus an Aurora Vault' } : { title: 'Epic+ Chest', sub: 'Epic or better, guaranteed' };
     case 'skin': return { title: getSkin(r.id ?? '')?.name ?? 'New armor', sub: 'New hero armor' };
     case 'frame': return { title: `${frameName(r.id ?? '')} frame`, sub: 'Profile frame' };
     case 'title': return { title: `${r.id ?? ''} Warden`, sub: 'New rank title' };

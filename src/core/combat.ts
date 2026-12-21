@@ -996,7 +996,7 @@ export function resolveStrike(state: CombatState, ctx: CombatContext, grade: Tim
   }
   if (r.bell) {
     s.bellBonusUsed = true;
-    events.push({ type: 'perk', source: 'trait', units: 1, label: 'Deathknell: +1 Attack on armor break' });
+    events.push({ type: 'perk', source: 'trait', units: 1, label: `${ctx.weapon.name}: +1 Attack on armor break` });
   }
   if (r.interrupts) s.interruptedThisTurn = true;
   e.hp = Math.max(0, e.hp - r.damage);

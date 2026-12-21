@@ -450,3 +450,17 @@
 .combat-screen .pill.mini.warden-bank.live { border-color: var(--gold-hi); box-shadow: 0 0 10px rgba(255,138,76,.55); }
 .combat-screen .btn.ability .ab-state { border-radius: 3px; }
 .combat-screen .btn.ability .ab-state.on { background: linear-gradient(180deg, #ffb68a, #ff8a4c); color: #2a0c02; border-color: #ffe6d6; box-shadow: 0 0 8px rgba(255,138,76,.6); }
+
+/* ---------------------------------------------------------------- boss phase banner: an ember-lit steel plate */
+.combat-screen .phase-banner { border-radius: 6px; border: 1.5px solid var(--gold);
+  background: radial-gradient(110% 120% at 0% 50%, rgba(255,138,76,.38), transparent 62%), linear-gradient(180deg, #1f314a, #0f1a2a);
+  box-shadow: 0 0 0 1px #050a12, 0 8px 22px rgba(0,0,0,.6), 0 0 22px rgba(255,138,76,.35), inset 0 1px 0 rgba(255,255,255,.12); }
+.combat-screen .cb-title .cb-note { background: rgba(12,22,38,.95); border-color: rgba(98,216,255,.55); border-radius: 4px; }
+.combat-screen .cb-title .coach { border-radius: 4px; }
+
+/* ---------------------------------------------------------------- lane notices ('Gem: +1 Attack', 'Armor broken'): steel chips with a coloured edge */
+.combat-screen .ftext.lane { border-radius: 5px; background: rgba(10,18,30,.94); border-color: var(--line-hi); color: var(--ivory); box-shadow: 0 0 0 1px #050a12, 0 3px 8px rgba(0,0,0,.5); }
+.combat-screen .ftext.lane.gain { border-color: var(--teal-hi); color: #e6fbff; }
+.combat-screen .ftext.lane.perk { border-color: var(--gold); color: #ffe6d6; }
+.combat-screen .ftext.lane.int { border-color: #ff5f7a; color: #ffd0d8; }
+.combat-screen .callout { padding: 0 .18em; }

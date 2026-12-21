@@ -176,7 +176,8 @@
 .lg-cta .lg-link { flex: none; }
 .lg-go { display: grid; line-height: 1.05; }
 .lg-go > span { white-space: nowrap; font-size: clamp(1.125rem, 6.4vw, 1.75rem); }
-.lg-head .ribbon { font-size: clamp(1rem, 5.4vw, 1.5rem); white-space: nowrap; }
+.lg-screen .lg-head .ribbon { white-space: nowrap; }
+@media (max-width: 360px) { .lg-screen .lg-head .ribbon { font-size: 15px; padding-inline: 12px; letter-spacing: .02em; } }
 .lg-go small { font: 700 .75rem/1.2 var(--font-ui); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; }
 .lg-lo { flex: none; position: relative; width: 56px; height: 56px; padding: 0; border: 0; cursor: pointer; overflow: hidden; clip-path: var(--chamfer-s); background: radial-gradient(circle at 50% 30%, #2d4566, #0f1724); box-shadow: inset 0 0 0 1px var(--teal-hi); }
 .lg-lo > img { position: absolute; left: 50%; bottom: -16%; width: 130%; transform: translateX(-50%); }

@@ -235,3 +235,13 @@
   .chb-lv { padding: 2px 5px; }
   .cmp-head { row-gap: 3px; }
 }
+
+/* ---------------------------------------------------------------- Frostforge: mission preview additions */
+.pv-threats { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.pv-threats i { font: 800 .625rem/1 var(--font-ui); font-style: normal; letter-spacing: .06em; text-transform: uppercase; padding: 3px 5px; color: var(--teal-hi);
+  clip-path: var(--chamfer-s); background: rgba(31, 180, 232, .12); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .3); }
+.pv-rec { flex: none; align-self: center; font: 800 .8125rem/1 var(--font-ui); padding: 5px 7px; color: var(--teal-hi); clip-path: var(--chamfer-s);
+  background: rgba(31, 180, 232, .12); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .4); }
+.pv-rec.t-near { color: var(--gold-hi); background: rgba(255, 138, 76, .12); box-shadow: inset 0 0 0 1px rgba(255, 138, 76, .5); }
+.pv-rec.t-low { color: #ff8f8f; background: rgba(226, 74, 74, .14); box-shadow: inset 0 0 0 1px rgba(255, 90, 90, .5); }
+.pv-rec::before { content: 'Rec '; font-size: .625rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ivory-dim); }

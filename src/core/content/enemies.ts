@@ -302,9 +302,9 @@ const C11_BOSS = boss(11, 'c11_rimeforged_king', 'The Rimeforged King', 300, 6, 
  */
 export const ENEMY_ART: Readonly<Record<string, { sprite: string; tint: string }>> = {
   c11_rime_golem: { sprite: 'c5_slag_golem', tint: 'hue-rotate(168deg) saturate(1.25) brightness(1.06)' },
-  c11_ember_wraith: { sprite: 'c6_shard_wraith', tint: 'hue-rotate(185deg) saturate(1.5) brightness(1.02)' },
-  c11_rime_adept: { sprite: 'c8_storm_acolyte', tint: 'hue-rotate(-18deg) saturate(1.3) brightness(1.08)' },
-  c11_forge_sentinel: { sprite: 'c6_glass_sentinel', tint: 'hue-rotate(160deg) saturate(1.35) contrast(1.05)' },
+  c11_ember_wraith: { sprite: 'c6_shard_wraith', tint: 'hue-rotate(110deg) saturate(1.6)' },
+  c11_rime_adept: { sprite: 'c8_storm_acolyte', tint: 'sepia(.3) hue-rotate(150deg) saturate(1.3) brightness(1.08)' },
+  c11_forge_sentinel: { sprite: 'c6_glass_sentinel', tint: 'saturate(.25) brightness(1.05) sepia(.35) hue-rotate(160deg) saturate(1.6)' },
   c11_rimeforged_king: { sprite: 'c5_furnace_king', tint: 'hue-rotate(172deg) saturate(1.3) brightness(1.08) contrast(1.04)' },
 };
 /** CSS filter colour grade of a borrowed-sprite enemy ('' for enemies with their own art). */

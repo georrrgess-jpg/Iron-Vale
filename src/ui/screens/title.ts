@@ -53,6 +53,8 @@ const FRAME_W = 752, FRAME_H = 1344;
 /** Where a figure's feet rest on the plateau, as a fraction of the frame height. */
 export const PLATEAU_Y = 0.718;
 const INTRO_FLAG = 'introSeen';
+/** Key art: Sable, the Rimeguard, stands a step behind the player's hero (unless the player's hero is Sable herself). */
+const COMPANION = { hero: 'sable', skin: 'sable_rimeguard', weapon: 'dawnspike' } as const;
 const TAGLINE = 'Place. Strike. Conquer.';
 
 /** Intro timeline (ms from the start of the sequence). */
@@ -143,6 +145,7 @@ function coreKeys(): string[] {
   const lo = store.save.loadout;
   const wr = weaponRig(lo.weapon, getWeapon(lo.weapon)?.family);
   const keys = ['title_sky', 'title_ruins', 'title_fore', 'logo', bodyKey(lo.hero, lo.skin, 'idle'), wr.key];
+  if (lo.hero !== COMPANION.hero) keys.push(weaponRig(COMPANION.weapon).key);
   if (wr.off) keys.push(wr.off.key);
   if (!has('title_sky')) keys.push('bg_title');
   return [...new Set(keys)].filter(has);
@@ -425,10 +428,28 @@ register('title', () => {
   };
   skip.addEventListener('click', () => { if (playing && performance.now() - soundTapAt > 450) skipIntro(); });
 
+  /** Sable a step behind and to the left of the hero: a little smaller and cooler, so the player's hero stays the subject. */
+  let companion: HTMLElement | null = null;
+  const placeCompanion = (main: HTMLElement | null) => {
+    companion?.remove(); companion = null;
+    if (!main || store.save.loadout.hero === COMPANION.hero) return;
+    const mh = parseFloat(main.style.height), mw = parseFloat(main.style.width);
+    const rig = buildRig({ ...COMPANION, family: getWeapon(COMPANION.weapon)?.family, pose: 'idle', height: mh * 0.9, breathe: true });
+    const rw = parseFloat(rig.style.width), rh = parseFloat(rig.style.height);
+    const cx = parseFloat(main.style.left) + mw / 2;
+    const foot = parseFloat(main.style.top) + mh;
+    Object.assign(rig.style, { left: `${cx - mw * 0.98 - rw / 2}px`, top: `${foot - rh - mh * 0.035}px` });
+    rig.classList.add('ti-companion');
+    rig.setAttribute('aria-hidden', 'true');
+    main.before(rig);
+    companion = rig;
+  };
+
   const layout = () => {
     v.layout();
     // Moderate knight: ~27% of the frame, never taller than 40% of the visible screen.
-    v.placeHero(0.27, el.clientHeight * 0.4);
+    const main = v.placeHero(0.27, el.clientHeight * 0.4);
+    placeCompanion(main);
     v.heroSlot.appendChild(mist);
     fx?.resize();
   };
@@ -547,6 +568,7 @@ register('title', () => {
     anim(rig, [{ opacity: 0 }, { opacity: 1 }], { duration: 650, delay: T.walk, easing: 'ease-out', fill: 'backwards' });
     anim(sil, [{ opacity: 0.55 }, { opacity: 0 }], { duration: 650, delay: T.walk, easing: 'ease-out', fill: 'both' });
     anim(spot, [{ opacity: 0 }, { opacity: 1 }], { duration: 1300, delay: 500, easing: 'ease-out', fill: 'backwards' });
+    if (companion) anim(companion, [{ opacity: 0, transform: 'translateX(-6%)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: T.walk + 500, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' });
 
     // letterbox: lifts off before the logo lands, so no bar ever crosses it
     anim(barTop, [{ transform: 'none' }, { transform: 'translateY(-101%)' }], { duration: T.barsLen, delay: T.bars, easing: 'cubic-bezier(.55,0,.25,1)', fill: 'forwards' });

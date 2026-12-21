@@ -1157,7 +1157,7 @@ register('combat', (params) => {
       }
     }
     watchFrames(red ? 500 : 1100);
-    sfx('clearTier', { n: tier, step: Math.max(0, streak - 1) }); buzz(total >= 3 ? [30, 25, 40] : total >= 2 ? 35 : 20);
+    sfx('clearTier', { n: tier, step: Math.max(0, streak - 1) }); if (!red) window.setTimeout(() => sfx('crystalShatter', { n: tier }), 60); buzz(total >= 3 ? [30, 25, 40] : total >= 2 ? 35 : 20);
     if (streak >= 2) window.setTimeout(() => sfx('comboTick', { n: streak }), 120);
     board.tierFx(clears.flatMap((c) => c.cells), total, { reduced: red, lowFx: fxLow, flash: store.save.settings.flash });
     if (isBoardEmpty(state.board)) {

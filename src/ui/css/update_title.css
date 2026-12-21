@@ -11,23 +11,25 @@
 .title-screen .vl { transform-origin: 50% 100%; }
 .ti-mover { position: absolute; inset: 0; transform-origin: 50% 71.8%; }
 .ti-sil { filter: brightness(.1) saturate(.4) drop-shadow(0 0 4px rgba(150, 235, 255, .9)) drop-shadow(0 0 14px rgba(31, 180, 232, .45)); }
-/* glacier rim light on the hero (cold key from the upper right, a soft cyan halo); dropped on entry-level phones */
-.title-screen .vl-hero > .rig, .title-screen .ti-mover > .rig:not(.ti-sil) { filter: drop-shadow(2px -1px 0 rgba(150, 235, 255, .55)) drop-shadow(0 0 10px rgba(31, 180, 232, .32)); }
-.ti-lite .vl-hero > .rig, .ti-lite .ti-mover > .rig:not(.ti-sil) { filter: none; }
+/* glacier rim light on the hero (cold key from the upper right, a soft cyan halo): once composed, never on the moving walk-in; dropped on entry-level phones */
+.ti-idle .vl-hero > .rig { filter: drop-shadow(2px -1px 0 rgba(150, 235, 255, .55)) drop-shadow(0 0 10px rgba(31, 180, 232, .32)); }
+.ti-lite .vl-hero > .rig { filter: none; }
 
 /* aurora: two ribbons of glacier and ember-tinted light high in the sky, breathing slowly */
 .ti-aurora { pointer-events: none; overflow: hidden; }
-.ti-aurora i { position: absolute; left: -20%; width: 140%; height: 26%; }
-.ti-aurora .a { top: 8%; transform: rotate(-9deg);
-  background: radial-gradient(60% 46% at 30% 60%, rgba(98, 216, 255, .55), rgba(98, 216, 255, 0) 70%),
-              radial-gradient(48% 40% at 68% 42%, rgba(54, 230, 200, .42), rgba(54, 230, 200, 0) 72%); }
-.ti-aurora .b { top: 17%; height: 18%; transform: rotate(-5deg); opacity: .8;
-  background: radial-gradient(52% 44% at 56% 50%, rgba(140, 200, 255, .4), rgba(140, 200, 255, 0) 70%),
-              radial-gradient(30% 40% at 86% 60%, rgba(255, 138, 76, .22), rgba(255, 138, 76, 0) 72%); }
+/* each ribbon: fine vertical curtains of light, shaped into a soft arc by a static mask; only transform / opacity animate */
+.ti-aurora i { position: absolute; left: -20%; width: 140%; height: 24%;
+  -webkit-mask-image: radial-gradient(ellipse 48% 50% at 50% 56%, #000 30%, transparent 72%); mask-image: radial-gradient(ellipse 48% 50% at 50% 56%, #000 30%, transparent 72%); }
+.ti-aurora .a { top: 21%; transform: rotate(-10deg);
+  background: repeating-linear-gradient(90deg, rgba(98, 216, 255, 0) 0 10px, rgba(150, 235, 255, .34) 16px, rgba(98, 216, 255, 0) 26px),
+              linear-gradient(to bottom, rgba(54, 230, 200, 0), rgba(54, 230, 200, .42) 62%, rgba(98, 216, 255, .1) 86%, rgba(98, 216, 255, 0)); }
+.ti-aurora .b { top: 29%; height: 17%; left: 0; width: 120%; transform: rotate(-4deg); opacity: .85;
+  background: repeating-linear-gradient(90deg, rgba(120, 190, 255, 0) 0 8px, rgba(160, 210, 255, .3) 13px, rgba(120, 190, 255, 0) 20px),
+              linear-gradient(to bottom, rgba(120, 170, 255, 0), rgba(98, 216, 255, .3) 55%, rgba(255, 138, 76, .16) 85%, rgba(255, 138, 76, 0)); }
 .ti-idle .ti-aurora .a { animation: ti-aur-a 11s ease-in-out infinite alternate; }
 .ti-idle .ti-aurora .b { animation: ti-aur-b 15s ease-in-out infinite alternate; }
-@keyframes ti-aur-a { from { translate: -4% 0; opacity: .75; scale: 1 1; } to { translate: 4% -1%; opacity: 1; scale: 1.06 1.18; } }
-@keyframes ti-aur-b { from { translate: 5% 1%; opacity: .55; } to { translate: -5% 0; opacity: .95; } }
+@keyframes ti-aur-a { from { translate: -5% 0; opacity: .7; scale: 1 1; } to { translate: 5% -1%; opacity: 1; scale: 1.04 1.16; } }
+@keyframes ti-aur-b { from { translate: 6% 1%; opacity: .5; } to { translate: -6% 0; opacity: .9; } }
 .ti-lite .ti-aurora .b { display: none; }
 .ti-sil, .ti-mover > .rig { pointer-events: none; }
 .ti-sil.breath { animation: none; }
@@ -227,3 +229,7 @@
 .reduced .ti-ray, .reduced .ti-logo-glow, .reduced .continue, .reduced .ti-cta-glow, .reduced .vl-ruins, .reduced .vl-hero, .reduced .vl-fore { animation: none !important; }
 .reduced .ti-aurora i, .reduced .ti-logo::after { animation: none !important; }
 .reduced .ti-rays { opacity: .6; }
+
+/* ---------- key art companion (Sable, a step behind the hero) ---------- */
+.title-screen .vl-hero > .ti-companion { filter: brightness(.84) saturate(.92) drop-shadow(-2px -1px 0 rgba(150, 235, 255, .45)); }
+.ti-lite .vl-hero > .ti-companion { filter: brightness(.84); }

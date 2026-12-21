@@ -32,7 +32,7 @@ type Sfx =
   | 'sweepPerfect' | 'sweepGood' | 'sweepMiss' | 'sweepPress'
   // combat feel pass: line-clear tiers, placement streak, boss phase sting, victory stars, chest rarity landing
   | 'blockThud' | 'blockLift' | 'blockShimmer' | 'blockPerfect'
-  | 'clearTier' | 'comboTick' | 'phaseChange' | 'starPop' | 'rarityBurst'
+  | 'clearTier' | 'crystalShatter' | 'comboTick' | 'phaseChange' | 'starPop' | 'rarityBurst'
   // polish pass: cinematic intro, combat accents, reward/claim moments and menu chrome
   | 'introSting' | 'titleReturn' | 'logoSlam' | 'perfectStamp' | 'koHit' | 'turnStart' | 'nextChip' | 'coinTick' | 'claim' | 'levelUp'
   | 'streakFlame' | 'dailyClaim' | 'chestShake' | 'pageFlip' | 'confetti' | 'menuOpen' | 'menuClose' | 'toggleOn' | 'toggleOff'
@@ -609,6 +609,14 @@ function clearTier(n: number, step = 0): void {
     thump(0, 110, 0.4, 0.45, 0.4);                                                                   // low thump (carried by its upper harmonic on phones)
   }
   if (k >= 3) duck(0.3, -4);
+}
+
+/** Frostforge clear: the crystal blocks shatter. A glassy tinkle of high partials (brighter and longer per line) over a short icy hiss. */
+function crystalShatter(n: number): void {
+  const k = Math.min(4, Math.max(1, Math.round(n)));
+  burst(0, 0.09 + 0.03 * k, 0.05 + 0.015 * k, 'highpass', 5200, 8800, 0.9, false, 0.3);
+  const base = [2637, 3136, 3520, 3951, 4699];
+  for (let i = 0; i < 2 + k; i++) pv(jitter(base[(i * 3) % base.length]), 0.07 + 0.03 * k, 'sine', 0.028, 0.012 + i * 0.028, undefined, 0.35, 0.002);
 }
 
 /** Block set down: a body thump whose pitch falls and weight grows with the piece size (1..6+ cells), plus a stone click. */
@@ -1256,6 +1264,7 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'crest': duck(1.2, -8); [[392, 0.16], [784, 0.08], [1175, 0.05], [1568, 0.03]].forEach(([f, v]) => tone(f, 1.4, 'sine', v)); noise(0.05, 0.18, 4000, 2); break;
     // mastery goal met in a challenge: rising fifths into the discovery stinger
     case 'clearTier': clearTier(opt.n ?? 1, opt.step ?? 0); break;
+    case 'crystalShatter': crystalShatter(opt.n ?? 1); break;
     case 'blockThud': blockThud(opt.n ?? 3); break;
     case 'blockLift': blockLift(); break;
     case 'blockShimmer': blockShimmer(opt.n ?? 1); break;
