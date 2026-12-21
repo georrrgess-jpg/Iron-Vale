@@ -204,7 +204,7 @@
 .lv-row.start .lv-card { min-height: 52px; }
 
 /* band banners: a chamfered plate in the band's colour */
-.lv-band-row { display: grid; place-items: center; padding: 14px 0 8px; }
+.lv-band-row { display: grid; place-items: center; padding: 14px 0 8px; scroll-margin-top: 64px; }
 .lvb-plate { position: relative; display: grid; justify-items: center; gap: 1px; width: min(100%, 320px); min-height: 56px; padding: 9px 34px; text-align: center; color: #fff;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bd, #62d8ff) 40%, #0f1724) 14%, color-mix(in srgb, var(--bd, #62d8ff) 40%, #0f1724) 86%, transparent);
   clip-path: polygon(0 50%, 18px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 18px 100%); }

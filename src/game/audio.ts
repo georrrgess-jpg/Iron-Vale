@@ -1405,7 +1405,7 @@ export function climbSfx(name: ClimbSfx, opt: { n?: number } = {}): void {
 }
 
 // ---------------- Proving Grounds (ranked league) sounds: additive, all names prefixed `league` ----------------
-export type LeagueSfx = 'leagueSelect' | 'leagueVersus' | 'leagueGlory' | 'leaguePromote' | 'leagueTierUp' | 'leagueDemote' | 'leagueShield' | 'leagueSeason';
+export type LeagueSfx = 'leagueSelect' | 'leagueVersus' | 'leagueGlory' | 'leaguePromote' | 'leagueTierUp' | 'leagueDemote' | 'leagueShield' | 'leagueSeason' | 'leagueSpoils';
 /** League sounds. `n`: tier index (0 Iron .. 5 Frost) for promotions, step index for leagueGlory ticks. */
 export function leagueSfx(name: LeagueSfx, opt: { n?: number } = {}): void {
   if (!ctx) return;
@@ -1442,5 +1442,12 @@ export function leagueSfx(name: LeagueSfx, opt: { n?: number } = {}): void {
     case 'leagueDemote': tone(392, 0.5, 'triangle', 0.08, 0, 262, 0.02); tone(294, 0.7, 'sine', 0.06, 0.2, 196, 0.03); break;
     case 'leagueShield': ring(0, 660, 0.1, 0.9, [1, 2.0, 3.0]); thump(0, 140, 0.15, 0.3, 0.4); break;
     case 'leagueSeason': [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => tone(f, 0.6, 'triangle', 0.08, i * 0.1)); ring(0.55, 1567.98, 0.09, 1.6, [1, 2.76, 5.4]); break;
+    // Daily Spoils earned: a lid thunk, a coin shimmer and a bright two-note chime
+    case 'leagueSpoils':
+      thump(0, 120, 0.2, 0.35, 0.3);
+      burst(0.05, 0.35, 0.05, 'highpass', 4000, 8000, 1, false, 0.3);
+      [659.25, 987.77].forEach((f, i) => tone(f, 0.5, 'triangle', 0.07, 0.1 + i * 0.12, undefined, 0.01));
+      ring(0.32, 1975.5, 0.06, 1.2, [1, 2.76, 5.4]);
+      break;
   }
 }

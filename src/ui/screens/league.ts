@@ -20,6 +20,7 @@ import { rewardChip, type RewardSpec } from '../itemkit';
 import { buildRig } from '../rig';
 import { getWeapon, getHero, DEFAULT_SKIN } from '../../core/content/items';
 import { getMission, MISSIONS, isMissionCleared } from '../../core/content/campaign';
+import { announce, announceBlocked } from '../announce';
 import { isoWeek } from '../../core/run';
 import {
   LEAGUE_NAME, LEAGUE_RANKED_PER_DAY, LEAGUE_MIN_SEASON_FIGHTS, LEAGUE_DAILY_WINS, LEAGUE_FRAMES, DIV_GLORY, TIERS, TIER_REWARDS, SLOT_LABEL, GLORY,
@@ -688,7 +689,7 @@ register('leagueresult', () => {
       else if (res.shieldUsed) leagueSfx('leagueShield');
     }
     show(res.after, shownRank);
-    if (res.spoils) { spoils.classList.add('pop'); if (!fast) rewardBurst(spoils, { rarity: 'rare', sound: false }); sfx('coin'); }
+    if (res.spoils) { spoils.classList.add('pop'); if (!fast) rewardBurst(spoils, { rarity: 'rare', sound: false }); leagueSfx('leagueSpoils'); buzz([15, 25, 40]); }
     nextBox.classList.add('in');
     teaser?.classList.add('in');
     celebrateXp(res.xpSummary ?? null, 400);
@@ -739,9 +740,8 @@ function promotion(res: LeagueResult): Promise<void> {
 
 // ---------------------------------------------------------------- unlock moment
 
-/** "New mode unlocked" panel, once, the first calm moment on Home or Campaign after the chapter 2 boss falls (after the Belfry's own panel). */
-function announce(): void {
-  store.setFlag('league:announced');
+/** The full "New mode unlocked" panel (opened from the unlock notice). */
+function unlockPanel(): void {
   leagueSfx('leagueTierUp', { n: 2 }); buzz(40);
   const panel = h('div', { class: 'panel lg-announce' },
     h('div', { class: 'lg-ann-art', 'aria-hidden': 'true' }, h('i', { class: 'lg-aurora' }), emblem(15, 96, { divs: false, cls: 'float' }), emblem(17, 128, { divs: false, cls: 'float' }), emblem(9, 96, { divs: false, cls: 'float' })),
@@ -753,12 +753,31 @@ function announce(): void {
       button('Enter', 'gold wide glow', () => { closeModal(); app.push('league'); })));
   openModal(panel);
 }
+
+/**
+ * Unlock notice, once ever, on Home only, through the ONE announcement queue (src/ui/announce.ts), so it never shows over or
+ * beside another notice or a modal. Tapping it opens the full panel. It never shares a session moment with the Belfry's own
+ * unlock panel: it waits until that panel is at least BELFRY_GAP_MS behind (or was seen in an earlier session).
+ */
+const BELFRY_GAP_MS = 10 * 60_000;
+let belfrySeenAt: number | null = null;
+let queued = false;
+function queueUnlockNotice(): void {
+  queued = true;
+  const el = h('div', { class: 'ik-toast r-legendary lg-unlock-note', role: 'status', 'aria-live': 'polite' },
+    h('span', { class: 'ik-t-ic' }, emblem(17, 36, { divs: false })),
+    h('span', { class: 'ik-t-txt' }, h('small', null, 'New mode unlocked'), h('b', null, LEAGUE_NAME)));
+  announce(el, { only: ['home'], once: 'league:announced', ms: 6500, onTap: () => unlockPanel(), onShow: () => { leagueSfx('leaguePromote', { n: 2 }); buzz(20); } });
+}
 let calm = 0;
 window.setInterval(() => {
-  const n = app.topName ?? '';
   const s = store.save;
-  const waitClimb = !s.flags['climb:announced'];
-  if (s.flags['league:announced'] || waitClimb || (n !== 'home' && n !== 'campaign') || app.modalLayer || s.pendingReveal || !leagueUnlocked(s)) { calm = 0; return; }
+  if (!s) return;
+  const belfry = !!s.flags['climb:announced'];
+  if (belfrySeenAt === null) belfrySeenAt = belfry ? 0 : -1;
+  else if (belfrySeenAt < 0 && belfry) belfrySeenAt = Date.now();
+  const n = app.topName ?? '';
+  if (queued || s.flags['league:announced'] || belfrySeenAt < 0 || Date.now() - belfrySeenAt < BELFRY_GAP_MS || n !== 'home' || announceBlocked() || s.pendingReveal || !leagueUnlocked(s)) { calm = 0; return; }
   calm += 400;
-  if (calm >= 2200) { calm = 0; announce(); }
+  if (calm >= 2200) { calm = 0; queueUnlockNotice(); }
 }, 400);

@@ -329,6 +329,9 @@
 .pv-reward > .pv-load-art.ik-host > .ik-frame { --ik: 58px !important; }
 @media (max-width: 359px) { .pv-reward > .pv-load-art.ik-host > .ik-frame { --ik: 48px !important; } }
 .vc-hint > .ik-chest { margin: -4px 0; }
+/* screens.css `.vc-hint span { flex: 1 }` hits the chest spans; at large text it squeezed them to 0 px and the unsized SVG spilled over the Later link. */
+.vc-hint .ik-chest, .vc-hint .ca-chest { flex: none; min-width: 0; }
+.vc-hint .ik-chest { width: var(--ik); pointer-events: none; }
 .vc-hint .ik-cta-t { flex: 1 1 auto; min-width: 0; }
 .vc-hint .ik-cta-t b { white-space: normal; font-weight: 700; }
 .vc-hint .vc-odds { flex: none; }

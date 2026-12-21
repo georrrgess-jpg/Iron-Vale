@@ -65,6 +65,7 @@ const STATES = {
     'title', 'home', 'campaign-c1', 'campaign-locked', 'collection', 'collection-locked', 'collection-catalog', 'armory-top', 'armory-filtered', 'armory-detail', 'armory-skins', 'armory-crests', 'armory-sort', 'armory-detail-locked',
     'heroes', 'heroes-locked', 'heroes-ladder', 'heroes-pushed', 'skins', 'skins-tryon', 'preview', 'settings', 'settings-progress', 'save-code', 'save-import', 'save-reset', 'save-note', 'pause', 'armory', 'journal-tab', 'journal-crests', 'journal-guide', 'damage-sheet', 'damage-sheet-guard', 'damage-guide', 'mastery', 'mastery-ladder', 'level-top', 'level-guide',
     'title-intro', 'feats-top',
+    'league-locked',
   ],
   stress: [
     'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail', 'armory-top', 'armory-filtered', 'armory-detail', 'armory-skins', 'armory-crests', 'armory-sort', 'armory-detail-locked',
@@ -73,6 +74,7 @@ const STATES = {
     'title-resume', 'feats-top', 'feats-claimable', 'feats-detail', 'feat-toast',
     'victory-loot', 'reward-toast', 'chest-odds', 'buy-confirm',
     'climb-hub', 'climb-map', 'climb-draft', 'climb-end',
+    'league-hub', 'league-hub-end', 'league-standings', 'league-result', 'league-season',
   ],
 };
 /** Screens owned by other workstreams: findings are reported for their owners, not fixed here. */
@@ -513,6 +515,29 @@ async function gotoState(page, name) {
       await ev(async () => { const r = await import('/src/ui/screens/rewards.ts'); const c = await import('/src/core/chest.ts'); const { store } = window.__iv; r.oddsModal(c.computeOdds(store.save, c.makeChest(store.save, 'probe', 3, 'probe'))); }); return settle(page, 600);
     case 'buy-confirm': await reset('armory'); await settle(page, 500);
       await ev(async () => { const c = await import('/src/ui/screens/collection.ts'); c.confirmBuy('crownfall', 900, () => undefined); }); return settle(page, 600);
+    // Proving Grounds (src/ui/screens/league.ts): locked preview, hub (top, bottom, standings sheet), a bout result, last week's results
+    case 'league-locked': await reset('league'); return settle(page, 600);
+    case 'league-hub': case 'league-hub-end': case 'league-standings': case 'league-result': case 'league-season': {
+      await ev(async (st) => {
+        const L = await import('/src/core/league.ts'); const { store, app } = window.__iv;
+        const now = Date.now();
+        let s = { ...store.save, flags: { ...store.save.flags, 'climb:announced': true, 'league:announced': true } };
+        s = { ...s, league: { glory: 640, streak: 3, shield: true, bestTier: 2, titles: ['Steelsworn'] } };
+        if (st === 'league-season') s = { ...s, league: { ...s.league, glory: 760, seed: 99, season: { key: '2026-W40', startGlory: 700, high: 7, fights: 5, wins: 4 } } };
+        else s = L.syncLeague(s, now).save;
+        if (st === 'league-result') {
+          s = L.startLeagueFight(s, 'rival', now).save;
+          const f = L.activeLeagueFight(s); const cs = JSON.parse(JSON.stringify(f.combat)); cs.phase = 'victory';
+          s = L.finishLeagueFight(s, cs, now).save;
+        }
+        store.set(s);
+        if (st === 'league-result') app.reset('leagueresult'); else app.reset('league');
+      }, name);
+      await settle(page, name === 'league-result' ? 3600 : 900);
+      if (name === 'league-hub-end') { await ev(() => { const b = document.querySelector('.lg-body'); b.scrollTop = b.scrollHeight; }); await settle(page, 400); }
+      if (name === 'league-standings') { await click('.lg-season .lg-link'); await settle(page, 500); }
+      return;
+    }
     case 'climb-hub': case 'climb-map': case 'climb-draft': case 'climb-end': {
       // Belfry run states are built straight in the save through the run core (no fights played)
       await ev(async (st) => {
