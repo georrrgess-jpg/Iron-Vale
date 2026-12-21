@@ -425,3 +425,16 @@
   .home-id .hm-names b { font-size: .75rem; letter-spacing: .02em; }
   .home-id .hm-names span { font-size: .8125rem; }
 }
+
+/* Large text on narrow phones (125% audit) */
+.bc-top .ribbon-wrap { min-width: 0; }
+.bc-top .ribbon.small { font-size: min(1.125rem, 5.2vw); padding-inline: 14px; max-width: 100%; white-space: nowrap; }
+.lg-next-btn { padding-inline: 10px; }
+.lg-next-btn .lg-go > span { font-size: min(1.375rem, 4.6vw); }
+/* danger confirm (Erase everything): one line inside its 48 px button at large text */
+.btn.danger.wide { font-size: min(1.0625rem, 5.4vw); }
+@media (max-width: 359px) {
+  .ti-row .ti-lv { gap: 6px; padding-right: 14px; flex-shrink: 0; }
+  .ti-row .ti-lv-t b { font-size: min(.8125rem, 4vw); }
+  .ti-row .ti-lv-t em { font-size: min(.75rem, 3.7vw); }
+}

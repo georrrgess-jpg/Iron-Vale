@@ -2,7 +2,7 @@
    armory.css (.ar-stage, .ar-card, .ar-dock); this file adds the hero-only parts under `.he`.
    Transform/opacity animation only; 12 px minimum text; 48 px targets. */
 .heroes-screen.he {
-  --ar-h: clamp(170px, 26vh, 248px);
+  --ar-h: min(max(clamp(170px, 26vh, 248px), calc(8rem + 44px)), 28vh); /* a little taller at large text, capped so the grid keeps room */
   --ar-dock: 68px;
   --ar-bot: calc(var(--tabbar-h) + 8px);
   display: flex; flex-direction: column;
@@ -147,3 +147,5 @@
   .he-path li { height: 28px; font-size: .75rem; }
 }
 .he-head .icon-btn { width: var(--hit); height: var(--hit); }
+/* narrow phones: the kicker above the hero name holds one line so a long hero name never pushes the plate past the stage */
+@media (max-width: 380px) { .he-kicker { -webkit-line-clamp: 1; } }

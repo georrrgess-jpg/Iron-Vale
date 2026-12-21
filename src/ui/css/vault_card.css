@@ -41,3 +41,5 @@
 @keyframes vc2-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes vc2-glow { 0%, 100% { filter: drop-shadow(0 0 3px rgba(255,47,95,.6)); } 50% { filter: drop-shadow(0 0 7px rgba(54,230,255,.85)); } }
 @media (max-width: 359px) { .vc2 { gap: 4px 8px; padding: 8px 10px; } .vc2-art, .vc2-art .ik-chest { width: 52px; height: 52px; --ik: 52px; } .vc2-title b { font-size: 1rem; } }
+/* narrow screens and large text: the vault name steps down and may wrap rather than run under the Odds button */
+.vc2-title b { font-size: min(1.125rem, 5vw); white-space: normal; overflow-wrap: break-word; }

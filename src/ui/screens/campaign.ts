@@ -205,7 +205,7 @@ register('campaign', () => {
     const pct = Math.min(100, (b.stars / 24) * 100);
     const track = h('span', { class: 'chb-track', style: `--pct:${pct}%` },
       h('i', { class: 'chb-bar' }, h('i')),
-      ...b.starTrack.map((r) => h('span', { class: 'chb-mark' + (r.got ? ' got' : '') + (r.stars === 24 ? ' end' : ''), style: `--at:${((r.stars ?? 0) / 24) * 100}%` },
+      ...b.starTrack.map((r) => h('span', { class: 'chb-mark' + (r.got ? ' got' : '') + (r.stars === 24 ? ' end' : ''), style: `--at:${((r.stars ?? 0) / 24) * 100}` },
         kitIcon(r.kind === 'skin' ? { kind: 'skin', id: r.id } : { kind: 'tokens', amount: r.amount }, 20), h('small', { class: 'num' }, `${r.stars}`))));
     const loot = h('span', { class: 'chb-loot' + (b.state === 'cleared' ? ' got' : '') },
       ...b.bossRewards.filter((r) => r.kind === 'weapon' || r.kind === 'hero').map((r) => kitIcon(r.kind === 'hero' ? { kind: 'hero', id: r.id } : { kind: 'item', id: r.id }, 26)),

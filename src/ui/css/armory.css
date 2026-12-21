@@ -5,7 +5,8 @@
 
 .armory-screen {
   /* the stage grows with the text size so the info plate never clips at 125 % text */
-  --ar-h: max(clamp(156px, 23vh, 212px), calc(8.6rem + 62px));
+  /* grows with the text size, but never past 27% of the screen, so the grid keeps room for a whole card at large text */
+  --ar-h: min(max(clamp(156px, 23vh, 212px), calc(8.6rem + 62px)), 27vh);
   --ar-dock: 68px;
   --ar-bot: calc(var(--tabbar-h) + 8px);
   background: radial-gradient(120% 45% at 50% 0%, rgba(31, 180, 232, .18), transparent 70%), linear-gradient(#142034, #0f1724 55%, #0a1019);
@@ -440,3 +441,16 @@ html.reduced .ar-sheet, html.reduced .ar-scrim { transition: none; }
 .ar-atk { align-items: baseline; }
 .ar-atk-sub { font: 700 .75rem/1 var(--font-ui); font-style: normal; color: var(--ivory-dim); letter-spacing: .04em; white-space: nowrap; }
 @media (max-width: 359px) { .ar-atk-sub { display: none; } }
+
+/* Large text in a narrow plate (e.g. 360 px at 125%): the em-based query follows the text size, so the plate sheds the ATK
+   sub-label and the skin note and holds the name to one line instead of clipping. */
+.armory-screen .ar-plate { container-type: inline-size; }
+@container (max-width: 10.5em) {
+  .ar-atk-sub, .ar-note { display: none; }
+  .ar-pname { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* folded bar with large text: drop the rarity/family chips (the stage glow and card carry rarity) so name + Power fit the bar */
+@container (max-width: 18em) {
+  .armory-screen.ar-folded .ar-pm, .armory-screen.ar-folded .ar-atk-sub { display: none; }
+  .armory-screen.ar-folded .ar-pname { display: block; -webkit-line-clamp: none; white-space: nowrap; text-overflow: ellipsis; }
+}
