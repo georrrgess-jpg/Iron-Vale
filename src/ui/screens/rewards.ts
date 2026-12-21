@@ -167,7 +167,7 @@ export function rewardLine(r: { kind: string; id?: string; amount?: number; chap
   return h('div', { class: 'vs-line' }, h('span', null, h('b', null, r.id ?? r.kind)));
 }
 
-const CREST_SVG = '<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M30 3 L55 12 V32 C55 48 44 59 30 66 C16 59 5 48 5 32 V12 Z" fill="#4b3560" stroke="#f5d58c" stroke-width="3.5" stroke-linejoin="round"/><path d="M30 16 L34.5 27 L46 27 L36.8 34 L40 45.5 L30 38.6 L20 45.5 L23.2 34 L14 27 L25.5 27 Z" fill="#f5d58c"/></svg>';
+const CREST_SVG = '<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M30 3 L55 12 V32 C55 48 44 59 30 66 C16 59 5 48 5 32 V12 Z" fill="#1c293c" stroke="#62d8ff" stroke-width="3.5" stroke-linejoin="round"/><path d="M30 16 L34.5 27 L46 27 L36.8 34 L40 45.5 L30 38.6 L20 45.5 L23.2 34 L14 27 L25.5 27 Z" fill="#62d8ff"/></svg>';
 
 // ---------------------------------------------------------------- Victory
 /**
