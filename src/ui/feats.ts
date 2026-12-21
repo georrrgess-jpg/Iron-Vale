@@ -13,7 +13,9 @@ import { store } from '../app/store';
 import { sfx, buzz } from '../game/audio';
 import { ICONS } from './icons';
 import { ribbon, button, iconBtn, tokenPill, rewardBurst, confetti } from './components';
-import { closeControl } from './announce';
+import { closeControl, announce } from './announce';
+import { climbUnlocked } from '../core/run';
+import { leagueUnlocked } from '../core/league';
 import { rewardChip, flyToCounter, chipPop, rewardToast } from './itemkit';
 import { celebrateXp } from './levelup';
 import { badgeEl } from './feat_badge';
@@ -228,28 +230,45 @@ export function featVictoryRow(): HTMLElement | null {
  * completed). Everything else (modals, celebrations, placement clear of buttons) is the shared queue's job (ui/announce.ts).
  */
 const QUIET = new Set(['combat', 'victory', 'reveal', 'defeat', 'title']);
-const FEAT_QUIET = ['victory', 'defeat', 'feats'] as const;
 let dirty = true;
+
+/**
+ * A feat notice: the reward-toast look, but Home ONLY (it waits on every other screen and leaves the moment the player navigates
+ * away, so it never follows them across Campaign, previews or the league), always dismissible, one at a time through the queue.
+ */
+function featToast(title: string, text: string, icon: HTMLElement, o: { ms: number; once?: string; intro?: boolean; onShow?: () => void }): void {
+  const el = h('div', { class: `ik-toast r-rare ft-toast${o.intro ? ' ft-intro' : ''}`, role: 'status', 'aria-live': 'polite' },
+    h('span', { class: 'ik-t-ic' }, icon),
+    h('span', { class: 'ik-t-txt' }, h('small', null, title), h('b', null, text)));
+  el.append(closeControl());
+  announce(el, {
+    ms: o.ms, once: o.once, only: ['home'], dismissible: true, onShow: o.onShow,
+    onTap: () => { if (app.topName !== 'feats') app.push('feats', { filter: 'ready' }); },
+  });
+}
+
+/** A "New mode unlocked" panel (Belfry, Proving Grounds) still owes its one appearance: feat notices wait behind it. */
+const modeAnnouncePending = (): boolean => {
+  const s = store.save;
+  try { return (climbUnlocked(s) && !s.flags['climb:announced']) || (leagueUnlocked(s) && !s.flags['league:announced']); } catch { return false; }
+};
 
 function toastNews(batch: FeatNews[]): void {
   if (!batch.length) return;
   const one = batch.length === 1 ? batch[0] : null;
   const last = batch[batch.length - 1];
   const icon = badgeEl(last.id, 40, last.name, 'ft-tbadge');
-  const t = rewardToast(null, {
-    title: one ? 'Feat complete' : `${batch.length} feats complete`,
-    text: one ? `${one.feat} ${TIER_LABEL[one.name]}` : batch.map((x) => x.feat).filter((x, i, a) => a.indexOf(x) === i).slice(0, 2).join(', ') + (batch.length > 2 ? '...' : ''),
-    icon, ms: 2600, quiet: FEAT_QUIET,
-    onTap: () => { if (app.topName !== 'feats') app.push('feats', { filter: 'ready' }); },
-    onShow: () => { sfx('chestShake'); buzz([8, 30, 8]); },
-  });
-  t.classList.add('ft-toast');
+  featToast(one ? 'Feat complete' : `${batch.length} feats complete`,
+    one ? `${one.feat} ${TIER_LABEL[one.name]}` : batch.map((x) => x.feat).filter((x, i, a) => a.indexOf(x) === i).slice(0, 2).join(', ') + (batch.length > 2 ? '...' : ''),
+    icon, { ms: 3200, onShow: () => { sfx('chestShake'); buzz([8, 30, 8]); } });
 }
 
 function check(): void {
   const top = app.topName ?? '';
   if (!top || QUIET.has(top) || top === 'feats') { if (top === 'feats') dirty = false; return; }
   if (!dirty) return;
+  // feat news is told on Home only, and never ahead of a pending "New mode unlocked" panel
+  if (top !== 'home' || app.modalLayer || modeAnnouncePending()) return;
   dirty = false;
   try {
     const s = store.save;
@@ -261,13 +280,8 @@ function check(): void {
       const ready = featClaimableCount(s);
       store.set(markSeen(s, views));
       if (ready > 0 && !s.flags.featsWelcome) {
-        const t = rewardToast(null, {
-          title: 'Feats are here', text: `${ready} reward${ready > 1 ? 's' : ''} already earned`,
-          icon: badgeEl('feat_badges', 36, 'gold'), ms: 6000, once: 'featsWelcome', quiet: FEAT_QUIET, dismissible: true,
-          onTap: () => { if (app.topName !== 'feats') app.push('feats', { filter: 'ready' }); },
-        });
-        t.classList.add('ft-toast', 'ft-intro');
-        t.append(closeControl());
+        featToast('Feats are here', `${ready} reward${ready > 1 ? 's' : ''} already earned`, badgeEl('feat_badges', 36, 'gold'),
+          { ms: 4200, once: 'featsWelcome', intro: true });
       }
       return;
     }

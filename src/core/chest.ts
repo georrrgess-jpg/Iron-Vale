@@ -5,8 +5,9 @@
  * - Guarantee: after nine consecutive normal openings without Epic+, the tenth (pity >= 9) uses
  *   Epic 87 / Legendary 12.5 / Mythic 0.5. Any Epic or better resets pity to 0.
  * - Aurora Vault (chest.kind === 'vault', milestone-only): Rare 46 / Epic 40 / Legendary 11 / Mythic 3, plus its
- *   own long guarantee: the 15th vault opened without a Mythic is a Mythic (save.mythicPity). Vaults never
- *   move the Victory Chest pity counter.
+ *   own guarantee: the 8th vault opened without a Mythic is a Mythic (save.mythicPity). 14 vaults exist
+ *   (11 boss first clears + Warden levels 20/40/60), so every completionist sees at least one Mythic. Mythics are
+ *   region-free in vaults (vaultMythics). Vaults never move the Victory Chest pity counter.
  * - Empty tier: its weight moves to the nearest non-empty LOWER tier (else the nearest higher one), so a
  *   missing Common (chapters 1-2) lands on Rare and never inflates Legendary/Mythic. Tutorial chests, fixed unlocks and
  *   boss gifts never touch the counter.
@@ -116,9 +117,23 @@ export function tiers(eligible: readonly string[]): Record<Rarity, string[]> {
 export function makeChest(save: Pick<SaveState, 'progress'>, id: string, chapter: number, source: string): ChestEntry {
   return { id, chapter, pool: chapterPool(save, chapter), source };
 }
+/**
+ * Mythic weapons a vault can always roll, whatever its chapter: Mythics are region-free in Aurora Vaults so every
+ * vault (including the chapter 1-5 boss vaults) shows and can pay its real Mythic share and pity guarantee.
+ */
+export function vaultMythics(): string[] {
+  return WEAPONS.filter((w) => w.rarity === 'mythic' && w.signatureBoss === undefined && !w.fixedUnlock).map((w) => w.id);
+}
+/** A vault's effective pool: its chapter snapshot plus every region-free Mythic (covers vaults saved before this rule). */
+function poolOf(chest: ChestEntry): readonly string[] {
+  if (!isVault(chest) || !chest.pool.length) return chest.pool;
+  const extra = vaultMythics().filter((id) => !chest.pool.includes(id));
+  return extra.length ? [...chest.pool, ...extra] : chest.pool;
+}
 /** Aurora Vault: the premium milestone chest (better odds, the only real Mythic source). */
 export function makeVault(save: Pick<SaveState, 'progress'>, id: string, chapter: number, source: string): ChestEntry {
-  return { ...makeChest(save, id, Math.max(1, chapter), source), kind: 'vault' };
+  const c = makeChest(save, id, Math.max(1, chapter), source);
+  return { ...c, pool: [...c.pool, ...vaultMythics().filter((m) => !c.pool.includes(m))], kind: 'vault' };
 }
 export const isVault = (c: Pick<ChestEntry, 'kind'> | null | undefined): boolean => c?.kind === 'vault';
 /** Grant an Aurora Vault once per id (idempotent). Returns the same save when already granted or held. */
@@ -188,7 +203,7 @@ export function computeOdds(save: SaveState, chest: ChestEntry): ChestOdds {
     r[rarity] = 1;
     return { tutorial: true, guaranteedDraw: true, pity: save.pity, pityLimit: PITY_LIMIT, rarity: r, items: [{ id, kind: 'weapon', rarity, chance: 1 }] };
   }
-  const t = tiers(eligibleItems(save, chest.pool));
+  const t = tiers(eligibleItems(save, poolOf(chest)));
   const vault = isVault(chest);
   const rw = effectiveRarityWeights(save, t, !!chest.epicPlus, vault);
   const items: ChestOdds['items'] = [];
@@ -302,7 +317,7 @@ export function openChest(save: SaveState, chestId: string, seed: number = chest
     rarity = itemRarity(itemId) ?? 'rare';
     guaranteed = true;
   } else {
-    const t = tiers(eligibleItems(save, chest.pool));
+    const t = tiers(eligibleItems(save, poolOf(chest)));
     const rw = effectiveRarityWeights(save, t, !!chest.epicPlus, vault);
     const rng = createPrng(seed);
     const roll = rng.next();

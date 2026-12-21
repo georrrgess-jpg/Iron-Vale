@@ -452,7 +452,10 @@ async function gotoState(page, name) {
         store.set(r.save); app.push('victory', { missionId: 'c1m1', summary: r.summary, hp: 80, maxHp: 100, weapon: 'gatekeeper', contractsBefore: {}, fightStats: null }); });
       await settle(page, 4600); await ev(() => document.querySelector('.lvu-later')?.click()); return settle(page, 1400);
     case 'home-goals': await reset('home'); return settle(page, 900);
-    case 'today-sheet': await reset('home'); await settle(page, 700); await click('.today-pill'); return settle(page, 700);
+    case 'today-sheet': await reset('home'); await settle(page, 700);
+      // Today lives behind the Rewards hub once the league card takes the Home row (critic A3); the chip stays on early saves
+      if (await page.$('.today-pill')) await click('.today-pill'); else { await click('.rewards-btn'); await settle(page, 500); await click('.rwh-row[data-id="today"]'); }
+      return settle(page, 700);
     case 'rewards-hub': await reset('home'); await settle(page, 700); await click('.rewards-btn'); return settle(page, 700);
     case 'campaign-rewards': await selMission('c1m5'); await reset('campaign'); return settle(page, 700);
     case 'victory-next': await reset('home'); await settle(page, 300);

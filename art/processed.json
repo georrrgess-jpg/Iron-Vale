@@ -48,6 +48,13 @@
   "kind": "bg",
   "w": 1024
  },
+ "bg_battle_c11": {
+  "alpha": false,
+  "bytes": 61900,
+  "h": 688,
+  "kind": "bg",
+  "w": 1024
+ },
  "bg_battle_c2": {
   "alpha": false,
   "bytes": 124880,
@@ -125,6 +132,13 @@
   "kind": "bg",
   "w": 752
  },
+ "bg_map_c11": {
+  "alpha": false,
+  "bytes": 85954,
+  "h": 1072,
+  "kind": "bg",
+  "w": 600
+ },
  "bg_map_c2": {
   "alpha": false,
   "bytes": 274450,
@@ -183,7 +197,7 @@
  },
  "bg_title": {
   "alpha": false,
-  "bytes": 169630,
+  "bytes": 169886,
   "h": 1910,
   "kind": "bg",
   "w": 1080
@@ -790,23 +804,44 @@
   "kind": "sprite",
   "w": 573
  },
+ "sable_attack": {
+  "alpha": true,
+  "bytes": 59028,
+  "h": 805,
+  "kind": "sprite",
+  "w": 705
+ },
+ "sable_battle": {
+  "alpha": true,
+  "bytes": 61054,
+  "h": 874,
+  "kind": "sprite",
+  "w": 560
+ },
+ "sable_idle": {
+  "alpha": true,
+  "bytes": 55454,
+  "h": 900,
+  "kind": "sprite",
+  "w": 442
+ },
  "title_fore": {
   "alpha": true,
-  "bytes": 46706,
+  "bytes": 46872,
   "h": 1344,
   "kind": "layer",
   "w": 752
  },
  "title_ruins": {
   "alpha": true,
-  "bytes": 122986,
+  "bytes": 123676,
   "h": 1344,
   "kind": "layer",
   "w": 752
  },
  "title_sky": {
   "alpha": false,
-  "bytes": 32430,
+  "bytes": 32908,
   "h": 1344,
   "kind": "bg",
   "w": 752

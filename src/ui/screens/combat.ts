@@ -65,6 +65,8 @@ const mergeStats = (a: Stats, b: Stats): Stats => ({
   damageTaken: a.damageTaken + b.damageTaken, turns: a.turns + b.turns,
 });
 const STATUS_LABEL: Record<StatusId, string> = { burn: 'Burn', weaken: 'Weaken', seal: 'Seal' };
+/** 'Next' glyph for the foe's following move (a double chevron), replaces the word 'Next:' in the intent strip. */
+const NEXT_ARROW = '<svg viewBox="0 0 16 12" xmlns="http://www.w3.org/2000/svg"><path d="M2 2l4 4-4 4M8 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const STATUS_TEXT: Record<StatusId, string> = { burn: '2 damage at the end of this turn and the next', weaken: 'Your guard from clears is halved', seal: 'Ability cooldown +2' };
 const ABILITY_ICON: Record<string, keyof typeof ICONS> = { brace: 'shield', shell: 'shield', focus: 'eye', lantern: 'bolt', ward: 'heart', swap: 'dice', rime: 'swords' };
 
@@ -515,12 +517,22 @@ register('combat', (params) => {
     intentEl.setAttribute('aria-label', `Enemy intent: ${it.name}, ${intentText}${it.interruptible ? ', interruptible' : ''}${it.barrier ? `, barrier ${it.barrier}` : ''}${it.stones ? `, drops ${it.stones} stones` : ''}${it.hex ? ', hexes a row' : ''}${it.heal ? `, heals ${it.heal}` : ''}${it.windup ? ', winding up' : ''}`);
     // 'Next:' what the foe will do after this attack (core provides it); a short tick when it changes
     const nx = state.enemy.nextIntent;
-    const nextText = nx ? `Next: ${nx.name}${nx.damage > 0 ? ` ${nx.damage}${nx.hits > 1 ? `×${nx.hits}` : ''}` : ''}` : '';
-    const nextChip = nx ? h('div', { class: 'inext', 'aria-label': `Next intent: ${nx.name}${nx.damage > 0 ? `, ${nx.damage} damage` : ''}` }, nextText) : null;
+    // B4: no 'Next:' word (an arrow glyph says it), so the move names get the room; the current name never yields to it
+    const nextText = nx ? `${nx.name}${nx.damage > 0 ? ` ${nx.damage}${nx.hits > 1 ? `×${nx.hits}` : ''}` : ''}` : '';
+    const nextChip = nx ? h('div', { class: 'inext', title: `Next: ${nextText}`, 'aria-label': `Next intent: ${nx.name}${nx.damage > 0 ? `, ${nx.damage} damage` : ''}` },
+      h('i', { class: 'inx-arrow', 'aria-hidden': 'true', html: NEXT_ARROW }), h('span', { class: 'inx-name' }, nx.name), nx.damage > 0 ? h('b', { class: 'num' }, `${nx.damage}${nx.hits > 1 ? `×${nx.hits}` : ''}`) : null) : null;
     intentEl.replaceChildren(
       h('div', { class: 'ihead' }, h('i', { class: `igem k-${kind}`, 'aria-hidden': 'true' }, svg(ICONS[kind === 'claw' ? 'thorn' : kind === 'skull' ? 'skull' : kind === 'ward' ? 'shield' : kind === 'charge' ? 'hourglass' : 'swords'], 'ico')), it.damage > 0 ? h('b', { class: 'dmg num' }, String(it.damage)) : h('span', { class: 'muted' }, 'No attack'), rhythm,
         it.interruptible ? h('span', { class: 'int', title: 'Interruptible: breaking armor cancels it' }, svg(ICONS.bolt, 'ico')) : null),
       h('div', { class: 'iname' }, it.name), ...(tags.length ? [h('div', { class: 'itags' }, ...tags)] : []), ...(nextChip ? [nextChip] : []));
+    // the next chip yields first: name hidden when the strip is tight, the whole chip when even that does not fit
+    if (nextChip) requestAnimationFrame(() => {
+      if (!nextChip.isConnected) return;
+      nextChip.classList.remove('tight', 'gone');
+      const nm = nextChip.querySelector('.inx-name') as HTMLElement | null;
+      if (nm && nm.scrollWidth > nm.clientWidth + 1) nextChip.classList.add('tight');
+      if (nextChip.scrollWidth > nextChip.clientWidth + 1) nextChip.classList.add('gone');
+    });
     if (nextChip && nextText !== shownNext && shownNext !== '' && !reduced()) { sfx('nextChip'); void anim(nextChip, [{ transform: 'translateY(4px) scale(.85)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); }
     shownNext = nextText;
   };
@@ -532,7 +544,7 @@ register('combat', (params) => {
     const foeKey = state.enemy.id === 'c1_bell_tyrant' && state.enemy.phase > 0 && img('enemy_c1_bell_tyrant_p2') ? 'enemy_c1_bell_tyrant_p2' : enemyArtKey(state.enemy.id);
     plateHud.update({
       hero: { name: heroDef.name, art: img(`${heroId}_idle`), hp: state.hp, maxHp: state.maxHp, guard: flatGuard(state), incoming: state.phase === 'placement' || state.phase === 'strikeCue' || state.phase === 'strike' ? state.enemy.intent.damage : 0 },
-      foe: { name: encounter.enemy.name, art: img(foeKey), hp: e.hp, maxHp: e.maxHp, boss: !!boss, elite: e.id.endsWith('_elite'), thresholds: boss?.thresholds ?? [], phase: e.phase, phases: boss?.phases.length ?? 1, armor: e.armor, maxArmor: e.maxArmor, armorBroken: e.armorBroken },
+      foe: { name: encounter.enemy.name, art: img(foeKey), tint: enemyTint(state.enemy.id), hp: e.hp, maxHp: e.maxHp, boss: !!boss, elite: e.id.endsWith('_elite'), thresholds: boss?.thresholds ?? [], phase: e.phase, phases: boss?.phases.length ?? 1, armor: e.armor, maxArmor: e.maxArmor, armorBroken: e.armorBroken },
       statuses: state.statuses.map((x) => ({ id: x.id, label: STATUS_LABEL[x.id], turns: x.turns, text: STATUS_TEXT[x.id] })),
     });
     const extras: Node[] = [];
@@ -631,7 +643,7 @@ register('combat', (params) => {
       const kids: Node[] = [atkP.node, grdP.node];
       // Keystone Maul: a separate bonus-guard chip (steel and gold, dashed), never merged into the Guard counter
       bonusChip = bonus > 0 ? chip('bonus-guard', `Bonus guard +${bonus}: above the guard cap, expires after this enemy response.`,
-        svg(ICONS.shield, 'ico'), h('b', { class: 'num' }, `+${bonus}`), lbl('bonus')) : null;
+        svg(ICONS.shield, 'ico'), h('b', { class: 'num' }, `+${bonus}`), lbl('extra guard'), svg(ICONS.info, 'ico tipdot')) : null; // B9: says what it is, and shows it can be tapped
       if (bonusChip) kids.push(bonusChip);
       // Oathblade: banked Attack carried to the next turn
       const wardChip = ward ? chip('warden-bank' + (ward.turn === state.turn ? ' live' : ''),
@@ -1268,6 +1280,8 @@ register('combat', (params) => {
       chips.push(tpChip(weapon.name, 'wpn'), tpChip(`${DAMAGE_TERMS.attack} ×${state.bank.strikeUnits}`, 'atk')); // banked Attack, not the weapon's ATK stat
       if (weapon.family === 'hammer' && state.hammerCharges > 0) chips.push(tpChip(`Charge ${state.hammerCharges}`, 'perk'));
       else if (weapon.family === 'twin' && state.bank.chain > 0) chips.push(tpChip(`Chain ${state.bank.chain}`, 'perk'));
+      // B8: the projected number already includes the shielded halving; say so on the card, so it matches the hit
+      if (state.enemy.shielded) chips.push(tpChip('Shielded ½', 'shd'));
     } else {
       chips.push(tpChip(intent.name, 'wpn'), tpChip(`${DAMAGE_TERMS.guard} ${baseGuard(state) + bonusGuardOf(state)}`, 'atk'));
     }
@@ -1287,7 +1301,7 @@ register('combat', (params) => {
     // multi-hit Guard: one pip per pulse, filled gold / teal / grey as each lands (built once; drawTiming only flips classes)
     const pulses = h('div', { class: 'tpulses', 'aria-live': 'polite' });
     if (sess.pulses.length > 1) pulses.append(h('span', { class: 'tphit' }, `Hit 1/${sess.pulses.length}`), ...sess.pulses.map(() => h('i')));
-    const hint = firstUse ? h('div', { class: 'thint first' }, strike ? 'Tap STRIKE when the cursor is in the lit band. The gold centre is Perfect.' : 'Tap GUARD in the lit band: Good blocks 25%, Perfect 50%.') : null;
+    const hint = firstUse ? h('div', { class: 'thint first' }, strike ? 'Tap STRIKE when the cursor is in the lit band. The bright centre is Perfect.' : 'Tap GUARD in the lit band: Good blocks 25%, Perfect 50%.') : null;
     const sheen = h('i', { class: 'tp-sheen', 'aria-hidden': 'true' });
     const card = h('div', { class: `tp-card k-${strike ? 'strike' : 'guard'}` }, sheen, head, pulses, scale, hint);
     const icon = svg(ICONS[strike ? 'swords' : 'shield'], 'ico');
@@ -1936,6 +1950,13 @@ register('combat', (params) => {
     }
     const bars = [...card.querySelectorAll('.bi-bar')] as HTMLElement[];
     const cardEl = card.querySelector('.bi-card') as HTMLElement;
+    // B3: the full notice is shown (no clamp), so on a short arena the card scales its type down until it fits between the bars
+    const room = card.clientHeight - bars.reduce((a, b) => a + b.offsetHeight, 0) - 4;
+    for (let k = 1; room > 0 && cardEl.scrollHeight > room && k > 0.55; ) {
+      k = Math.round((k - 0.08) * 100) / 100;
+      cardEl.style.setProperty('--bi-k', String(k));
+      cardEl.classList.toggle('tight', k < 0.9);
+    }
     const total = red ? 900 : 1900;
     const anims: Animation[] = [];
     if (!red) {

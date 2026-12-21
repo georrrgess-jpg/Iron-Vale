@@ -3,7 +3,8 @@ import { BOONS, activeRun, boonCostPreview, chooseNode, finishFight, floorOption
 import { createNewSave, heroesFromProgress, normalizeSave } from '../src/core/save';
 import { MISSIONS } from '../src/core/content/campaign';
 import { WEAPONS } from '../src/core/content/items';
-import { CLIMB_COST_BOON_MIN_HP, CLIMB_ELITE_HEAL, CLIMB_REWARD } from '../src/core/balance';
+import { CLIMB_COST_BOON_MIN_HP, CLIMB_ELITE_HEAL, CLIMB_REWARD, FAMILY_POWER, WEAPON_ATTACK } from '../src/core/balance';
+import { weaponPower } from '../src/core/progression';
 import type { CombatState, SaveState } from '../src/core/types';
 
 const T0 = Date.UTC(2026, 11, 15, 12);
@@ -71,17 +72,36 @@ describe('Belfry economy fixes', () => {
   });
 });
 
-describe('weapon rarity steps (P1-9)', () => {
+describe('weapon rarity maps to power (P1-9, Frostforge D3)', () => {
   const rank = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 } as const;
-  it('within a family and region, a rarer weapon never has less Attack', () => {
-    const pool = WEAPONS.filter((w) => !w.fixedUnlock);
+  const pool = WEAPONS.filter((w) => !w.fixedUnlock);
+  const power = (id: string) => weaponPower({ mastery: {} }, id);
+  it('the tuning table and the authored values agree, for every weapon', () => {
+    for (const w of WEAPONS) expect(WEAPON_ATTACK[w.id], w.id).toBe(w.baseAttack);
+  });
+  it('within a family, a rarer weapon never has less Attack (any region)', () => {
     for (const a of pool) for (const b of pool) {
-      if (a.family !== b.family || a.region !== b.region) continue;
-      if (rank[a.rarity] > rank[b.rarity]) expect(a.baseAttack, `${a.id} vs ${b.id}`).toBeGreaterThanOrEqual(b.baseAttack);
+      if (a.family === b.family && rank[a.rarity] > rank[b.rarity]) expect(a.baseAttack, `${a.id} vs ${b.id}`).toBeGreaterThanOrEqual(b.baseAttack);
     }
   });
-  it('the chapter 1 Wolffangs step above the common Gatekeeper', () => {
-    const atk = (id: string) => WEAPONS.find((w) => w.id === id)!.baseAttack;
-    expect(atk('twin_fangs')).toBeGreaterThan(atk('gatekeeper'));
+  it('across families, a rarer weapon is never weaker (Attack x family factor)', () => {
+    for (const a of pool) for (const b of pool) {
+      if (rank[a.rarity] > rank[b.rarity]) expect(power(a.id), `${a.id} vs ${b.id}`).toBeGreaterThanOrEqual(power(b.id) - 1e-9);
+    }
+  });
+  it('every Legendary and Mythic clearly out-hits the Gatekeeper starter, and Mythic is the top band', () => {
+    const start = power('gatekeeper');
+    for (const w of pool.filter((x) => rank[x.rarity] >= 3)) expect(power(w.id), w.id).toBeGreaterThanOrEqual(start * 1.25);
+    const bestLegend = Math.max(...pool.filter((x) => x.rarity === 'legendary').map((x) => power(x.id)));
+    for (const w of pool.filter((x) => x.rarity === 'mythic')) {
+      expect(power(w.id), w.id).toBeGreaterThan(bestLegend);
+      expect(power(w.id), `${w.id} stays a modest step`).toBeLessThanOrEqual(bestLegend * 1.15);
+    }
+    expect(Object.keys(FAMILY_POWER).sort()).toEqual(['bow', 'greatsword', 'hammer', 'spear', 'twin']);
+  });
+  it('the chapter 11 Rimeforge and chapter 10 Crownfall beat every Epic', () => {
+    const epic = Math.max(...pool.filter((x) => x.rarity === 'epic').map((x) => power(x.id)));
+    expect(power('rimeforge')).toBeGreaterThan(epic);
+    expect(power('crownfall')).toBeGreaterThan(epic);
   });
 });

@@ -17,8 +17,11 @@
  *             camera shake, drone + anvil/bell + shimmer
  *   2.0-2.8   ice shine pass; tagline; weapon glint
  *   2.65-3.4  Play rises (interactive from 2.65 s) with its context line; level badge, Save code, Settings and version fade up
- * Tap skips (a crossfade of ~240 ms). While audio is locked (and not muted) the hint reads "Tap for sound": that first tap only switches the
- * sound on, and the sting plays; the next tap skips.
+ *   Frostforge beats on top of that: from the first frame an aurora band sweeps across the sky (no near-black opening); as the logo
+ *   lands, frost crystallises over the lettering and thaws back to steel; then an ember spark rises off the forge-lit plateau and
+ *   lights the diamond under the mark.
+ * Tap skips (a crossfade of ~240 ms); a small "Tap to skip" hint sits low. While audio is locked (and not muted) a small speaker icon in
+ * the top corner offers sound: the first tap only switches the sound on (the sting plays), the next tap skips.
  *
  * Returning launch: a ~1.5 s version (camera push, one small logo landing with a soft bell and sparks, a shine pass); Play is interactive
  * about 0.15 s after the art is ready. Reduced motion: the composed frame with an opacity crossfade. Later title visits in a session: fade only.
@@ -29,7 +32,8 @@
  * Play leaves through a gate-open push-in and a capped light flood into Home (softer with Screen flash off, none with Reduced motion).
  * Everything animated is transform/opacity. Open the page with ?intro to replay the first-launch cinematic.
  */
-import { h, anim } from '../dom';
+import { h, anim, svg } from '../dom';
+import { ICONS } from '../icons';
 import { register, app } from '../../app/app';
 import { store } from '../../app/store';
 import { img, has, preloadAllInBackground } from '../../game/assets';
@@ -213,15 +217,22 @@ register('title', () => {
   const barBot = h('div', { class: 'ti-bar bot', 'aria-hidden': 'true' });
 
   // ---- logo block ----
+  // Frostforge beats: an aurora band sweeping the sky, frost crystallising over the logo, an ember spark lighting the diamond
+  const auroraSweep = h('div', { class: 'ti-aur-sweep', 'aria-hidden': 'true' }, h('i'));
+  const frost = h('div', { class: 'ti-frost', 'aria-hidden': 'true' }, h('i'));
+  const ember = h('div', { class: 'ti-ember', 'aria-hidden': 'true' });
+  const diamond = h('div', { class: 'ti-diamond', 'aria-hidden': 'true' });
   const logoImg = h('img', { class: 'logo', src: img('logo'), alt: 'Ironvale' });
   const shineBar = h('i');
   const shine = h('div', { class: 'ti-shine', 'aria-hidden': 'true' }, shineBar);
   const logoSrc = img('logo');
-  if (logoSrc) { shine.style.setProperty('-webkit-mask-image', `url("${logoSrc}")`); shine.style.setProperty('mask-image', `url("${logoSrc}")`); }
   const ring = h('div', { class: 'ti-ring', 'aria-hidden': 'true' });
   const star = h('div', { class: 'ti-star', 'aria-hidden': 'true' });
   const glow = h('div', { class: 'ti-logo-glow', 'aria-hidden': 'true' });
-  const logoBox = h('div', { class: 'ti-logo' }, glow, logoImg, shine, star, ring);
+  const frostLayer = h('div', { class: 'ti-frost-mask', 'aria-hidden': 'true' });
+  if (logoSrc) for (const n of [shine, frostLayer]) { n.style.setProperty('-webkit-mask-image', `url("${logoSrc}")`); n.style.setProperty('mask-image', `url("${logoSrc}")`); }
+  frostLayer.appendChild(frost);
+  const logoBox = h('div', { class: 'ti-logo' }, glow, logoImg, frostLayer, shine, diamond, star, ring);
   const tag = h('p', { class: 'ti-tag' }, TAGLINE);
   const logo = h('div', { class: 'logo-wrap' }, logoBox, tag);
 
@@ -249,9 +260,13 @@ register('title', () => {
   const ver = h('span', { class: 'ti-ver', 'aria-hidden': 'true' }, `v${version}`);
   const dock = h('div', { class: 'ti-dock' }, ctaWrap, row, ver);
   const skip = h('button', { class: 'skip', type: 'button', 'aria-label': 'Skip intro' }, 'Tap to skip');
+  // sound offer: a small corner icon while audio is locked (the first tap anywhere also switches it on)
+  const soundBtn = h('button', { class: 'ti-sound', type: 'button', 'aria-label': 'Turn sound on' }, svg(ICONS.sound, 'ico'), h('i', { class: 'ti-sound-x', 'aria-hidden': 'true' }));
+  soundBtn.hidden = true;
   // a small glint that builds where the logo is about to land
   const spark = h('div', { class: 'ti-spark', 'aria-hidden': 'true' });
-  el.append(world, barTop, barBot, logo, spark, loading, dock, skip);
+  v.sky.after(auroraSweep);
+  el.append(world, barTop, barBot, logo, spark, ember, loading, dock, skip, soundBtn);
   cont.disabled = true;
   skip.hidden = true;
 
@@ -322,13 +337,18 @@ register('title', () => {
   const soundLocked = () => !store.muted && !gestured && !audioUnlocked();
   const setSkipLabel = () => {
     const needSound = soundLocked();
-    skip.textContent = needSound ? 'Tap for sound' : 'Tap to skip';
-    skip.setAttribute('aria-label', needSound ? 'Turn sound on' : 'Skip intro');
+    if (soundBtn.hidden === needSound) {
+      if (needSound) { soundBtn.hidden = false; if (!reduced) anim(soundBtn, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 500, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' }); }
+      else if (reduced) soundBtn.hidden = true;
+      else anim(soundBtn, [{ opacity: 1 }, { opacity: 0, transform: 'scale(.7)' }], { duration: 200, fill: 'forwards' }).then(() => { soundBtn.hidden = true; });
+    }
   };
-  const onPointer = () => {
+  const onPointer = (e?: Event) => {
     const first = !gestured, wasLocked = !audioUnlocked();
     if (first) { gestured = true; unlockAudio(); playMusic('title'); if (playing && !stingPlayed) lateSting(8); }
     setSkipLabel();
+    // the sound icon only ever switches the sound on
+    if (e && soundBtn.contains(e.target as Node)) { soundTapAt = performance.now(); return; }
     if (!playing || performance.now() - seqAt <= 300) return;
     // the very first tap on locked audio only switches the sound on while the logo is still to land; the next tap skips
     if (first && wasLocked && !skipping && !store.muted && landAt() - performance.now() > 450) { soundTapAt = performance.now(); return; }
@@ -420,25 +440,53 @@ register('title', () => {
     const elapsed = performance.now() - seqAt;
     const pending = !slammed;
     const lead = !pending ? 0 : Math.max(0, IMPACT - elapsed) / Math.max(1, (T.slam + T.slamLen - elapsed) / SKIP_MS);
-    if (pending) slamFx(lead);
+    if (pending) { slamFx(lead); frostFx(lead, true); }
+    if (elapsed < T.tag + 60) emberFx(lead + 60, 360);
     // audio: a hit that is still pending is pulled and replayed with the landing; with locked audio this tap unlocks it and plays the hit
     if (stingPlayed) { if (pending && cancelSting()) window.setTimeout(() => sfx('logoSlam'), lead); }
     else { stingPlayed = true; unlockAudio(); window.setTimeout(() => sfx('logoSlam'), Math.max(45, lead)); }
     later(SKIP_MS + 30, () => { if (!composed) settle(rest); });
   };
   skip.addEventListener('click', () => { if (playing && performance.now() - soundTapAt > 450) skipIntro(); });
+  soundBtn.addEventListener('click', () => { gestured = true; unlockAudio(); playMusic('title'); if (playing && !stingPlayed) lateSting(8); setSkipLabel(); });
 
-  /** Sable a step behind and to the left of the hero: a little smaller and cooler, so the player's hero stays the subject. */
+  /** Where the diamond under the mark sits, in screen-layer px (offsets only, like logoCenter). */
+  const diamondAt = () => ({ x: el.clientWidth / 2, y: logo.offsetTop + logoBox.offsetTop + logoImg.offsetHeight * 0.73 });
+  /** Frostforge beat: frost crystallises over the lettering on the landing frame, then thaws back to steel. */
+  const frostFx = (delay: number, soft = false) => {
+    anim(frostLayer, [{ opacity: 0 }, { opacity: soft ? 0.6 : 1, offset: 0.08 }, { opacity: soft ? 0.5 : 0.9, offset: 0.42 }, { opacity: 0 }], { duration: soft ? 900 : 1400, delay, easing: 'ease-out', fill: 'backwards' });
+    anim(frost, [{ transform: 'translateX(-18%) scale(1.15)' }, { transform: 'none' }], { duration: soft ? 900 : 1400, delay, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' });
+  };
+  /** Frostforge beat: an ember rises off the forge-lit plateau and lights the diamond under the mark. */
+  const emberFx = (delay: number, flightMs = 620) => {
+    const d = diamondAt();
+    const dy = Math.max(160, el.clientHeight * 0.5 - d.y + el.clientHeight * 0.12), dx = -el.clientWidth * 0.06;
+    Object.assign(ember.style, { left: `${d.x}px`, top: `${d.y}px` });
+    anim(ember, [
+      { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(.5)` },
+      { opacity: 1, transform: `translate(${dx * 0.2}px, ${dy * 0.55}px) scale(.9)`, offset: 0.25 },
+      { opacity: 1, transform: `translate(${-dx * 0.3}px, ${dy * 0.18}px) scale(1)`, offset: 0.7 },
+      { opacity: 1, transform: 'scale(1.3)', offset: 0.92 },
+      { opacity: 0, transform: 'scale(2.6)' },
+    ], { duration: flightMs, delay, easing: 'cubic-bezier(.4,.1,.5,1)', fill: 'backwards' });
+    anim(diamond, [{ opacity: 0, transform: 'rotate(45deg) scale(.4)' }, { opacity: 1, transform: 'rotate(45deg) scale(1.6)', offset: 0.3 }, { opacity: 1, transform: 'rotate(45deg) scale(1)' }],
+      { duration: 700, delay: delay + flightMs * 0.88, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+  };
+
+  /** Sable a step behind the hero, on the same plateau: 85% scale and cooler, so the player's hero stays the subject. */
   let companion: HTMLElement | null = null;
   const placeCompanion = (main: HTMLElement | null) => {
     companion?.remove(); companion = null;
     if (!main || store.save.loadout.hero === COMPANION.hero) return;
     const mh = parseFloat(main.style.height), mw = parseFloat(main.style.width);
-    const rig = buildRig({ ...COMPANION, family: getWeapon(COMPANION.weapon)?.family, pose: 'idle', height: mh * 0.9, breathe: true });
+    const rig = buildRig({ ...COMPANION, family: getWeapon(COMPANION.weapon)?.family, pose: 'idle', height: mh * 0.85, breathe: true });
     const rw = parseFloat(rig.style.width), rh = parseFloat(rig.style.height);
     const cx = parseFloat(main.style.left) + mw / 2;
     const foot = parseFloat(main.style.top) + mh;
-    Object.assign(rig.style, { left: `${cx - mw * 0.98 - rw / 2}px`, top: `${foot - rh - mh * 0.035}px` });
+    // inside the pedestal: half a figure to the left and a step back (feet a little higher), never past the screen edge
+    const slotLeft = v.heroSlot.getBoundingClientRect().left - el.getBoundingClientRect().left;
+    const left = Math.max(cx - mw * 0.62 - rw / 2, 6 - slotLeft);
+    Object.assign(rig.style, { left: `${left}px`, top: `${foot - rh - mh * 0.05}px` });
     rig.classList.add('ti-companion');
     rig.setAttribute('aria-hidden', 'true');
     main.before(rig);
@@ -485,6 +533,8 @@ register('title', () => {
     const cm = logoCenter();
     if (impact > 160) later(impact - 160, () => fx?.converge(cm.x, cm.y, 160, 8));
     slamFx(impact, true);
+    frostFx(Math.max(0, impact - 40), true);
+    later(impact + 260, () => emberFx(0, 520));
     if (audioUnlocked()) later(Math.max(0, impact - 60), () => sfx('titleReturn'));
     anim(tag, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: impact + 120, easing: E, fill: 'backwards' });
     anim(ctaWrap, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: M.cta, easing: E, fill: 'backwards' });
@@ -524,7 +574,14 @@ register('title', () => {
     laterAt(IMPACT - 90, () => slamFx(IMPACT - (performance.now() - seqAt)));
     // the forge-in: ice shards fly in from the screen edges and arrive with the landing
     laterAt(IMPACT - 560, () => { if (!skipping) fx?.converge(c0.x, c0.y, Math.max(120, IMPACT - (performance.now() - seqAt))); });
-    anim(aurora, [{ opacity: 0 }, { opacity: 1 }], { duration: 2400, delay: 300, easing: 'ease-out', fill: 'backwards' });
+    anim(aurora, [{ opacity: 0 }, { opacity: 1 }], { duration: 1800, delay: 0, easing: 'ease-out', fill: 'backwards' });
+    // Frostforge opening: a band of aurora sweeps across the sky from the first frame (the shot never opens near-black)
+    const sweepBand = auroraSweep.firstElementChild as HTMLElement;
+    anim(auroraSweep, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 2200, easing: 'ease-in-out', fill: 'both' });
+    anim(sweepBand, [{ transform: 'translateX(-110%) skewX(-14deg)' }, { transform: 'translateX(110%) skewX(-14deg)' }], { duration: 2200, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'both' });
+    // the landing frosts the lettering, then an ember from the plateau lights the diamond
+    laterAt(IMPACT - 40, () => frostFx(0));
+    laterAt(T.tag + 60, () => emberFx(0));
     // audio: schedule the sting against the audio clock only if a gesture already unlocked it (spread away from the first frame)
     later(150, () => { if (!stingPlayed && !skipping && playIntroSting(landAt())) stingPlayed = true; });
     // a glint builds where the logo will land
@@ -533,7 +590,7 @@ register('title', () => {
     ], { duration: 360, delay: T.slam - 250, easing: 'ease-in', fill: 'backwards' });
 
     // world grade + rays + particles
-    anim(dim, [{ opacity: .8 }, { opacity: .3, offset: .3 }, { opacity: 0 }], { duration: 1900, easing: 'ease-out', fill: 'backwards' });
+    anim(dim, [{ opacity: .55 }, { opacity: .2, offset: .3 }, { opacity: 0 }], { duration: 1600, easing: 'ease-out', fill: 'backwards' });
     anim(sun, [{ opacity: .4 }, { opacity: 1 }], { duration: 2200, easing: 'ease-out', fill: 'backwards' });
     rays.animate([{ opacity: 0, rotate: '8deg', translate: '-6% 0' }, { opacity: 1, rotate: '0deg', translate: '0 0' }], { duration: 3400, easing: cam, fill: 'backwards' });
     fx?.setIntensity(0.6); fx?.setIdle(false); fx?.start();

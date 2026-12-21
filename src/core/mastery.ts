@@ -70,10 +70,20 @@ export function trimForRank(rank: number): MasteryTrim | null {
   for (let r = 2; r <= Math.min(rank, MASTERY_MAX_RANK); r++) t = rewardForRank(r)?.trim ?? t;
   return t;
 }
-/** Title earned at a rank, for a weapon name. */
-export function titleForRank(weaponName: string, rank: number): string | null {
+/** The rank whose title is held at `rank` (the highest title rank reached), or 0 before the first title. */
+export function titleRank(rank: number): number {
   let best = 0;
   for (let r = 2; r <= Math.min(rank, MASTERY_MAX_RANK); r++) if (rewardForRank(r)?.title) best = r;
+  return best;
+}
+/** The next rank above `rank` that earns a new title, or null when none is left. */
+export function nextTitleRank(rank: number): number | null {
+  for (let r = Math.max(2, rank + 1); r <= MASTERY_MAX_RANK; r++) if (rewardForRank(r)?.title) return r;
+  return null;
+}
+/** Title earned at a rank, for a weapon name (named after the rank that granted it, e.g. 'Ruin Master' from rank 6). */
+export function titleForRank(weaponName: string, rank: number): string | null {
+  const best = titleRank(rank);
   return best ? `${weaponName} ${rankName(best)}` : null;
 }
 /** Permanent opening perks earned at a rank (small, first turn of each campaign fight only). */
@@ -122,7 +132,7 @@ export function rewardText(r: MasteryRewardDef): string {
   const parts: string[] = [];
   if (r.tokens) parts.push(`${r.tokens} tokens`);
   if (r.chest) parts.push(r.chest === 'epic' ? 'Epic+ Chest' : 'Victory Chest');
-  if (r.trim) parts.push(`${r.trim} aura`);
+  if (r.trim) parts.push(`${r.trim[0].toUpperCase()}${r.trim.slice(1)} aura`);
   if (r.perk === 'opening_guard') parts.push(`+${MASTERY_OPENING_GUARD} opening guard`);
   if (r.perk === 'opening_edge') parts.push(`+${MASTERY_OPENING_UNITS} opening Attack`);
   if (r.title) parts.push('title');
@@ -338,11 +348,15 @@ export function masteryXpGuide(): MasteryGuideRow[] {
   ];
 }
 
-/** Rank tiers by aura: the ranks each tier spans (Steel 1-2, Bronze 3-4, Silver 5-6, Gold 7-9, Prismatic 10). */
-export function masteryTiers(): Array<{ tier: 'steel' | MasteryTrim; from: number; to: number }> {
-  const out: Array<{ tier: 'steel' | MasteryTrim; from: number; to: number }> = [];
+/** Mastery tier: the aura metal of a rank. Iron is the bare start (no aura); the ladder matches the league's vocabulary. */
+export type MasteryTier = 'iron' | MasteryTrim;
+/** Tier order, low to high. */
+export const MASTERY_TIER_ORDER: readonly MasteryTier[] = ['iron', 'bronze', 'steel', 'ember', 'aurora'];
+/** Rank tiers by aura: the ranks each tier spans (Iron 1-2, Bronze 3-4, Steel 5-6, Ember 7-9, Aurora 10). */
+export function masteryTiers(): Array<{ tier: MasteryTier; from: number; to: number }> {
+  const out: Array<{ tier: MasteryTier; from: number; to: number }> = [];
   for (let r = 1; r <= MASTERY_MAX_RANK; r++) {
-    const t = trimForRank(r) ?? 'steel';
+    const t = trimForRank(r) ?? 'iron';
     const last = out[out.length - 1];
     if (last && last.tier === t) last.to = r; else out.push({ tier: t, from: r, to: r });
   }

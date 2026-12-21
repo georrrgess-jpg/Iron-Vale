@@ -28,6 +28,7 @@ import { recordBest, dailyStatus, claimDaily, freeChestStatus, claimFreeChest, p
 import { featClaimableCount, featSummary } from '../core/feats';
 import { badgeEl } from './feat_badge';
 import { chestArt, rewardIcon as kitIcon, flyToCounter } from './itemkit';
+import { vaultCard, vaultPillArt, vaultPillNote } from './vault_card';
 
 // ---------------------------------------------------------------- core (src/core/daily.ts)
 export type { DailyReward, DailyStatus } from '../core/daily';
@@ -155,7 +156,7 @@ export function openRewards(onChange?: () => void): void {
   let timer = 0;
   const list = h('div', { class: 'rw-list' });
   const allSlot = h('div', { class: 'rw-allslot' });
-  const panel = h('div', { class: 'panel rwh-panel' }, ribbon('Rewards', true), allSlot, list, chestInfoRow());
+  const panel = h('div', { class: 'panel rwh-panel' }, ribbon('Rewards', true), allSlot, list, vaultCard(), chestInfoRow());
   const rows: Array<{ id: string; el: HTMLButtonElement; sub: HTMLElement; chip: HTMLElement; ring?: ReturnType<typeof chestRing> }> = [];
 
   const row = (id: string, art: HTMLElement, title: string, onTap: () => void) => {
@@ -254,8 +255,8 @@ export function chestPill(): HTMLButtonElement | null {
   const n = store.save.chests.length;
   if (n < 1) return null;
   const el = h('button', { class: 'pill-btn open-chest ready', type: 'button', 'aria-label': `Open chest, ${n} waiting` },
-    h('span', { class: 'fc-ring plain' }, chestArt(safe(() => pityLine(store.save).left) === 1 ? 'epic' : 'victory', 34)),
-    h('span', { class: 'pb-txt' }, h('b', null, n > 1 ? `Open chest ×${n}` : 'Open chest'), h('small', null, pityShort())), h('i', { class: 'rb-dot' }));
+    h('span', { class: 'fc-ring plain' }, vaultPillArt(34) ?? chestArt(safe(() => pityLine(store.save).left) === 1 ? 'epic' : 'victory', 34)),
+    h('span', { class: 'pb-txt' }, h('b', null, n > 1 ? `Open chest ×${n}` : 'Open chest'), h('small', null, vaultPillNote() ?? pityShort())), h('i', { class: 'rb-dot' }));
   el.addEventListener('click', () => { sfx('tap'); buzz(8); app.push('victory', { chestOnly: true }); });
   return el;
 }

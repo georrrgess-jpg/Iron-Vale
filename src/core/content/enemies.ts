@@ -301,11 +301,14 @@ const C11_BOSS = boss(11, 'c11_rimeforged_king', 'The Rimeforged King', 300, 6, 
  * `baseEnemyId` resolves the sprite; `enemyTint` gives the grade (screens apply it to the foe image or its box).
  */
 export const ENEMY_ART: Readonly<Record<string, { sprite: string; tint: string }>> = {
-  c11_rime_golem: { sprite: 'c5_slag_golem', tint: 'hue-rotate(168deg) saturate(1.25) brightness(1.06)' },
+  c11_rime_golem: { sprite: 'c5_slag_golem', tint: 'grayscale(.9) sepia(.45) hue-rotate(172deg) saturate(2.6) brightness(1.12) contrast(1.08) drop-shadow(0 0 4px rgba(98, 216, 255, .6))' },
   c11_ember_wraith: { sprite: 'c6_shard_wraith', tint: 'hue-rotate(110deg) saturate(1.6)' },
   c11_rime_adept: { sprite: 'c8_storm_acolyte', tint: 'sepia(.3) hue-rotate(150deg) saturate(1.3) brightness(1.08)' },
   c11_forge_sentinel: { sprite: 'c6_glass_sentinel', tint: 'saturate(.25) brightness(1.05) sepia(.35) hue-rotate(160deg) saturate(1.6)' },
-  c11_rimeforged_king: { sprite: 'c5_furnace_king', tint: 'hue-rotate(172deg) saturate(1.3) brightness(1.08) contrast(1.04)' },
+  // The ice-forged king: the furnace king drained to monochrome (so the violet cloak and gold do not hue-shift to green and
+  // blue), re-toned glacier steel, with a two-ring frost glow. `hue-rotate(169deg)` is the hook css/map.css uses to grow
+  // his crystal crown and shoulder rime behind the sprite (img background), so it moves and glows with him.
+  c11_rimeforged_king: { sprite: 'c5_furnace_king', tint: 'grayscale(1) sepia(.55) hue-rotate(169deg) saturate(3) brightness(1.08) contrast(1.12) drop-shadow(0 0 5px rgba(98, 216, 255, .9)) drop-shadow(0 0 14px rgba(31, 180, 232, .45))' },
 };
 /** CSS filter colour grade of a borrowed-sprite enemy ('' for enemies with their own art). */
 export function enemyTint(id: string): string {

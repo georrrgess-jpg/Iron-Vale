@@ -100,10 +100,10 @@ export function legPath(p0: Pt, p1: Pt, p2: Pt, p3: Pt): string {
 }
 
 // ---------------------------------------------------------------- ambient region effects
-export type FxKind = 'petals' | 'leaves' | 'fog' | 'wisps' | 'embers' | 'snow' | 'dust' | 'sparks' | 'ash';
+export type FxKind = 'petals' | 'leaves' | 'fog' | 'wisps' | 'embers' | 'snow' | 'dust' | 'sparks' | 'ash' | 'rime';
 /** One drifting-particle theme per chapter (index = chapter - 1): kind, colour, whether birds cross the sky. */
 export const REGION_FX: ReadonlyArray<{ kind: FxKind; color: string; birds: boolean }> = [
-  { kind: 'petals', color: '#ffc9ef', birds: true },
+  { kind: 'petals', color: '#ffd3bd', birds: true },
   { kind: 'leaves', color: '#a9d46a', birds: true },
   { kind: 'fog', color: '#cfe6ee', birds: true },
   { kind: 'wisps', color: '#9af5c0', birds: false },
@@ -112,6 +112,6 @@ export const REGION_FX: ReadonlyArray<{ kind: FxKind; color: string; birds: bool
   { kind: 'dust', color: '#f0d9a0', birds: true },
   { kind: 'sparks', color: '#8fe3ff', birds: false },
   { kind: 'petals', color: '#f3eefa', birds: false },
-  { kind: 'ash', color: '#c9a8ff', birds: false },
-  { kind: 'embers', color: '#62D8FF', birds: false },
+  { kind: 'ash', color: '#b9c8da', birds: false },
+  { kind: 'rime', color: '#eaf6ff', birds: false }, // chapter 11: snow drifting down through rising forge embers
 ];

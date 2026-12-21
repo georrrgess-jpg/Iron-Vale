@@ -25,7 +25,8 @@ import { playMusic, sfx, buzz } from '../../game/audio';
 import * as saveCore from '../../core/save';
 import { flyToCounter } from '../itemkit';
 import { chestEl } from '../chest_art';
-import { leagueDock } from './league';
+import { emblem } from './league';
+import { leagueUnlocked, leagueOf, rankOf, rankedLeft, activeLeagueFight, LEAGUE_NAME, LEAGUE_RANKED_PER_DAY } from '../../core/league';
 
 export function mapKey(chapter: number): string {
   if (!img(`bg_map_c${chapter}`)) chapter = chapterArt(chapter).chapter; // Frostforge: chapter 11 borrows a painted map
@@ -131,21 +132,26 @@ register('home', () => {
 
     play.classList.add('play-cta');
     const kids: Node[] = [card, play];
-    // One row under Play: the chests waiting (with the Epic+ pity line) and the Today 1/3 chip. Everything claimable sits behind the
-    // Rewards button; the single best goal that is not "play the next mission" sits in the Next up card below.
-    const chest = chestPill();
-    let topGoal: ReturnType<typeof goalsNow>[number] | undefined;
-    try { topGoal = goalsNow(true)[0]; } catch { topGoal = undefined; }
-    // the Today chip is dropped when the card below already is the Today goal; ONE 'Claim all' collects every claim source (P1-14).
-    // Three pills at most: Today turns compact when it shares the row, and stays on short screens (P1-26, P2-42).
-    const today = topGoal?.id.startsWith('today.') ? null : todayPill(rerender);
-    const claimAll = claimAllPill(rerender);
-    const pills = [chest, claimAll, today].filter(Boolean) as HTMLElement[];
-    if (pills.length) kids.push(h('div', { class: 'home-pills', 'data-n': String(pills.length) }, ...pills));
-    if (topGoal) kids.push(nextUpCard(topGoal, rerender));
+    // ONE row under Play (critic A3/A4): the Proving Grounds card once it is open, and ONE reward action: 'Claim all' when anything
+    // is claimable (daily gift, free chest, goals, levels, feats...), else 'Open chest' when chests wait. Everything else lives behind
+    // the Rewards button in the top bar (its badge counts it). Before the league opens, the Today chip and one Next up card
+    // (never a claim: Claim all covers those) give the one contextual next step.
+    let league: HTMLElement | null = null;
+    try { league = leagueCard(); } catch { league = null; }
+    const reward = claimAllPill(rerender, !!league) ?? chestPill();
+    if (league) {
+      kids.push(h('div', { class: 'home-pills hm-row', 'data-n': reward ? '2' : '1' }, league, ...(reward ? [reward] : [])));
+    } else {
+      let topGoal: ReturnType<typeof goalsNow>[number] | undefined;
+      // the level strip already shows XP to next; claims ('ready') are the Claim all pill's job
+      try { topGoal = goalsNow(true).find((g) => g.kind !== 'ready' && !g.id.startsWith('lvl.')); } catch { topGoal = undefined; }
+      const today = topGoal?.id.startsWith('today.') ? null : todayPill(rerender);
+      const pills = [reward, today].filter(Boolean) as HTMLElement[];
+      if (pills.length) kids.push(h('div', { class: 'home-pills', 'data-n': String(pills.length) }, ...pills));
+      if (topGoal) kids.push(nextUpCard(topGoal, rerender));
+    }
     body.replaceChildren(...kids);
     stagger(body, { cap: 6 });
-    try { leagueDock(el, body); } catch { /* the Proving Grounds tile never blocks Home */ }
     requestAnimationFrame(() => placeHero());
   };
 
@@ -188,6 +194,34 @@ register('home', () => {
     onHide: () => { window.removeEventListener('resize', onResize); window.clearInterval(tick); },
   };
 });
+
+/**
+ * Home's Proving Grounds card (critic A4): a named, full-width entry in the action column (never floating over the vista, so it
+ * cannot cover the mission card): tier emblem, "Proving Grounds", the rank, a Glory bar and the ranked fights left today.
+ */
+function leagueCard(): HTMLElement | null {
+  const s = store.save;
+  if (!leagueUnlocked(s)) return null;
+  const l = leagueOf(s);
+  const r = rankOf(l.glory ?? 0);
+  const left = rankedLeft(s, Date.now());
+  const live = !!activeLeagueFight(s);
+  const ready = left > 0 || live || !!l.results;
+  const cta = live ? h('span', { class: 'hl-cta' }, h('b', null, 'Resume'))
+    : l.results ? h('span', { class: 'hl-cta' }, h('b', null, 'Results'))
+      : h('span', { class: 'hl-cta' }, h('b', { class: 'num' }, `${left}/${LEAGUE_RANKED_PER_DAY}`), h('small', null, 'today'));
+  const b = h('button', { class: `hm-league t-${r.tier.id}${ready ? ' ready' : ''}`, type: 'button', style: `--tc:${r.tier.color};--tc-hi:${r.tier.hi}`,
+    'aria-label': `${LEAGUE_NAME}: ${r.name}. ${live ? 'A bout is in progress' : l.results ? 'Season results are in' : `${left} ranked ${left === 1 ? 'fight' : 'fights'} left today`}. Open` },
+  h('span', { class: 'hl-em', 'aria-hidden': 'true' }, emblem(r.index, 40, { divs: false })),
+  h('span', { class: 'hl-txt' },
+    h('small', null, LEAGUE_NAME),
+    h('b', null, r.name),
+    h('span', { class: 'hl-bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%` } }))),
+  cta,
+  ready ? h('i', { class: 'rb-dot', 'aria-hidden': 'true' }) : null);
+  b.addEventListener('click', () => { sfx('tap'); buzz(8); app.push('league'); });
+  return b;
+}
 
 /**
  * One-time friendly panel when the save was damaged, restored from a backup, or comes from a newer build (G-10).

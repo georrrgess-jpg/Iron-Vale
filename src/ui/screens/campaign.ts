@@ -283,10 +283,10 @@ register('campaign', () => {
     fx.className = `cmp-fx fx-${f.kind}`;
     fx.style.setProperty('--fx', f.color);
     const bits: HTMLElement[] = [];
-    const n = f.kind === 'fog' ? 3 : 11;
+    const n = f.kind === 'fog' ? 3 : f.kind === 'rime' ? 16 : 11;
     for (let i = 0; i < n; i++) {
       const r = (k: number) => { const v = Math.sin((i + 1) * 12.9898 + chapter * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
-      bits.push(h('i', { style: { left: `${Math.round(r(1) * 96)}%`, top: `${Math.round(r(4) * 80)}%`, animationDuration: `${(f.kind === 'fog' ? 26 : 7 + r(2) * 8).toFixed(1)}s`,
+      bits.push(h('i', { class: f.kind === 'rime' && i % 3 === 2 ? 'e' : undefined, style: { left: `${Math.round(r(1) * 96)}%`, top: `${Math.round(r(4) * 80)}%`, animationDuration: `${(f.kind === 'fog' ? 26 : 7 + r(2) * 8).toFixed(1)}s`,
         animationDelay: `${(-r(3) * 14).toFixed(1)}s`, scale: String(0.6 + r(5) * 0.9) } }));
     }
     if (f.birds) for (let i = 0; i < 2; i++) bits.push(h('b', { style: { top: `${14 + i * 17}%`, animationDelay: `${-i * 9}s`, animationDuration: `${24 + i * 8}s` } }));

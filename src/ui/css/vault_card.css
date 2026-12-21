@@ -1,0 +1,41 @@
+/* Aurora Vault card (ui/vault_card.ts): the Rewards hub section and Home's chest pill shimmer. Crimson + cyan aurora on
+   midnight steel, chamfered like the rest of Frostforge. */
+.vc2 { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; margin-top: 8px; padding: 10px 12px; border-radius: 4px; clip-path: var(--chamfer-s); isolation: isolate; overflow: hidden;
+  background: radial-gradient(70% 120% at 0% 40%, rgba(255,47,95,.26), transparent 70%), radial-gradient(70% 120% at 100% 0%, rgba(54,230,255,.2), transparent 70%), linear-gradient(180deg, #16223a, #0b121e);
+  box-shadow: inset 0 0 0 1px rgba(255,47,95,.5), inset 0 0 0 2px rgba(54,230,255,.14); text-align: left; }
+.vc2::before { content: ''; position: absolute; inset: -40% -10%; z-index: -1; pointer-events: none; opacity: .5;
+  background: linear-gradient(100deg, transparent 30%, rgba(54,230,255,.22) 45%, rgba(255,47,95,.18) 55%, transparent 70%); transform: translateX(-60%); }
+.vc2.ready { box-shadow: inset 0 0 0 1.5px #ff2f5f, inset 0 0 0 3px rgba(54,230,255,.3), 0 0 18px rgba(255,47,95,.35); }
+.vc2-art { position: relative; display: grid; place-items: center; width: 76px; height: 76px; }
+.vc2-art .ik-chest { --ik: 76px; }
+.vc2-count { position: absolute; right: -6px; bottom: -2px; padding: 1px 6px; border-radius: 3px; font: 900 .8125rem/1.2 var(--font-ui); color: #fff; background: #ff2f5f; box-shadow: 0 0 8px rgba(255,47,95,.7), inset 0 0 0 1px #9ff3ff; }
+.vc2-body { display: grid; gap: 5px; min-width: 0; }
+.vc2-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vc2-title { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.vc2-title small { font: 800 .6875rem/1.1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: #9ff3ff; }
+.vc2-title b { font: 900 1.125rem/1.1 var(--font-display); letter-spacing: .05em; white-space: nowrap; background: linear-gradient(90deg, #ff7a9a, #fff 50%, #7af2ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vc2-info { flex: none; min-height: 32px; padding: 0 10px; border-radius: 3px; border: 1px solid rgba(159,243,255,.5); background: rgba(8,14,24,.6); color: #cfeaff; font: 800 .75rem/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.vc2-odds { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font: 700 .75rem/1.2 var(--font-ui); color: var(--ivory-dim, #a9bdd3); }
+.vc2-odds .ik-gem { width: 12px; height: 12px; }
+.vc2-odds b { color: #fff; font-weight: 900; }
+.vc2-odds em { font-style: normal; }
+.vc2-pity { display: grid; gap: 4px; }
+.vc2-pity small { font: 700 .75rem/1.2 var(--font-ui); color: #ffd0dc; }
+.vc2-meter { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; height: 7px; }
+.vc2-meter i { border-radius: 1px; background: rgba(255,255,255,.12); }
+.vc2-meter i.on { background: linear-gradient(#ff8aa6, #ff2f5f); box-shadow: 0 0 5px rgba(255,47,95,.6); }
+.vc2-meter i.goal { background: conic-gradient(#ff2f5f, #fff, #36e6ff, #ff2f5f); }
+.vc2-src { font: 600 .6875rem/1.3 var(--font-ui); color: var(--ivory-dim, #a9bdd3); }
+.vc2-open { grid-column: 1 / -1; min-height: var(--hit, 44px); margin-top: 4px; border: 0; border-radius: 3px; clip-path: var(--chamfer-s); cursor: pointer;
+  font: 900 1rem/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #2a0612;
+  background: linear-gradient(100deg, #c0103e, #142a4a 50%, #0a7fa6); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 16px rgba(255,47,95,.45); }
+.vc2-open:active { transform: translateY(1px) scale(.985); filter: brightness(1.1); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced) .vc2.ready::before { animation: vc2-sheen 4.5s ease-in-out infinite; }
+  html:not(.reduced) .vc2-art.live .ik-chest { animation: vc2-float 3s ease-in-out infinite; }
+  html:not(.reduced) .vc2-pill { animation: vc2-glow 2.6s ease-in-out infinite; }
+}
+@keyframes vc2-sheen { 0%, 40% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+@keyframes vc2-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes vc2-glow { 0%, 100% { filter: drop-shadow(0 0 3px rgba(255,47,95,.6)); } 50% { filter: drop-shadow(0 0 7px rgba(54,230,255,.85)); } }
+@media (max-width: 359px) { .vc2 { gap: 4px 8px; padding: 8px 10px; } .vc2-art, .vc2-art .ik-chest { width: 52px; height: 52px; --ik: 52px; } .vc2-title b { font-size: 1rem; } }

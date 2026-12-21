@@ -25,19 +25,26 @@ export function attackCauseLine(enemy: string, cause: string, combat: CombatStat
   const dmg = computeIncoming(intent, guard, grades);
   const perfect = grades.filter((g) => g === 'perfect').length;
   const good = grades.filter((g) => g === 'good').length;
+  // B10: phrased from the real numbers. Flat guard comes off the whole attack first; only then do the timed guards
+  // act on what is left, so the line names the attack's full size whenever the guard absorbed part of it.
   const absorbed = Math.min(guard, intent.damage);
-  const flat = absorbed > 0 ? ` Your guard of ${guard} absorbed ${absorbed} first.` : '';
   const over = hits > 1 ? ` over ${hits} hits` : '';
-  if (perfect + good === 0) {
-    return `${who} hit you for ${dmg}${over}. ${hits > 1 ? 'None of the hits were guarded' : 'The hit was not guarded'}.${flat}`;
+  if (absorbed >= intent.damage || dmg <= 0) return `${who} landed the final blow.`;
+  let through = '';
+  if (perfect + good > 0) {
+    if (hits === 1) through = perfect ? 'a Perfect guard' : 'a Good guard';
+    else {
+      const parts = [perfect ? `${perfect} Perfect` : '', good ? `${good} Good` : ''].filter(Boolean).join(', ');
+      through = `${perfect + good} of ${hits} guards (${parts})`;
+    }
   }
-  let through: string;
-  if (hits === 1) through = perfect ? 'a Perfect guard' : 'a Good guard';
-  else {
-    const parts = [perfect ? `${perfect} Perfect` : '', good ? `${good} Good` : ''].filter(Boolean).join(', ');
-    through = `${perfect + good} of ${hits} guards (${parts})`;
+  if (absorbed > 0) {
+    return through
+      ? `${who} struck for ${intent.damage}${over}. Your guard of ${guard} absorbed ${absorbed}, then ${through} cut the rest to ${dmg}.`
+      : `${who} struck for ${intent.damage}${over}. Your guard of ${guard} absorbed ${absorbed}, and the unguarded rest hit you for ${dmg}.`;
   }
-  return `${who} hit you for ${dmg}${over}, through ${through}.${flat}`;
+  if (!through) return `${who} hit you for ${dmg}${over}. ${hits > 1 ? 'None of the hits were guarded' : 'The hit was not guarded'}.`;
+  return `${who} hit you for ${dmg}${over}, through ${through}.`;
 }
 
 /** Guard tip with the real reductions and the hero's guard ability, if it has one. */

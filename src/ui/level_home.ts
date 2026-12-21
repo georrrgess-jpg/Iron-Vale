@@ -85,7 +85,7 @@ export function levelStrip(o: { from?: { level: number; progress: number } } = {
   const nextTxt = st.maxed ? h('span', { class: 'lv-txt' }, h('b', null, 'Max level'), ` ${st.title}`)
     : first ? h('span', { class: 'lv-txt' }, h('b', null, `${fmt(st.xpToNext)} XP`), ' to Level 2')
       : h('span', { class: 'lv-txt' }, h('b', null, `${fmt(st.xpToNext)} XP`), ` to Level ${st.level + 1}`);
-  const gem = n ? h('span', { class: 'lv-claim' }, h('i', { class: 'lv-gem', 'aria-hidden': 'true' }), h('em', null, 'Claim'), h('b', { class: 'num' }, String(n))) : null;
+  // Home keeps ONE claim affordance (the Claim all pill and the Rewards badge, critic A3): the strip only shows its dot when rewards wait.
   const band = h('span', { class: 'lv-band' }, st.title);
   const from = o.from && o.from.level === st.level ? o.from.progress : o.from && o.from.level < st.level ? 0 : undefined;
   const bar = xpBar(st, { slim: true, from, label: 'Level progress' });
@@ -93,7 +93,7 @@ export function levelStrip(o: { from?: { level: number; progress: number } } = {
     'aria-label': st.maxed ? `Level ${st.level}, ${st.title}, maximum level. Open the Warden path`
       : `Level ${st.level}, ${st.title}. ${fmt(st.xpToNext)} XP to Level ${st.level + 1}.${n ? ` ${n} reward${n > 1 ? 's' : ''} to claim.` : ''} Open the Warden path` },
     badge,
-    h('span', { class: 'lv-mid' }, h('span', { class: 'lv-row1' }, nextTxt, gem ?? pinsRow(22) ?? band), bar),
+    h('span', { class: 'lv-mid' }, h('span', { class: 'lv-row1' }, nextTxt, pinsRow(22) ?? band), bar),
     st.maxed ? null : carrotChip(st.nextReward, 26),
     levelDot() ? h('i', { class: 'lv-dot', 'aria-hidden': 'true' }) : null);
   el.addEventListener('click', openLevel);

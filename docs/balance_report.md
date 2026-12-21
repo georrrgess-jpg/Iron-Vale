@@ -541,12 +541,12 @@ placement) +1 or Triple (3) +2, first win of the UTC day +2. A duplicate weapon 
 | 2 Initiate | 5 | 10 tokens | |
 | 3 Adept | 15 | 15 tokens | bronze aura |
 | 4 Veteran | 30 | 20 tokens | (x1.10 Attack, legacy M3) |
-| 5 Expert | 50 | Victory Chest (current chapter) | silver aura |
+| 5 Expert | 50 | Victory Chest (current chapter) | steel aura |
 | 6 Master | 80 | 25 tokens | title "<Weapon> Master", perk Opening Guard +1 |
-| 7 Champion | 120 | 30 tokens | gold aura |
+| 7 Champion | 120 | 30 tokens | ember aura |
 | 8 Grandmaster | 170 | Epic+ Chest | perk Opening Edge +1 Attack |
 | 9 Paragon | 230 | 40 tokens | title |
-| 10 Legend | 300 | 60 tokens + Epic+ Chest | prismatic aura, title "<Weapon> Legend" |
+| 10 Legend | 300 | 60 tokens + Epic+ Chest | aurora aura, title "<Weapon> Legend" |
 
 An Epic+ Chest is a normal chest whose rarity roll uses the guaranteed weights (Epic 80 / Legendary 20); like boss gifts it never moves the
 pity counter. Perks are first-turn only: Opening Guard adds +1 flat guard on turn 1 of each campaign fight, Opening Edge banks +1 Attack on turn 1

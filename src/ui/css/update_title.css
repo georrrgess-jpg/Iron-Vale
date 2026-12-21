@@ -119,14 +119,14 @@
 .ti-star::after, .ti-spark::after { transform: rotate(90deg); }
 .ti-ring { position: absolute; left: 50%; top: 46%; width: 62%; aspect-ratio: 1; margin: -31% 0 0 -31%; border-radius: 50%; pointer-events: none; opacity: 0;
   background: radial-gradient(closest-side, rgba(220, 246, 255, 0) 56%, rgba(220, 248, 255, .95) 63%, rgba(98, 216, 255, .55) 69%, rgba(255, 138, 76, .25) 74%, rgba(255, 138, 76, 0) 79%); }
-.ti-tag { position: relative; left: 50%; translate: -50% 0; width: max-content; max-width: 100vw; margin: 6px 0 0; text-align: center; font: 700 clamp(.75rem, 3.4vw, .8125rem)/1 var(--font-display); letter-spacing: .26em; text-transform: uppercase; color: #e6f6ff;
+.ti-tag { position: relative; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100vw - 28px); margin: 6px 0 0; text-align: center; font: 700 clamp(.625rem, 3.3vw, .8125rem)/1 var(--font-display); letter-spacing: clamp(.14em, 1.6vw, .26em); text-transform: uppercase; color: #e6f6ff;
   text-shadow: 0 1px 0 #06101c, 0 0 3px rgba(5, 10, 20, .95), 0 0 9px rgba(5, 10, 20, .85), 0 0 14px rgba(98, 216, 255, .45), 0 2px 8px rgba(4, 8, 16, .8); white-space: nowrap; }
 /* diamond-tipped hairlines either side: glacier fading to an ember point */
 .ti-tag::before, .ti-tag::after { content: ''; display: inline-block; width: 22px; height: 1px; vertical-align: middle; margin: 0 10px 2px;
   background: linear-gradient(90deg, rgba(98, 216, 255, 0), rgba(98, 216, 255, .9) 80%, #ff8a4c); }
 .ti-tag::after { background: linear-gradient(90deg, #ff8a4c, rgba(98, 216, 255, .9) 20%, rgba(98, 216, 255, 0)); }
 
-@media (max-width: 359px) { .ti-tag::before, .ti-tag::after { display: none; } .ti-tag { letter-spacing: .2em; } }
+@media (max-width: 359px) { .ti-tag::before, .ti-tag::after { display: none; } }
 
 /* ---------- controls ---------- */
 .title-screen:not(.playing):not(.composed):not(.mini) .logo-wrap,
@@ -181,8 +181,8 @@
 .ti-lv-dot { position: absolute; right: 4px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #ff8a4c; border: 2px solid #0f1724; box-shadow: 0 0 8px rgba(255, 138, 76, .9); }
 .ti-idle .ti-lv-dot { animation: ti-live 1.8s ease-in-out infinite; }
 .ti-ver { display: block; font: 700 .75rem/1 var(--font-ui); letter-spacing: .08em; color: rgba(169, 189, 211, .7); text-shadow: 0 1px 2px rgba(4, 8, 16, .9); padding: 2px 0 0; }
-.title-screen .skip { left: 50%; right: auto; top: auto; bottom: calc(4.5% + var(--safe-b)); translate: -50% 0; min-width: 0; min-height: 48px; padding: 0 22px; z-index: 4; border-radius: 0; clip-path: var(--chamfer-s);
-  background: rgba(10, 17, 28, .78); border: 0; box-shadow: var(--edge-glacier); color: #e6f6ff; font: 700 .8125rem/1 var(--font-ui); letter-spacing: .2em; text-shadow: 0 1px 2px rgba(4, 8, 16, .9); }
+.title-screen .skip { left: 50%; right: auto; top: auto; bottom: calc(3.5% + var(--safe-b)); translate: -50% 0; min-width: 0; min-height: 44px; padding: 0 16px; z-index: 4; border-radius: 0;
+  background: none; border: 0; box-shadow: none; color: rgba(214, 238, 255, .72); font: 700 .6875rem/1 var(--font-ui); letter-spacing: .24em; text-shadow: 0 1px 2px rgba(4, 8, 16, .95), 0 0 8px rgba(4, 8, 16, .8); }
 /* the quiet row reads over the foliage: a frosted steel strip with a glacier hairline */
 .title-screen .ti-dock .ti-row::before { border-radius: 0; clip-path: var(--chamfer-s); border: 0;
   background: linear-gradient(180deg, rgba(15, 23, 36, .7), rgba(9, 14, 23, .84)); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 0 0 0 1px rgba(98, 216, 255, .2); }
@@ -233,3 +233,41 @@
 /* ---------- key art companion (Sable, a step behind the hero) ---------- */
 .title-screen .vl-hero > .ti-companion { filter: brightness(.84) saturate(.92) drop-shadow(-2px -1px 0 rgba(150, 235, 255, .45)); }
 .ti-lite .vl-hero > .ti-companion { filter: brightness(.84); }
+
+/* ---------- Frostforge intro beats ---------- */
+/* sound offer: a small speaker in the top corner while audio is locked (never over the scene's centre) */
+.ti-sound { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: calc(10px + var(--safe-t)); z-index: 5; width: 44px; height: 44px; padding: 0; border: 0; cursor: pointer;
+  display: grid; place-items: center; border-radius: 50%; color: #e6f6ff; background: rgba(10, 17, 28, .62); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .35), 0 2px 8px rgba(0, 0, 0, .4); }
+.ti-sound[hidden] { display: none; }
+.ti-sound .ico { width: 22px; height: 22px; }
+.ti-sound-x { position: absolute; left: 50%; top: 50%; width: 26px; height: 2px; margin: -1px 0 0 -13px; rotate: -45deg; border-radius: 2px; background: #ff8a4c; box-shadow: 0 0 0 1.5px rgba(10, 17, 28, .9); }
+.ti-idle .ti-sound { animation: ti-sound 2.4s ease-in-out infinite; }
+@keyframes ti-sound { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .35), 0 2px 8px rgba(0, 0, 0, .4); } 50% { box-shadow: inset 0 0 0 1px rgba(150, 235, 255, .8), 0 0 12px rgba(98, 216, 255, .45); } }
+
+/* aurora band: one bright ribbon of glacier light sweeps the sky on the opening frames (lives in the sky, behind the ruins) */
+.ti-aur-sweep { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; }
+.ti-aur-sweep i { position: absolute; left: -10%; width: 120%; top: 12%; height: 34%;
+  background: repeating-linear-gradient(90deg, rgba(150, 240, 255, 0) 0 9px, rgba(170, 245, 255, .45) 13px, rgba(150, 240, 255, 0) 21px),
+              linear-gradient(to bottom, rgba(54, 230, 200, 0), rgba(70, 236, 210, .55) 50%, rgba(98, 216, 255, .25) 75%, rgba(255, 138, 76, .12) 92%, rgba(255, 138, 76, 0));
+  -webkit-mask-image: radial-gradient(ellipse 34% 50% at 50% 52%, #000 25%, transparent 72%); mask-image: radial-gradient(ellipse 34% 50% at 50% 52%, #000 25%, transparent 72%); }
+
+/* frost crystallising over the lettering (masked to the logo; faceted rime, then it thaws back to steel) */
+.ti-frost-mask { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.ti-frost { position: absolute; inset: -12%;
+  background: linear-gradient(112deg, rgba(240, 252, 255, .95) 0%, rgba(170, 232, 255, .7) 34%, rgba(236, 252, 255, .92) 52%, rgba(120, 206, 255, .55) 76%, rgba(240, 252, 255, .9) 100%); }
+.ti-frost i { position: absolute; inset: 0; opacity: .85;
+  background: repeating-conic-gradient(from 12deg at 28% 44%, rgba(255, 255, 255, 0) 0deg 11deg, rgba(255, 255, 255, .9) 11.6deg 12.6deg, rgba(255, 255, 255, 0) 13deg 23deg),
+              repeating-conic-gradient(from 40deg at 74% 58%, rgba(98, 216, 255, 0) 0deg 14deg, rgba(225, 250, 255, .85) 14.6deg 15.4deg, rgba(98, 216, 255, 0) 16deg 29deg); }
+
+/* the ember spark that rises off the plateau and lights the diamond under the mark */
+.ti-ember { position: absolute; z-index: 3; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #fff6ea 0 18%, #ffb27a 34%, rgba(255, 138, 76, .7) 52%, rgba(255, 138, 76, 0) 72%); box-shadow: 0 0 14px 4px rgba(255, 138, 76, .55); }
+.ti-diamond { position: absolute; left: 50%; top: 73%; width: 20px; height: 20px; margin: -10px 0 0 -10px; pointer-events: none; opacity: 0; transform: rotate(45deg); mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 246, 234, .95) 0 16%, rgba(255, 160, 100, .8) 40%, rgba(255, 138, 76, 0) 72%); box-shadow: 0 0 16px 6px rgba(255, 138, 76, .45); }
+.title-screen.composed .ti-diamond { opacity: .75; }
+.ti-idle .ti-diamond { animation: ti-diamond 3.2s ease-in-out infinite; }
+@keyframes ti-diamond { 0%, 100% { opacity: .6; scale: 1; } 50% { opacity: .95; scale: 1.15; } }
+.reduced .ti-aur-sweep, .reduced .ti-frost-mask, .reduced .ti-ember { display: none; }
+.reduced .ti-diamond { animation: none !important; }
+.ti-lite .ti-frost i { display: none; }

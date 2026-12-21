@@ -4,7 +4,7 @@
    Motion is transform/opacity only and stops under reduced motion. Loaded last. */
 
 .armory-screen {
-  --ar-h: clamp(176px, 29vh, 272px);
+  --ar-h: clamp(156px, 23vh, 212px);
   --ar-dock: 68px;
   --ar-bot: calc(var(--tabbar-h) + 8px);
   background: radial-gradient(120% 45% at 50% 0%, rgba(31, 180, 232, .18), transparent 70%), linear-gradient(#142034, #0f1724 55%, #0a1019);
@@ -113,7 +113,7 @@
 .ar-tab.mst .ar-dot, .ar-dot.claim { background: var(--gold); box-shadow: 0 0 0 2px #0a111b, 0 0 8px var(--gold); }
 
 /* ---------------------------------------------------------------- tools + summary */
-.ar-scroll { flex: 1; min-height: 0; padding: 8px 12px calc(var(--ar-dock) + var(--ar-bot) + 14px); }
+.ar-scroll { flex: 1; min-height: 0; padding: 8px 12px 12px; }
 .ar-filters { display: flex; gap: 8px; padding: 2px 0 4px; margin: 0 -12px; padding-inline: 12px; }
 .ar-filters[hidden] { display: none; }
 /* the filter row scrolls sideways: its right edge fades so a chip cut by the edge reads as "more this way" */
@@ -228,7 +228,7 @@
 .ar-crestmark { display: inline-grid; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .55)); } .ar-crestmark.locked { filter: grayscale(.4) drop-shadow(0 3px 4px rgba(0, 0, 0, .55)); }
 
 /* ---------------------------------------------------------------- dock */
-.ar-dock { position: absolute; z-index: 6; left: 10px; right: 10px; bottom: var(--ar-bot); height: var(--ar-dock); display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+.ar-dock { position: relative; z-index: 6; flex: none; margin: 4px 10px var(--ar-bot); height: var(--ar-dock); display: flex; align-items: center; gap: 8px; padding: 8px 10px;
   border-image: var(--ff-panel-hi) 16 fill / 13px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .55)); }
 .ar-info { flex: none; width: 46px; height: 48px; display: grid; place-items: center; clip-path: var(--chamfer-s); background: #0d1623; box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .35); color: var(--teal-hi); }
 .ar-info .ico { width: 26px; height: 26px; } .ar-info .ico svg { width: 100%; height: 100%; }
@@ -346,6 +346,19 @@
   .ar-cmp-row { grid-template-columns: minmax(70px, .9fr) minmax(0, 1.2fr) auto; gap: 8px; }
 }
 @media (min-width: 400px) { .ar-card { min-height: 188px; } }
+/* three columns from 390 px: a fresh player sees a full row of the collection under the stage (critic G4) */
+@media (min-width: 380px) {
+  .ar-grid:not(.one) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ar-grid:not(.one) .ar-card { min-height: 166px; padding: 10px 5px 7px; contain-intrinsic-size: auto 166px; }
+  .ar-grid:not(.one) .ar-art { height: 66px; }
+  .ar-grid:not(.one) .ar-art .ar-frame { --ik: 62px; }
+  .ar-grid:not(.one) .ar-art.body { height: 74px; } .ar-grid:not(.one) .ar-art.body img, .ar-grid:not(.one) .ar-art.body .he-thumb { height: 72px; }
+  .ar-grid:not(.one) .ar-name { font-size: .75rem; }
+  .ar-grid:not(.one) .ar-stats { padding: 0 2px; gap: 2px 4px; }
+  .ar-grid:not(.one) .ar-atkc { font-size: .75rem; }
+  .ar-grid:not(.one) .ar-lockline { padding: 3px 5px; gap: 4px; }
+  .ar-grid:not(.one) .ar-card .ar-dot { top: 26px; right: 7px; }
+}
 
 /* ---------------------------------------------------------------- motion (opt-in; off under reduced motion) */
 @media (prefers-reduced-motion: no-preference) {
@@ -392,3 +405,13 @@ html.reduced .ar-sheet, html.reduced .ar-scrim { transition: none; }
 /* Heroes: same rule, the equipped hero / skin in use has no docked bar */
 .heroes-screen.he .he-dock[hidden] { display: none; }
 .heroes-screen.he.he-dock-off .he-scroll { padding-bottom: calc(var(--ar-bot) + 16px); }
+
+/* ---------------------------------------------------------------- not-owned selection (critic G3) */
+.ar-stage.unowned .ar-rays, .ar-stage.unowned .ar-motes { opacity: .12; }
+.ar-stage.unowned .ar-aura { opacity: .3; filter: saturate(.5); }
+.ar-ghost { position: relative; display: grid; place-items: center; }
+.ar-ghost .item-art { filter: grayscale(.85) brightness(.55) contrast(.9); opacity: .7; }
+.ar-ghost-lk { position: absolute; right: -2px; bottom: 2px; width: 18px; height: 18px; color: var(--gold-hi); filter: drop-shadow(0 1px 2px #000); } .ar-ghost-lk svg { width: 100%; height: 100%; }
+.ar-who.ar-who-lock { background: linear-gradient(#24202a, #17161f); box-shadow: inset 0 0 0 1px rgba(255, 138, 76, .5), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.ar-who.ar-who-lock .ar-who-t small { color: var(--gold-hi); }
+.ar-who-lk { width: 18px; height: 18px; flex: none; color: var(--gold-hi); } .ar-who-lk svg { width: 100%; height: 100%; }

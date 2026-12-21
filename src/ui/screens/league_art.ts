@@ -100,4 +100,9 @@ export const LG_ICON = {
   clock: S('<circle cx="12" cy="12" r="9"/><path d="M12 7 V12 L15.5 14"/>'),
   twist: S('<path d="M4 12 C4 7 8 4 12 4 C15 4 17.5 5.5 19 8 M20 12 C20 17 16 20 12 20 C9 20 6.5 18.5 5 16"/><path d="M19 3 V8 H14 M5 21 V16 H10"/>'),
   ladder: S('<path d="M7 3 V21 M17 3 V21 M7 7 H17 M7 12 H17 M7 17 H17"/>'),
+  up: S('<path d="M12 4 L21 18 H3 Z" fill="currentColor" stroke="none"/>'),
+  down: S('<path d="M12 20 L3 6 H21 Z" fill="currentColor" stroke="none"/>'),
+  info: S('<circle cx="12" cy="12" r="9"/><path d="M12 11 V17 M12 7.5 V7.6" stroke-width="2.4"/>'),
+  lock: S('<rect x="5" y="10.5" width="14" height="10" rx="1.5" fill="currentColor" stroke="none"/><path d="M8 10.5 V7.5 a4 4 0 0 1 8 0 V10.5" stroke-width="2.4"/>'),
+  chest: S('<path d="M3 10 H21 V20 H3 Z" fill="currentColor" stroke="none"/><path d="M4 10 C4 5 20 5 20 10" /><path d="M10 12 H14 V15 H10 Z" fill="#0F1724" stroke="none"/>'),
 };

@@ -174,7 +174,8 @@ export function openToday(onChange?: () => void): void {
 
 /** "What's next": the single best next goal after a fight, with a one-tap button. `skip` hides goals the screen already shows. */
 export function whatsNext(skip: (g: DirectorGoal) => boolean = () => false): HTMLElement | null {
-  const l = goalsNow(false).filter((g) => !skip(g));
+  // the XP card on both result screens already says "N XP to Level X" (ui/xp_tally.ts): never repeat it as a second card (critic A10)
+  const l = goalsNow(false).filter((g) => !g.id.startsWith('lvl.') && !skip(g));
   const g = l[0];
   if (!g) return null;
   const p = pct(g.progress);
@@ -207,14 +208,16 @@ export function claimAllNow(origin: HTMLElement, done?: () => void): boolean {
   if (r.xp > 0) chips.push(rewardChip({ kind: 'xp', amount: r.xp }, { size: 'md' }));
   if (r.chests > 0) chips.push(rewardChip({ kind: 'chest' }, { size: 'md', text: r.chests > 1 ? `${r.chests} chests` : 'Chest' }));
   const lv = r.levelsGained.length ? `Level ${levelStatus(r.save).level}` : '';
+  // every chest waiting (just claimed or earlier) opens from here: Home shows Claim all OR Open chest, never both
+  const waiting = Math.max(r.chests, r.save.chests?.length ?? 0);
   const panel = h('div', { class: 'panel claimall-panel', role: 'dialog', 'aria-label': `Claimed ${r.claimed.length} rewards` },
     ribbon('Rewards claimed', true),
     h('div', { class: 'ca-chips' }, ...chips),
     lv ? h('p', { class: 'ca-level' }, `Warden ${lv} reached`) : null,
     h('ul', { class: 'ca-list' }, ...r.claimed.map((c) => h('li', null, goalIcon(c.icon, 28), h('span', null, h('b', null, c.title), c.detail ? h('small', null, c.detail) : null)))),
     h('div', { class: 'ca-actions' },
-      r.chests > 0 ? button(r.chests > 1 ? `Open ${r.chests} chests` : 'Open chest', 'gold wide', () => { closeModal(); app.push('victory', { chestOnly: true }); }, 'chest') : null,
-      button(r.chests > 0 ? 'Later' : 'Nice', r.chests > 0 ? 'plum wide' : 'gold wide', () => closeModal())));
+      waiting > 0 ? button(waiting > 1 ? `Open ${waiting} chests` : 'Open chest', 'gold wide', () => { closeModal(); app.push('victory', { chestOnly: true }); }, 'chest') : null,
+      button(waiting > 0 ? 'Later' : 'Nice', waiting > 0 ? 'plum wide' : 'gold wide', () => closeModal())));
   openModal(panel, { onClose: () => { celebrateXp({ rows: [], total: r.xp, before: was, after: levelStatus(store.save), levelsGained: r.levelsGained }, 300); done?.(); } });
   panel.querySelectorAll('.ik-chip').forEach((c, i) => window.setTimeout(() => chipPop(c), 120 + i * 110));
   if (r.tokens > 0) void flyToCounter(panel.querySelector('.ik-chip') ?? origin, 'tokens', r.tokens, { before: tokens0 });
@@ -231,14 +234,19 @@ export function claimAllBar(done: () => void): HTMLElement | null {
   return el;
 }
 
-/** Home pill: ONE 'Claim all' for every claim source (null when nothing waits). */
-export function claimAllPill(after?: () => void): HTMLButtonElement | null {
+/**
+ * Home: ONE 'Claim all' for every claim source (null when nothing waits). `compact` when it shares the row with the Proving Grounds
+ * card: the label and a count badge only.
+ */
+export function claimAllPill(after?: () => void, compact = false): HTMLButtonElement | null {
   const items = safe(() => claimables(store.save, Date.now())) ?? [];
-  if (items.length < 2) return null; // one reward already has its own Claim (Ready now card, chest pill)
-  const el = h('button', { class: 'pill-btn claimall-pill ready', type: 'button', 'aria-label': `Claim all: ${items.length} ${items.length === 1 ? 'reward' : 'rewards'} ready (${items.map((i) => i.title).join(', ')})` },
-    h('span', { class: 'pb-ico', 'aria-hidden': 'true' }, goalIcon('gift', 30)),
-    h('span', { class: 'pb-txt' }, h('b', null, 'Claim all'), h('small', { class: 'num' }, `${items.length} ${items.length === 1 ? 'reward' : 'rewards'} ready`)),
-    h('i', { class: 'rb-dot' }));
+  if (!items.length) return null;
+  const n = items.length;
+  const el = h('button', { class: `pill-btn claimall-pill ready${compact ? ' compact' : ''}`, type: 'button', 'aria-label': `Claim all: ${n} ${n === 1 ? 'reward' : 'rewards'} ready (${items.map((i) => i.title).join(', ')})` },
+    h('span', { class: 'pb-ico', 'aria-hidden': 'true' }, goalIcon('gift', compact ? 28 : 30)),
+    // one reward says what it is ("Claim / Daily gift"); several say how many ("Claim all" + count)
+    h('span', { class: 'pb-txt' }, h('b', null, n === 1 ? 'Claim' : 'Claim all'), compact ? null : h('small', { class: n === 1 ? '' : 'num' }, n === 1 ? items[0].title : `${n} rewards ready`)),
+    n > 1 ? h('i', { class: 'ca-count num', 'aria-hidden': 'true' }, String(n)) : null);
   el.addEventListener('click', () => { buzz(8); claimAllNow(el, after); });
   return el;
 }

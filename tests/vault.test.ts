@@ -77,15 +77,35 @@ describe('Aurora Vault', () => {
     expect(s.mythicPity).toBe(0);
   });
 
-  it('a vault with no eligible Mythic (early chapters) still opens, with the Mythic share settling onto Legendary', () => {
+  it('Mythics are region-free in vaults: a chapter 1 vault shows the real Mythic share and honours the guarantee', () => {
+    const s0 = withVault(createNewSave(0, 1), 1);
+    expect(computeOdds(s0, s0.chests[0]).rarity.mythic).toBeCloseTo(VAULT_WEIGHTS.mythic / 100, 10);
     const s = withVault({ ...createNewSave(0, 1), mythicPity: MYTHIC_PITY_LIMIT - 1 }, 1);
     const odds = computeOdds(s, s.chests[0]);
-    expect(odds.guaranteedDraw).toBe(false);
-    expect(odds.rarity.mythic).toBe(0);
+    expect(odds.guaranteedDraw).toBe(true);
     expect(odds.items.reduce((a, b) => a + b.chance, 0)).toBeCloseTo(1, 10);
     const r = openChest(s, 'v1', 9);
-    expect(r.outcome).not.toBeNull();
-    expect(r.outcome!.rarity).not.toBe('common');
+    expect(r.outcome!.rarity).toBe('mythic');
+  });
+
+  it('a vault saved before the region-free rule (old snapshot pool) still gets the Mythics', () => {
+    const base = createNewSave(0, 1);
+    const old = { ...makeChest(base, 'v1', 1, 'test'), kind: 'vault' as const };
+    const s = { ...base, chests: [old] };
+    expect(computeOdds(s, old).rarity.mythic).toBeGreaterThan(0);
+  });
+
+  it('the guarantee is reachable with the real number of vaults (11 bosses + 3 Warden levels)', () => {
+    expect(MYTHIC_PITY_LIMIT).toBeLessThanOrEqual(14);
+    let s: SaveState = createNewSave(0, 1);
+    let mythics = 0;
+    for (let i = 0; i < 14; i++) {
+      s = withVault(s, 1 + (i % 11), `v${i}`);
+      const r = openChest(s, `v${i}`, 1000 + i);
+      if (r.outcome!.rarity === 'mythic') mythics++;
+      s = acknowledgeReveal(r.save);
+    }
+    expect(mythics).toBeGreaterThanOrEqual(1);
   });
 
   it('grantVault is idempotent per id, even after the vault was opened', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DIV_GLORY, LEAGUE_RANKED_PER_DAY, LEAGUE_XP, RANK_MAX, TIER_REWARDS, TIERS, activeLeagueFight, challengerEncounter, challengers, claimSeason,
+  DIV_GLORY, DAILY_SPOILS, FIRST_CROWN, LEAGUE_DAILY_WINS, LEAGUE_RANKED_PER_DAY, bestTitle, claimReward, dailySpoils, LEAGUE_XP, RANK_MAX, TIER_REWARDS, TIERS, activeLeagueFight, challengerEncounter, challengers, claimSeason,
   finishLeagueFight, forfeitLeagueFight, gloryFor, gloryOf, isoWeekEnd, leagueOf, leagueUnlocked, placeOf, rankOf, rankedLeft, rivalName,
   saveLeagueFight, seasonReward, softReset, standings, startLeagueFight, syncLeague, type LeagueSave,
 } from '../src/core/league';
@@ -144,6 +144,32 @@ describe('glory', () => {
     s = setProfileFrame(s, 'frame_league_frost');
     expect(profileFrame(s)).toBe('frame_league_frost');
   });
+  it('Ember and Frost each pay an Aurora Vault once', () => {
+    let s = withGlory(syncLeague(unlocked(), T0).save, 1195, { bestTier: 3 });
+    s = fight(s, true);
+    expect(leagueOf(s).last!.tierUp).toBe(4);
+    expect(s.chests.filter((c) => c.kind === 'vault').length).toBe(1);
+    s = withGlory(s, 1495, { bestTier: 4 });
+    s = fight(s, true);
+    expect(s.chests.filter((c) => c.kind === 'vault').length).toBe(2);
+    s = withGlory(s, 1495, { bestTier: 4 });
+    s = fight(s, true);
+    expect(s.chests.filter((c) => c.kind === 'vault').length).toBe(2);
+  });
+  it('Daily Spoils: the third win of a day pays one Victory Chest, once', () => {
+    let s = syncLeague(unlocked(), T0).save;
+    const c0 = s.chests.length;
+    for (let i = 0; i < LEAGUE_DAILY_WINS - 1; i++) s = fight(s, true);
+    expect(s.chests.length).toBe(c0);
+    s = fight(s, false);
+    expect(dailySpoils(s, T0)).toEqual({ wins: LEAGUE_DAILY_WINS - 1, paid: false });
+    s = fight(s, true);
+    expect(leagueOf(s).last!.spoils).toBe(true);
+    expect(s.chests.length).toBe(c0 + 1);
+    s = fight(s, true);
+    expect(s.chests.length).toBe(c0 + 1);
+    expect(dailySpoils(s, T0 + DAY)).toEqual({ wins: 0, paid: false });
+  });
   it('a forfeit is a loss and pays no XP', () => {
     let s = withGlory(syncLeague(unlocked(), T0).save, 520);
     s = startLeagueFight(s, 'rival', T0).save;
@@ -212,10 +238,36 @@ describe('seasons', () => {
     const open = startLeagueFight(s, 'rival', T0).save;
     expect(syncLeague(open, next).settled).toBeNull();
   });
-  it('season token rewards stay small', () => {
-    expect(seasonReward(1).tokens).toBeLessThanOrEqual(8);
+  it('rewards lean on chests and cosmetics; tokens stay modest', () => {
+    for (let p = 1; p <= 21; p++) expect(seasonReward(p).tokens).toBeLessThanOrEqual(30);
+    // the placement chest scales with the band and every eligible place gets one
+    expect(seasonReward(1).chest).toBe('epic');
+    expect(seasonReward(3).chest).toBe('epic');
+    expect(seasonReward(10).chest).toBe('victory');
+    expect(seasonReward(21).chest).toBe('victory');
+    expect(seasonReward(1).xp).toBeGreaterThan(seasonReward(4).xp);
     const lifetime = TIER_REWARDS.reduce((n, r) => n + (r?.tokens ?? 0), 0);
-    expect(lifetime).toBeLessThanOrEqual(40);
+    expect(lifetime).toBe(110);
+    expect(TIER_REWARDS[4]!.chest).toBe('vault');
+    expect(TIER_REWARDS[5]!.chest).toBe('vault');
+    expect(DAILY_SPOILS.tokens).toBe(0);
+  });
+  it('a first-ever 1st place is crowned with an Aurora Vault and a title, once', () => {
+    const s = syncLeague(unlocked(), T0).save;
+    expect(claimReward(s, { place: 1, reward: seasonReward(1) })).toEqual(FIRST_CROWN);
+    expect(claimReward(s, { place: 2, reward: seasonReward(2) })).toEqual(seasonReward(2));
+    const crowned = { ...s, league: { ...leagueOf(s), titles: ['Season Champion'] } } as SaveState;
+    expect(claimReward(crowned, { place: 1, reward: seasonReward(1) })).toEqual(seasonReward(1));
+    expect(bestTitle(['Steelsworn', 'Frost Champion'])).toBe('Frost Champion');
+  });
+  it('the settled season keeps a final table that agrees with its placement', () => {
+    let s = withGlory(syncLeague(unlocked(), T0).save, 760);
+    for (let i = 0; i < 3; i++) s = fight(s, true);
+    const r = syncLeague(s, isoWeekEnd(isoWeek(T0).key) + 1000);
+    const t = r.settled!.table!;
+    expect(t.find((x) => x.you)!.place).toBe(r.settled!.place);
+    expect(t[0].place).toBe(1);
+    for (let i = 1; i < t.length; i++) expect(t[i].glory).toBeLessThanOrEqual(t[i - 1].glory);
   });
 });
 

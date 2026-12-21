@@ -35,3 +35,7 @@
 /* Home header: a tiny dot on the gear, only while something is wrong (cloud not synced for a while, storage failing) */
 .home-tools .icon-btn[aria-label="Settings"] { position: relative; }
 .save-warn .home-tools .icon-btn[aria-label="Settings"]::after { content: ''; position: absolute; top: 5px; right: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--new); border: 2px solid var(--deeper); box-sizing: border-box; pointer-events: none; }
+
+/* long danger labels wrap instead of spilling out of the panel at large text sizes */
+.reset-panel .btn { white-space: normal; line-height: 1.1; min-width: 0; max-width: 100%; }
+.reset-panel > * { flex-shrink: 0; } /* the scrolling panel never squeezes a button below its label */

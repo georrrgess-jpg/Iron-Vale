@@ -192,7 +192,7 @@ register('armory', (params) => {
   };
 
   // ------------------------------------------------------------------ what the stage shows
-  interface Subject { hero: HeroId; skin: string; weapon: string; rarity: Rarity; title: string; hidden: boolean; kind: Tab; id: string; stat: HTMLElement; meta: HTMLElement }
+  interface Subject { hero: HeroId; skin: string; weapon: string; rarity: Rarity; title: string; hidden: boolean; kind: Tab; id: string; stat: HTMLElement; meta: HTMLElement; owned: boolean }
   const heroWeapon = (hero: HeroId) => (hero === s0().loadout.hero ? s0().loadout.weapon : (s0().heroLoadouts[hero]?.weapon ?? s0().loadout.weapon));
   const heroSkin = (hero: HeroId) => (hero === s0().loadout.hero ? s0().loadout.skin : (s0().heroLoadouts[hero]?.skin ?? SKINS.find((k) => k.hero === hero && k.source === 'default')?.id ?? ''));
   const isHidden = (id: string) => { const w = getWeapon(id); return !!w && !s0().ownedWeapons.includes(id) && w.region > highestUnlockedChapter(s0()); };
@@ -202,13 +202,13 @@ register('armory', (params) => {
     if (tab === 'skins') {
       const k = getSkin(skinSel) ?? SKINS[0];
       const hero = k.hero as HeroId;
-      return { hero, skin: k.id, weapon: heroWeapon(hero), rarity: k.rarity, title: k.name, hidden: false, kind: 'skins', id: k.id,
+      return { hero, skin: k.id, weapon: heroWeapon(hero), rarity: k.rarity, title: k.name, hidden: false, kind: 'skins', id: k.id, owned: s.ownedSkins.includes(k.id),
         stat: h('span', { class: 'ar-note' }, 'Look only. Never changes stats.'),
         meta: h('span', { class: 'ar-pm' }, rarityTag(k.rarity), h('span', { class: 'ar-fl' }, getHero(hero)?.name ?? '')) };
     }
     if (tab === 'crests') {
       const c = getCrest(crestSel) ?? CRESTS[0];
-      return { hero: s.loadout.hero, skin: s.loadout.skin, weapon: s.loadout.weapon, rarity: 'legendary', title: c.name, hidden: false, kind: 'crests', id: c.id,
+      return { hero: s.loadout.hero, skin: s.loadout.skin, weapon: s.loadout.weapon, rarity: 'legendary', title: c.name, hidden: false, kind: 'crests', id: c.id, owned: (s.crests ?? []).includes(c.id),
         stat: h('span', { class: 'ar-note' }, 'Decoration only.'),
         meta: h('span', { class: 'ar-pm' }, h('span', { class: 'ar-fl' }, `${c.boss} crest`)) };
     }
@@ -218,7 +218,9 @@ register('armory', (params) => {
     const d = hidden ? null : atkDelta(w.id);
     const stat = h('span', { class: 'ar-atk' }, h('small', null, 'ATK'), h('b', { class: 'num' }, hidden ? '?' : fmt(atk)),
       d !== null ? h('em', { class: d > 0 ? 'up' : 'down' }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}`) : null);
-    return { hero: s.loadout.hero, skin: s.loadout.skin, weapon: hidden ? s.loadout.weapon : w.id, rarity: hidden ? 'common' : w.rarity, title: hidden ? '???' : w.name, hidden, kind: 'weapons', id: w.id, stat,
+    // An unowned weapon is never put in the hero's hands (critic G3): the hero keeps the equipped weapon and the relic shows a ghost.
+    const owned = s.ownedWeapons.includes(w.id);
+    return { hero: s.loadout.hero, skin: s.loadout.skin, weapon: owned ? w.id : s.loadout.weapon, rarity: hidden ? 'common' : w.rarity, title: hidden ? '???' : w.name, hidden, kind: 'weapons', id: w.id, stat, owned,
       meta: h('span', { class: 'ar-pm' }, hidden ? h('span', { class: 'ar-fl' }, 'Undiscovered') : rarityTag(w.rarity), hidden ? null : h('span', { class: 'ar-fl' }, famIcon(w.family, 'ar-fam sm'), familyLabel(w.family))) };
   };
 
@@ -257,15 +259,21 @@ register('armory', (params) => {
 
   const drawStage = (o: { swing?: boolean; pulse?: boolean } = {}) => {
     const sub = subject();
-    stageEl.className = `ar-stage r-${sub.rarity}${tab === 'crests' ? ' crest-mode' : ''}`;
+    stageEl.className = `ar-stage r-${sub.rarity}${tab === 'crests' ? ' crest-mode' : ''}${sub.owned ? '' : ' unowned'}`;
     const who = getHero(sub.hero)!;
     let relic: HTMLElement;
     if (tab === 'crests') relic = crestMark(sub.id, 62, !s0().crests.includes(sub.id));
     else if (tab === 'skins') relic = h('span', { class: 'ar-relic-sk' });
-    else relic = sub.hidden ? h('span', { class: 'ar-q display' }, '?') : itemArt(sub.id, 52);
-    const whoBtn = h('button', { class: 'ar-who', type: 'button', 'aria-label': `Hero: ${who.name}. Change hero`, onclick: () => { sfx('tap'); buzz(8); app.push('heroes', { pushed: true }); } },
-      h('span', { class: 'ar-who-t' }, h('small', null, tab === 'weapons' ? 'Equipped on' : tab === 'skins' ? 'Skin for' : 'Hero'), h('b', null, who.name)),
-      svg(ICONS.back, 'ico chev'));
+    else relic = sub.hidden ? h('span', { class: 'ar-q display' }, '?') : sub.owned ? itemArt(sub.id, 52) : h('span', { class: 'ar-ghost' }, itemArt(sub.id, 52), svg(ICONS.lock, 'ico ar-ghost-lk'));
+    const isEq = tab === 'weapons' && s0().loadout.weapon === sub.id;
+    // "Equipped on" only for the weapon really equipped; an owned spare is a try-on; an unowned one says how to get it
+    const whoBtn = tab === 'weapons' && !sub.owned
+      ? h('button', { class: 'ar-who ar-who-lock', type: 'button', 'aria-label': `Not owned. ${sub.hidden ? 'Undiscovered' : weaponSource(sub.id)}. Details`, onclick: () => openSheet() },
+        h('span', { class: 'ar-who-t' }, h('small', null, 'Not owned'), h('b', null, sub.hidden ? 'Undiscovered' : shortSource(sub.id))),
+        svg(ICONS.lock, 'ico ar-who-lk'))
+      : h('button', { class: 'ar-who', type: 'button', 'aria-label': `Hero: ${who.name}. Change hero`, onclick: () => { sfx('tap'); buzz(8); app.push('heroes', { pushed: true }); } },
+        h('span', { class: 'ar-who-t' }, h('small', null, tab === 'weapons' ? (isEq ? 'Equipped on' : 'Trying on') : tab === 'skins' ? 'Skin for' : 'Hero'), h('b', null, who.name)),
+        svg(ICONS.back, 'ico chev'));
     plate.replaceChildren(
       h('span', { class: 'ar-relic' }, relic),
       h('b', { class: 'ar-pname display' }, sub.title), sub.meta, sub.stat, whoBtn);

@@ -8,9 +8,11 @@
  *  - Wins earn Glory (base + upset bonus + streak bonus + flawless bonus); the first LEAGUE_RANKED_PER_DAY fights of each UTC day are
  *    RANKED and pay bonus Glory and more XP. Losses cost a little Glory, never drop you below the floor of your tier, and the
  *    promotion shield (granted on every promotion) absorbs one loss that would drop you out of a fresh division.
- *  - Reaching a tier for the first time ever pays its tier reward once (chests, a few tokens, profile frames, the Frost Champion title).
+ *  - Reaching a tier for the first time ever pays its tier reward once (chests, Aurora Vaults at Ember and Frost, modest tokens,
+ *    profile frames and titles). Winning LEAGUE_DAILY_WINS bouts in a UTC day pays the Daily Spoils (a Victory Chest).
  *  - Seasons are ISO weeks. Twenty simulated rivals climb a deterministic leaderboard through the week; when the week ends the
- *    season settles once (placement rewards, claimed on the league screen) and Glory soft-resets one tier down.
+ *    season settles once (a placement chest that scales with place, claimed on the league screen; the first-ever 1st place is an
+ *    Aurora Vault and the Season Champion title) and Glory soft-resets one tier down.
  *
  * Persistence: everything lives in save.league (optional, additive, read defensively). The live fight (encounter, combat state,
  * open timing prompt) is saved after every committed action, so a reload resumes exactly, like the Belfry.
@@ -23,8 +25,8 @@ import { mixSeed } from './prng';
 import { nextFloat, nextInt, pick, seedState } from './rng';
 import { ROSTER } from './content/enemies';
 import { getHero, getWeapon, WEAPONS, HEROES } from './content/items';
-import { bossMissionId, highestUnlockedChapter, isMissionCleared } from './content/campaign';
-import { makeChest } from './chest';
+import { MISSIONS, bossMissionId, getMission, highestUnlockedChapter, isMissionCleared } from './content/campaign';
+import { grantVault, makeChest } from './chest';
 import { awardXp, summaryOf, type XpSummary } from './xp';
 import { CHAPTER_DAMAGE_TUNE, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from './balance';
 import { isoWeek, scaleEnemy, utcDay } from './run';
@@ -38,6 +40,8 @@ export const DIVISIONS = 3;
 export const LEAGUE_RANKED_PER_DAY = 3;
 export const LEAGUE_MIN_SEASON_FIGHTS = 3;
 export const LEAGUE_RIVALS = 20;
+/** Wins in one UTC day (ranked or spar) that pay the Daily Spoils chest. */
+export const LEAGUE_DAILY_WINS = 3;
 
 export type TierId = 'iron' | 'bronze' | 'steel' | 'sapphire' | 'ember' | 'frost';
 export interface TierDef { id: TierId; name: string; /** full rank name at the top tier */ title: string; color: string; hi: string; lo: string }
@@ -69,26 +73,47 @@ export const GLORY = {
 /** XP (player level) per fight, capped per UTC day; promotions pay on top (not capped). Tokens never come from single fights. */
 export const LEAGUE_XP = { rankedWin: 40, rankedLoss: 12, sparWin: 15, sparLoss: 0, promotion: 50, dailyCap: 320 } as const;
 
-export type ChestKind = 'victory' | 'epic';
+/** victory = Victory Chest, epic = Victory Chest with the Epic+ guarantee, vault = Aurora Vault (src/core/chest.ts grantVault). */
+export type ChestKind = 'victory' | 'epic' | 'vault';
 export interface LeagueReward { tokens: number; xp: number; chest: ChestKind | null; frame?: string; title?: string }
 
-/** Paid once ever, when a tier is reached for the first time (index = tier index; Iron is the start). Lifetime tokens: 38. */
+/**
+ * Paid once ever, when a tier is reached for the first time (index = tier index; Iron is the start).
+ * The prizes are chests and cosmetics first; tokens stay modest: 110 for the whole ladder (a Legendary weapon costs 120).
+ */
 export const TIER_REWARDS: readonly (LeagueReward | null)[] = [
   null,
-  { tokens: 0, xp: 80, chest: 'victory' },
-  { tokens: 5, xp: 100, chest: 'victory' },
-  { tokens: 8, xp: 120, chest: 'victory', frame: 'frame_league_sapphire' },
-  { tokens: 10, xp: 150, chest: 'epic', frame: 'frame_league_ember' },
-  { tokens: 15, xp: 200, chest: 'epic', frame: 'frame_league_frost', title: 'Frost Champion' },
+  { tokens: 10, xp: 100, chest: 'victory' },
+  { tokens: 15, xp: 150, chest: 'epic', title: 'Steelsworn' },
+  { tokens: 20, xp: 200, chest: 'epic', frame: 'frame_league_sapphire' },
+  { tokens: 25, xp: 250, chest: 'vault', frame: 'frame_league_ember' },
+  { tokens: 40, xp: 400, chest: 'vault', frame: 'frame_league_frost', title: 'Frost Champion' },
 ];
 
-/** Season placement rewards (1-based place). At most 8 tokens a week. Requires LEAGUE_MIN_SEASON_FIGHTS fights that season. */
+/** Titles in prestige order (the hub shows the best one owned). */
+export const LEAGUE_TITLES: readonly string[] = ['Frost Champion', 'Season Champion', 'Steelsworn'];
+export const bestTitle = (titles: readonly string[] | undefined): string | null => LEAGUE_TITLES.find((t) => titles?.includes(t)) ?? titles?.[titles.length - 1] ?? null;
+
+/** Placement bands (1-based place, inclusive upper bound) for the standings sheet. */
+export const SEASON_BANDS: ReadonlyArray<{ upTo: number; label: string }> = [
+  { upTo: 1, label: '1st' }, { upTo: 3, label: '2nd–3rd' }, { upTo: 10, label: '4th–10th' }, { upTo: 99, label: '11th+' },
+];
+
+/**
+ * Season placement rewards (1-based place): a placement chest that scales with the band, XP and modest tokens (at most 30 a
+ * week). Requires LEAGUE_MIN_SEASON_FIGHTS fights that season. The first-ever 1st place is upgraded to an Aurora Vault and the
+ * Season Champion title when claimed (see claimSeason).
+ */
 export function seasonReward(place: number): LeagueReward {
-  if (place <= 1) return { tokens: 8, xp: 150, chest: 'epic' };
-  if (place <= 3) return { tokens: 5, xp: 120, chest: 'victory' };
-  if (place <= 10) return { tokens: 0, xp: 90, chest: 'victory' };
-  return { tokens: 0, xp: 60, chest: null };
+  if (place <= 1) return { tokens: 30, xp: 250, chest: 'epic' };
+  if (place <= 3) return { tokens: 20, xp: 180, chest: 'epic' };
+  if (place <= 10) return { tokens: 12, xp: 120, chest: 'victory' };
+  return { tokens: 5, xp: 70, chest: 'victory' };
 }
+/** The one-time crown for a first-ever 1st place. */
+export const FIRST_CROWN: LeagueReward = { tokens: 30, xp: 250, chest: 'vault', title: 'Season Champion' };
+/** Daily Spoils: a Victory Chest for LEAGUE_DAILY_WINS wins in a UTC day (once a day). */
+export const DAILY_SPOILS: LeagueReward = { tokens: 0, xp: 0, chest: 'victory' };
 
 // ---------------------------------------------------------------- ranks
 
@@ -222,10 +247,22 @@ export interface LeagueResult {
   xpCapped: boolean;
   chests: string[];
   xpSummary?: XpSummary;
+  /** wins today after this bout (for the Daily Spoils meter) */
+  dayWins?: number;
+  /** this bout completed the Daily Spoils (its chest id is in `chests`) */
+  spoils?: boolean;
+  /** the loadout that fought (the result scene shows it) */
+  hero?: HeroId; weapon?: string; skin?: string;
 }
 
 export interface SeasonRec { key: string; startGlory: number; high: number; fights: number; wins: number }
-export interface SeasonResult { key: string; place: number; of: number; glory: number; rank: number; fights: number; reward: LeagueReward | null; claimed: boolean; chests?: string[] }
+/** A row of a settled season's final table (top three and the rows around you). */
+export interface FinalRow { place: number; name: string; glory: number; rank: number; you: boolean; avatar: RivalRow['avatar'] }
+export interface SeasonResult {
+  key: string; place: number; of: number; glory: number; rank: number; fights: number; reward: LeagueReward | null; claimed: boolean; chests?: string[];
+  /** last week's final table, frozen at settlement (so the modal never disagrees with itself) */
+  table?: FinalRow[];
+}
 
 export interface LeagueSave {
   seed?: number;
@@ -241,7 +278,7 @@ export interface LeagueSave {
   losses?: number;
   /** fights started (seed counter for challenger draws) */
   n?: number;
-  day?: { day: number; ranked: number; xp: number };
+  day?: { day: number; ranked: number; xp: number; wins?: number; spoils?: boolean };
   season?: SeasonRec | null;
   /** last settled season (shown until claimed / dismissed) */
   results?: SeasonResult | null;
@@ -261,6 +298,14 @@ export function leagueUnlocked(save: Pick<SaveState, 'progress'>): boolean {
   return isMissionCleared(save, bossMissionId(2));
 }
 
+/** The road to the unlock (missions up to the chapter 2 boss): for the locked preview and its teaser goal. */
+export function leagueUnlockProgress(save: Pick<SaveState, 'progress'>): { done: number; total: number; missionId: string; label: string } {
+  const missionId = bossMissionId(2);
+  const path = MISSIONS.slice(0, MISSIONS.findIndex((m) => m.id === missionId) + 1);
+  const m = getMission(missionId);
+  return { done: path.filter((x) => isMissionCleared(save, x.id)).length, total: path.length, missionId, label: m ? `${m.name} (${m.chapter}-${m.index})` : 'the chapter 2 boss' };
+}
+
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 function validFight(f: unknown): f is LeagueFight {
@@ -278,6 +323,12 @@ export function leagueOf(save: SaveState): LeagueSave {
 const withLeague = (save: SaveState, l: LeagueSave): SaveState => ({ ...save, league: l } as WithLeague);
 export const gloryOf = (save: SaveState): number => leagueOf(save).glory ?? 0;
 const seedOf = (save: SaveState, l: LeagueSave): number => (isNum(l.seed) ? l.seed >>> 0 : mixSeed(save.rngSeed >>> 0, 0x1ea9));
+
+/** Wins today and whether the Daily Spoils chest was already paid. */
+export function dailySpoils(save: SaveState, nowMs: number): { wins: number; paid: boolean } {
+  const d = leagueOf(save).day;
+  return d && d.day === utcDay(nowMs) ? { wins: d.wins ?? 0, paid: !!d.spoils } : { wins: 0, paid: false };
+}
 
 /** Ranked fights left today. */
 export function rankedLeft(save: SaveState, nowMs: number): number {
@@ -474,7 +525,10 @@ export function syncLeague(save: SaveState, nowMs: number): { save: SaveState; s
     const rows = standings(withLeague(save, next), endMs - 1, { key: l.season.key, startMs, atMs: endMs - 1, glory: l.glory ?? 0 });
     const place = placeOf(rows);
     const eligible = l.season.fights >= LEAGUE_MIN_SEASON_FIGHTS;
-    settled = { key: l.season.key, place, of: rows.length, glory: l.glory ?? 0, rank: rankOf(l.glory ?? 0).index, fights: l.season.fights, reward: eligible ? seasonReward(place) : null, claimed: !eligible };
+    const keep = new Set<number>([0, 1, 2, place - 2, place - 1, place]);
+    const table: FinalRow[] = [...keep].filter((i) => i >= 0 && i < rows.length).sort((a, b) => a - b)
+      .map((i) => ({ place: i + 1, name: rows[i].name, glory: rows[i].glory, rank: rows[i].rank, you: rows[i].you, avatar: rows[i].avatar }));
+    settled = { key: l.season.key, place, of: rows.length, glory: l.glory ?? 0, rank: rankOf(l.glory ?? 0).index, fights: l.season.fights, reward: eligible ? seasonReward(place) : null, claimed: !eligible, table };
     const g = softReset(l.glory ?? 0);
     next = {
       ...next, glory: g, results: settled, shield: false,
@@ -505,8 +559,11 @@ function payReward(save: SaveState, rw: LeagueReward, idBase: string, xpLabel: s
   const chests: string[] = [];
   if (rw.chest) {
     const id = `league_${idBase}`;
-    if (!s.chests.some((c) => c.id === id)) {
-      const chapter = Math.max(1, Math.min(10, highestUnlockedChapter(s)));
+    const chapter = Math.max(1, Math.min(10, highestUnlockedChapter(s)));
+    if (rw.chest === 'vault') {
+      const v = grantVault(s, id, chapter, 'league');
+      if (v !== s) { s = v; chests.push(id); }
+    } else if (!s.chests.some((c) => c.id === id)) {
       const entry = makeChest(s, id, chapter, 'league');
       s = { ...s, chests: [...s.chests, rw.chest === 'epic' ? { ...entry, epicPlus: true } : entry] };
       chests.push(id);
@@ -521,14 +578,22 @@ function payReward(save: SaveState, rw: LeagueReward, idBase: string, xpLabel: s
   return { save: s, chests, ...(xpSummary ? { xpSummary } : {}) };
 }
 
+/** The reward a settled season actually pays: a first-ever 1st place is upgraded to the crown (Aurora Vault + title). */
+export function claimReward(save: SaveState, res: Pick<SeasonResult, 'place' | 'reward'>): LeagueReward {
+  if (!res.reward) return { tokens: 0, xp: 0, chest: null };
+  const crowned = (leagueOf(save).titles ?? []).includes('Season Champion');
+  return res.place === 1 && !crowned ? FIRST_CROWN : res.reward;
+}
+
 /** Claim a settled season's placement reward (idempotent). */
 export function claimSeason(save: SaveState): { save: SaveState; result: SeasonResult | null; xpSummary?: XpSummary } {
   const l = leagueOf(save);
   const res = l.results;
   if (!res) return { save, result: null };
   if (res.claimed || !res.reward) return { save: withLeague(save, { ...l, results: null }), result: res };
-  const p = payReward(save, res.reward, `season_${res.key}`, `${LEAGUE_NAME} season`);
-  const done: SeasonResult = { ...res, claimed: true, chests: p.chests };
+  const reward = claimReward(save, res);
+  const p = payReward(save, reward, `season_${res.key}`, `${LEAGUE_NAME} season`);
+  const done: SeasonResult = { ...res, reward, claimed: true, chests: p.chests };
   return { save: withLeague(p.save, { ...leagueOf(p.save), results: null }), result: done, ...(p.xpSummary ? { xpSummary: p.xpSummary } : {}) };
 }
 
@@ -638,10 +703,15 @@ export function finishLeagueFight(save: SaveState, state: CombatState | null, no
   const xpTotal = xpRows.reduce((n, r) => n + r.amount, 0);
   if (xpTotal > 0) { const xa = awardXp(s, xpRows); s = xa.save; xpSummary = summaryOf(xa); }
 
+  // Daily Spoils: the LEAGUE_DAILY_WINS-th win of the UTC day pays a Victory Chest (once a day)
+  const dayWins = (day.wins ?? 0) + (won ? 1 : 0);
+  const spoils = won && !day.spoils && dayWins >= LEAGUE_DAILY_WINS;
+  if (spoils) { const p = payReward(s, DAILY_SPOILS, `spoils_${today}`, ''); s = p.save; chests.push(...p.chests); }
+
   const newStreak = won ? streak + 1 : 0;
   const result: LeagueResult = {
     id: f.id, won, forfeit, ranked: f.ranked, opp: f.opp, before, after, delta: after - before, rows, rankBefore: rb.index, rankAfter: ra.index,
-    promoted, demoted, tierUp, tierReward, shieldUsed, floorHeld, streak: newStreak, xp: xpTotal, xpCapped: fightXp < rawXp, chests,
+    promoted, demoted, tierUp, tierReward, shieldUsed, floorHeld, streak: newStreak, xp: xpTotal, xpCapped: fightXp < rawXp, chests, dayWins, spoils, hero: f.hero, weapon: f.weapon, skin: f.skin,
     ...(xpSummary ? { xpSummary } : {}),
   };
   const lNow = leagueOf(s);
@@ -650,7 +720,7 @@ export function finishLeagueFight(save: SaveState, state: CombatState | null, no
     glory: after, shield, streak: newStreak, bestStreak: Math.max(l.bestStreak ?? 0, newStreak),
     wins: (l.wins ?? 0) + (won ? 1 : 0), losses: (l.losses ?? 0) + (won ? 0 : 1),
     bestTier: Math.max(bestTier, ra.tierIndex), bestRank: Math.max(l.bestRank ?? 0, ra.index),
-    day: { ...day, xp: day.xp + fightXp },
+    day: { ...day, xp: day.xp + fightXp, wins: dayWins, spoils: !!day.spoils || spoils },
     season: { ...season, high: Math.max(season.high, ra.index), fights: season.fights + 1, wins: season.wins + (won ? 1 : 0) },
     fight: null, last: result, paid: [...(l.paid ?? []), f.id].slice(-20),
   };

@@ -38,6 +38,8 @@ const reduced = () => store.reduced;
 export const fmtNum = (n: number): string => Math.round(n).toLocaleString('en-US');
 /** Signed gain ("+150"). */
 export const fmtGain = (n: number): string => `+${fmtNum(n)}`;
+/** Attack, the ONE way every screen shows it: a whole number ("ATK 13"); mastery's share goes on a secondary line. */
+export const fmtAtk = (v: number): string => String(Math.round(v));
 
 // ---------------------------------------------------------------- idle sparkle: only while on screen
 let io: IntersectionObserver | null = null;
@@ -218,7 +220,10 @@ export function itemTile(id: string, o: TileOpts = {}): HTMLElement {
   if (o.tag) frame.append(h('span', { class: 'ik-tag' }, o.tag));
   if (o.isNew) frame.append(h('span', { class: 'ik-new' }, 'NEW'));
   if (!o.bare) {
-    tile.append(h('b', { class: 'ik-name' }, name));
+    // Names never break mid-word (C5): the font steps down so the longest word fits the tile, then wraps on spaces only.
+    const longest = name.split(/\s+/).reduce((m, w) => Math.max(m, w.length), 0);
+    const fs = Math.max(9.5, Math.min(13, (px + 14) / Math.max(1, longest * 0.74)));
+    tile.append(h('b', { class: `ik-name${longest > 9 ? ' long' : ''}`, style: `--nfs:${fs.toFixed(1)}px`, title: name }, name));
     tile.append(kind === 'item' ? rarityLabel(r) : h('span', { class: `ik-rlabel r-${r} kind` }, kind === 'crest' ? 'Crest' : kind === 'trophy' ? 'Trophy' : kind === 'hero' ? 'Hero' : RARITY_WORD[r]));
   }
   if (o.sub) tile.append(h('span', { class: 'ik-sub' }, o.sub));

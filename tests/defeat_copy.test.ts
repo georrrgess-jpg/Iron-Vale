@@ -29,7 +29,12 @@ describe('defeat copy (F-05)', () => {
   it('names the grades that were landed, with the real damage', () => {
     expect(attackCauseLine('Bell Tyrant', 'Bell Slam', dead(20, 1, ['perfect']))).toBe("Bell Tyrant's Bell Slam hit you for 10, through a Perfect guard.");
     expect(attackCauseLine('Mirror Knight', 'Echo', dead(24, 2, ['good', 'miss'], 4)))
-      .toBe("Mirror Knight's Echo hit you for 18 over 2 hits, through 1 of 2 guards (1 Good). Your guard of 4 absorbed 4 first.");
+      .toBe("Mirror Knight's Echo struck for 24 over 2 hits. Your guard of 4 absorbed 4, then 1 of 2 guards (1 Good) cut the rest to 18.");
+    // B10: a Perfect guard after flat guard names the full attack, never 'hit you for 4 ... absorbed 4'
+    expect(attackCauseLine('Mire Stalker', 'Reed Lash', dead(12, 1, ['perfect'], 4)))
+      .toBe("Mire Stalker's Reed Lash struck for 12. Your guard of 4 absorbed 4, then a Perfect guard cut the rest to 4.");
+    expect(attackCauseLine('Mire Stalker', 'Reed Lash', dead(12, 1, ['miss'], 4)))
+      .toBe("Mire Stalker's Reed Lash struck for 12. Your guard of 4 absorbed 4, and the unguarded rest hit you for 8.");
   });
 
   it('falls back safely without a saved defeat state', () => {

@@ -16,6 +16,7 @@ violet stone and sky -> slate / midnight blue, yellow-green ivy -> frost-teal, g
 from gold-on-purple to glacier silver on navy with an ember gem.
 
 Usage: python3 -I scripts/recolor_frostforge.py [--preview DIR] [name ...]
+       python3 -I scripts/recolor_frostforge.py c11 [--preview DIR]   (chapter 11 backdrops, see compose_c11)
 """
 import json
 import os
@@ -182,6 +183,9 @@ def recolor_scene(im: Image.Image, sky: bool = False) -> Image.Image:
     m.mix(w_gold, np.full_like(h, 20.0), np.clip(s * 1.05, 0, 0.95), v)
     # ivy: frost-teal leaves (rime on the stones)
     m.mix(w_green, 186 + (h - 85) * 0.12, np.clip(s * 0.62, 0, 0.62), np.clip(v * 0.9 + 0.04, 0, 1))
+    # lavender haze left over from the partial mixes (the violet-to-ember glow passes through magenta): cool it to steel blue
+    w_haze = band(m.h % 360, 240, 338, 12) * smooth(m.s, 0.06, 0.16)
+    m.mix(w_haze, np.full_like(h, 214.0), np.clip(m.s * 0.6, 0, 0.42), np.clip(m.v * 0.96, 0, 1))
     return from_hsv_alpha(m.h, m.s, m.v, al, mode)
 
 
@@ -328,8 +332,95 @@ JOBS = [(f'garrick_{p}', 'sprite', recolor, 86) for p in POSES] + [
      for kind, extra in (('battle', {'sky': 0.5, 'warm_floor': True}), ('map', {'sky': 0.2}))]
 
 
+# ---------------------------------------------------------------- chapter 11: The Frostforge (recomposited, no new paint)
+# Chapter 11 used to borrow the chapter 5 forge with a CSS hue-rotate. It now has its own backdrops, built from two painted
+# chapters: the chapter 5 forge gives the architecture, furnaces and molten falls; the chapter 6 frost peaks give the snow
+# drifts, icicles and ice shards laid over it. The stone goes midnight steel, the furnace sky becomes a glacier-cyan
+# aurora, the fire is pulled to ember (never yellow), and a soft rime vignette frosts the edges.
+C11 = {
+    # sky_end: lower edge of the sky band; snow_from: snow from the peaks starts below this; glow: ember halo strength;
+    # frost_s: pale, low-saturation stone up to this saturation takes rime (the map's salmon road needs more)
+    # out / q / blur: sized for the single-file budget (scripts/build_single.py re-encodes at q62 anyway): ~60 KB and ~85 KB
+    'battle': dict(sky_end=0.32, snow_from=0.5, glow=0.5, frost_s=0.35, out=None, q=62, blur=0.6),
+    'map': dict(sky_end=0.14, snow_from=0.0, glow=0.32, frost_s=0.5, out=600, q=62, blur=1.0),
+}
+
+
+def _soft(x, r):
+    im = Image.fromarray((np.clip(x, 0, 1) * 255).astype(np.uint8))
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(r))).astype(float) / 255.0
+
+
+def compose_c11(kind: str) -> Image.Image:
+    cfg = C11[kind]
+    forge = np.asarray(Image.open(os.path.join(RAW, f'bg_{kind}_c5.png')).convert('RGB')).astype(float) / 255.0
+    ice = np.asarray(Image.open(os.path.join(RAW, f'bg_{kind}_c6.png')).convert('RGB')).astype(float) / 255.0
+    H, W = forge.shape[:2]
+    y = np.linspace(0, 1, H)[:, None] * np.ones((1, W))
+    x = np.ones((H, 1)) * np.linspace(0, 1, W)[None, :]
+
+    def lerp(a, b, w):
+        return a + (b - a) * w[..., None]
+
+    h, s, v = hsv(forge)
+    sky = 1 - smooth(y, cfg['sky_end'] - 0.08, cfg['sky_end'])
+    fire = band(h, 14, 58, 6) * smooth(s, 0.5, 0.65) * smooth(v, 0.84, 0.95) * (1 - sky * 0.85)
+    cold = rgb_from_hsv(212 + np.clip(h - 15, -30, 30) * 0.2, np.clip(0.22 + s * 0.35, 0, 0.55), np.clip(v * 0.56 + 0.02, 0, 1))
+    w_cloud = sky * band(h, 330, 40, 10) * smooth(s, 0.3, 0.45) * smooth(v, 0.5, 0.7)
+    cold = lerp(cold, rgb_from_hsv(192 + np.clip(h - 10, -25, 25) * 0.4, np.clip(s * 0.7, 0, 0.7), np.clip(v * 0.82, 0, 1)), w_cloud)
+    frost = smooth(v, 0.55, 0.82) * (1 - smooth(s, cfg['frost_s'], cfg['frost_s'] + 0.2)) * (1 - fire) * (1 - sky)
+    cold = lerp(cold, np.clip(np.array([0.74, 0.88, 0.98]) * (v[..., None] * 0.9 + 0.08), 0, 1), frost * 0.7)
+    hot = rgb_from_hsv(16 + np.clip(h - 30, -30, 30) * 0.3, np.clip(s * 1.05, 0, 0.95), v)
+    out = lerp(cold, hot, fire)
+
+    ih, isat, iv = hsv(ice)
+    icec = rgb_from_hsv(200 + np.clip(ih - 205, -20, 20) * 0.3, np.clip(isat * 1.1 + 0.05, 0, 0.6), np.clip(iv * 0.86, 0, 1))
+    snow = smooth(iv, 0.84, 0.94) * (1 - smooth(isat, 0.12, 0.22)) * smooth(y, cfg['snow_from'] - 0.05, cfg['snow_from'])
+    out = lerp(out, icec, snow * 0.85)
+
+    glow = _soft(fire, max(H, W) * 0.035)
+    out = out + np.array([1.0, 0.54, 0.30]) * (glow * cfg['glow'] * (1 - fire) * (1 - frost * 0.8))[..., None]
+
+    rng = np.random.default_rng(11)
+    n = _soft(rng.random((H // 24, W // 24)), 0.8)
+    n = np.asarray(Image.fromarray((n * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)).astype(float) / 255
+    d = np.sqrt(((x - 0.5) / 0.5) ** 2 + ((y - 0.5) / 0.5) ** 2) / 1.414
+    rime = smooth(d, 0.66, 1.0) * (0.7 + 0.6 * smooth(n, 0.4, 0.65))
+    out = lerp(out, np.array([0.80, 0.94, 1.0]) * np.ones_like(out), np.clip(rime * 0.26, 0, 0.32))
+    im = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGB')
+    if cfg['blur']:
+        im = im.filter(ImageFilter.GaussianBlur(cfg['blur']))
+    if cfg['out'] and cfg['out'] < W:
+        im = im.resize((cfg['out'], round(H * cfg['out'] / W)), Image.LANCZOS)
+    return im
+
+
+def build_c11(preview=None) -> None:
+    log = json.load(open(LOG))
+    for kind in ('battle', 'map'):
+        name = f'bg_{kind}_c11'
+        im = compose_c11(kind)
+        if preview:
+            im.save(os.path.join(preview, name + '.png'))
+            continue
+        dst = os.path.join(OUT, name + '.webp')
+        im.save(dst, 'WEBP', quality=C11[kind]['q'], method=6)
+        log[name] = {'alpha': False, 'bytes': os.path.getsize(dst), 'h': im.height, 'kind': 'bg', 'w': im.width}
+        print(f'{name}: {im.width}x{im.height} {os.path.getsize(dst) // 1024}KB')
+    if not preview:
+        with open(LOG, 'w') as f:
+            json.dump(log, f, indent=1, sort_keys=True)
+            f.write('\n')
+
+
 def main() -> None:
     args = sys.argv[1:]
+    if args and args[0] == 'c11':
+        pv = args[args.index('--preview') + 1] if '--preview' in args else None
+        if pv:
+            os.makedirs(pv, exist_ok=True)
+        build_c11(pv)
+        return
     preview = None
     if '--preview' in args:
         i = args.index('--preview')

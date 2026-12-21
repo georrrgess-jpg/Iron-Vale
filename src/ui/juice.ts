@@ -327,7 +327,7 @@ export function gainTokens(from: Element | { x: number; y: number }, before: num
         window.setTimeout(() => {
           const a = chip.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 320, fill: 'forwards' });
           a.onfinish = () => chip.remove();
-        }, 1100);
+        }, 520);
       }
     } });
   }, 200);

@@ -1,13 +1,14 @@
-/* Mastery (Frostforge): forged rank emblems, aura tiers, the Mastery screen, the Victory block and the rank-up moment.
-   Tier metals: steel, bronze, silver, gold, prismatic (crimson/cyan aurora). Motion is transform/opacity and stops under reduced motion. */
+/* Mastery (Frostforge): forged rank emblems, aura tiers, the Mastery screen, the Victory block and the rank-up takeover.
+   Tier metals follow the league's ladder: Iron, Bronze, Steel (glacier), Ember (orange, never yellow), Aurora (crimson/cyan two-tone).
+   Motion is transform/opacity and stops under reduced motion. */
 :root {
-  --mst-steel: #8fa6c0; --mst-bronze: #cf7f48; --mst-silver: #c8d8ec; --mst-gold: #ffb23e; --mst-prism: #ff2f5f; --mst-prism-2: #36e6ff;
+  --mst-iron: #7f8c9d; --mst-bronze: #c9814a; --mst-steel: #9fc3e0; --mst-ember: #ff6a2c; --mst-aurora: #ff2f5f; --mst-aurora-2: #36e6ff;
 }
-.t-steel { --tm: var(--mst-steel); --tm-hi: #e6f0fb; --tm-lo: #2c3d54; }
-.t-bronze { --tm: var(--mst-bronze); --tm-hi: #ffd6b0; --tm-lo: #4e2511; }
-.t-silver { --tm: var(--mst-silver); --tm-hi: #ffffff; --tm-lo: #41546c; }
-.t-gold { --tm: var(--mst-gold); --tm-hi: #fff1c8; --tm-lo: #6e3b08; }
-.t-prismatic { --tm: var(--mst-prism); --tm-hi: var(--mst-prism-2); --tm-lo: #3a0b22; }
+.t-iron { --tm: var(--mst-iron); --tm-hi: #d5dde7; --tm-lo: #222b37; }
+.t-bronze { --tm: var(--mst-bronze); --tm-hi: #ffd0a8; --tm-lo: #4a2410; }
+.t-steel { --tm: var(--mst-steel); --tm-hi: #ffffff; --tm-lo: #1b3550; }
+.t-ember { --tm: var(--mst-ember); --tm-hi: #ffc9a8; --tm-lo: #5a1806; }
+.t-aurora { --tm: var(--mst-aurora); --tm-hi: var(--mst-aurora-2); --tm-lo: #3a0b22; }
 
 /* ---------------- rank emblem ---------------- */
 .mst-crest { --sz: 56px; position: relative; display: inline-grid; place-items: center; flex: none; width: var(--sz); height: var(--sz); }
@@ -15,7 +16,7 @@
 .mce-num { font: 900 30px/1 var(--font-display); paint-order: stroke; stroke: #060b13; stroke-width: 3px; stroke-linejoin: round; }
 .mst-crest.tiny .mce-num { font-size: 34px; stroke-width: 4px; }
 .mst-crest.aglow { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--tm, #8fa6c0) 70%, transparent)) drop-shadow(0 4px 6px rgba(0, 0, 0, .5)); }
-.mst-crest.t-prismatic.aglow { filter: drop-shadow(0 0 10px rgba(255, 47, 95, .6)) drop-shadow(0 0 16px rgba(54, 230, 255, .5)); }
+.mst-crest.t-aurora.aglow { filter: drop-shadow(0 0 10px rgba(255, 47, 95, .6)) drop-shadow(0 0 16px rgba(54, 230, 255, .5)); }
 .mce-halo { transform-origin: 0 0; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduced):not(.reduced-anim) .mst-crest .mce-halo { animation: mst-spin 24s linear infinite; }
@@ -29,19 +30,19 @@
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   background: linear-gradient(var(--tm-hi, #e6f0fb), var(--tm, #8fa6c0) 50%, var(--tm-lo, #2c3d54));
   font: 900 12px/1 var(--font-display); color: #fff; text-shadow: 0 1px 0 #060b13, 0 0 3px #060b13; }
-.mst-badge.t-prismatic { background: linear-gradient(135deg, #ff2f5f, #7a3cff 55%, #36e6ff); }
+.mst-badge.t-aurora { background: linear-gradient(135deg, #ff2f5f, #ff8fb0 45%, #36e6ff); }
 .mst-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 0 2px var(--deep), 0 0 8px var(--gold); flex: none; }
 
 /* aura: weapon glow by rank tier, applied to a container (combat, preview, armory art, rig) */
 .mst-aura .rig .wpn, .mst-aura .item-art img { filter: drop-shadow(0 0 5px var(--aura, #fff0)) drop-shadow(0 0 12px var(--aura, #fff0)) !important; }
-.mst-aura-bronze { --aura: rgba(207, 127, 72, .8); } .mst-aura-silver { --aura: rgba(214, 230, 250, .85); }
-.mst-aura-gold { --aura: rgba(255, 178, 62, .9); } .mst-aura-prismatic { --aura: rgba(255, 47, 95, .9); }
+.mst-aura-bronze { --aura: rgba(201, 129, 74, .8); } .mst-aura-steel { --aura: rgba(159, 210, 245, .85); }
+.mst-aura-ember { --aura: rgba(255, 106, 44, .9); } .mst-aura-aurora { --aura: rgba(255, 47, 95, .9); }
 @media (prefers-reduced-motion: no-preference) {
-  .mst-aura-prismatic .rig .wpn { animation: mst-prism 3.2s ease-in-out infinite; }
-  .mst-aura-gold .rig .wpn { animation: mst-pulse 2.6s ease-in-out infinite; }
+  .mst-aura-aurora .rig .wpn, .mst-aura-aurora .item-art img { animation: mst-prism 3.2s ease-in-out infinite; }
+  .mst-aura-ember .rig .wpn { animation: mst-pulse 2.6s ease-in-out infinite; }
 }
 @keyframes mst-prism { 50% { filter: drop-shadow(0 0 6px #36e6ff) drop-shadow(0 0 14px #ff2f5f); } }
-@keyframes mst-pulse { 50% { filter: drop-shadow(0 0 8px rgba(255, 226, 160, 1)) drop-shadow(0 0 18px rgba(255, 178, 62, .9)); } }
+@keyframes mst-pulse { 50% { filter: drop-shadow(0 0 8px rgba(255, 201, 168, 1)) drop-shadow(0 0 18px rgba(255, 106, 44, .9)); } }
 html.reduced-anim .mst-aura .rig .wpn, html.reduced .mst-aura .rig .wpn { animation: none !important; }
 
 /* ---------------- bars, chips, swatches ---------------- */
@@ -52,7 +53,7 @@ html.reduced-anim .mst-aura .rig .wpn, html.reduced .mst-aura .rig .wpn { animat
 .mst-bar.slim { height: 6px; display: block; }
 .mst-swatch { display: inline-block; width: 12px; height: 12px; flex: none; transform: rotate(45deg); border-radius: 2px;
   background: linear-gradient(135deg, var(--tm-hi, #fff), var(--tm, #8fa6c0) 55%, var(--tm-lo, #2c3d54)); box-shadow: 0 0 6px color-mix(in srgb, var(--tm, #8fa6c0) 70%, transparent); }
-.t-prismatic .mst-swatch, .mst-swatch.t-prismatic { background: linear-gradient(135deg, #ff2f5f, #b35cff 50%, #36e6ff); }
+.t-aurora .mst-swatch, .mst-swatch.t-aurora { background: linear-gradient(135deg, #ff2f5f, #ffffff 50%, #36e6ff); }
 .mst-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 2px 9px 2px 7px; font: 700 12px/1.1 var(--font-ui); color: var(--ivory); white-space: nowrap;
   background: rgba(8, 14, 23, .78); border: 1px solid rgba(98, 216, 255, .22); clip-path: var(--chamfer-s); }
 .mst-chip .coin { width: 13px; height: 13px; border-width: 1px; }
@@ -97,7 +98,7 @@ html.reduced-anim .mst-aura .rig .wpn, html.reduced .mst-aura .rig .wpn { animat
 .mp-rays { position: absolute; left: 76px; top: 76px; width: 340px; height: 340px; margin: -170px 0 0 -170px; border-radius: 50%; opacity: .32;
   background: repeating-conic-gradient(color-mix(in srgb, var(--tm) 60%, transparent) 0 5deg, transparent 5deg 20deg);
   -webkit-mask-image: radial-gradient(closest-side, #000 18%, transparent 80%); mask-image: radial-gradient(closest-side, #000 18%, transparent 80%); }
-.mp-forge.t-prismatic .mp-rays { background: repeating-conic-gradient(rgba(255, 47, 95, .55) 0 5deg, transparent 5deg 15deg, rgba(54, 230, 255, .5) 15deg 20deg, transparent 20deg 30deg); opacity: .4; }
+.mp-forge.t-aurora .mp-rays { background: repeating-conic-gradient(rgba(255, 47, 95, .55) 0 5deg, transparent 5deg 15deg, rgba(54, 230, 255, .5) 15deg 20deg, transparent 20deg 30deg); opacity: .4; }
 .mp-embers { position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(transparent, rgba(255, 138, 76, .08)); }
 .mp-forge-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
 .mp-crest-wrap { position: relative; width: 128px; height: 128px; }
@@ -109,7 +110,8 @@ html.reduced-anim .mst-aura .rig .wpn, html.reduced .mst-aura .rig .wpn { animat
 .mp-forge-txt h2 { margin: 0; font: 900 var(--fs-2xl)/1.05 var(--font-display); color: #fff; overflow-wrap: anywhere; text-shadow: 0 0 18px color-mix(in srgb, var(--tm) 60%, transparent), 0 2px 0 #060b13; }
 .mp-wname { font: 800 var(--fs-m)/1.2 var(--font-ui); color: var(--ivory); }
 .mp-title { font-style: normal; font-size: var(--fs-s); font-weight: 700; color: var(--ivory-dim); overflow-wrap: anywhere; }
-.mp-title.on { color: var(--gold-hi); }
+.mp-title.on { color: var(--gold-hi); display: grid; gap: 1px; }
+.mp-title small { font-size: var(--fs-xs); font-weight: 700; color: var(--ivory-dim); }
 .mp-xprow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .mp-xp { font-size: var(--fs-s); color: var(--ivory-dim); } .mp-xp b { font: 900 var(--fs-l)/1 var(--font-ui); color: var(--teal-hi); }
 .mp-wins { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--ivory-dim); }
@@ -137,7 +139,7 @@ html.reduced-anim .mst-aura .rig .wpn, html.reduced .mst-aura .rig .wpn { animat
 .mp-tierbar { display: flex; gap: 3px; height: 8px; margin-bottom: 12px; }
 .mp-tierbar i { position: relative; overflow: hidden; border-radius: 1px; background: color-mix(in srgb, var(--tm) 18%, #0a111b); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tm) 30%, transparent); }
 .mp-tierbar i::after { content: ''; position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--f, 0)); background: linear-gradient(90deg, var(--tm-lo), var(--tm) 60%, var(--tm-hi)); }
-.mp-tierbar i.t-prismatic::after { background: linear-gradient(90deg, #ff2f5f, #b35cff, #36e6ff); }
+.mp-tierbar i.t-aurora::after { background: linear-gradient(90deg, #ff2f5f, #ffffff, #36e6ff); }
 
 /* tier groups */
 .mp-tiers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -149,7 +151,7 @@ html.reduced-anim .mst-aura .rig .wpn, html.reduced .mst-aura .rig .wpn { animat
 .mp-tier-h small { font-size: .75rem; font-weight: 600; color: var(--ivory-dim); line-height: 1.3; }
 .mp-tier-lk { width: 16px; height: 16px; color: var(--ivory-dim); } .mp-tier-lk svg { width: 100%; height: 100%; }
 .mp-tier:not(.on) .mp-tier-h { filter: saturate(.5) brightness(.85); }
-.mp-tier.t-prismatic .mp-tier-h { background: linear-gradient(90deg, rgba(255, 47, 95, .22), rgba(54, 230, 255, .14) 60%, rgba(11, 20, 32, .6)); box-shadow: inset 3px 0 0 var(--mst-prism); }
+.mp-tier.t-aurora .mp-tier-h { background: linear-gradient(90deg, rgba(255, 47, 95, .22), rgba(54, 230, 255, .14) 60%, rgba(11, 20, 32, .6)); box-shadow: inset 3px 0 0 var(--mst-aurora); }
 .mp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .mp-row { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 60px; padding: 4px 8px 4px 4px; clip-path: var(--chamfer-s);
   background: rgba(8, 14, 23, .55); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .1); }
@@ -205,7 +207,7 @@ html.reduced-anim .mst-aura .rig .wpn, html.reduced .mst-aura .rig .wpn { animat
 .mp-open.icon-btn { width: 48px; height: 48px; } .mp-open .chev { width: 22px; height: 22px; } .mp-open .chev svg { transform: rotate(180deg); }
 
 /* ---------------- Victory block ---------------- */
-.mst-vs { --tm: var(--mst-steel); display: grid; gap: 6px; padding: 8px 10px; clip-path: var(--chamfer-s);
+.mst-vs { display: grid; gap: 6px; padding: 8px 14px; clip-path: var(--chamfer-s);
   background: linear-gradient(90deg, color-mix(in srgb, var(--tm) 16%, rgba(8, 14, 23, .8)), rgba(8, 14, 23, .62)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tm) 45%, transparent); }
 .mst-vs.ranked { box-shadow: inset 0 0 0 1.5px var(--gold), inset 0 0 18px rgba(255, 138, 76, .25); }
 .mst-vs-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
@@ -218,65 +220,122 @@ html.reduced-anim .mst-aura .rig .wpn, html.reduced .mst-aura .rig .wpn { animat
 @keyframes mst-pop { from { transform: scale(.6); } }
 html.reduced-anim .mst-line.in, html.reduced .mst-line.in { animation: none; }
 .mst-hero-up { display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--fs-s); color: #d7f5ff; } .mst-hero-up b { color: var(--gold-hi); }
+/* short phones: the chips stay inside the chamfered plaque (they wrap, smaller) instead of scrolling under its cut corners (G5) */
 @media (max-height: 640px) {
-  .mst-lines { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .mst-lines::-webkit-scrollbar { display: none; }
-  .mst-line { flex: none; }
-  .mst-vs { padding: 6px 8px; gap: 4px; }
+  .mst-lines { gap: 3px; }
+  .mst-line { min-height: 20px; padding: 1px 6px; font-size: 12px; }
+  .mst-vs { padding: 6px 12px; gap: 4px; }
   .mst-vs .mst-crest { --sz: 40px !important; }
 }
 
-/* ---------------- rank-up moment ---------------- */
-.mst-rankup { --tm: var(--mst-steel); display: grid; gap: 8px; justify-items: center; text-align: center; width: min(92vw, 360px); max-height: 92vh; overflow-y: auto; overflow-x: hidden; padding-top: 16px; }
-.mst-ru-banner { position: relative; padding: 5px 30px 6px; clip-path: polygon(0 50%, 14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%);
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tm) 70%, #0f1724) 18%, color-mix(in srgb, var(--tm) 70%, #0f1724) 82%, transparent); }
-.mst-ru-banner b { font: 900 1rem/1 var(--font-display); letter-spacing: .4em; color: #fff; text-shadow: 0 0 10px var(--tm), 0 2px 0 #060b13; padding-left: .4em; }
-.mst-rankup.t-prismatic .mst-ru-banner { background: linear-gradient(90deg, transparent, #c2183f 18%, #3a1d8a 50%, #0f7fa6 82%, transparent); }
-.mst-ru-stage { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; width: 180px; height: 168px; }
-.mst-ru-stage > * { grid-area: 1 / 1; }
-.mst-ru-rays { width: 300px; height: 300px; border-radius: 50%; pointer-events: none; opacity: .55;
-  background: repeating-conic-gradient(color-mix(in srgb, var(--tm) 70%, transparent) 0 6deg, transparent 6deg 18deg);
-  -webkit-mask-image: radial-gradient(closest-side, #000 15%, transparent 75%); mask-image: radial-gradient(closest-side, #000 15%, transparent 75%); }
-.mst-rankup.t-prismatic .mst-ru-rays { background: repeating-conic-gradient(rgba(255, 47, 95, .75) 0 6deg, transparent 6deg 15deg, rgba(54, 230, 255, .7) 15deg 21deg, transparent 21deg 30deg); }
-.mst-flash { width: 140px; height: 140px; border-radius: 50%; border: 5px solid var(--tm-hi); opacity: 0; pointer-events: none; }
-.mst-ru-shards { position: relative; width: 0; height: 0; pointer-events: none; }
-.mst-ru-shards i { position: absolute; left: -3px; top: -9px; width: 6px; height: 18px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(var(--tm-hi), var(--tm)); opacity: 0; transform: rotate(var(--a)) translateY(0); }
-.mst-ru-step { display: inline-flex; align-items: center; gap: 8px; font: 800 var(--fs-s)/1 var(--font-ui); color: var(--ivory-dim); }
+/* ---------------- rank-up takeover (ui/mastery.ts rankUpMoment) ----------------
+   Full screen in the tier colour: veil, two ray wheels, a lit floor; the forge (halo, shockwave rings, spark burst, old/new emblem,
+   rising weapon, flash, light sweep); the rank name slam; tier and title lines; reward rows; actions pinned at the bottom.
+   The timeline is WAAPI (ui/mastery.ts); CSS only holds the resting frame and the slow idle loops. */
+.modal-back.mst-ru-back { padding: 0; place-items: stretch; background: #060b13; backdrop-filter: none; }
+.mst-ru { --em: min(44vw, 27vh, 184px);
+  position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; width: 100%; height: 100%; overflow: hidden; isolation: isolate; color: var(--ivory); }
+.mst-ru-fx { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.mst-ru-fx > i { position: absolute; display: block; }
+.mst-ru-veil { inset: 0;
+  background: radial-gradient(70% 42% at 50% 30%, color-mix(in srgb, var(--tm) 42%, transparent), transparent 75%),
+    radial-gradient(120% 60% at 50% 105%, color-mix(in srgb, var(--tm-lo) 70%, #060b13), transparent 70%),
+    linear-gradient(#0d1726, #070c15 60%, #04070d); }
+.mst-ru-rays { left: 50%; top: calc(var(--safe-t) + 34px + var(--em) / 2 + 16px); width: 820px; height: 820px; margin: -410px 0 0 -410px; border-radius: 50%; opacity: .75;
+  background: repeating-conic-gradient(from 4deg, color-mix(in srgb, var(--tm) 75%, transparent) 0 4deg, transparent 4deg 15deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 8%, rgba(0, 0, 0, .5) 40%, transparent 72%); mask-image: radial-gradient(closest-side, #000 8%, rgba(0, 0, 0, .5) 40%, transparent 72%); }
+.mst-ru-rays.two { opacity: .45; background: repeating-conic-gradient(from 11deg, color-mix(in srgb, var(--tm-hi) 60%, transparent) 0 2deg, transparent 2deg 22deg); }
+.mst-ru-floor { left: -10%; right: -10%; bottom: 0; height: 36%; background: radial-gradient(60% 70% at 50% 100%, color-mix(in srgb, var(--tm) 30%, transparent), transparent 70%); }
+.mst-ru.aurora .mst-ru-veil { background: radial-gradient(60% 40% at 32% 28%, rgba(255, 47, 95, .42), transparent 70%), radial-gradient(60% 40% at 68% 34%, rgba(54, 230, 255, .36), transparent 70%),
+  linear-gradient(#0d1726, #070c15 60%, #04070d); }
+.mst-ru.aurora .mst-ru-rays { background: repeating-conic-gradient(rgba(255, 47, 95, .8) 0 4deg, transparent 4deg 12deg, rgba(54, 230, 255, .75) 12deg 16deg, transparent 16deg 24deg); }
+.mst-ru.aurora .mst-ru-rays.two { background: repeating-conic-gradient(from 7deg, rgba(255, 255, 255, .5) 0 2deg, transparent 2deg 24deg); }
+
+.mst-ru-scroll { min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.mst-ru-body { display: grid; justify-items: center; align-content: start; gap: 8px; padding: calc(var(--safe-t) + 14px) 16px 12px; text-align: center; }
+.mst-ru-kick { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 14px 4px 8px; clip-path: var(--chamfer-s);
+  background: linear-gradient(90deg, rgba(6, 11, 19, .2), rgba(6, 11, 19, .75) 20%, rgba(6, 11, 19, .75) 80%, rgba(6, 11, 19, .2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tm) 50%, transparent);
+  font: 800 .8125rem/1.2 var(--font-ui); color: var(--ivory); }
+.mst-ru-kick > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mst-ru-kick b { flex: none; font: 900 .75rem/1 var(--font-display); letter-spacing: .24em; text-transform: uppercase; color: color-mix(in srgb, var(--tm) 45%, #fff); }
+.mst-ru-art { display: inline-grid; flex: none; }
+
+/* the forge */
+.mst-ru-forge { position: relative; display: grid; place-items: center; width: calc(var(--em) + 56px); height: calc(var(--em) + 36px); margin-bottom: 4px; perspective: 600px; }
+.mst-ru-forge > * { grid-area: 1 / 1; }
+.mst-ru-forge .mst-crest { --sz: var(--em) !important; z-index: 2; backface-visibility: hidden; }
+.mst-ru-halo { width: calc(var(--em) * 1.25); height: calc(var(--em) * 1.25); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--tm-hi) 55%, transparent), color-mix(in srgb, var(--tm) 35%, transparent) 55%, transparent); }
+.mst-ru.aurora .mst-ru-halo { background: radial-gradient(closest-side, rgba(255, 255, 255, .5), rgba(255, 47, 95, .35) 45%, rgba(54, 230, 255, .25) 70%, transparent); }
+.mst-ru-wave { width: var(--em); height: var(--em); border-radius: 50%; border: 4px solid var(--tm-hi); box-shadow: 0 0 18px var(--tm), inset 0 0 12px var(--tm); opacity: 0; pointer-events: none; }
+.mst-ru-wave.two { border-width: 2px; border-color: var(--tm); }
+.mst-ru.aurora .mst-ru-wave { border-color: #ff2f5f; box-shadow: 0 0 18px #36e6ff, inset 0 0 12px #36e6ff; } .mst-ru.aurora .mst-ru-wave.two { border-color: #36e6ff; }
+.mst-ru-sparks { position: relative; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.mst-ru-sparks i { position: absolute; left: -2px; top: -14px; width: 4px; height: 28px; opacity: 0; transform-origin: 50% 50%; border-radius: 2px;
+  background: linear-gradient(#fff, var(--tm-hi) 35%, var(--tm) 70%, transparent); box-shadow: 0 0 8px var(--tm); }
+.mst-ru.aurora .mst-ru-sparks i:nth-child(odd) { background: linear-gradient(#fff, #ff8fb0 35%, #ff2f5f 70%, transparent); box-shadow: 0 0 8px #ff2f5f; }
+.mst-ru.aurora .mst-ru-sparks i:nth-child(even) { background: linear-gradient(#fff, #a8f6ff 35%, #36e6ff 70%, transparent); box-shadow: 0 0 8px #36e6ff; }
+.mst-ru-flash { z-index: 4; width: calc(var(--em) * 1.4); height: calc(var(--em) * 1.4); border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(closest-side, #fff, color-mix(in srgb, var(--tm-hi) 70%, transparent) 40%, transparent); }
+.mst-ru-sweepbox { z-index: 5; width: var(--em); height: var(--em); overflow: hidden; pointer-events: none;
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+.mst-ru-sweep { display: block; width: 42%; height: 100%; opacity: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent); transform: translateX(-160%) skewX(-20deg); }
+.mst-ru-wpn { position: absolute; z-index: 3; right: 0; bottom: 4px;
+  display: grid; place-items: center; width: 72px; height: 72px; clip-path: var(--chamfer-s);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--tm) 45%, transparent), transparent), linear-gradient(#1c2a3e, #0c1420);
+  box-shadow: inset 0 0 0 1.5px var(--tm), inset 0 1px 0 rgba(255, 255, 255, .18); }
+.mst-ru.aurora .mst-ru-wpn { box-shadow: inset 0 0 0 1.5px #ff2f5f, inset 0 0 0 3px rgba(54, 230, 255, .6); }
+.mst-ru-old { filter: grayscale(.4) brightness(.8); }
+
+/* text */
+.mst-ru-name { margin: 2px 0 0; font-size: clamp(2.125rem, 11vw, 3.25rem); line-height: 1; letter-spacing: .02em; color: #fff; overflow-wrap: anywhere;
+  text-shadow: 0 0 24px color-mix(in srgb, var(--tm) 90%, transparent), 0 0 4px color-mix(in srgb, var(--tm-hi) 80%, transparent), 0 4px 0 #04070d; }
+.mst-ru.aurora .mst-ru-name { text-shadow: -3px 0 22px rgba(255, 47, 95, .9), 3px 0 22px rgba(54, 230, 255, .9), 0 4px 0 #04070d; }
+.mst-ru-step { display: inline-flex; align-items: center; gap: 8px; font: 800 var(--fs-s)/1.2 var(--font-ui); color: var(--ivory-dim); }
 .mst-ru-step b { color: #fff; font-weight: 900; }
 .mst-ru-arrow { width: 16px; height: 16px; color: var(--teal-hi); transform: rotate(180deg); } .mst-ru-arrow svg { width: 100%; height: 100%; }
-.mst-ru-name { display: grid; gap: 2px; }
-.mst-ru-name small { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: var(--fs-s); font-weight: 700; color: var(--ivory-dim); }
-.mst-ru-art { display: inline-grid; }
-.mst-ru-name b { font-size: var(--fs-3xl); color: #fff; line-height: 1.05; text-shadow: 0 0 20px color-mix(in srgb, var(--tm) 80%, transparent), 0 3px 0 #060b13; }
-.mst-ru-name em { font-style: normal; font-size: var(--fs-s); font-weight: 800; color: var(--gold-hi); }
-.mst-ru-tier { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 8px 12px; text-align: left; clip-path: var(--chamfer-s);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--tm) 35%, #0b1420), rgba(11, 20, 32, .7)); box-shadow: inset 0 0 0 1px var(--tm); }
-.mst-ru-tier span { display: grid; } .mst-ru-tier b { font: 900 .875rem/1.2 var(--font-display); letter-spacing: .08em; text-transform: uppercase; } .mst-ru-tier small { font-size: var(--fs-xs); color: var(--ivory-dim); }
-.mst-ru-rewards { display: grid; gap: 6px; width: 100%; }
+.mst-ru-tier { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: center; width: min(100%, 380px); padding: 9px 14px; text-align: left; clip-path: var(--chamfer-s);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tm) 38%, #0b1420), rgba(11, 20, 32, .75)); box-shadow: inset 0 0 0 1.5px var(--tm), inset 0 1px 0 rgba(255, 255, 255, .15); }
+.mst-ru-tier .mst-swatch { width: 15px; height: 15px; }
+.mst-ru-tier span { display: grid; min-width: 0; }
+.mst-ru-tier b { font: 900 1rem/1.2 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--tm) 40%, #fff); }
+.mst-ru-tier small { font-size: var(--fs-xs); font-weight: 700; color: var(--ivory); overflow-wrap: anywhere; }
+.mst-ru-tier.t-aurora { background: linear-gradient(90deg, rgba(255, 47, 95, .35), rgba(54, 230, 255, .22) 70%, rgba(11, 20, 32, .75)); box-shadow: inset 0 0 0 1.5px #ff2f5f, inset 0 -1.5px 0 #36e6ff; }
+.mst-ru-title { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: var(--fs-s); font-weight: 700; color: var(--ivory-dim); }
+.mst-ru-title b { color: var(--gold-hi); font-weight: 800; overflow-wrap: anywhere; }
+.mst-ru-title .ico { width: 16px; height: 16px; flex: none; color: var(--gold); } .mst-ru-title .ico svg { width: 100%; height: 100%; }
+.mst-ru-rewards { display: grid; gap: 6px; width: min(100%, 380px); margin-top: 2px; }
 .mst-ru-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-areas: 'c r' 'c x'; column-gap: 10px; row-gap: 4px; align-items: center; padding: 6px 10px 6px 6px; text-align: left; clip-path: var(--chamfer-s);
-  background: rgba(8, 14, 23, .7); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .18); }
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tm) 16%, rgba(8, 14, 23, .85)), rgba(8, 14, 23, .8)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tm) 45%, transparent); }
 .mst-ru-row > .mst-crest { grid-area: c; }
-.mst-ru-rank { grid-area: r; font: 800 var(--fs-xs)/1 var(--font-ui); text-transform: uppercase; letter-spacing: .08em; color: var(--teal-hi); }
+.mst-ru-rank { grid-area: r; font: 800 var(--fs-xs)/1.1 var(--font-ui); text-transform: uppercase; letter-spacing: .08em; color: var(--teal-hi); }
 .mst-ru-chips { grid-area: x; display: flex; flex-wrap: wrap; gap: 4px; }
+.mst-ru-chips .mst-chip { white-space: normal; }
+.mst-ru-actions { display: grid; justify-items: center; gap: 2px; padding: 10px 16px calc(var(--safe-b) + 10px);
+  background: linear-gradient(rgba(4, 7, 13, 0), rgba(4, 7, 13, .85) 30%); }
+.mst-ru-actions .btn { width: min(100%, 360px); }
+.mst-ru:not(.settled) .mst-ru-actions { pointer-events: none; }
 .mst-later { min-height: 48px; min-width: 88px; }
+.mst-ru-skip { position: absolute; right: 12px; bottom: calc(var(--safe-b) + 12px); font: 700 .75rem/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-dim); opacity: .7; pointer-events: none; }
+
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.reduced) .mst-ru-stage .mst-crest { animation: mst-slam .62s var(--ease-back) .08s both; }
-  html:not(.reduced) .mst-flash { animation: mst-ring 1s var(--ease-out) .3s both; }
-  html:not(.reduced) .mst-flash.f2 { animation-delay: .48s; }
-  html:not(.reduced) .mst-ru-rays { animation: mst-rays 1.1s var(--ease-out) both, mst-spin 30s linear 1.1s infinite; }
-  html:not(.reduced) .mst-ru-shards i { animation: mst-shard .9s var(--ease-out) calc(.32s + var(--d)) both; }
-  html:not(.reduced) .mst-ru-banner { animation: mst-banner .5s var(--ease-out) both; }
-  html:not(.reduced) .mst-ru-step, html:not(.reduced) .mst-ru-name, html:not(.reduced) .mst-ru-tier { animation: mst-rise .45s var(--ease-out) .55s both; }
-  html:not(.reduced) .mst-ru-row { animation: mst-deal .4s var(--ease-back) calc(.75s + var(--i) * 120ms) both; }
+  html:not(.reduced) .mst-ru.settled .mst-ru-rays { animation: mst-spin 40s linear infinite; }
+  html:not(.reduced) .mst-ru.settled .mst-ru-rays.two { animation: mst-spin 70s linear infinite reverse; }
+  html:not(.reduced) .mst-ru.settled .mst-ru-halo { animation: mst-breathe 2.8s ease-in-out infinite; }
+  html:not(.reduced) .mst-ru.aurora.settled .mst-ru-veil { animation: mst-hue 7s ease-in-out infinite; }
 }
-@keyframes mst-slam { 0% { transform: scale(2.6) rotate(-18deg); opacity: 0; } 60% { transform: scale(.92); opacity: 1; } 100% { transform: none; opacity: 1; } }
-@keyframes mst-ring { from { transform: scale(.6); opacity: .95; } to { transform: scale(2.2); opacity: 0; } }
-@keyframes mst-rays { from { transform: scale(.3) rotate(-40deg); opacity: 0; } 40% { opacity: .9; } to { transform: scale(1); opacity: .55; } }
-@keyframes mst-shard { 0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-110px) scale(1); } }
-@keyframes mst-banner { from { transform: scaleX(.2); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes mst-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes mst-deal { from { transform: translateY(14px) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (max-height: 640px) { .mst-ru-stage { width: 130px; height: 124px; } .mst-ru-stage .mst-crest { --sz: 104px !important; } .mst-ru-rays { width: 220px; height: 220px; } .mst-ru-name b { font-size: var(--fs-2xl); } }
+@keyframes mst-breathe { 50% { transform: scale(1.08); opacity: .8; } }
+/* the resting frame of the forge when no animation runs (reduced motion): the old emblem is gone, the new one stands */
+.mst-ru .mst-ru-old { opacity: 0; }
+.mst-ru .mst-ru-wave, .mst-ru .mst-ru-flash, .mst-ru .mst-ru-sparks i { opacity: 0; }
+@media (max-height: 640px) {
+  .mst-ru { --em: min(40vw, 25vh, 140px); }
+  .mst-ru-body { gap: 6px; padding-top: calc(var(--safe-t) + 10px); }
+  .mst-ru-name { font-size: clamp(1.875rem, 10vw, 2.5rem); }
+  .mst-ru-wpn { width: 56px; height: 56px; }
+  .mst-ru-wpn .item-art { transform: scale(.75); }
+  .mst-ru-tier { padding: 6px 12px; }
+}
 
 /* the Armory / Home entry point (kept for older callers) */
 .col-mastery-btn { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 6px 10px; text-align: left; color: var(--ivory); border-image: var(--ff-panel) 16 fill / 13px; }

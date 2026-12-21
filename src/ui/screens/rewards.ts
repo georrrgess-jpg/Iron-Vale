@@ -19,6 +19,7 @@ import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, 
 import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIMIT, MYTHIC_PITY_LIMIT, type ChestOdds } from '../../core/chest';
 import { createUnbox, artDecor, rarityBanner, type UnboxCtl, type ResultParts } from '../unbox';
 import { chestEl, chestTierOf, CHEST_NAME, type ChestTier } from '../chest_art';
+import { setVaultOddsOpener } from '../vault_card';
 import { victoryMasteryBlock, rankUpMoment, rewardChips as rankChips } from '../mastery';
 import { createXpTally, type XpTally } from '../xp_tally';
 import { celebrateXp, levelUpBusy } from '../levelup';
@@ -33,7 +34,7 @@ import { attackCauseLine, defeatDamageTip, guardTip } from '../defeat_copy';
 import { fightRecords } from '../retention';
 import { whatsNext } from '../goals';
 import { featVictoryRow } from '../feats';
-import { itemTile, rewardChip, rewardIcon, rewardIcon as kitIcon, rarityFrame, rarityGem, flipIn, flyToCounter, fmtGain, rarityRank, chestArt } from '../itemkit';
+import { itemTile, rewardChip, rewardIcon, rewardIcon as kitIcon, rarityFrame, rarityGem, flipIn, flyToCounter, fmtGain, fmtAtk, rarityRank, chestArt } from '../itemkit';
 import { pityLine as pityStatus } from '../../core/goals';
 import { bestStrikeLine } from '../../core/damage_explain';
 import type { ChestOutcome, Rarity, TimingGrade } from '../../core/types';
@@ -66,10 +67,14 @@ export function oddsModal(odds: ChestOdds): void {
   const pct = oddsPct;
   const rows = odds.items.slice().sort((a, b) => b.chance - a.chance || a.id.localeCompare(b.id)).map((it) =>
     h('div', { class: `odds-row ik-odds r-${it.rarity}` }, kitIcon({ kind: 'item', id: it.id }, 40), h('span', { class: 'n' }, itemName(it.id), it.kind === 'skin' ? h('small', null, ' skin') : null), h('b', { class: 'num' }, pct(it.chance))));
-  // Mythic shows only when this chest can actually drop one (so a 0% row never teases)
-  const shown = (['common', 'rare', 'epic', 'legendary', 'mythic'] as Rarity[]).filter((r) => (r !== 'mythic' && !(odds.vault && r === 'common')) || (odds.rarity[r] ?? 0) > 0);
-  const tiers = shown.map((r) => h('div', { class: `odds-tier r-${r}` }, h('span', { class: 'ik-ot' }, rarityGem(r), RARITY_LABEL[r]), h('b', { class: 'num' }, pct(odds.rarity[r] ?? 0))));
+  // Every tier is disclosed, Mythic included (0% when this chest cannot drop one, with where Mythics come from).
+  // An Aurora Vault never rolls Common, so its four tiers are Rare..Mythic.
   const vault = !!odds.vault;
+  const shown = (['common', 'rare', 'epic', 'legendary', 'mythic'] as Rarity[]).filter((r) => !(vault && r === 'common'));
+  const tiers = shown.map((r) => h('div', { class: `odds-tier r-${r}${(odds.rarity[r] ?? 0) > 0 ? '' : ' zero'}` }, h('span', { class: 'ik-ot' }, rarityGem(r), RARITY_LABEL[r]), h('b', { class: 'num' }, pct(odds.rarity[r] ?? 0))));
+  const mythicNote = vault || odds.tutorial ? null
+    : h('p', { class: 'odds-mythic r-mythic' }, rarityGem('mythic'), h('span', null, h('b', null, 'Mythic: mostly from Aurora Vaults. '),
+      (odds.rarity.mythic ?? 0) > 0 ? 'A rare sliver can drop here too.' : 'Not in this chest\'s pool yet.', ' Vaults come from boss first clears and Warden levels 20, 40 and 60.'));
   const pity = odds.tutorial
     ? 'Tutorial chest: a guaranteed new weapon. It does not change the Epic+ counter.'
     : vault
@@ -78,8 +83,9 @@ export function oddsModal(odds: ChestOdds): void {
         ? 'This chest is a guaranteed Epic or better.'
         : `Epic or better guaranteed within ${odds.pityLimit} chests • ${odds.pity}/${odds.pityLimit - 1} without one.`;
   openModal(h('div', { class: `panel odds-panel${vault ? ' odds-vault' : ''}` },
-    ribbon(vault ? 'Aurora Vault odds' : 'Chest odds', true),
-    h('div', { class: 'odds-tiers' }, ...tiers),
+    ribbon(vault ? 'Vault odds' : 'Chest odds', true),
+    h('div', { class: `odds-tiers n${tiers.length}` }, ...tiers),
+    mythicNote,
     odds.tutorial ? h('p', { class: 'odds-note' }, pity) : h('div', { class: 'ik-pity', role: 'img', 'aria-label': pity },
       chestArt(vault ? 'vault' : odds.guaranteedDraw ? 'epic' : 'victory', 40),
       h('span', { class: 'ik-pity-t' }, h('small', null, odds.guaranteedDraw ? 'Guaranteed' : vault ? 'Mythic guarantee' : 'Epic+ guarantee'), h('b', null, odds.guaranteedDraw ? (vault ? 'Mythic inside' : 'Epic or better inside') : `${Math.max(1, odds.pityLimit - odds.pity)} ${vault ? 'vault' : 'chest'}${odds.pityLimit - odds.pity === 1 ? '' : 's'} at most`),
@@ -88,6 +94,8 @@ export function oddsModal(odds: ChestOdds): void {
     h('p', { class: 'odds-note dim' }, 'Items within a tier are equally likely. Owned skins are excluded; duplicate weapons convert into mastery.'),
     button('Close', 'plum wide', () => closeModal())));
 }
+
+setVaultOddsOpener(oddsModal);
 
 /** Leave the reward flow: back to the map with the next mission selected. */
 function toCampaign(): void { app.reset('campaign'); }
@@ -176,7 +184,9 @@ register('victory', (params) => {
   const m = getMission(missionId);
   const chapter = m ? m.chapter : chapterOf(missionId) || 1;
   const s = store.save;
-  const chest = summary?.chestId ? s.chests.find((c) => c.id === summary.chestId) : s.chests[0];
+  // A chosen chest (the Aurora Vault card passes its id) wins; from Home the premium vault opens first.
+  const picked = typeof params?.chestId === 'string' ? s.chests.find((c) => c.id === params.chestId) : undefined;
+  const chest = picked ?? (summary?.chestId ? s.chests.find((c) => c.id === summary.chestId) : (chestOnly && s.chests.find((c) => c.kind === 'vault')) || s.chests[0]);
 
   const el = h('div', { class: 'victory-screen' + (chestOnly ? '' : ' vs-grouped') });
   const st = stage(battleBgKey(chest?.chapter ?? chapter), 3 / 2);
@@ -692,8 +702,8 @@ register('reveal', (params) => {
   el.append(st.el, h('div', { class: 'rw-veil' }), top, ub.el, skip);
   if (oddsBtn) el.append(oddsBtn);
   skip.addEventListener('click', () => { sfx('tap'); ub.skip(); });
-  // Tap anywhere (but a button) to fast-forward the stamp-in once the item is out.
-  el.addEventListener('pointerdown', (e) => { if (ub.entering && !(e.target as Element).closest('button')) ub.fast(); });
+  // Tap anywhere (but a button) to fast-forward the current stage: the charge cuts to the blast, the stamp-in finishes.
+  el.addEventListener('pointerdown', (e) => { const t = e.target as Element; if (!t.closest('button') && (!shown || ub.entering)) ub.advance(); });
   if (import.meta.env.DEV) (window as unknown as { __ub?: UnboxCtl }).__ub = ub;
 
   const onResize = () => st.layout();
@@ -711,8 +721,17 @@ register('reveal', (params) => {
 });
 
 // ---------------------------------------------------------------- Item result
-/** Short trait line for the result chip: the weapon family's one-line ability (the long rules text lives in Details). */
+/** The weapon's family ability (one line); shown as the secondary line under the weapon's own perk. */
 const traitOf = (w: { family: string }) => FAMILY_SHORT[w.family as keyof typeof FAMILY_SHORT] ?? '';
+/**
+ * The weapon's OWN perk: its description minus the flavour sentence ("A split violet blade. Multi-line placements deal
+ * triple armor break" -> the rule). This is what makes an Epic read better than a Common of the same family (C7).
+ */
+export function perkOf(w: { description: string; family: string }): string {
+  const parts = w.description.split(/(?<=\.)\s+/);
+  const rule = parts.length > 1 ? parts.slice(1).join(' ') : w.description;
+  return rule.replace(/\.$/, '') || traitOf(w);
+}
 
 function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; layout: () => void }, ctl: UnboxCtl | null = null): void {
   const id = out.itemId;
@@ -722,11 +741,14 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   const s = store.save;
   const lo = s.loadout;
   const cur = w ? getWeapon(lo.weapon) : undefined;
-  const fmt = (v: number) => v.toFixed(1).replace(/\.0$/, '');
-  const a0 = w && cur ? weaponAttack(s, cur.id) : 0;
-  const a1 = w ? weaponAttack(s, w.id) : 0;
+  const fmt = fmtAtk;
+  const a0 = w && cur ? Math.round(weaponAttack(s, cur.id)) : 0;
+  const a1 = w ? Math.round(weaponAttack(s, w.id)) : 0;
+  const mBonus = w ? Math.round(weaponAttack(s, w.id) - w.baseAttack) : 0;
+  const top = out.rarity === 'legendary' || out.rarity === 'mythic';
   // A lower-ATK weapon is a sidegrade (a different trade-off), shown neutrally with its trait, never as a loss.
-  const sidegrade = !!(w && cur && !out.duplicate && cur.id !== w.id && a1 < a0);
+  // Legendary and Mythic never read as a sidegrade: they lead with their unique perk and keep the glowing CTA (C2).
+  const sidegrade = !!(w && cur && !out.duplicate && cur.id !== w.id && a1 < a0 && !top);
   const view = h('div', { class: `rsl-view r-${out.rarity}` });
   if (!sitting.some((x) => x.id === out.txId)) sitting.push({ id: out.txId, itemId: out.itemId, rarity: out.rarity, tokens: out.tokenGain, dup: out.duplicate, isNew: !out.duplicate });
 
@@ -748,7 +770,10 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
       if (tNum) countUp(tNum, 0, out.tokenGain, 800, { format: (v) => `+${Math.round(v)} tokens` });
     };
   } else if (w) {
-    chip = h('div', { class: 'rsl-chip' + (sidegrade ? ' side' : '') }, h('b', { class: 'num' }, `ATK ${fmt(a1)}`), h('span', null, traitOf(w)));
+    chip = h('div', { class: 'rsl-chip perk' + (sidegrade ? ' side' : '') + (top ? ' top' : '') },
+      h('b', { class: 'num' }, `ATK ${fmt(a1)}`, mBonus > 0 ? h('small', null, ` (+${mBonus} mastery)`) : null),
+      h('span', { class: 'rsl-perk' }, h('em', null, top ? 'Unique perk' : 'Perk'), perkOf(w)),
+      h('small', { class: 'rsl-fam' }, `${familyLabel(w.family)}: ${traitOf(w)}`));
   } else if (sk) {
     chip = h('div', { class: 'rsl-chip' }, h('b', null, `${getHero(sk.hero)?.name ?? 'Hero'} skin`), h('span', null, 'Added to your wardrobe'));
   } else {
@@ -758,7 +783,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   // ---- Details (behind an expander): rules text, equipped comparison, progress, goal, practice ----
   const details = h('div', { class: 'rsl-details' });
   if (w) {
-    details.append(h('div', { class: 'rs-perk' }, svg(ICONS.swords, 'ico'), h('span', null, h('small', null, `${familyLabel(w.family)} • ATK ${fmt(w.baseAttack)}`), w.description)));
+    details.append(h('div', { class: 'rs-perk' }, svg(ICONS.swords, 'ico'), h('span', null, h('small', null, `${familyLabel(w.family)} • base ATK ${fmt(w.baseAttack)}${mBonus > 0 ? ` (+${mBonus} mastery)` : ''}`), w.description)));
   } else if (sk) {
     details.append(h('div', { class: 'rs-perk' }, svg(ICONS.heroes, 'ico'), h('span', null, h('small', null, `${getHero(sk.hero)?.name ?? ''} skin`), 'Wear it from Heroes, then Skins.')));
   }

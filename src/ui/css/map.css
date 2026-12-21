@@ -30,7 +30,7 @@
 .fx-sparks i { width: 2px; height: 14px; border-radius: 1px; animation-name: fx-zap; }
 .fx-fog i { width: 120%; height: 28%; border-radius: 50%; left: -10% !important; background: radial-gradient(closest-side, rgba(230, 244, 250, .5), transparent); animation: fx-fog 26s ease-in-out infinite alternate; opacity: .5; }
 .cmp-fx b { position: absolute; left: -8%; width: 14px; height: 6px; opacity: .75; animation: fx-bird linear infinite; }
-.cmp-fx b::before, .cmp-fx b::after { content: ''; position: absolute; top: 0; width: 7px; height: 3px; border-top: 2px solid rgba(30, 20, 44, .8); border-radius: 50% 50% 0 0; animation: fx-flap .5s ease-in-out infinite alternate; }
+.cmp-fx b::before, .cmp-fx b::after { content: ''; position: absolute; top: 0; width: 7px; height: 3px; border-top: 2px solid rgba(14, 22, 34, .8); border-radius: 50% 50% 0 0; animation: fx-flap .5s ease-in-out infinite alternate; }
 .cmp-fx b::before { left: 0; transform-origin: 100% 100%; rotate: -14deg; }
 .cmp-fx b::after { right: 0; transform-origin: 0 100%; rotate: 14deg; }
 @keyframes fx-rise { 0% { opacity: 0; transform: translate(0, 12px); } 15% { opacity: .9; } 100% { opacity: 0; transform: translate(22px, -150px); } }
@@ -173,7 +173,7 @@
 /* ---------------------------------------------------------------- Frostforge: chapter brief strip + sheet */
 .cmp-head { row-gap: 6px; }
 .cmp-brief-row { grid-column: 1 / -1; display: flex; gap: 6px; align-items: stretch; min-width: 0; }
-.cmp-brief { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 8px; min-height: 40px; color: var(--ivory); font: inherit; cursor: pointer;
+.cmp-brief { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 8px; min-height: 48px; color: var(--ivory); font: inherit; cursor: pointer;
   border: 0; border-radius: 0; clip-path: var(--chamfer-s); background: linear-gradient(rgba(39, 56, 79, .92), rgba(15, 23, 36, .92)); box-shadow: var(--edge-glacier); }
 .cmp-brief:active { filter: brightness(1.15); }
 .chb-lv { display: grid; justify-items: center; line-height: 1; flex: none; padding: 3px 6px; clip-path: var(--chamfer-s); background: rgba(31, 180, 232, .14); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .35); }
@@ -181,21 +181,22 @@
 .chb-lv b { font: 800 .8125rem/1.1 var(--font-ui); color: var(--teal-hi); }
 .chb-lv.t-near { background: rgba(255, 138, 76, .14); box-shadow: inset 0 0 0 1px rgba(255, 138, 76, .45); } .chb-lv.t-near b { color: var(--gold-hi); }
 .chb-lv.t-low { background: rgba(226, 74, 74, .16); box-shadow: inset 0 0 0 1px rgba(255, 90, 90, .5); } .chb-lv.t-low b { color: #ff8f8f; }
-.chb-track { position: relative; flex: 1; min-width: 70px; height: 30px; }
-.chb-bar { position: absolute; left: 0; right: 12px; top: 50%; height: 5px; margin-top: -2.5px; background: #0a1119; box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .2); }
+/* the track fills the button's content box: bar and reward ticks sit in its upper part, the star counts below them, all inside the padding */
+.chb-track { position: relative; flex: 1; min-width: 70px; height: 40px; align-self: center; }
+.chb-bar { position: absolute; left: 0; right: 12px; top: 16px; height: 5px; margin-top: -2.5px; background: #0a1119; box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .2); }
 .chb-bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--pct); background: linear-gradient(90deg, #137fae, #62d8ff); box-shadow: 0 0 6px rgba(98, 216, 255, .6); transition: width .6s var(--ease-out, ease-out); }
-.chb-mark { position: absolute; top: 50%; left: calc((100% - 12px) * var(--at) / 100); translate: -50% -50%; display: grid; place-items: center; }
+.chb-mark { position: absolute; top: 16px; left: calc((100% - 12px) * var(--at) / 100); translate: -50% -50%; display: grid; place-items: center; }
 .chb-mark.end { left: auto; right: 0; translate: 0 -50%; }
 .chb-mark .ik-ico { filter: saturate(.4) brightness(.8); }
 .chb-mark.got .ik-ico { filter: none; }
-.chb-mark small { position: absolute; bottom: -9px; font: 800 .5625rem/1 var(--font-ui); color: var(--ivory-dim); }
+.chb-mark small { position: absolute; top: calc(100% + 1px); font: 800 .5625rem/1 var(--font-ui); color: var(--ivory-dim); }
 .chb-mark.got small { color: var(--teal-hi); }
 .chb-loot { flex: none; display: flex; align-items: center; gap: 2px; position: relative; }
 .chb-loot .ik-ico, .chb-loot .ca-chest { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
 .chb-loot.got .ik-ico, .chb-loot.got .ca-chest { filter: saturate(.3) brightness(.75); }
 .chb-ok { position: absolute; right: -4px; top: -4px; width: 15px; height: 15px; color: #06202c; background: #62d8ff; clip-path: var(--chamfer-s); padding: 1px; }
 .chb-more { flex: none; width: 18px; height: 18px; display: grid; place-items: center; font: italic 800 .75rem/1 Georgia, serif; color: var(--teal-hi); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .5); border-radius: 50%; }
-.chb-go { flex: none; display: grid; justify-items: center; align-content: center; padding: 3px 10px; min-width: 52px; color: #2a0f04; border: 0; border-radius: 0; font: inherit; cursor: pointer; clip-path: var(--chamfer-s);
+.chb-go { flex: none; display: grid; justify-items: center; align-content: center; padding: 3px 10px; min-width: 52px; min-height: 48px; color: #2a0f04; border: 0; border-radius: 0; font: inherit; cursor: pointer; clip-path: var(--chamfer-s);
   background: linear-gradient(#ffb68a, #ff8a4c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); animation: chb-go 1.6s ease-in-out infinite alternate; }
 .chb-go small { font: 800 .5625rem/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; }
 .chb-go b { font: 900 .9375rem/1.1 var(--font-ui); }
@@ -230,8 +231,7 @@
 .cp-card .cp-txt b { overflow-wrap: normal; word-break: normal; hyphens: auto; }
 @media (max-width: 340px) { .chb-mark .ik-ico { transform: scale(.85); } .chb-loot .ik-ico:nth-child(2) { display: none; } .chb-stats { grid-template-columns: 1fr 1fr; } .chb-stats .chb-lv { grid-column: 1 / -1; } }
 @media (max-height: 640px) {
-  .cmp-brief { min-height: 34px; padding: 3px 7px; gap: 6px; }
-  .chb-track { height: 26px; }
+  .cmp-brief { min-height: 48px; padding: 3px 7px; gap: 6px; }
   .chb-lv { padding: 2px 5px; }
   .cmp-head { row-gap: 3px; }
 }
@@ -245,3 +245,45 @@
 .pv-rec.t-near { color: var(--gold-hi); background: rgba(255, 138, 76, .12); box-shadow: inset 0 0 0 1px rgba(255, 138, 76, .5); }
 .pv-rec.t-low { color: #ff8f8f; background: rgba(226, 74, 74, .14); box-shadow: inset 0 0 0 1px rgba(255, 90, 90, .5); }
 .pv-rec::before { content: 'Rec '; font-size: .625rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ivory-dim); }
+/* Long mission / boss names (D4): the name takes the full row (two lines, a step smaller), and the Rec and Boss chips drop
+   below it instead of squeezing it into an ellipsis. */
+.pv-titlebar.fit-long { flex-wrap: wrap; row-gap: 4px; justify-content: flex-start; }
+.pv-titlebar.fit-long .pv-name { flex: 1 0 100%; font-size: clamp(1.125rem, 5.2vw, 1.4375rem); overflow-wrap: normal; word-break: normal; }
+.pv-titlebar.fit-xlong .pv-name { font-size: clamp(1rem, 4.6vw, 1.25rem); }
+.pv-titlebar.fit-long .pv-rec, .pv-titlebar.fit-long .pv-kind { align-self: auto; }
+/* Hero name on the loadout plaque (D5): wrap only between words, step the size down, and end a third line in an ellipsis */
+.preview-screen .pv-hero-plate b { overflow-wrap: normal; word-break: normal; hyphens: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; line-height: 1.1; max-height: 2.2em; }
+.preview-screen .pv-hero-plate b.fit-long { font-size: .9375rem; letter-spacing: 0; }
+.preview-screen .pv-hero-plate b.fit-xlong { font-size: .8125rem; }
+@media (max-width: 360px) { .preview-screen .pv-hero-plate b.fit-long { font-size: .8125rem; } .preview-screen .pv-hero-plate b.fit-xlong { font-size: .75rem; } }
+.preview-screen .pv-relic b.fit-long { white-space: normal; overflow-wrap: normal; word-break: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .75rem; }
+.preview-screen .pv-relic b.fit-xlong { font-size: .6875rem; }
+
+/* ---------------------------------------------------------------- Frostforge: chapter 11 ambience and the ice-forged king */
+/* Battle arena (combat, mission preview, result scenes): drifting snow and rising forge embers over the chapter 11 backdrop.
+   Hook: preview.ts battleBgFilter(11) sets a mild grade, `saturate(1.04)`, on the stage; nothing else uses that value. */
+.stage[style*="saturate(1.04)"] { overflow: hidden; }
+.stage[style*="saturate(1.04)"]::before, .stage[style*="saturate(1.04)"]::after { content: ''; position: absolute; z-index: 1; left: 0; width: 100%; pointer-events: none; will-change: transform; }
+.stage[style*="saturate(1.04)"]::before { top: -200px; height: calc(100% + 200px); opacity: .85;
+  background-image: radial-gradient(2.2px 2.2px at 24px 38px, #f2fbff 60%, transparent), radial-gradient(1.6px 1.6px at 92px 120px, #dff3ff 60%, transparent),
+    radial-gradient(2.8px 2.8px at 150px 64px, rgba(242, 251, 255, .9) 55%, transparent), radial-gradient(1.4px 1.4px at 60px 170px, #cbeaff 60%, transparent),
+    radial-gradient(2px 2px at 178px 150px, #f2fbff 60%, transparent), radial-gradient(1.8px 1.8px at 120px 12px, rgba(223, 243, 255, .85) 60%, transparent);
+  background-size: 200px 200px; animation: ff-snow 11s linear infinite; }
+.stage[style*="saturate(1.04)"]::after { top: 0; height: calc(100% + 240px); mix-blend-mode: screen;
+  background-image: radial-gradient(3px 3px at 40px 200px, #ffb68a 50%, rgba(255, 138, 76, .5) 70%, transparent), radial-gradient(2.4px 2.4px at 170px 90px, #ff8a4c 50%, transparent),
+    radial-gradient(3.6px 3.6px at 210px 170px, rgba(255, 182, 138, .95) 45%, rgba(255, 90, 40, .4) 75%, transparent), radial-gradient(2.2px 2.2px at 110px 30px, #ffd0b0 55%, transparent),
+    radial-gradient(2.6px 2.6px at 80px 120px, #ff9a5c 50%, transparent);
+  background-size: 240px 240px; animation: ff-embers 7s linear infinite, ff-flicker 1.8s ease-in-out infinite alternate; }
+@keyframes ff-snow { from { transform: translate(0, 0); } to { transform: translate(-36px, 200px); } }
+@keyframes ff-embers { from { transform: translate(0, 0); } to { transform: translate(28px, -240px); } }
+@keyframes ff-flicker { from { opacity: .55; } to { opacity: 1; } }
+.reduced .stage[style*="saturate(1.04)"]::before, .reduced .stage[style*="saturate(1.04)"]::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .stage[style*="saturate(1.04)"]::before, .stage[style*="saturate(1.04)"]::after { animation: none; } }
+
+/* Campaign map, chapter 11: snow falling through rising embers (campaign.ts renderFx, kind 'rime': odd bits are embers) */
+.fx-rime i { width: 5px; height: 5px; background: #eaf6ff; box-shadow: 0 0 4px rgba(234, 246, 255, .7); animation-name: fx-fall; }
+.fx-rime i.e { width: 4px; height: 4px; background: #ffb68a; box-shadow: 0 0 7px 1px #ff8a4c; animation-name: fx-rise; }
+
+/* The Rimeforged King: a crystal crown and shoulder rime grown behind the borrowed sprite. It is the image's own background
+   (sprite coordinates, 715 x 760), so it bobs, recoils and glows with him and is toned by his filter (enemies.ts tint). */
+img[style*="hue-rotate(169deg)"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 715 760'%3E%3Cg stroke='%2316263a' stroke-width='5' stroke-linejoin='round'%3E%3Cpath fill='%23cfe3f2' d='M318 128 296 44 336 104 342 18 366 112z'/%3E%3Cpath fill='%23cfe3f2' d='M488 112 512 14 520 100 560 34 532 132z'/%3E%3Cpath fill='%23a9c6dc' d='M560 186 572 92 600 160 636 56 640 168 690 104 664 196z'/%3E%3Cpath fill='%23a9c6dc' d='M252 214 246 140 280 190 296 116 318 204z'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.85'%3E%3Cpath d='M330 104 342 40 346 104z'/%3E%3Cpath d='M512 100 516 40 522 98z'/%3E%3Cpath d='M628 150 636 76 640 150z'/%3E%3Cpath d='M284 186 294 130 298 186z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }

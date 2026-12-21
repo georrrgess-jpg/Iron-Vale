@@ -1,14 +1,14 @@
 /* ================= damage numbers (src/ui/damage_fx.ts): outlined display digits with a metallic gradient,
    part chips that fly into the total, tags, shockwave rings and sparks. Transform / opacity only while it plays. ================= */
-.combat-screen .fnum.dfx { --g: linear-gradient(180deg, #fff 0, #fff7e6 42%, #ffd9a2 43%, #ffc477 100%); --ol: #3a1a14; --glow: rgba(255,214,150,.55); --mid: #ffe0b0;
+.combat-screen .fnum.dfx { --g: linear-gradient(180deg, #fff 0, #ffefe6 42%, #ffc4a2 43%, #ffc477 100%); --ol: #3a1a14; --glow: rgba(255,188,150,.55); --mid: #ffcdb0;
   position: absolute; z-index: 4; display: none; flex-direction: column; align-items: center; gap: 3px; box-sizing: border-box; pointer-events: none; white-space: nowrap;
   font: 900 var(--fs, 40px)/1 var(--font-display); letter-spacing: 0; color: var(--mid); background: none; filter: none; -webkit-text-stroke: 0; text-shadow: none; will-change: transform, opacity; }
-.combat-screen .fnum.dfx.dfx-c-gold { --g: linear-gradient(180deg, #fffbe6 0, #ffe9a0 38%, #ffc933 39%, #f08a12 76%, #c4630a 100%); --ol: #4a2305; --glow: rgba(255,190,60,.85); --mid: #ffd24a; }
+.combat-screen .fnum.dfx.dfx-c-gold { --g: linear-gradient(180deg, #ffefe6 0, #ffc3a0 38%, #ff7e33 39%, #f08a12 76%, #c4630a 100%); --ol: #4a2305; --glow: rgba(255,132,60,.85); --mid: #ff8c4a; }
 .combat-screen .fnum.dfx.dfx-c-teal { --g: linear-gradient(180deg, #f4fffc 0, #b6f8ea 38%, #52e6cd 39%, #1aa090 100%); --ol: #06302c; --glow: rgba(90,240,215,.7); --mid: #8ff3e0; }
 .combat-screen .fnum.dfx.dfx-c-red { --g: linear-gradient(180deg, #fff1ec 0, #ffa898 36%, #ff4c3c 37%, #dc2630 100%); --ol: #2a0610; --glow: rgba(255,70,55,.7); --mid: #ff8a7a; }
 .combat-screen .fnum.dfx.dfx-c-green { --g: linear-gradient(180deg, #f6fff2 0, #c8ffc2 38%, #62e878 39%, #23a24a 100%); --ol: #08280f; --glow: rgba(110,255,140,.7); --mid: #9bf7a8; }
 .combat-screen .fnum.dfx.dfx-c-steel { --g: linear-gradient(180deg, #fff 0, #f0f6fd 38%, #c5d3e6 39%, #8fa4c2 100%); --ol: #111b2e; --glow: rgba(190,210,240,.6); --mid: #cfdcee; }
-.combat-screen .fnum.dfx.dfx-c-ember { --g: linear-gradient(180deg, #fff4e0 0, #ffd29c 38%, #ff9a3c 39%, #d4551a 100%); --ol: #3a1406; --glow: rgba(255,140,50,.7); --mid: #ffb468; }
+.combat-screen .fnum.dfx.dfx-c-ember { --g: linear-gradient(180deg, #ffebe0 0, #ffd29c 38%, #ff9a3c 39%, #d4551a 100%); --ol: #3a1406; --glow: rgba(255,140,50,.7); --mid: #ffb468; }
 
 .combat-screen .dfx-num { position: relative; display: flex; align-items: flex-start; justify-content: center; line-height: 1; transform-origin: 50% 62%; }
 .combat-screen .dfx-num::before { content: ''; position: absolute; left: 50%; top: 50%; width: 2.6em; height: 1.7em; margin: -.85em 0 0 -1.3em; border-radius: 50%; background: radial-gradient(closest-side, var(--glow), transparent); opacity: .55; z-index: -1; }
@@ -24,10 +24,10 @@
 .combat-screen .dfx-low .dfx-flash { display: none; }
 
 .combat-screen .dfx-tags { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; max-width: calc(185px * var(--sc, 1)); }
-.combat-screen .dfx-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 3px; border-radius: 7px; font: 800 calc(.75rem * var(--sc, 1))/1 var(--font-ui); letter-spacing: .09em; color: #fff; background: linear-gradient(rgba(34,22,48,.96), rgba(20,12,30,.96)); border: 1.5px solid currentColor; box-shadow: 0 2px 5px rgba(0,0,0,.55); transform-origin: 50% 60%; }
+.combat-screen .dfx-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 3px; border-radius: 7px; font: 800 calc(.75rem * var(--sc, 1))/1 var(--font-ui); letter-spacing: .09em; color: #fff; background: linear-gradient(rgba(27,34,43,.96), rgba(15,20,27,.96)); border: 1.5px solid currentColor; box-shadow: 0 2px 5px rgba(0,0,0,.55); transform-origin: 50% 60%; }
 .combat-screen .dfx-tag .dfx-ico { display: inline-grid; width: .95em; height: .95em; }
 .combat-screen .dfx-tag .dfx-ico svg { width: 100%; height: 100%; }
-.combat-screen .dfx-tag.perfect { color: #ffd75a; font: 900 calc(.9375rem * var(--sc, 1))/1 var(--font-display); letter-spacing: .06em; background: linear-gradient(#4e2c08, #2b1405); box-shadow: 0 0 12px rgba(255,190,60,.7), 0 2px 5px rgba(0,0,0,.55); }
+.combat-screen .dfx-tag.perfect { color: #ff965a; font: 900 calc(.9375rem * var(--sc, 1))/1 var(--font-display); letter-spacing: .06em; background: linear-gradient(#4e2c08, #2b1405); box-shadow: 0 0 12px rgba(255,132,60,.7), 0 2px 5px rgba(0,0,0,.55); }
 .combat-screen .dfx-tag.perfect .dfx-ico { width: 1.05em; height: 1.05em; }
 .combat-screen .dfx-tag.good { color: #8ff3e0; }
 .combat-screen .dfx-tag.steel { color: #d4e2f4; }
@@ -35,18 +35,18 @@
 
 /* the chips hang under the number without adding to its resting footprint (they are gone after ~0.6 s) */
 .combat-screen .dfx-chips { position: absolute; left: 50%; top: 100%; margin-top: 2px; transform: translateX(-50%); display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; width: max-content; max-width: 236px; }
-.combat-screen .dfx-chip { padding: 2px 7px 3px; border-radius: 999px; font: 800 calc(.75rem * var(--sc, 1))/1 var(--font-ui); letter-spacing: .03em; color: #fff; background: rgba(20,12,30,.94); border: 1.5px solid currentColor; box-shadow: 0 2px 4px rgba(0,0,0,.5); will-change: transform, opacity; }
-.combat-screen .dfx-chip.dfx-p-bonus, .combat-screen .dfx-chip.dfx-p-perfect { color: #ffd75a; }
+.combat-screen .dfx-chip { padding: 2px 7px 3px; border-radius: 999px; font: 800 calc(.75rem * var(--sc, 1))/1 var(--font-ui); letter-spacing: .03em; color: #fff; background: rgba(15,20,27,.94); border: 1.5px solid currentColor; box-shadow: 0 2px 4px rgba(0,0,0,.5); will-change: transform, opacity; }
+.combat-screen .dfx-chip.dfx-p-bonus, .combat-screen .dfx-chip.dfx-p-perfect { color: #ff965a; }
 .combat-screen .dfx-chip.dfx-p-armor { color: #cfe0f5; }
 .combat-screen .dfx-chip.dfx-p-penalty, .combat-screen .dfx-chip.dfx-p-hit { color: #ff9a8a; }
 
 .combat-screen .dfx-ring { position: absolute; z-index: 2; display: none; border-radius: 50%; pointer-events: none; border: 3px solid #fff; box-shadow: 0 0 12px var(--glow, rgba(255,255,255,.7)), inset 0 0 10px var(--glow, rgba(255,255,255,.5)); will-change: transform, opacity; --glow: rgba(255,255,255,.7); }
-.combat-screen .dfx-ring.dfx-c-gold { border-color: #ffe08a; --glow: rgba(255,190,60,.9); }
+.combat-screen .dfx-ring.dfx-c-gold { border-color: #ffb58a; --glow: rgba(255,132,60,.9); }
 .combat-screen .dfx-ring.dfx-c-teal { border-color: #b9f7df; --glow: rgba(90,240,215,.8); }
 .combat-screen .dfx-ring.dfx-c-red { border-color: #ffb0a4; --glow: rgba(255,70,55,.8); }
 .combat-screen .dfx-ring.dfx-c-steel { border-color: #dbe6f5; --glow: rgba(190,210,240,.8); }
-.combat-screen .dfx-spark { position: absolute; z-index: 3; display: none; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0 32%, #fff0b0 52%, rgba(255,220,120,0) 72%); will-change: transform, opacity; }
-.combat-screen .dfx-spark.dfx-c-gold { background: radial-gradient(circle, #fff 0 30%, #ffd75a 55%, rgba(255,180,40,0) 74%); }
+.combat-screen .dfx-spark { position: absolute; z-index: 3; display: none; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0 32%, #ffcdb0 52%, rgba(255,170,120,0) 72%); will-change: transform, opacity; }
+.combat-screen .dfx-spark.dfx-c-gold { background: radial-gradient(circle, #fff 0 30%, #ff965a 55%, rgba(255,119,40,0) 74%); }
 .combat-screen .dfx-spark.dfx-c-teal { background: radial-gradient(circle, #fff 0 30%, #7ff0da 55%, rgba(60,220,200,0) 74%); }
 .combat-screen .dfx-spark.dfx-c-green { background: radial-gradient(circle, #fff 0 30%, #9bf7a8 55%, rgba(80,230,120,0) 74%); }
 .combat-screen .dfx-spark.dfx-c-red, .combat-screen .dfx-spark.dfx-c-ember { background: radial-gradient(circle, #fff 0 30%, #ffa08a 55%, rgba(255,80,60,0) 74%); }
@@ -56,10 +56,10 @@
 
 /* ================= the pending-damage readout in the Attack pill ================= */
 .combat-screen .pill .pend.on.tick { animation: dfxpend 300ms var(--ease-back, cubic-bezier(.2,.9,.3,1.2)); }
-.combat-screen .pill .pend.hot { border-color: #ffd75a; box-shadow: 0 0 8px rgba(255,200,80,.55); }
-.combat-screen .pill .pend.hot b { color: #fff3c0; text-shadow: 0 0 8px rgba(255,200,80,.9); }
+.combat-screen .pill .pend.hot { border-color: #ff965a; box-shadow: 0 0 8px rgba(255,144,80,.55); }
+.combat-screen .pill .pend.hot b { color: #ffd7c0; text-shadow: 0 0 8px rgba(255,144,80,.9); }
 .combat-screen .pill .pend.lethal { border-color: #ff9a5a; background: rgba(60,22,14,.86); animation: dfxlethal 900ms ease-in-out infinite alternate; }
-.combat-screen .pill .pend.lethal b { color: #ffe08a; }
+.combat-screen .pill .pend.lethal b { color: #ffb58a; }
 .combat-screen .pill .pend.spend { animation: dfxspend 190ms ease-in forwards; }
 @keyframes dfxpend { 0% { scale: .84; } 45% { scale: calc(1.1 + var(--k, .3) * .3); } 100% { scale: 1; } }
 @keyframes dfxlethal { from { box-shadow: 0 0 4px rgba(255,150,80,.4); } to { box-shadow: 0 0 12px rgba(255,150,80,.95); } }

@@ -19,6 +19,8 @@ export interface AnnounceOpts {
   ms?: number;
   /** extra routes that hold this notice back (e.g. 'victory' for feat news: the victory card already lists it) */
   quiet?: readonly string[];
+  /** the ONLY routes this notice may show on (e.g. ['home']); it waits elsewhere and leaves at once when the player navigates away */
+  only?: readonly string[];
   /** a save flag: when set the notice is dropped; set when it shows (an intro that must appear once ever) */
   once?: string;
   /** tap handler (the notice becomes tappable); a tap always dismisses */
@@ -48,7 +50,7 @@ export function announceBlocked(): boolean {
 }
 const quietFor = (it: Item) => {
   const top = app.topName ?? '';
-  return !top || BASE_QUIET.has(top) || !!it.o.quiet?.includes(top);
+  return !top || BASE_QUIET.has(top) || !!it.o.quiet?.includes(top) || (!!it.o.only && !it.o.only.includes(top));
 };
 
 /** Queue a notice. The element is styled by the caller (reward toast look); this module owns placement and timing. */
@@ -121,6 +123,7 @@ function show(it: Item): void {
       if (early) { it.requeued = true; it.at = Date.now(); el.remove(); el.style.top = ''; q.unshift(it); }
       return;
     }
+    if (app.topName !== cur.route && it.o.only) { end(true); return; } // a Home-only notice never follows the player
     if (app.topName !== cur.route) { cur.route = app.topName; safePlace(el); window.setTimeout(() => { if (cur?.it === it) safePlace(el); }, 380); }
   }, 250);
   cur = { it, route: app.topName, timer, poll };

@@ -64,7 +64,9 @@
 .modal > .modal-x ~ .ribbon-wrap::before, .modal > .modal-x ~ .ribbon-wrap::after { display: none; }
 .reduced .modal, .reduced .modal-back { animation: none; }
 
-.fx-balance { position: absolute; top: calc(10px + var(--safe-t)); right: 10px; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 8px; border-radius: 3px; background: rgba(15,21,28,.92); border: 2px solid var(--gold); font: 800 1rem/1 var(--font-ui); color: var(--ivory); box-shadow: 0 3px 10px rgba(0, 0, 0, .45); }
+.fx-balance { position: absolute; top: calc(4px + var(--safe-t)); left: 50%; margin-left: -56px; width: 112px; justify-content: center; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px 0 6px; pointer-events: none;
+  clip-path: var(--chamfer-s); background: linear-gradient(rgba(28,41,60,.96), rgba(12,19,30,.96)); box-shadow: inset 0 0 0 1px rgba(98,216,255,.45), 0 3px 10px rgba(0, 0, 0, .45); font: 800 .9375rem/1 var(--font-ui); color: var(--ivory); }
+/* a transient balance chip that never sits over scrolled content for long: it rides the very top edge and leaves ~0.5 s after the last coin */
 .fx-balance .coin { width: 22px; height: 22px; border-radius: 50%; }
 
 /* Settings toggles: springy knob, stretch on press, glow when on */

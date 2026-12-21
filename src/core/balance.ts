@@ -18,8 +18,8 @@ export const NORMAL_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 58, ra
 export const PITY_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 0, rare: 0, epic: 87, legendary: 12.5, mythic: 0.5 };
 /** Aurora Vault (premium milestone chest): never Common, and the only real Mythic source. */
 export const VAULT_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 0, rare: 46, epic: 40, legendary: 11, mythic: 3 };
-/** Aurora Vault mythic guarantee: the Nth vault opened without a Mythic is a Mythic (when one is eligible). */
-export const MYTHIC_PITY_LIMIT = 15;
+/** Aurora Vault mythic guarantee: the 8th vault opened without a Mythic is a Mythic. 14 vaults exist, so it always triggers for a completionist. */
+export const MYTHIC_PITY_LIMIT = 8;
 /** Openings per guarantee cycle: the 10th opening after nine low-tier results is Epic+. */
 export const PITY_LIMIT = 10;
 
@@ -163,17 +163,35 @@ export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 6:
  * Found with `scripts/sim_combat.ts --fights`: two chained fights with no heal cost too much HP from chapter 6 on.
  */
 export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 7: 0.82, 8: 0.95, 9: 0.98, 10: 0.65, 11: 0.82 };
-/** Weapon base attack overrides by id (tuning; the authored value in content/items.ts is the default). */
+/**
+ * Weapon Attack by id (Frostforge rarity pass, critic D3). The authored values in content/items.ts match; this table wins.
+ *
+ * Rarity maps to power. Attack is read per family, because two families carry a perk worth about one extra Attack unit on
+ * nearly every tray (bow open field, hammer charge): their Attack sits lower for the same damage. `FAMILY_POWER` is that
+ * ratio, measured with `scripts/sim_combat.ts --families` (damage per turn per Attack point against greatsword, chapter 6
+ * regulars, planned bot). Power = Attack x family factor, and the bands do not overlap:
+ *   common 9.5-10 | rare 10.6-11.1 | epic 11.7-12.6 | legendary 12.7-14.2 | mythic 15-15.8
+ * Inside a family Attack never falls as rarity rises, and every Legendary and Mythic out-hits the Gatekeeper starter
+ * (power 10) by 26-58%. Mythic is the top band, a modest step (6-11%) over the best Legendary.
+ * Fixed-unlock sidegrades (Warden's Edge, Keystone Maul, Rampart) swap the family perk for their own and sit outside the bands.
+ */
 export const WEAPON_ATTACK: Readonly<Record<string, number>> = {
-  // bows: the open-board perk fires almost every tray, so their Attack sits 2 below the other families
-  briarbow: 7, wisplight: 7, glasswing: 8, skylark: 9, stormstring: 8,
-  cindermaul: 6, anchorfall: 8, kingsforge: 8, thunderpeal: 8,
-  // master update sidegrades (see docs/balance_report.md, "Master update")
-  bastion_lance: 11, keystone_maul: 10, wardens_edge: 9,
-  // rarity step (critic P1-9): inside a family a higher rarity of the same or an earlier region never trails a lower one, and the
-  // first Rare / Epic / Legendary of a family sits +1 / +1 / +2 over its Common (docs/balance_report.md, "Part I")
-  twin_fangs: 11, riftbreaker: 11, bellbreaker: 11, dawnspike: 12,
+  // common
+  gatekeeper: 10, harbor_hooks: 9, courtly_pair: 9, wisplight: 6,
+  // rare
+  twin_fangs: 10, gloomhooks: 10, slagfangs: 10, frostbrand: 11, tamers_pike: 10, cindermaul: 7, briarbow: 7, glasswing: 7, stormstring: 7,
+  // epic
+  riftbreaker: 12, bellbreaker: 12, mirrorbrand: 12, rosethorn_pike: 11, lantern_lance: 11, galeglaive: 11, crownmaw_fangs: 11, queens_kiss: 11,
+  anchorfall: 8, kingsforge: 8, thunderpeal: 8, emberwing: 8,
+  // legendary
+  crownfall: 13, dawnspike: 12, hoarfrost_fangs: 12, skylark: 9, rimeforge: 9,
+  // mythic
+  auroracleave: 15, starfall: 10,
+  // fixed-unlock sidegrades (master update, docs/balance_report.md)
+  wardens_edge: 9, keystone_maul: 10, bastion_lance: 11,
 };
+/** Damage per Attack point of each weapon family relative to the greatsword (see WEAPON_ATTACK). */
+export const FAMILY_POWER: Readonly<Record<string, number>> = { greatsword: 1, twin: 1.1, spear: 1.06, hammer: 1.55, bow: 1.58 };
 
 // ---------------------------------------------------------------- Master update: sidegrade weapons
 
@@ -265,8 +283,11 @@ export const MASTERY_XP_CAP = 300;
 /** XP bonus lines paid on a campaign win (the base Victory +1 / Boss +2 stays WIN_MASTERY*). */
 export const MASTERY_BONUS = { perfectStrikes: { need: 2, xp: 1 }, perfectGuards: { need: 2, xp: 1 }, multiLine: { need: 2, xp: 1 }, tripleLine: { need: 3, xp: 2 }, firstOfDay: 2 } as const;
 
-/** Cosmetic weapon aura by rank (tint classes in mastery.css). */
-export type MasteryTrim = 'bronze' | 'silver' | 'gold' | 'prismatic';
+/**
+ * Cosmetic weapon aura by rank (tint classes in mastery.css). One ladder with the league: Iron (ranks 1-2, no aura) → Bronze → Steel →
+ * Ember → Aurora (rank 10). Derived from rank only, never stored, so renaming the ids is save-compatible.
+ */
+export type MasteryTrim = 'bronze' | 'steel' | 'ember' | 'aurora';
 /** Permanent perks (small, opening-turn only, see docs/balance_report.md). */
 export interface MasteryRewardDef {
   tokens?: number;
@@ -282,12 +303,12 @@ export const MASTERY_REWARDS: readonly MasteryRewardDef[] = [
   { tokens: 10 },
   { tokens: 15, trim: 'bronze' },
   { tokens: 20 },
-  { chest: 'normal', trim: 'silver' },
+  { chest: 'normal', trim: 'steel' },
   { tokens: 25, perk: 'opening_guard', title: true },
-  { tokens: 30, trim: 'gold' },
+  { tokens: 30, trim: 'ember' },
   { chest: 'epic', perk: 'opening_edge' },
   { tokens: 40, title: true },
-  { tokens: 60, chest: 'epic', trim: 'prismatic', title: true },
+  { tokens: 60, chest: 'epic', trim: 'aurora', title: true },
 ];
 /** Opening perks: +guard on the first turn of each fight, +Attack banked on the first turn. */
 export const MASTERY_OPENING_GUARD = 1;

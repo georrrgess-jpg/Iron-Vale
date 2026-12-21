@@ -39,21 +39,21 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'Hooked copper daggers. Clear on back-to-back placements: the 2nd and 3rd clears add +1 Attack each.',
   },
   {
-    id: 'cindermaul', name: 'Cindermaul', family: 'hammer', rarity: 'rare', baseAttack: 11, region: 1,
+    id: 'cindermaul', name: 'Cindermaul', family: 'hammer', rarity: 'rare', baseAttack: 7, region: 1,
     description: 'An ember-headed hammer. A non-clearing placement stores 1 charge (max 1); your next clear releases it for +1 Attack, once per tray.',
   },
   {
-    id: 'riftbreaker', name: 'Ruin', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,
+    id: 'riftbreaker', name: 'Ruin', family: 'greatsword', rarity: 'epic', baseAttack: 12, region: 1,
     trait: 'rift_triple_break',
     description: 'A split violet blade. Multi-line placements deal triple armor break instead of double.',
   },
   {
-    id: 'bellbreaker', name: 'Deathknell', family: 'greatsword', rarity: 'epic', baseAttack: 10, region: 1,
+    id: 'bellbreaker', name: 'Deathknell', family: 'greatsword', rarity: 'epic', baseAttack: 12, region: 1,
     trait: 'bell_bonus_unit', signatureBoss: 1,
     description: 'Forged from the Tyrant\'s bell. Breaking armor adds +1 Attack once per turn.',
   },
   {
-    id: 'dawnspike', name: 'Sunspear', family: 'spear', rarity: 'legendary', baseAttack: 10, region: 1,
+    id: 'dawnspike', name: 'Sunspear', family: 'spear', rarity: 'legendary', baseAttack: 12, region: 1,
     trait: 'dawn_perfect_heal',
     description: 'A sunburst spear. Clear a row and a column in one tray for +1 Attack; a Perfect Strike heals 2 HP.',
   },
@@ -64,7 +64,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   // ---- Region 2: Thorn Market ----
   {
-    id: 'briarbow', name: 'Briarbow', family: 'bow', rarity: 'rare', baseAttack: 9, region: 2,
+    id: 'briarbow', name: 'Briarbow', family: 'bow', rarity: 'rare', baseAttack: 7, region: 2,
     description: 'A thorn-strung bow. Clear a line and leave 32+ cells empty for +1 Attack.',
   },
   {
@@ -83,7 +83,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'Salt-worn cargo hooks. Back-to-back clears add +1 Attack each.',
   },
   {
-    id: 'anchorfall', name: 'Drowner', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 3,
+    id: 'anchorfall', name: 'Drowner', family: 'hammer', rarity: 'epic', baseAttack: 8, region: 3,
     signatureBoss: 3,
     description: 'Anchorjaw\'s anchor, rehafted. A non-clearing placement stores 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
@@ -94,7 +94,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   // ---- Region 4: Lantern Marsh ----
   {
-    id: 'wisplight', name: 'Wisp', family: 'bow', rarity: 'common', baseAttack: 9, region: 4,
+    id: 'wisplight', name: 'Wisp', family: 'bow', rarity: 'common', baseAttack: 6, region: 4,
     description: 'A marsh-reed bow with a glowing nock. Keep 32+ cells open after a clear for +1 Attack.',
   },
   {
@@ -108,22 +108,22 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'Twin blades quenched in slag. Chain clears for +1 Attack each.',
   },
   {
-    id: 'kingsforge', name: 'Kingsforge', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 5,
+    id: 'kingsforge', name: 'Kingsforge', family: 'hammer', rarity: 'epic', baseAttack: 8, region: 5,
     signatureBoss: 5,
     description: 'The Furnace King\'s forging hammer. A non-clearing placement stores 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
   // ---- Region 6: Glass Peaks ----
   {
-    id: 'glasswing', name: 'Mirage', family: 'bow', rarity: 'rare', baseAttack: 10, region: 6,
+    id: 'glasswing', name: 'Mirage', family: 'bow', rarity: 'rare', baseAttack: 7, region: 6,
     description: 'A crystal bow. Keep the board open after a clear for +1 Attack.',
   },
   {
-    id: 'mirrorbrand', name: 'Shatter', family: 'greatsword', rarity: 'epic', baseAttack: 11, region: 6,
+    id: 'mirrorbrand', name: 'Shatter', family: 'greatsword', rarity: 'epic', baseAttack: 12, region: 6,
     signatureBoss: 6,
     description: 'The Mirror Knight\'s blade. Multi-line placements double armor break.',
   },
   {
-    id: 'skylark', name: 'Skylark', family: 'bow', rarity: 'legendary', baseAttack: 11, region: 6,
+    id: 'skylark', name: 'Skylark', family: 'bow', rarity: 'legendary', baseAttack: 9, region: 6,
     description: 'A white-gold longbow trailing light. Keep 32+ cells open after a clear for +1 Attack.',
   },
   // ---- Region 7: Menagerie ----
@@ -138,17 +138,17 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   // ---- Region 8: Stormbell ----
   {
-    id: 'stormstring', name: 'Tempest', family: 'bow', rarity: 'rare', baseAttack: 10, region: 8,
+    id: 'stormstring', name: 'Tempest', family: 'bow', rarity: 'rare', baseAttack: 7, region: 8,
     description: 'A bow strung with storm wire. Keep the board open after a clear for +1 Attack.',
   },
   {
-    id: 'thunderpeal', name: 'Thunderpeal', family: 'hammer', rarity: 'epic', baseAttack: 12, region: 8,
+    id: 'thunderpeal', name: 'Thunderpeal', family: 'hammer', rarity: 'epic', baseAttack: 8, region: 8,
     signatureBoss: 8,
     description: 'The Choir\'s great clapper. A non-clearing placement stores 1 charge; your next clear releases it for +1 Attack, once per tray.',
   },
   // ---- Region 9: Pale Court ----
   {
-    id: 'courtly_pair', name: 'Silver Pair', family: 'twin', rarity: 'common', baseAttack: 10, region: 9,
+    id: 'courtly_pair', name: 'Silver Pair', family: 'twin', rarity: 'common', baseAttack: 9, region: 9,
     description: 'Matched dueling knives. Back-to-back clears add +1 Attack each.',
   },
   {
@@ -158,7 +158,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
   },
   // ---- Region 10: The Broken Crown ----
   {
-    id: 'crownfall', name: 'Crownfall', family: 'greatsword', rarity: 'legendary', baseAttack: 12, region: 10,
+    id: 'crownfall', name: 'Crownfall', family: 'greatsword', rarity: 'legendary', baseAttack: 13, region: 10,
     signatureBoss: 10,
     description: 'The Regent\'s shattered crown, forged into a blade. Multi-line placements double armor break.',
   },
@@ -178,7 +178,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'A bow that burns as it sings. Keep 32+ cells open after a clear for +1 Attack; breaking armor adds +1 Attack once per turn.',
   },
   {
-    id: 'galeglaive', name: 'Galeglaive', family: 'spear', rarity: 'epic', baseAttack: 10, region: 8,
+    id: 'galeglaive', name: 'Galeglaive', family: 'spear', rarity: 'epic', baseAttack: 11, region: 8,
     trait: 'warden_bank',
     description: 'A storm glaive that stores the wind. Row + column clears add +1 Attack; a Perfect guard banks +1 Attack for your next clear (+2 after a strong guard).',
   },
@@ -193,7 +193,7 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     description: 'A longbow strung with a falling star, crimson at one tip and aurora at the other. Keep 32+ cells open for +1 Attack; a Perfect Strike heals 2 HP.',
   },
   {
-    id: 'auroracleave', name: 'Auroracleave', family: 'greatsword', rarity: 'mythic', baseAttack: 13, region: 6,
+    id: 'auroracleave', name: 'Auroracleave', family: 'greatsword', rarity: 'mythic', baseAttack: 15, region: 6,
     trait: 'rift_triple_break',
     description: 'A blade cut from the northern lights. Multi-line placements deal triple armor break.',
   },

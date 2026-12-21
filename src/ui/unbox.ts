@@ -1,15 +1,17 @@
 /**
  * Chest unboxing choreography (presentation only: the outcome is committed before any of this runs).
  *
- * Stage: the chest drops in sealed (chains + padlock), idles, and on tap charges: a heartbeat that speeds up (pulse ring,
- * pips, rumble haptics), chain links and the padlock snapping one by one, a slow camera push, light leaking from the
- * seams. Near the end the light shifts to the item's rarity (the "tell"); legendary stops the heart for a beat first.
+ * Stage: the chest drops in sealed (banded steel straps + a glowing clasp seal; frost bindings on the Aurora Vault), idles,
+ * and on tap charges: a heartbeat that speeds up (pulse ring, pips, rumble haptics), the strap halves and the clasp seal
+ * bursting off one by one, a slow camera push, light leaking from the seams. Near the end the light shifts to the item's rarity (the "tell"); legendary stops the heart for a beat first.
  * Blast: freeze-frame, lid opens, flash, speed-lines, lens streak, debris, tiered burst. The item lifts out on an arc with
  * a trail, hangs in the light (a hit-stop stamp on epic and legendary), then settles into the result card whose parts
  * (pedestal, rune ring, name plate, rarity banner, NEW stamp, stats, actions) land one by one.
  *
  * Tiers escalate in length and identity: common = clean pop, rare = light shafts + hit-stop, epic = vortex + lightning +
- * shockwaves, legendary = staged fake-out, god-rays, flash, particle fountain, coin rain, fanfare.
+ * shockwaves, legendary = staged fake-out, god-rays, flash, particle fountain, ember rain, fanfare.
+ * Pacing: the frequent tiers are quick (common ~2 s, rare <= 3 s, epic <= 4.5 s from the tap to the actions); legendary and
+ * mythic keep the long build-up. A tap anywhere fast-forwards the current stage (`advance`): charge -> blast -> result.
  * Everything animates transform/opacity only; particles come from one pooled emitter (<= 40 live, 14 on a slow device).
  * Reduced motion: no drop, shake, flash or particles; a short fade keeps the rarity colour and banner.
  *
@@ -29,9 +31,9 @@ import type { ChestOutcome, Rarity } from '../core/types';
 const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 /** Per-tier pacing (ms) and intensity. */
 const TIER = {
-  common:    { charge: 1000, hit: 0,   rise: 520,  hold: 0,   freeze: 0,   stamp: 60,  banner: 160, chip: 130, acts: 110, flash: 0.22, shake: 0,  rings: 0, hero: 1.2 },
-  rare:      { charge: 1350, hit: 70,  rise: 620,  hold: 170, freeze: 60,  stamp: 100, banner: 230, chip: 180, acts: 150, flash: 0.4,  shake: 3,  rings: 1, hero: 1.45 },
-  epic:      { charge: 1850, hit: 100, rise: 760,  hold: 360, freeze: 110, stamp: 150, banner: 320, chip: 260, acts: 210, flash: 0.6,  shake: 8,  rings: 2, hero: 1.7 },
+  common:    { charge: 560,  hit: 0,   rise: 420,  hold: 0,   freeze: 0,   stamp: 40,  banner: 90,  chip: 60,  acts: 60,  flash: 0.22, shake: 0,  rings: 0, hero: 1.2 },
+  rare:      { charge: 640,  hit: 50,  rise: 440,  hold: 80,  freeze: 50,  stamp: 60,  banner: 120, chip: 80,  acts: 70,  flash: 0.4,  shake: 3,  rings: 1, hero: 1.45 },
+  epic:      { charge: 950,  hit: 70,  rise: 540,  hold: 180, freeze: 80,  stamp: 80,  banner: 160, chip: 110, acts: 100, flash: 0.6,  shake: 8,  rings: 2, hero: 1.7 },
   legendary: { charge: 2700, hit: 200, rise: 960,  hold: 640, freeze: 190, stamp: 230, banner: 520, chip: 400, acts: 480, flash: 1,    shake: 13, rings: 3, hero: 1.9 },
   mythic:    { charge: 3600, hit: 280, rise: 1100, hold: 900, freeze: 260, stamp: 260, banner: 600, chip: 440, acts: 560, flash: 1,    shake: 16, rings: 3, hero: 2.0 },
 } as const;
@@ -62,19 +64,33 @@ export interface UnboxCtl {
   enter(parts: ResultParts): void;
   /** Finish every running entrance animation (tap to advance). */
   fast(): void;
+  /** Tap anywhere: open, cut the charge to the blast, or finish the entrance (whichever stage is running). */
+  advance(): void;
   readonly entering: boolean;
   stats(): { frames: number; slow: number; max: number };
 }
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const BOLTS = ['M100 8 L88 48 L108 62 L84 104 L104 118 L90 160', 'M100 8 L112 44 L94 66 L116 98 L98 122 L112 168', 'M100 8 L70 40 L86 58 L58 92 L76 108'];
-/** The chain seal over the chest front: four chain halves crossing at a padlock (viewBox matches the chest art, 560 x 450). */
+/**
+ * The seal over the chest front (viewBox matches the chest art, 224 x 180): two banded steel straps, each in two halves
+ * that meet at a glowing clasp plate over the core. No chains and no padlock: the seal reads as "sealed reward", and on
+ * the Aurora Vault the same pieces are frost bindings (styled by `.t-vault`). Pieces burst off in order a1, b1, a2, b2, lock.
+ */
 const SEAL_PIECES = ['a1', 'b1', 'a2', 'b2', 'lock'] as const;
-const SEAL_SVG = (() => {
-  const chain = (cls: string, d: string) => `<g class="sl ${cls}"><path d="${d}" class="lo"/><path d="${d}" class="lk"/><path d="${d}" class="lh"/></g>`;
-  return `<svg viewBox="0 0 560 450" focusable="false">${chain('a1', 'M14 196L276 300')}${chain('b1', 'M546 196L284 300')}${chain('a2', 'M276 300L546 408')}${chain('b2', 'M284 300L14 408')}` +
-    '<g class="sl lock"><path d="M246 292v-34a34 34 0 0 1 68 0v34" class="sh"/><rect x="226" y="284" width="108" height="84" rx="16" class="lb"/><rect x="236" y="292" width="88" height="14" rx="7" class="lt"/><circle cx="280" cy="326" r="11" class="kh"/><path d="M280 330v20" class="ks"/></g></svg>';
-})();
+function sealSvg(tier: ChestTier): string {
+  // strap extents follow each silhouette's front face
+  const [x0, x1] = tier === 'free' ? [36, 188] : tier === 'vault' ? [30, 194] : tier === 'epic' ? [20, 204] : [18, 206];
+  const [y1, y2] = tier === 'vault' ? [104, 150] : [108, 150];
+  const half = (cls: string, a: number, b: number, y: number) => {
+    const l = Math.min(a, b), w = Math.abs(b - a);
+    return `<g class="sl ${cls}"><rect x="${l}" y="${y - 7}" width="${w}" height="14" rx="2" class="bo"/><rect x="${l + 1.5}" y="${y - 5}" width="${w - 3}" height="10" rx="1.5" class="bf"/>` +
+      `<rect x="${l + 1.5}" y="${y - 5}" width="${w - 3}" height="3" class="bh"/><circle cx="${a < b ? l + 6 : l + w - 6}" cy="${y}" r="2.4" class="br"/><circle cx="${a < b ? l + w - 8 : l + 8}" cy="${y}" r="2.4" class="br"/></g>`;
+  };
+  return `<svg viewBox="0 0 224 180" focusable="false">${half('a1', x0, 96, y1)}${half('b1', x1, 128, y1)}${half('a2', x1, 128, y2)}${half('b2', x0, 96, y2)}` +
+    '<g class="sl lock"><path d="M112 98 L138 113 V143 L112 158 L86 143 V113 Z" class="lb"/><path d="M112 104 L132 116 V140 L112 152 L92 140 V116 Z" class="lr"/>' +
+    '<path d="M112 114 L121 128 L112 142 L103 128 Z" class="lg"/><path d="M92 128 H103 M121 128 H132" class="lt"/></g></svg>';
+}
 
 /** Heartbeat schedule for a charge of `k` ms: the gaps shrink so the pulse speeds up (legendary: the heart stops mid-way). */
 function beatTimes(k: number, tier: number): number[] {
@@ -132,7 +148,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
   const inner = closed.querySelector<SVGPathElement>('.ca-inner');
   const opened = lay('ub-crack');
   const seal = h('i', { class: 'ub-seal', 'aria-hidden': 'true' });
-  seal.innerHTML = SEAL_SVG + '<i class="ub-star"></i>';
+  seal.innerHTML = sealSvg(chestTier) + '<i class="ub-star"></i>';
   const body = h('div', { class: 'ub-body' }, closed, opened, lay('ub-seam n'), lay('ub-seam t'), seal, lay('ub-key n'), lay('ub-key t'), lay('ub-leak n'), lay('ub-leak t'));
   const chestBtn = h('button', { class: 'rvl-chest', type: 'button', 'aria-label': 'Open the chest' }, fx, h('i', { class: 'ub-shadow' }), body);
   const fill = lay('ub-fill');
@@ -155,7 +171,8 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
 
   let timers: number[] = [];
   let waiting: HTMLElement | null = null;
-  let opened_ = false, done = false, entering = false, gone = false, skipped = false;
+  let opened_ = false, done = false, entering = false, gone = false, skipped = false, held = false;
+  let openedAt = 0;
   let lastNudge = 0;
   const later = (fn: () => void, ms: number, keep = false) => { const id = window.setTimeout(() => { if (!gone || keep) fn(); }, ms); timers.push(id); };
   let enterAnims: Animation[] = [];
@@ -214,6 +231,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
   const open = () => {
     if (opened_ || done) return;
     opened_ = true;
+    openedAt = performance.now();
     chestBtn.classList.add('go');
     const charge = o.quick ? Math.round(T.charge * 0.55) : T.charge;
     sfx('latch'); sfx('ubCharge', { n: charge, rarity: rar, step: 0 });
@@ -309,7 +327,8 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
 
   /** The breath before the blast: all motion stops for a hit-stop, then the lid goes. */
   const hold = () => {
-    if (done) return;
+    if (done || held) return;
+    held = true;
     const t = T.freeze;
     if (t <= 0) { blast(); return; }
     outer.classList.add('held');
@@ -394,7 +413,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     if (tier === 1) { mk(10, 'spark', [80, 190], { size: [4, 9] }); mk(3, 'star', [70, 150], { size: [10, 14] }); }
     if (tier === 2) {
       mk(12, 'shard', [110, 270], { size: [7, 13], g: 130, spin: 480, life: [900, 1500] }); mk(6, 'spark', [70, 180]);
-      em.emit({ x: c.x, y: topY, n: 4, kind: 'coin', dist: [90, 200], angle: [-125, -55], g: 330, size: [13, 18], colors: ['#ffd25a'], spin: 600, life: [1000, 1500] });
+      em.emit({ x: c.x, y: topY, n: 4, kind: 'coin', dist: [90, 200], angle: [-125, -55], g: 330, size: [13, 18], colors: ['#ffb07a'], spin: 600, life: [1000, 1500] });
     }
     if (tier >= 3) {
       mk(10, 'spark', [120, 300], { size: [5, 11], g: 60, life: [900, 1500] });
@@ -404,7 +423,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
       for (let i = 0; i < 12; i++) later(() => {
         // legendary: ember coin rain; mythic: a rain of crimson + cyan crystal shards
         if (mythic) em.emit({ x: rnd(10, W - 10), y: -24, n: 1, kind: i % 2 ? 'shard' : 'star', dist: [60, 100], angle: [78, 102], g: root.clientHeight * 0.8, life: [1300, 1900], size: i % 2 ? [8, 14] : [10, 16], colors: [COL.mythic[i % 2], '#ffffff'], spin: 700 });
-        else em.emit({ x: rnd(10, W - 10), y: -24, n: 1, kind: i % 3 ? 'coin' : 'ember', dist: [60, 100], angle: [78, 102], g: root.clientHeight * 0.8, life: [1300, 1900], size: i % 3 ? [14, 20] : [5, 9], colors: i % 3 ? ['#ffd25a'] : ['#ff8a4c', '#ffd2b4'], spin: 700 });
+        else em.emit({ x: rnd(10, W - 10), y: -24, n: 1, kind: i % 3 ? 'coin' : 'ember', dist: [60, 100], angle: [78, 102], g: root.clientHeight * 0.8, life: [1300, 1900], size: i % 3 ? [14, 20] : [5, 9], colors: i % 3 ? ['#ffb07a'] : ['#ff8a4c', '#ffd2b4'], spin: 700 });
       }, 300 + i * 150);
     }
     // the impact frame holds for a beat before the item comes out
@@ -520,7 +539,7 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     const tBan = tStamp + T.banner;
     E(p.tags, [{ opacity: 0, transform: `translateY(-10px) scale(${1.5 + tier * 0.2})` }, { opacity: 1, transform: 'scale(.96)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 320 + tier * 50, delay: tBan, fill: 'backwards', easing: 'cubic-bezier(.3,.8,.3,1)' });
     const stampEl = p.tags.querySelector<HTMLElement>('.rs-new, .rs-dup, .rsl-side');
-    const tNew = tBan + 170 + tier * 25;
+    const tNew = tBan + (tier >= 3 ? 170 + tier * 25 : 90 + tier * 30);
     if (stampEl) E(stampEl, [{ opacity: 0, transform: 'scale(3) rotate(-16deg)' }, { opacity: 1, transform: 'scale(.9) rotate(3deg)', offset: 0.55 }, { opacity: 1, transform: 'none' }], { duration: 340, delay: tNew, fill: 'backwards', easing: 'cubic-bezier(.25,.9,.3,1)' });
     const tChip = tNew + 60 + T.chip;
     [p.chip, ...p.extra].forEach((e, i) => hide(e, tChip + i * 90, 340, { opacity: 0, transform: 'translateY(14px)' }));
@@ -550,14 +569,14 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     if (tier >= 1) later(() => { sfx('ubStamp', { rarity: rar }); const br = loc(p.tags.getBoundingClientRect()); em.emit({ x: br.x, y: br.y, n: 4 + tier * 3, kind: tier >= 2 ? 'shard' : 'spark', dist: [50, 130], g: 40, colors: COL[rar], size: [5, 10] }); buzz(tier >= 2 ? 40 : 20); }, tBan + 80);
     if (stampEl) later(() => {
       sfx('ubNew', { step: p.dup ? 1 : 0 }); buzz(p.dup ? 12 : [14, 20, 24]);
-      if (!p.dup) { const sr = loc(stampEl.getBoundingClientRect()); em.emit({ x: sr.x, y: sr.y, n: 5, kind: 'star', dist: [30, 80], colors: ['#fff3c4', '#ffd25a'], size: [8, 13], life: [500, 800] }); }
+      if (!p.dup) { const sr = loc(stampEl.getBoundingClientRect()); em.emit({ x: sr.x, y: sr.y, n: 5, kind: 'star', dist: [30, 80], colors: ['#ffffff', '#9fe8ff'], size: [8, 13], life: [500, 800] }); }
     }, tNew + 120);
     if (tier >= 3) {
       later(() => { sfx('glint'); em.emit({ x: tx, y: ty, n: 8, kind: 'star', dist: [90, 180], colors: COL[rar], size: [10, 16], life: [900, 1400] }); }, tActs);
       later(() => { const ab = loc(p.actions.getBoundingClientRect()); em.emit({ x: ab.x, y: ab.t, n: 8, kind: 'spark', dist: [40, 110], angle: [-170, -10], g: 20, colors: COL[rar], size: [4, 8] }); p.actions.classList.add('ub-flourish'); }, tActs + 380);
     }
     if (tier >= 2) later(() => { sfx('coinTick', { n: 3 }); }, tArr + 30);
-    later(() => { entering = false; waiting?.classList.remove('ub-wait'); tilt(p.art); }, tActs + 260, true);
+    later(() => { entering = false; waiting?.classList.remove('ub-wait'); tilt(p.art); }, tActs + (tier >= 3 ? 260 : 160), true);
     later(() => { gone = true; outer.remove(); }, tEnd + (tier >= 3 ? 1800 : 700), true);
     tiltArt = p.art;
   };
@@ -585,6 +604,26 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     offTilt.push(() => { window.removeEventListener('deviceorientation', gyro); if (raf) cancelAnimationFrame(raf); });
   };
 
+  /**
+   * Tap anywhere: fast-forward the current stage. Before the tap it opens; during the charge it cuts straight to the
+   * breath before the blast (a Mythic still tears and slams its word, so the big moment is never lost); while the item
+   * lands it finishes the entrance. The outcome is already committed, so nothing is ever at stake.
+   */
+  const advance = () => {
+    if (!opened_) { open(); return; }
+    if (!done) {
+      if (performance.now() - openedAt < 320 || held) { nudge(); return; }
+      timers.forEach(clearTimeout); timers = [];
+      [body, fill, dim, root].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
+      outer.classList.add('tell');
+      q('.ub-pip').forEach((p) => p.classList.add('on'));
+      SEAL_PIECES.forEach((_, i) => snap(i, 1));
+      if (mythic && outer.classList.contains('ub-fake')) { outer.classList.remove('ub-fake'); outer.classList.add('ub-tear'); sfx('ubMythic', { step: 0 }); if (aurora && !reduced()) A(aurora, [{ opacity: 0 }, { opacity: 0.85 }], { duration: 260 }); }
+      hold();
+      return;
+    }
+    if (entering) fast();
+  };
   const fast = () => {
     if (!entering) return;
     entering = false;
@@ -605,11 +644,11 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
   };
   const destroy = () => { gone = true; timers.forEach(clearTimeout); timers = []; budget.stop(); em.clear(); offTilt.forEach((f) => f()); root.getAnimations({ subtree: true }).forEach((a) => a.cancel()); };
 
-  const tapOpen = () => { unlockAudio(); if (opened_) { if (!done) nudge(); return; } open(); };
+  const tapOpen = () => { unlockAudio(); if (opened_) { if (!done) advance(); return; } open(); };
   chestBtn.addEventListener('pointerdown', tapOpen);
   chestBtn.addEventListener('click', tapOpen);
   prompt.addEventListener('click', tapOpen);
-  const ctl: UnboxCtl = { el: outer, chestBtn, start, skip, destroy, enter, fast, get entering() { return entering; }, stats: () => ({ ...budget.stats() }) };
+  const ctl: UnboxCtl = { el: outer, chestBtn, start, skip, destroy, enter, fast, advance, get entering() { return entering; }, stats: () => ({ ...budget.stats() }) };
   return ctl;
 }
 

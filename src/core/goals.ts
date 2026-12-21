@@ -21,7 +21,7 @@ import { D3_REWARD_LABEL, dailyBoard, ensureDaily3, markDaily3Claimed, D3_BONUS,
 import { makeChest } from './chest';
 import { PITY_LIMIT } from './balance';
 import { activeRun, climbUnlocked, weeklyBest, CLIMB_NAME, FLOORS } from './run';
-import { LEAGUE_NAME, LEAGUE_RANKED_PER_DAY, activeLeagueFight, leagueOf, leagueUnlocked, rankOf, rankedLeft } from './league';
+import { LEAGUE_NAME, LEAGUE_RANKED_PER_DAY, activeLeagueFight, leagueOf, leagueUnlockProgress, leagueUnlocked, rankOf, rankedLeft } from './league';
 import { almostFeat, featText, tierReward, rewardLabel as featReward, tierName, TIER_LABEL, featClaimableCount, claimFeats } from './feats';
 
 export type GoalKind = 'almost' | 'ready' | 'next' | 'collect';
@@ -204,7 +204,12 @@ function belfryGoal(save: SaveState, nowMs: number): DirectorGoal | null {
 }
 /** The Proving Grounds (src/core/league.ts): an open bout or unclaimed season rewards rank high; ranked fights left today are a next step. */
 function leagueGoal(save: SaveState, nowMs: number): DirectorGoal | null {
-  if (!leagueUnlocked(save)) return null;
+  if (!leagueUnlocked(save)) {
+    // locked teaser (after the first win): the long-term hook is visible from the start
+    const u = leagueUnlockProgress(save);
+    if (u.done < 1) return null;
+    return { id: 'league.locked', kind: 'next', title: `${LEAGUE_NAME}: beat ${u.label}`, detail: 'Ranked duels, weekly seasons, Aurora Vaults', progress: clamp01(u.done / u.total), reward: { icon: 'chest', label: 'Aurora Vaults' }, cta: { label: 'Preview', route: 'league' }, urgency: U.next - 8 };
+  }
   const l = leagueOf(save);
   const r = rankOf(l.glory ?? 0);
   if (activeLeagueFight(save)) {

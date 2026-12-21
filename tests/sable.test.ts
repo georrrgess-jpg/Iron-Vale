@@ -5,7 +5,9 @@ import { explainStrike } from '../src/core/damage_explain';
 import { DEFAULT_SKIN, HEROES, SKINS, getHero, heroUnlockedByChapter } from '../src/core/content/items';
 import type { CombatEvent, CombatState } from '../src/core/types';
 import { ALL_POSES, LAYOUT } from '../src/ui/rig_data';
-import { sableSvg, svgArtUri, svgSizes } from '../src/ui/hero_art_sable';
+import processed from '../art/processed.json';
+import { SABLE_PUBLISHED, sableSvg, svgArtUri, svgSizes } from '../src/ui/hero_art_sable';
+import { resolvePose } from '../src/ui/rig';
 import { rigGeometry } from '../src/ui/rig';
 import { enemy, idx, setup } from './combat_helpers';
 
@@ -62,17 +64,22 @@ describe('Sable: content and art', () => {
     expect(HEROES.filter((x) => x.unlockChapter === h.unlockChapter)).toHaveLength(1);
   });
 
-  it('draws every pose as a self-contained SVG with a layout whose hands sit inside the sprite', () => {
-    const sizes = svgSizes();
+  it('draws every pose as a self-contained SVG; idle, battle and attack ship as painted bitmaps sized like their layouts', () => {
+    const sizes = { ...(processed as Record<string, { w: number; h: number }>), ...svgSizes() };
     for (const p of ALL_POSES) {
-      const key = `sable_${p}`;
       const svg = sableSvg(p);
       expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
       expect(svg).not.toMatch(/NaN|undefined/);
-      expect(svgArtUri(key)?.startsWith('data:image/svg+xml')).toBe(true);
+    }
+    expect([...SABLE_PUBLISHED]).toEqual(['idle', 'battle', 'attack']);
+    for (const p of SABLE_PUBLISHED) {
+      const key = `sable_${p}`;
+      // a bitmap is listed by art/processed.json, so the live SVG is not used
+      expect((processed as Record<string, unknown>)[key], key).toBeTruthy();
+      expect(svgArtUri(key)).toBeUndefined();
       const lay = LAYOUT[key];
       expect(lay, key).toBeTruthy();
-      expect({ w: lay.w, h: lay.h }).toEqual({ w: sizes[key].w, h: sizes[key].h });
+      expect({ w: lay.w, h: lay.h }, key).toEqual({ w: sizes[key].w, h: sizes[key].h });
       for (const hand of [lay.main, lay.off]) {
         expect(hand.x).toBeGreaterThan(0); expect(hand.x).toBeLessThan(1);
         expect(hand.y).toBeGreaterThan(0); expect(hand.y).toBeLessThan(1);
@@ -80,14 +87,15 @@ describe('Sable: content and art', () => {
     }
     expect(LAYOUT.sable_idle.figH).toBeCloseTo(1, 6);
     expect(sizes.sable_idle.h).toBe(900);
-    // light enough to build at startup and decode instantly: five poses under 200 KB of markup in all
-    expect(Object.values(sizes).reduce((n, s) => n + s.bytes, 0)).toBeLessThan(200_000);
+    // like Kite: guard holds the battle pose, victory the idle one
+    expect(resolvePose('sable', 'sable_rimeguard', 'guard')).toBe('battle');
+    expect(resolvePose('sable', 'sable_rimeguard', 'victory')).toBe('idle');
   });
 
   it('seats a weapon in her fist in every pose', () => {
     for (const p of ALL_POSES) {
       const g = rigGeometry({ hero: 'sable', skin: 'sable_rimeguard', weapon: 'gatekeeper', pose: p, height: 300 });
-      expect(g.body).toBe(`sable_${p}`);
+      expect(g.body).toBe(`sable_${resolvePose('sable', 'sable_rimeguard', p)}`);
       expect(g.weapons[0].left + g.weapons[0].ox).toBeCloseTo(g.weapons[0].hx, 5);
     }
   });

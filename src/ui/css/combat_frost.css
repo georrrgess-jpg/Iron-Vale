@@ -3,12 +3,12 @@
    audits measure (track geometry, board size, button heights). Everything animated is transform / opacity only. */
 
 /* ---------------------------------------------------------------- palette per block colour
-   Each colour has an identity: c1 glacier jade, c2 ruby, c3 sun amber, c4 sapphire. The same variables drive the
+   Each colour has an identity: c1 emerald, c2 ruby, c3 fire topaz, c4 sapphire (saturated jewel tones). The same variables drive the
    tile, its ghost, the clear pop and its shards. */
-.c1, .tile.c1 { --t-hi: #d4fff9; --t-face: #1fe0d0; --t-mid: #13bdb3; --t-lo: #0a8a86; --t-deep: #054746; --t-rgb: 31,224,208; }
-.c2, .tile.c2 { --t-hi: #ffe0e6; --t-face: #ff4f6d; --t-mid: #f02e55; --t-lo: #b8163e; --t-deep: #5e0820; --t-rgb: 255,79,109; }
-.c3, .tile.c3 { --t-hi: #fff4d2; --t-face: #ffb420; --t-mid: #ff9a12; --t-lo: #cc6a06; --t-deep: #6a3302; --t-rgb: 255,180,32; }
-.c4, .tile.c4 { --t-hi: #e2ebff; --t-face: #5a8cff; --t-mid: #3f6ff5; --t-lo: #2846c8; --t-deep: #121f6a; --t-rgb: 90,140,255; }
+.c1, .tile.c1 { --t-hi: #d2fff0; --t-face: #17e8a6; --t-mid: #0fc98e; --t-lo: #078a68; --t-deep: #034434; --t-rgb: 23,232,166; }
+.c2, .tile.c2 { --t-hi: #ffd9e1; --t-face: #ff3a5e; --t-mid: #ef1848; --t-lo: #b00c38; --t-deep: #5a0420; --t-rgb: 255,58,94; }
+.c3, .tile.c3 { --t-hi: #ffe6cc; --t-face: #ff9a1f; --t-mid: #ff7d0f; --t-lo: #c85406; --t-deep: #622602; --t-rgb: 255,154,31; }
+.c4, .tile.c4 { --t-hi: #dbe6ff; --t-face: #4a7dff; --t-mid: #2f5cf2; --t-lo: #1c3bc0; --t-deep: #0c1866; --t-rgb: 74,125,255; }
 
 /* ---------------------------------------------------------------- board frame: forged steel, glacier hairline */
 .combat-screen .board {
@@ -37,14 +37,15 @@
   border-radius: var(--tile-r, 5px); overflow: hidden;
   background:
     var(--rune, none) center / 44% no-repeat,
-    linear-gradient(165deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,0) 46%) center / 62% 62% no-repeat,
+    radial-gradient(circle at 76% 24%, rgba(255,255,255,.95) 0 3%, rgba(255,255,255,0) 9%),
+    linear-gradient(165deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,0) 46%) center / 62% 62% no-repeat,
     linear-gradient(180deg, var(--t-face) 0%, var(--t-mid) 55%, var(--t-lo) 100%) center / 62% 62% no-repeat,
     conic-gradient(from -45deg at 50% 50%, var(--t-hi) 0 25%, var(--t-mid) 0 50%, var(--t-deep) 0 75%, var(--t-face) 0 100%);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), inset 0 1px 0 rgba(255,255,255,.75), 0 0 0 1px rgba(3,8,16,.85), 0 2px 3px rgba(0,0,0,.5);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), inset 0 1px 0 rgba(255,255,255,.8), inset 0 0 7px rgba(var(--t-rgb, 255,255,255), .55), 0 0 0 1px rgba(3,8,16,.85), 0 2px 4px rgba(0,0,0,.5);
 }
 /* specular glint on the table's upper-left */
 .tile::before { content: ''; position: absolute; left: 22%; top: 21%; width: 20%; height: 8%; border-radius: 2px; pointer-events: none; transform: skewX(-24deg);
-  background: rgba(255,255,255,.85); box-shadow: none; opacity: .85; }
+  background: #fff; box-shadow: 0 0 4px rgba(255,255,255,.75); opacity: .92; }
 .tile.c1 { --rune: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4 20 12 12 20 4 12Z' fill='white' fill-opacity='.16' stroke='white' stroke-opacity='.55' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .tile.c2 { --rune: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6.6' fill='white' fill-opacity='.16' stroke='white' stroke-opacity='.55' stroke-width='1.6'/%3E%3C/svg%3E"); }
 .tile.c3 { --rune: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4.6 19.6 18H4.4Z' fill='white' fill-opacity='.16' stroke='white' stroke-opacity='.6' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
@@ -96,7 +97,7 @@
 .cell .gem.heart { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 28 4.5 16.5C.8 12.8 2.6 5 8.4 5c3 0 5.2 2 7.6 4.8C18.4 7 20.6 5 23.6 5c5.8 0 7.6 7.8 3.9 11.5z' fill='%23ff4f6d' stroke='%23400614' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M16 28 4.5 16.5C.8 12.8 2.6 5 8.4 5c3 0 5.2 2 7.6 4.8V28z' fill='%23ff7d93'/%3E%3Cpath d='M7 10.5c.6-1.8 2-2.8 3.6-2.8' stroke='white' stroke-width='1.8' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"); filter: drop-shadow(0 0 3px rgba(255,79,109,.75)); }
 .combat-screen .board .cell.stone:not(.tile) { background: conic-gradient(from -45deg at 50% 50%, #c4d2e2 0 25%, #7d90a8 0 50%, #3a4a60 0 75%, #95a8bf 0 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 0 0 1px rgba(3,8,16,.85), 0 2px 3px rgba(0,0,0,.5); border-radius: var(--tile-r, 5px); }
 .combat-screen .board .cell.stone.cracked:not(.tile) { background: conic-gradient(from -45deg at 50% 50%, #a8b8cb 0 25%, #66788f 0 50%, #2c394c 0 75%, #7d90a8 0 100%); }
-.combat-screen .board .cell.reserved.hexed:not(.tile) { background: repeating-linear-gradient(-45deg, #1d0a16 0 5px, #34102a 5px 10px); box-shadow: inset 0 0 0 2px #ff2f5f, inset 0 0 10px rgba(255,47,95,.45); }
+.combat-screen .board .cell.reserved.hexed:not(.tile) { background: repeating-linear-gradient(-45deg, #1c0a10 0 5px, #3a0c18 5px 10px); box-shadow: inset 0 0 0 2px #ff2f5f, inset 0 0 10px rgba(255,47,95,.45); }
 
 /* ---------------------------------------------------------------- tray: steel sockets */
 .combat-screen .slot {
@@ -202,7 +203,14 @@
 .combat-screen .jam-hint { color: #e6f4ff; background: #13243a; border-color: var(--teal); }
 .combat-screen .boss-intro { background: radial-gradient(120% 100% at 50% 50%, rgba(30,14,18,.94), rgba(4,8,16,.985)); }
 .combat-screen .boss-intro .bi-bar { background: #04080f; }
-.combat-screen .bi-card b { color: var(--gold-hi); -webkit-text-stroke-color: #1a0804; text-shadow: 0 3px 0 #1a0804, 0 0 26px rgba(255,138,76,.9); }
+/* boss card (B3): ivory name on an ember underline, ember kicker, the full notice (no clamp) */
+.combat-screen .bi-card { gap: 6px; }
+.combat-screen .bi-card small { color: var(--gold); letter-spacing: .4em; }
+.combat-screen .bi-card b { position: relative; padding-bottom: 8px; color: var(--ivory); -webkit-text-stroke: 0; text-shadow: 0 2px 0 #03070e, 0 0 18px rgba(98,216,255,.35); }
+.combat-screen .bi-card b::after { content: ''; position: absolute; left: 50%; bottom: 0; width: min(70%, 220px); height: 3px; transform: translateX(-50%);
+  background: linear-gradient(90deg, rgba(255,138,76,0), var(--gold) 20%, var(--gold-hi) 50%, var(--gold) 80%, rgba(255,138,76,0)); box-shadow: 0 0 10px rgba(255,138,76,.8); }
+.combat-screen .bi-card span { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; max-width: 26em; color: var(--ivory); text-wrap: balance; }
+.combat-screen .bi-card em { color: var(--ivory-dim); }
 
 /* Perfect chain chip: glacier first, then ember as it heats */
 .combat-screen .chain.on { color: #e6fbff; background: rgba(8,30,48,.94); border-color: var(--teal); }
@@ -316,9 +324,11 @@
 .tscale.sw .tshard { background: linear-gradient(#fff, #ffd2b0); }
 
 /* pass chevrons, Ready, hold and wait chips */
-.tscale.sw .tpass { border-radius: 3px; color: rgba(169,189,211,.5); border-color: rgba(98,216,255,.25); }
-.tscale.sw[data-leg="0"] .tpass.a, .tscale.sw[data-leg="1"] .tpass.b { color: #e6fbff; border-color: var(--teal-hi); background: rgba(31,180,232,.18); box-shadow: 0 0 0 1px rgba(3,8,16,.6), 0 0 8px rgba(98,216,255,.45); }
-.tscale.sw[data-leg="1"] .tpass.a { color: #04101c; border-color: var(--teal); background: rgba(98,216,255,.7); }
+/* pass direction (B7): bare arrow glyphs, no chip, so they never read as buttons; the live leg glows */
+.tscale.sw .tpass { width: 22px; height: 14px; border: 0; border-radius: 0; background: none; box-shadow: none; color: rgba(169,189,211,.32); pointer-events: none; }
+.tscale.sw .tpass svg { width: 14px; height: 9px; }
+.tscale.sw[data-leg="0"] .tpass.a, .tscale.sw[data-leg="1"] .tpass.b { color: #c8f4ff; border: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 4px rgba(98,216,255,.75)); }
+.tscale.sw[data-leg="1"] .tpass.a { color: rgba(98,216,255,.5); border: 0; background: none; box-shadow: none; }
 .tscale.sw .tready { color: rgba(190,236,255,.9); }
 .tscale.sw .tdots i { background: var(--teal-hi); }
 .tscale.sw .thold, .tscale.sw .twait { border-radius: 4px; background: rgba(6,12,22,.95); border-color: var(--teal); color: #e6fbff; }
@@ -332,7 +342,7 @@
 .tscale.sw .tresult .chip.g-perfect.pop { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(255,220,200,.5); }
 .tscale.sw .tresult .chip.g-good { color: #fff; background: linear-gradient(180deg, #2fb8ec 0%, #137fae 60%, #0a4766 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1px rgba(190,242,255,.45); text-shadow: 0 1px 0 #031624; }
 .tscale.sw .tresult .chip.g-good small { color: #d8f6ff; }
-.tscale.sw .tresult .chip.g-miss { color: #ffb4c0; background: linear-gradient(180deg, #2a1420, #170a12); box-shadow: inset 0 0 0 1px rgba(255,90,120,.55); }
+.tscale.sw .tresult .chip.g-miss { color: #ffb4c0; background: linear-gradient(180deg, #2c1218, #170a0e); box-shadow: inset 0 0 0 1px rgba(255,90,120,.55); }
 
 /* ---------------------------------------------------------------- the attack card */
 .combat-screen .tp-card { --tp-glow: rgba(255,138,76,.22); --tp-ring: rgba(255,138,76,.6); --tp-hair: #ff8a4c; --tp-hair2: rgba(255,138,76,.28);
@@ -366,6 +376,7 @@
 .tp-chip.wpn { color: var(--ivory); }
 .tp-chip.atk { color: var(--gold-hi); border-color: rgba(255,138,76,.6); }
 .tp-chip.perk { color: #ffd2b0; border-color: rgba(255,138,76,.6); background: rgba(60,20,6,.55); }
+.tp-chip.shd { color: #dfeaf7; border-color: rgba(169,189,211,.7); background: rgba(40,56,80,.7); }
 .k-guard .tp-chip { border-color: rgba(98,216,255,.35); }
 .k-guard .tp-chip.atk { color: #9fe8ff; border-color: rgba(98,216,255,.6); }
 .tp-num { color: #fff; text-shadow: 0 2px 0 #1a0804, 0 0 16px rgba(255,138,76,.85); }
@@ -402,7 +413,10 @@
 .combat-screen .tbtn.guard.pressed, .combat-screen .tbtn.guard:active { box-shadow: inset 0 2px 0 rgba(255,255,255,.4), inset 0 0 0 1.5px rgba(220,248,255,.6), inset 0 -2px 0 rgba(2,30,50,.4), inset 0 4px 14px rgba(2,30,50,.4); }
 .combat-screen .tbtn .ico svg path, .combat-screen .tbtn .ico svg g { stroke: currentColor; }
 .combat-screen .tb-clip { border-radius: 0; }
-.combat-screen .tb-dim { background: rgba(6,12,22,.55); }
+/* cue state (B6): a light veil under a bright label, so the biggest control never reads as disabled */
+.combat-screen .tb-dim { background: rgba(6,12,22,.24); }
+.combat-screen .tbtn .tb-txt, .combat-screen .tbtn .ico { z-index: 3; }
+.combat-screen .tbtn.idle-btn { color: #fff; }
 .combat-screen .tb-halo { inset: 0; z-index: 1; border-radius: 0; border: 0; box-shadow: inset 0 0 0 2px #fff, inset 0 0 22px 4px rgba(255,220,200,.85); }
 .combat-screen .tbtn.guard .tb-halo { box-shadow: inset 0 0 0 2px #fff, inset 0 0 22px 4px rgba(200,244,255,.85); }
 
@@ -467,3 +481,47 @@
 /* board gem / heart cells sit in a cold (or rose) socket ring, not the status gem's gold rim */
 .combat-screen .board .cell .gem { border-color: rgba(98,216,255,.65); box-shadow: 0 0 6px rgba(98,216,255,.35); background-color: transparent; }
 .combat-screen .board .cell .gem.heart { border-color: rgba(255,120,145,.7); box-shadow: 0 0 6px rgba(255,79,109,.35); }
+
+/* ---------------------------------------------------------------- intent strip (B4): the move name has priority; the next move is an
+   arrow glyph + name that yields first (name hidden when tight, chip hidden when even that does not fit) */
+.combat-screen .intent .iname { flex: 0 1 auto; min-width: 3.5em; }
+.combat-screen .intent .inext { flex: 0 100 auto; display: inline-flex; align-items: center; gap: 3px; min-width: 0; padding: 0 6px 0 4px; border-radius: 3px; text-overflow: clip; }
+.combat-screen .intent .inext .inx-arrow { flex: none; display: inline-grid; width: 11px; height: 9px; color: var(--teal-hi); }
+.combat-screen .intent .inext .inx-arrow svg { width: 100%; height: 100%; }
+.combat-screen .intent .inext .inx-name { min-width: 0; overflow: hidden; white-space: nowrap; }
+.combat-screen .intent .inext b { flex: none; font: 900 0.6875rem/1 var(--font-ui); color: #ffd0b8; }
+.combat-screen .intent .inext.tight .inx-name { display: none; }
+.combat-screen .intent .inext.gone { display: none; }
+
+/* ---------------------------------------------------------------- plate names (B5): an 11 px caps line above each gauge
+   (medal spans name, bar and tag rows); the bar keeps only the HP number */
+.combat-screen .plate .medal { grid-row: 1 / 4; align-self: center; }
+.combat-screen .plate > .pname { grid-row: 1; min-width: 0; padding: 0 2px; font: 800 0.6875rem/1.15 var(--font-ui); letter-spacing: .07em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ivory); text-shadow: 0 1px 0 #03070e, 0 0 4px rgba(3,7,14,.9); }
+.combat-screen .plate > .bar.hp { grid-row: 2; }
+.combat-screen .plate > .prow { grid-row: 3; }
+.combat-screen .plate.hero > .pname { grid-column: 2; color: #c8f4ff; }
+.combat-screen .plate.foe > .pname { grid-column: 1; text-align: right; color: #ffd0d8; }
+.combat-screen .plate.foe > .bar.hp.boss ~ .pname, .combat-screen .plate.foe:has(.bar.hp.boss) > .pname { color: var(--gold-hi); }
+.combat-screen .plate { row-gap: 2px; }
+.combat-screen .bar.hp .num { margin-left: auto; }
+/* short arenas: no room for a name line, so the foe's name rides inside its bar (left, the number stays right) and the
+   hero's bar reads 'HP' */
+.combat-screen.short .plate > .pname { grid-row: 2; position: relative; z-index: 4; align-self: center; padding: 0 0 0 8px; margin-right: 3.2em; font-size: 0.625rem; letter-spacing: .02em; text-align: left; pointer-events: none; }
+.combat-screen.short .plate.hero > .pname { display: none; }
+.combat-screen.short .plate { row-gap: 0; }
+
+/* Keystone bonus guard chip (B9): steel with an ember dashed rim, an info glyph says it explains itself on tap */
+.combat-screen .pill.mini.bonus-guard { gap: 4px; border: 1.5px dashed var(--gold); background: linear-gradient(#22354f, #152338); color: #ffe0cc; }
+.combat-screen .pill.mini.bonus-guard .ico { color: var(--gold-hi); }
+.combat-screen .pill.mini.bonus-guard .lbl { font-size: 0.6875rem; letter-spacing: .03em; text-transform: uppercase; color: var(--ivory-dim); }
+.combat-screen .pill.mini .ico.tipdot { width: 12px; height: 12px; opacity: .75; color: var(--teal-hi); }
+
+/* boss card fit (B3): --bi-k scales the type when the full notice would not fit the arena */
+.combat-screen .bi-card b { font-size: calc(clamp(1.5rem, 8.6vw, 2.25rem) * var(--bi-k, 1)); }
+.combat-screen.short .bi-card b { font-size: calc(clamp(1.375rem, 7.6vw, 1.75rem) * var(--bi-k, 1)); }
+.combat-screen .bi-card span { font-size: calc(clamp(0.75rem, 3.5vw, 0.875rem) * max(var(--bi-k, 1), .85)); }
+.combat-screen .bi-card.tight { gap: 3px; }
+.combat-screen .bi-card.tight b { padding-bottom: 5px; }
+.combat-screen .bi-card.tight em { display: none; }
+.combat-screen.short .bar.hp.hero .num::before { content: 'HP '; font-size: 0.6875rem; opacity: .8; }

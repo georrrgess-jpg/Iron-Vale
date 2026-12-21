@@ -4,7 +4,7 @@ import { completeMission } from '../src/core/progression';
 import { openChest, awardItem } from '../src/core/chest';
 import {
   applyWinMastery, claimHeroReward, claimWeaponReward, claimableCount, grantWeaponXp, heroMasteryStatus, heroRankForWins,
-  masteryStatus, perksForRank, rankForXp, titleForRank, trimForRank, weaponXp, winXpLines, winsToRank, winsToNextRank, masteryTiers, masteryXpGuide,
+  masteryStatus, perksForRank, rankForXp, titleForRank, trimForRank, weaponXp, winXpLines, winsToRank, winsToNextRank, masteryTiers, masteryXpGuide, titleRank, nextTitleRank,
 } from '../src/core/mastery';
 import { MASTERY_RANK_XP, MASTERY_THRESHOLDS } from '../src/core/balance';
 import { masteryLevel } from '../src/core/chest';
@@ -26,11 +26,13 @@ describe('rank ladder', () => {
     expect(masteryStatus(base(), W).name).toBe('Novice');
     const s = { ...base(), mastery: { [W]: 30 }, masteryExtra: { [W]: 270 } };
     const st = masteryStatus(s, W);
-    expect(st.rank).toBe(10); expect(st.maxed).toBe(true); expect(st.next).toBeNull(); expect(st.trim).toBe('prismatic');
+    expect(st.rank).toBe(10); expect(st.maxed).toBe(true); expect(st.next).toBeNull(); expect(st.trim).toBe('aurora');
   });
   it('earns trims, titles and small perks by rank', () => {
-    expect(trimForRank(2)).toBeNull(); expect(trimForRank(3)).toBe('bronze'); expect(trimForRank(5)).toBe('silver'); expect(trimForRank(7)).toBe('gold');
+    expect(trimForRank(2)).toBeNull(); expect(trimForRank(3)).toBe('bronze'); expect(trimForRank(5)).toBe('steel'); expect(trimForRank(7)).toBe('ember'); expect(trimForRank(10)).toBe('aurora');
     expect(titleForRank('Ruin', 6)).toBe('Ruin Master'); expect(titleForRank('Ruin', 5)).toBeNull();
+    // the title is named after the rank that granted it: rank 7 still holds rank 6's title, and says so
+    expect(titleForRank('Ruin', 7)).toBe('Ruin Master'); expect(titleRank(7)).toBe(6); expect(nextTitleRank(7)).toBe(9); expect(nextTitleRank(10)).toBeNull();
     expect(perksForRank(5)).toEqual({ guard: 0, units: 0 });
     expect(perksForRank(6)).toEqual({ guard: 1, units: 0 });
     expect(perksForRank(8)).toEqual({ guard: 1, units: 1 });
@@ -146,6 +148,8 @@ describe('progression helpers', () => {
     expect(winsToRank(0, 10)).toBeGreaterThan(winsToRank(0, 5));
     expect(winsToNextRank(masteryStatus(base(), W))).toBeGreaterThan(0);
     const tiers = masteryTiers();
+    // one ladder with the league: Iron, Bronze, Steel, Ember, Aurora (no yellow Gold)
+    expect(tiers.map((t) => t.tier)).toEqual(['iron', 'bronze', 'steel', 'ember', 'aurora']);
     expect(tiers[0].from).toBe(1);
     expect(tiers[tiers.length - 1].to).toBe(10);
     expect(masteryXpGuide().length).toBeGreaterThan(2);

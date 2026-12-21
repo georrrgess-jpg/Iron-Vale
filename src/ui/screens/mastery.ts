@@ -3,7 +3,7 @@
  *  - Weapon picker: Armory-style cards in one row, most-mastered first, a dot where a reward waits.
  *  - The forge: the selected weapon's emblem (it grows blades, crown, wings and a halo as it ranks up), rank, title, XP bar with
  *    "about N wins" to go, and the NEXT REWARD always in view. Claim all when anything is ready.
- *  - Tier path: the 10 ranks grouped by aura tier (Steel, Bronze, Silver, Gold, Prismatic); each rank shows its emblem,
+ *  - Tier path: the 10 ranks grouped by aura tier (Iron, Bronze, Steel, Ember, Aurora: the league's ladder); each rank shows its emblem,
  *    XP threshold and reward, claim on ready ranks.
  *  - Where Mastery XP comes from (every source and its value), then Hero mastery.
  * Params: { weapon?: weaponId }.
@@ -18,21 +18,33 @@ import { button, iconBtn, itemArt, tokenPill } from '../components';
 import { HEROES, getWeapon, getHero } from '../../core/content/items';
 import {
   claimedMask, heroMasteryStatus, heroRewardForRank, masteryStatus, nextReward, rankName, rewardForRank, rewardText, weaponsByMastery, claimableCount,
-  masteryTiers, masteryXpGuide, winsToNextRank, winsToRank, TYPICAL_WIN_XP,
+  masteryTiers, masteryXpGuide, winsToNextRank, winsToRank, TYPICAL_WIN_XP, titleRank, nextTitleRank,
 } from '../../core/mastery';
 import { MASTERY_RANK_XP, MASTERY_OPENING_GUARD, MASTERY_OPENING_UNITS, HERO_RANK_WINS } from '../../core/balance';
-import { applyAura, claimHero, claimWeapon, heroCrest, rankCrest, rewardChips, tierOf, TIER_NAME } from '../mastery';
+import { applyAura, claimHero, claimWeapon, heroCrest, rankCrest, rewardChips, tierOf, TIER_NAME, type Tier } from '../mastery';
 import { heroThumb } from './heroes';
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const GUIDE_ICON: Record<string, keyof typeof ICONS> = { win: 'swords', boss: 'skull', strikes: 'bolt', guards: 'shield', lines: 'star', daily: 'hourglass' };
-const TIER_PERK: Record<string, string> = {
-  steel: 'Where every weapon starts.',
+const TIER_PERK: Record<Tier, string> = {
+  iron: 'Where every weapon starts.',
   bronze: 'A bronze glow on the weapon.',
-  silver: `A silver aura. Rank 6 adds +${MASTERY_OPENING_GUARD} guard on your first turn and a title.`,
-  gold: `A gold aura. Rank 8 adds +${MASTERY_OPENING_UNITS} Attack on your first turn and an Epic+ Chest.`,
-  prismatic: 'The prismatic aura, the Legend title and the biggest payout.',
+  steel: `A glacier-steel aura. Rank 6 adds +${MASTERY_OPENING_GUARD} guard on your first turn and a title.`,
+  ember: `An ember aura. Rank 8 adds +${MASTERY_OPENING_UNITS} Attack on your first turn and an Epic+ Chest.`,
+  aurora: 'The crimson and cyan Aurora aura, the Legend title and the biggest payout.',
 };
+
+/**
+ * The weapon title line. A title is named after the rank that granted it (rank 6 "Master", 9 "Paragon", 10 "Legend"), so at rank 7
+ * the line says which rank earned it and when the next one comes, instead of a title that seems not to match the rank (critic G7).
+ */
+function titleLine(rank: number, title: string | null): HTMLElement {
+  const nt = nextTitleRank(rank);
+  if (!title) return h('em', { class: 'mp-title' }, nt ? `Rank ${nt} earns a weapon title` : '');
+  const from = titleRank(rank);
+  return h('em', { class: 'mp-title on' }, h('span', null, `Title: ${title}`),
+    h('small', null, from === rank ? `earned at this rank${nt ? ` · next at rank ${nt}` : ''}` : `earned at rank ${from}${nt ? ` · next at rank ${nt}` : ''}`));
+}
 
 register('mastery', (params) => {
   let sel = getWeapon(String(params?.weapon ?? '')) && store.save.ownedWeapons.includes(String(params?.weapon)) ? String(params!.weapon) : store.save.loadout.weapon;
@@ -60,7 +72,7 @@ register('mastery', (params) => {
     const nxt = nextReward(st);
     const crest = rankCrest(st.rank, { size: 128, progress: st.progress, glow: true });
     const ready = st.claimable.length;
-    const claim: HTMLButtonElement | null = ready ? button(ready > 1 ? `Claim all ${ready} rewards` : 'Claim reward', 'gold wide mp-claim', () => { const r = claimWeapon(sel, claim!); if (r.ok) { stamped = r.ranks; render(); } }) : null;
+    const claim: HTMLButtonElement | null = ready ? button(ready > 1 ? `Claim all (${ready})` : 'Claim reward', 'gold wide mp-claim', () => { const r = claimWeapon(sel, claim!); if (r.ok) { stamped = r.ranks; render(); } }) : null;
     const wins = winsToNextRank(st);
     const tier = tierOf(st.rank);
     const pct = Math.round(st.progress * 100);
@@ -72,7 +84,7 @@ register('mastery', (params) => {
           h('small', { class: 'mp-kicker' }, h('i', { class: 'mst-swatch', 'aria-hidden': 'true' }), `${TIER_NAME[tier]} tier · Rank ${st.rank} of 10`),
           h('h2', { class: 'display' }, st.name),
           h('b', { class: 'mp-wname' }, w.name),
-          h('em', { class: 'mp-title' + (st.title ? ' on' : '') }, st.title ? `Title: ${st.title}` : 'Rank 6 earns a weapon title'))),
+          titleLine(st.rank, st.title))),
       h('div', { class: 'mp-xprow' },
         h('span', { class: 'num mp-xp' }, st.maxed ? h('b', null, 'Max rank') : h('b', null, `${st.xp - st.floor}`), st.maxed ? ` · ${st.xp} XP` : ` / ${st.next! - st.floor} XP`),
         h('span', { class: 'mp-wins' }, st.maxed ? 'Every rank earned' : `about ${plural(wins!, 'win')} to ${rankName(st.rank + 1)}`)),

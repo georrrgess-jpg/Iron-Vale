@@ -15,13 +15,13 @@ import {
 import { GUARD_REDUCTION, STRIKE_MULT } from '../core/timing';
 
 const S = (body: string) => `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
-const G = 'fill="currentColor" stroke="#2a1630" stroke-width="2"';
+const G = 'fill="currentColor" stroke="#1b222b" stroke-width="2"';
 /** Icons for the help screens: the shared set plus three small drawings (lines, timing target, armor plate). */
 const HELP_ICONS: Record<GuideIcon, string> = {
-  lines: S(`<g ${G}><rect x="4" y="5" width="24" height="5" rx="1.5"/><rect x="4" y="13.5" width="24" height="5" rx="1.5"/><rect x="4" y="22" width="24" height="5" rx="1.5"/></g><path d="M16 5v22" stroke="#2a1630" stroke-width="2" opacity=".55"/>`),
+  lines: S(`<g ${G}><rect x="4" y="5" width="24" height="5" rx="1.5"/><rect x="4" y="13.5" width="24" height="5" rx="1.5"/><rect x="4" y="22" width="24" height="5" rx="1.5"/></g><path d="M16 5v22" stroke="#1b222b" stroke-width="2" opacity=".55"/>`),
   attack: ICONS.swords,
-  target: S(`<circle ${G} cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7.5" fill="#2a1630" opacity=".55"/><circle ${G} cx="16" cy="16" r="3.4"/>`),
-  armor: S(`<path ${G} d="M16 3 6 7v8c0 7 4 11 10 14 6-3 10-7 10-14V7z"/><path d="M10 12h12M10 17h12M12 22h8" stroke="#2a1630" stroke-width="2" opacity=".6"/>`),
+  target: S(`<circle ${G} cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7.5" fill="#1b222b" opacity=".55"/><circle ${G} cx="16" cy="16" r="3.4"/>`),
+  armor: S(`<path ${G} d="M16 3 6 7v8c0 7 4 11 10 14 6-3 10-7 10-14V7z"/><path d="M10 12h12M10 17h12M12 22h8" stroke="#1b222b" stroke-width="2" opacity=".6"/>`),
   guard: ICONS.shield,
   bonus: ICONS.star,
 };

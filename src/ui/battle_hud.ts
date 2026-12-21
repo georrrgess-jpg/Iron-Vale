@@ -10,7 +10,7 @@ import { ICONS } from './icons';
 export interface PlateStatus { id: string; label: string; turns: number; text: string }
 export interface PlateData {
   hero: { name: string; art: string; hp: number; maxHp: number; guard: number; incoming: number };
-  foe: { name: string; art: string; hp: number; maxHp: number; boss: boolean; elite: boolean; thresholds: number[]; phase: number; phases: number; armor: number; maxArmor: number; armorBroken: boolean };
+  foe: { name: string; art: string; tint?: string; hp: number; maxHp: number; boss: boolean; elite: boolean; thresholds: number[]; phase: number; phases: number; armor: number; maxArmor: number; armorBroken: boolean };
   statuses: PlateStatus[];
 }
 
@@ -43,7 +43,8 @@ class Gauge {
   private fill = h('i', { class: 'fill' });
   private ghost = h('i', { class: 'ghost' });
   private gov = h('i', { class: 'gov' });
-  private nm = h('span', { class: 'nm' });
+  /** The name sits on its own line above the bar (B5), so it is readable at 11 px and never wraps inside the gauge. */
+  readonly nm = h('span', { class: 'pname nm', 'aria-hidden': 'true' });
   private cur = h('span');
   private mx = h('small', { class: 'mx' });
   private num = h('span', { class: 'num' }, this.cur, this.mx);
@@ -54,7 +55,7 @@ class Gauge {
   private notchKey = '';
   constructor(side: 'hero' | 'enemy', private reduced: () => boolean) {
     const trough = h('span', { class: 'trough', 'aria-hidden': 'true' }, this.ghost, this.fill, side === 'hero' ? this.gov : null, this.sheen, this.notches);
-    this.root = h('div', { class: `bar hp ${side}`, role: 'meter' }, trough, this.nm, this.num);
+    this.root = h('div', { class: `bar hp ${side}`, role: 'meter' }, trough, this.num);
     this.counter = new Counter(this.cur, 0);
   }
   private max = 1;
@@ -67,7 +68,9 @@ class Gauge {
     this.root.setAttribute('aria-valuenow', String(cur));
     this.root.setAttribute('aria-valuemax', String(max));
     this.root.setAttribute('aria-label', `${label}: ${name}`);
-    if (this.nm.textContent !== name) { this.nm.textContent = name; this.fitName(); }
+    // boss titles drop a leading 'The' on the plate (the full name stays in the aria-label and the boss card)
+    const short = name.replace(/^The\s+/i, '');
+    if (this.nm.textContent !== short) { this.nm.textContent = short; this.nm.title = name; this.fitName(); }
     this.fill.style.transform = `scaleX(${f})`;
     if (first) { this.shine(); this.ghost.style.transition = 'none'; this.ghost.style.transform = `scaleX(${f})`; this.counter.v = cur; this.counter.to(cur, true); }
     else {
@@ -87,8 +90,8 @@ class Gauge {
     }
   }
   /**
-   * The name matters (boss, Veteran): a long one first shrinks a little, then takes two lines, instead of being cut to
-   * 'THE LANTERN…'. Reads layout, so it runs only when the name changes or the screen is laid out again.
+   * The name matters (boss, Veteran): a long one first shrinks a little (never below 0.72x) before an ellipsis.
+   * Reads layout, so it runs only when the name changes or the screen is laid out again.
    */
   fitName(): void {
     const n = this.nm;
@@ -96,12 +99,10 @@ class Gauge {
     n.style.fontSize = '';
     if (!n.isConnected || n.clientWidth <= 0 || n.scrollWidth < n.clientWidth) return;
     const base = parseFloat(getComputedStyle(n).fontSize) || 12;
-    for (const k of [0.9, 0.8]) {
+    for (const k of [0.9, 0.8, 0.72]) {
       n.style.fontSize = `${(base * k).toFixed(1)}px`;
       if (n.scrollWidth < n.clientWidth) return;
     }
-    n.classList.add('two');
-    n.style.fontSize = `${Math.max(8.5, base * 0.74).toFixed(1)}px`;
   }
   /** Guard as a teal segment along the bottom of the hero bar (a share of max HP); `covers` when it stops the whole announced hit. */
   setGuard(guard: number, max: number, covers: boolean): void {
@@ -138,6 +139,7 @@ export class PlateHud {
   private armorShown = false;
   private heroArt = '';
   private foeArt = '';
+  private foeTint = '';
 
   constructor(chainEl: HTMLElement, private reduced: () => boolean) {
     this.heroBar = new Gauge('hero', reduced);
@@ -145,8 +147,8 @@ export class PlateHud {
     this.armorBar.append(this.armorFill, h('b', { style: { left: '33.3%' } }), h('b', { style: { left: '66.6%' } }));
     this.armorCounter = new Counter(this.armorNum, 0);
     this.armorRow.append(svg(ICONS.shield, 'ico'), this.armorBar, this.armorNum, h('span', { class: 'abroken' }, 'Armor broken'));
-    const heroPlate = h('div', { class: 'plate hero' }, this.heroMedal, this.heroBar.root, h('div', { class: 'prow tags' }, chainEl, this.gems));
-    const foePlate = h('div', { class: 'plate foe' }, this.foeBar.root, this.foeMedal, this.armorRow);
+    const heroPlate = h('div', { class: 'plate hero' }, this.heroMedal, this.heroBar.nm, this.heroBar.root, h('div', { class: 'prow tags' }, chainEl, this.gems));
+    const foePlate = h('div', { class: 'plate foe' }, this.foeBar.nm, this.foeBar.root, this.foeMedal, this.armorRow);
     this.el.append(heroPlate, foePlate);
   }
 
@@ -166,6 +168,9 @@ export class PlateHud {
     if (foe.boss) this.foeBar.root.setAttribute('aria-label', `Enemy HP: ${foe.name}, phase ${foe.phase + 1} of ${foe.phases}`);
     if (hero.art !== this.heroArt) { this.heroArt = hero.art; (this.heroMedal.firstElementChild as HTMLElement).style.backgroundImage = hero.art ? `url("${hero.art}")` : ''; }
     if (foe.art !== this.foeArt) { this.foeArt = foe.art; (this.foeMedal.firstElementChild as HTMLElement).style.backgroundImage = foe.art ? `url("${foe.art}")` : ''; }
+    // borrowed-sprite foes (ch11) carry the same colour grade as the arena sprite
+    const tint = foe.tint ?? '';
+    if (tint !== this.foeTint) { this.foeTint = tint; (this.foeMedal.firstElementChild as HTMLElement).style.filter = tint; }
     this.foeMedal.classList.toggle('boss', foe.boss);
     this.foeMedal.classList.toggle('elite', foe.elite && !foe.boss);
     if (foe.boss && !this.foeMedal.querySelector('.crown')) this.foeMedal.append(svg(CROWN, 'crown'));

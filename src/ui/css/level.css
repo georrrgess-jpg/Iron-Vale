@@ -97,7 +97,7 @@
 /* milestones ahead: next rank title, Epic+ Chest, perk and frame */
 .lvh-miles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .lvh-mile { --halo: var(--teal-hi); display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 56px; padding: 6px 8px 6px 6px; text-align: left; color: var(--ivory);
-  clip-path: var(--chamfer-s); background: linear-gradient(160deg, color-mix(in srgb, var(--halo) 14%, #121d2c), #0c1420); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--halo) 40%, transparent); transition: transform var(--dur-fast) var(--ease-out); }
+  clip-path: var(--chamfer-s); background: linear-gradient(160deg, #15233a, #0c1420); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--halo) 40%, transparent), inset 3px 0 0 color-mix(in srgb, var(--halo) 80%, transparent); transition: transform var(--dur-fast) var(--ease-out); }
 .lvh-mile:active { transform: scale(.97); }
 .lvh-mile.rar-rare { --halo: var(--r-rare); } .lvh-mile.rar-epic { --halo: var(--r-epic); } .lvh-mile.rar-legendary { --halo: var(--r-legendary); } .lvh-mile.rar-mythic { --halo: var(--r-mythic); }
 .lvh-mile-ic { display: grid; place-items: center; width: 36px; height: 36px; }
@@ -178,10 +178,11 @@
 /* rarity halo and larger nodes for big rewards */
 .lv-row.rar-rare { --halo: var(--r-rare); } .lv-row.rar-epic { --halo: var(--r-epic); } .lv-row.rar-legendary { --halo: var(--r-legendary); } .lv-row.rar-mythic { --halo: var(--r-mythic); }
 .lv-row.big { min-height: 100px; }
-.lv-row.big .lv-node { width: 50px; height: 56px; font-size: 18px; box-shadow: inset 0 0 0 2.5px var(--halo); background: linear-gradient(color-mix(in srgb, var(--halo) 45%, #2b4163), #141f30); }
-.lv-row.big .lv-card { min-height: 84px; background: linear-gradient(135deg, color-mix(in srgb, var(--halo) 20%, #172538), #111b2a 70%); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--halo) 65%, transparent); }
+/* rarity is an edge and the icon only; the chrome stays steel (no violet / amber panel fills, critic G8) */
+.lv-row.big .lv-node { width: 50px; height: 56px; font-size: 18px; box-shadow: inset 0 0 0 2.5px var(--halo), 0 0 10px color-mix(in srgb, var(--halo) 35%, transparent); background: linear-gradient(#2b4163, #141f30); }
+.lv-row.big .lv-card { min-height: 84px; background: linear-gradient(135deg, #1a2a40, #111b2a 70%); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--halo) 65%, transparent), inset 3px 0 0 var(--halo); }
 .lv-row.big .lv-ico { min-width: 58px; }
-.lv-row.big .lv-txt2 b { font-size: var(--fs-l); color: color-mix(in srgb, var(--halo) 30%, #fff); }
+.lv-row.big .lv-txt2 b { font-size: var(--fs-l); color: #fff; }
 .lv-row.k-perk .lv-card { box-shadow: inset 0 0 0 1.5px rgba(98, 216, 255, .55); }
 .lv-row.k-perk .lv-node { box-shadow: inset 0 0 0 2.5px var(--teal-hi); }
 

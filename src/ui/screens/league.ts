@@ -1,7 +1,10 @@
 /**
  * The Proving Grounds (ranked league) screens.
- *  - 'league'        hub: your rank emblem and Glory, today's ranked fights, three challengers, the season ladder, tier rewards.
- *  - 'leagueresult'  after a bout: Glory rows count in, the division bar fills, and a promotion ceremony plays on a rank up.
+ *  - 'league'        hub: your rank emblem and Glory, today's ranked fights and Daily Spoils, three challengers, this week's
+ *                    season ladder, tier rewards. While locked it is a preview of what waits after the chapter 2 boss.
+ *  - 'leagueresult'  after a bout: the hero over the beaten rival, Glory rows count in, one animated Glory value drives the
+ *                    number, the division bar and its label, a promotion ceremony plays on a rank up, then the next tier and
+ *                    the next challenger are teased with Continue / Next bout.
  * Fights run on the normal combat screen (`combat` with { league: true }); see the combat hooks below.
  * All rules live in src/core/league.ts; this file only renders and calls them.
  */
@@ -10,17 +13,20 @@ import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { sfx, buzz, playMusic, leagueSfx } from '../../game/audio';
-import { button, iconBtn, itemArt, tokenPill, countUp, confetti, rewardBurst, enemyArtKey } from '../components';
-import { bodyThumb } from './preview';
+import { button, iconBtn, itemArt, tokenPill, confetti, rewardBurst, enemyArtKey, ribbon, stage } from '../components';
+import { bodyThumb, battleBgKey, battleBgFilter } from './preview';
 import { celebrateXp } from '../levelup';
-import { rewardChip } from '../itemkit';
+import { rewardChip, type RewardSpec } from '../itemkit';
+import { buildRig } from '../rig';
 import { getWeapon, getHero, DEFAULT_SKIN } from '../../core/content/items';
+import { getMission, MISSIONS, isMissionCleared } from '../../core/content/campaign';
 import { isoWeek } from '../../core/run';
 import {
-  LEAGUE_NAME, LEAGUE_RANKED_PER_DAY, LEAGUE_MIN_SEASON_FIGHTS, LEAGUE_FRAMES, DIV_GLORY, TIERS, TIER_REWARDS, SLOT_LABEL, GLORY,
-  activeLeagueFight, challengers, claimSeason, finishLeagueFight, forfeitLeagueFight, getTwist, gloryFor, leagueFightTitle, leagueOf,
-  leagueUnlocked, placeOf, rankOf, rankedLeft, saveLeagueFight, seasonReward, standings, startLeagueFight, syncLeague,
-  type Challenger, type LeagueResult, type LeagueReward, type RivalRow, type SeasonResult,
+  LEAGUE_NAME, LEAGUE_RANKED_PER_DAY, LEAGUE_MIN_SEASON_FIGHTS, LEAGUE_DAILY_WINS, LEAGUE_FRAMES, DIV_GLORY, TIERS, TIER_REWARDS, SLOT_LABEL, GLORY,
+  SEASON_BANDS, FIRST_CROWN, activeLeagueFight, bestTitle, challengers, claimReward, claimSeason, dailySpoils, finishLeagueFight, forfeitLeagueFight,
+  getTwist, gloryFor, leagueFightTitle, leagueOf, leagueUnlocked, placeOf, rankOf, rankedLeft, saveLeagueFight, seasonReward, standings,
+  startLeagueFight, syncLeague, leagueUnlockProgress,
+  type Challenger, type FinalRow, type LeagueFight, type LeagueResult, type LeagueReward, type RankInfo, type RivalRow, type SeasonResult,
 } from '../../core/league';
 import type { CombatMods } from '../../core/mods';
 import type { CombatState, EncounterDef, HeroId, SaveState } from '../../core/types';
@@ -34,6 +40,7 @@ const fmtCountdown = (ms: number): string => {
   const d = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
   return d > 0 ? `${d}d ${hh}h` : hh > 0 ? `${hh}h ${mm}m` : `${mm}m`;
 };
+const unlockLabel = (): string => leagueUnlockProgress(store.save).label;
 
 /** Selected challenger slot (module scope: survives a trip to the loadout and back). */
 let picked: Challenger['slot'] = 'rival';
@@ -54,6 +61,7 @@ function avatarImg(a: RivalRow['avatar']): string {
   return a.kind === 'hero' ? img(bodyThumb(a.id, a.id === store.save.loadout.hero ? store.save.loadout.skin : DEFAULT_SKIN[a.id as HeroId] ?? '')) : img(enemyArtKey(a.id));
 }
 
+/** Shared top bar (back, title, token pill); the title shrinks so the pill always fits. */
 function pageHead(title: string, onBack: () => void, right?: HTMLElement | null): HTMLElement {
   return h('div', { class: 'lg-head page-head' },
     h('div', { class: 'ph-slot ph-l' }, iconBtn('back', 'Back', onBack, 'sm')),
@@ -61,9 +69,12 @@ function pageHead(title: string, onBack: () => void, right?: HTMLElement | null)
     h('div', { class: 'ph-slot ph-r' }, right ?? null));
 }
 
+const CHEST_SPEC: Record<NonNullable<LeagueReward['chest']>, { kind: RewardSpec['kind']; short: string }> = {
+  victory: { kind: 'chest', short: 'Chest' }, epic: { kind: 'epicChest', short: 'Epic+' }, vault: { kind: 'vault', short: 'Vault' },
+};
 function rewardChips(rw: LeagueReward, size: 'sm' | 'md' = 'sm', compact = false): HTMLElement[] {
   const out: HTMLElement[] = [];
-  if (rw.chest) out.push(rewardChip({ kind: rw.chest === 'epic' ? 'epicChest' : 'chest' }, { size, ...(compact ? { text: rw.chest === 'epic' ? 'Epic+' : 'Chest' } : {}) }));
+  if (rw.chest) { const c = CHEST_SPEC[rw.chest]; out.push(rewardChip({ kind: c.kind }, { size, cls: `lg-rw-${rw.chest}`, ...(compact ? { text: c.short } : {}) })); }
   if (rw.tokens > 0) out.push(rewardChip({ kind: 'tokens', amount: rw.tokens }, { size }));
   if (rw.xp > 0) out.push(rewardChip({ kind: 'xp', amount: rw.xp }, { size }));
   if (rw.frame) out.push(rewardChip({ kind: 'frame', label: `${LEAGUE_FRAMES[rw.frame]} frame` }, { size, text: compact ? 'Frame' : `${LEAGUE_FRAMES[rw.frame]} frame` }));
@@ -71,13 +82,36 @@ function rewardChips(rw: LeagueReward, size: 'sm' | 'md' = 'sm', compact = false
   return out;
 }
 
+/** Text on the division bar for a Glory value shown inside `as` (a rank). At the rollover it reads "Promoted!". */
+function barLabel(g: number, as: RankInfo): string {
+  if (!as.next) return `${fmtN(g)} Glory`;
+  if (g >= as.next) return 'Promoted!';
+  return `${Math.max(0, Math.floor(g - as.floor))} / ${DIV_GLORY}`;
+}
+const barPct = (g: number, as: RankInfo): number => (as.next ? Math.max(0, Math.min(100, ((g - as.floor) / DIV_GLORY) * 100)) : 100);
+
 /** Glory bar within the current division. */
 function divBar(glory: number): HTMLElement {
   const r = rankOf(glory);
-  const pct = Math.max(0, Math.min(100, r.progress * 100));
   return h('div', { class: `lg-bar t-${r.tier.id}`, role: 'meter', 'aria-label': r.next ? `${glory - r.floor} of ${DIV_GLORY} Glory to the next division` : 'Top division',
     'aria-valuemin': '0', 'aria-valuemax': String(DIV_GLORY), 'aria-valuenow': String(Math.min(DIV_GLORY, glory - r.floor)) },
-  h('i', { style: { width: `${pct}%` } }), h('b', { class: 'num' }, r.next ? `${glory - r.floor} / ${DIV_GLORY}` : `${fmtN(glory)} Glory`));
+  h('i', { style: { width: `${barPct(glory, r)}%` } }), h('b', { class: 'num' }, barLabel(glory, r)));
+}
+
+/** "Glory 270" plus ▲ win / ▼ loss odds for a challenger. */
+function odds(win: number, loss: number): HTMLElement {
+  return h('span', { class: 'lg-odds' },
+    h('em', { class: 'up' }, svg(LG_ICON.up, 'lg-g'), h('span', null, 'Win'), h('b', { class: 'num' }, `+${win}`)),
+    h('em', { class: 'down' }, svg(LG_ICON.down, 'lg-g'), h('span', null, 'Loss'), h('b', { class: 'num' }, `−${Math.abs(loss)}`)));
+}
+
+/** Daily Spoils meter: a chest and LEAGUE_DAILY_WINS win pips. */
+function spoilsMeter(wins: number, paid: boolean, cls = ''): HTMLElement {
+  const n = Math.min(LEAGUE_DAILY_WINS, wins);
+  return h('div', { class: `lg-spoils${paid ? ' paid' : ''} ${cls}`, role: 'img', 'aria-label': paid ? 'Daily Spoils earned today' : `Daily Spoils: ${n} of ${LEAGUE_DAILY_WINS} wins today` },
+    rewardChip({ kind: 'chest' }, { size: 'sm', text: '' }),
+    h('span', { class: 'lg-spoils-t' }, h('b', null, 'Daily Spoils'), h('small', null, paid ? 'Victory Chest earned. New spoils tomorrow.' : `Win ${LEAGUE_DAILY_WINS} bouts today for a Victory Chest`)),
+    h('span', { class: 'lg-spoils-pips' }, ...Array.from({ length: LEAGUE_DAILY_WINS }, (_, i) => h('i', { class: i < n ? 'on' : '' }))));
 }
 
 // ---------------------------------------------------------------- combat hooks (small, called by combat.ts)
@@ -92,10 +126,11 @@ export interface LeagueFightHook {
   timing: unknown;
 }
 
-/** The open league bout, or null. */
+/** The open league bout, or null. Also pins the twist chip under the foe's HP plate once the fight screen is up. */
 export function leagueFight(save: SaveState): LeagueFightHook | null {
   const f = activeLeagueFight(save);
   if (!f) return null;
+  attachTwistChip(f);
   return { loadout: { hero: f.hero, weapon: f.weapon, skin: f.skin }, encounter: f.encounter, state: f.combat, mods: f.mods, title: leagueFightTitle(f), chapter: f.opp.chapter, timing: f.timing ?? null };
 }
 /** Save the live bout (after every committed action). */
@@ -106,13 +141,46 @@ export function leagueFinish(state: CombatState): void {
   if (!r.error) store.set(r.save);
   app.replace('leagueresult');
 }
+if (import.meta.env.DEV) (window as unknown as { __lgFinish?: (s: CombatState) => void }).__lgFinish = leagueFinish;
+
+/**
+ * The ranked twist, visible in the fight: a small chip under the foe's HP plate (inside the combat HUD); tap it for the rule.
+ * The combat screen is built after leagueFight() returns, so the chip waits for its HUD (a few frames) and is added once.
+ */
+function attachTwistChip(f: LeagueFight): void {
+  const tw = getTwist(f.opp.twist);
+  let tries = 0;
+  const tryAttach = () => {
+    const huds = document.querySelectorAll<HTMLElement>('.combat-screen .cb-hud');
+    const hud = huds[huds.length - 1];
+    if (!hud) { if (++tries < 60) window.setTimeout(tryAttach, 80); return; }
+    if (hud.querySelector('.lg-twist-chip')) return;
+    const tip = h('span', { class: 'lg-twist-tip', role: 'tooltip', id: `lgtw-${f.id}` }, h('b', null, tw.name), h('span', null, tw.text));
+    const chip = h('button', { class: `lg-twist-chip${tw.hard ? ' hard' : ''}`, type: 'button', 'aria-describedby': tip.id, 'aria-expanded': 'false', 'aria-label': `Twist: ${tw.name}. ${tw.text}` },
+      svg(LG_ICON.twist, 'lg-g'), h('span', null, tw.name), svg(LG_ICON.info, 'lg-g lg-i'), tip);
+    let shut = 0;
+    const set = (open: boolean) => { chip.classList.toggle('open', open); chip.setAttribute('aria-expanded', String(open)); window.clearTimeout(shut); if (open) shut = window.setTimeout(() => set(false), 3800); };
+    chip.addEventListener('click', (e) => { e.stopPropagation(); sfx('tap'); set(!chip.classList.contains('open')); });
+    hud.append(chip);
+    // first look: show the rule for a moment so nobody misses it
+    if (!f.combat.turn || f.combat.turn <= 1) window.setTimeout(() => { if (chip.isConnected) set(true); }, 700);
+  };
+  window.setTimeout(tryAttach, 0);
+}
 
 // ---------------------------------------------------------------- Home entry
 
-/** A small entry tile for Home: mini emblem, rank, ranked fights left. Null while locked. */
+/** A small entry tile for Home: mini emblem, rank, ranked fights left. While locked it is a teaser with the unlock step. */
 export function leagueEntry(): HTMLElement | null {
   const s = store.save;
-  if (!leagueUnlocked(s)) return null;
+  if (!leagueUnlocked(s)) {
+    const m = getMission(leagueUnlockProgress(s).missionId);
+    const b = h('button', { class: 'lg-entry locked', type: 'button', 'aria-label': `${LEAGUE_NAME}, locked. Beat ${unlockLabel()} to enter.` },
+      emblem(15, 34, { divs: false, locked: true }), h('span', { class: 'lg-entry-t' }, h('b', null, 'Ranked'), h('small', null, m ? `Beat ${m.chapter}-${m.index}` : 'Beat ch. 2')),
+      svg(LG_ICON.lock, 'lg-g lg-lock'));
+    b.addEventListener('click', () => { sfx('tap'); buzz(6); app.push('league'); });
+    return b;
+  }
   const l = leagueOf(s);
   const g = l.glory ?? 0;
   const r = rankOf(g);
@@ -129,11 +197,11 @@ export function leagueEntry(): HTMLElement | null {
 
 /**
  * Home: dock the entry tile on the vista, just above the Home action column at the left edge (clear of the hero, who stands
- * centre-right). Hidden when the vista has no room for it under the level strip. Call after every Home render.
+ * centre-right). Hidden when the vista has no room for it under the level strip, and during the first mission. Call after every Home render.
  */
 export function leagueDock(host: HTMLElement, body: HTMLElement): void {
   let dock = host.querySelector<HTMLElement>(':scope > .home-league');
-  const tile = leagueEntry();
+  const tile = isMissionCleared(store.save, MISSIONS[0]?.id ?? 'c1m1') ? leagueEntry() : null;
   if (!tile) { dock?.remove(); return; }
   if (!dock) { dock = h('div', { class: 'home-league' }); host.append(dock); }
   const d = dock;
@@ -152,6 +220,34 @@ export function leagueDock(host: HTMLElement, body: HTMLElement): void {
   const w = d as HTMLElement & { _ro?: ResizeObserver; _place?: () => void };
   w._place = place;
   if (!w._ro && typeof ResizeObserver !== 'undefined') { w._ro = new ResizeObserver(() => w._place?.()); w._ro.observe(body); w._ro.observe(host); }
+}
+
+// ---------------------------------------------------------------- locked preview
+
+function lockedPreview(): HTMLElement[] {
+  const u = leagueUnlockProgress(store.save);
+  const path = { length: u.total };
+  const done = u.done;
+  const pct = u.total ? Math.round((done / u.total) * 100) : 0;
+  const ladder = h('div', { class: 'lg-lk-ladder', 'aria-hidden': 'true' }, ...TIERS.map((t, i) => h('span', { class: `t-${t.id}` }, emblem(i * 3 + 2, i === TIERS.length - 1 ? 64 : 48, { divs: false, locked: true }), h('small', null, t.name))));
+  const top = TIER_REWARDS[TIER_REWARDS.length - 1]!;
+  return [
+    h('section', { class: 'lg-card lg-locked' },
+      h('div', { class: 'lg-lk-hero' }, h('i', { class: 'lg-aurora', 'aria-hidden': 'true' }), emblem(17, 128, { divs: false, cls: 'float' }), svg(LG_ICON.lock, 'lg-g lg-lk-pad')),
+      h('small', { class: 'lg-lk-kicker' }, 'Locked preview'),
+      h('h2', null, `Beat ${unlockLabel()} to enter the ${LEAGUE_NAME}`),
+      h('p', null, 'Duel rival champions for Glory, climb six tiers from Iron to Frost Champion, and top a new leaderboard every week.'),
+      h('div', { class: 'lg-lk-prog', role: 'meter', 'aria-label': `Campaign progress to the unlock: ${done} of ${path.length} missions`, 'aria-valuemin': '0', 'aria-valuemax': String(path.length), 'aria-valuenow': String(done) },
+        h('div', { class: 'lg-bar' }, h('i', { style: { width: `${pct}%` } }), h('b', { class: 'num' }, `${done} / ${path.length} missions`))),
+      ladder),
+    h('section', { class: 'lg-card lg-lk-perks' },
+      h('h3', { class: 'lg-sub' }, glyph('crown'), 'What waits inside'),
+      h('ul', null,
+        h('li', null, glyph('swords'), h('span', null, h('b', null, `${LEAGUE_RANKED_PER_DAY} ranked bouts a day`), ' against named champions, each with a twist rule.')),
+        h('li', null, glyph('chest'), h('span', null, h('b', null, 'Daily Spoils'), `: win ${LEAGUE_DAILY_WINS} bouts in a day for a Victory Chest.`)),
+        h('li', null, glyph('ladder'), h('span', null, h('b', null, 'Weekly seasons'), ': a placement chest every week, up to Epic+.')),
+        h('li', null, glyph('glory'), h('span', null, h('b', null, 'Aurora Vaults'), ` at Ember and Frost, plus the ${LEAGUE_FRAMES[top.frame!]} frame and title.`)))),
+  ];
 }
 
 // ---------------------------------------------------------------- hub
@@ -174,9 +270,9 @@ register('league', () => {
     tickers.length = 0;
     const s = store.save;
     if (!leagueUnlocked(s)) {
-      body.replaceChildren(h('section', { class: 'lg-card lg-locked' }, emblem(0, 120, { locked: true }),
-        h('h2', null, 'Locked'), h('p', null, 'Defeat the Chapter 2 boss to enter the Proving Grounds: ranked duels against rival champions, weekly seasons and tier rewards.')));
-      cta.replaceChildren();
+      body.replaceChildren(...lockedPreview());
+      const go = button('Campaign', 'big wide glow', () => { sfx('tap'); app.reset('campaign'); }, 'swords');
+      cta.replaceChildren(go);
       return;
     }
     const l = leagueOf(s);
@@ -189,34 +285,39 @@ register('league', () => {
     const chips: HTMLElement[] = [];
     if ((l.streak ?? 0) >= 2) chips.push(h('span', { class: 'lg-chip streak' }, glyph('streak'), `${l.streak} win streak`));
     if (l.shield) chips.push(h('span', { class: 'lg-chip shield' }, glyph('shield'), 'Shield ready'));
-    const titles = l.titles ?? [];
+    const title = bestTitle(l.titles);
     kids.push(h('section', { class: `lg-rank t-${r.tier.id}` },
       h('div', { class: 'lg-rank-em' }, emblem(r.index, 132, { cls: 'float' })),
       h('div', { class: 'lg-rank-txt' },
-        titles.length ? h('span', { class: 'lg-title-tag' }, titles[titles.length - 1]) : null,
+        title ? h('span', { class: 'lg-title-tag' }, title) : null,
         h('h2', { class: 'lg-rank-name' }, r.name),
         h('div', { class: 'lg-glory' }, glyph('glory'), h('b', { class: 'num' }, fmtN(g)), h('span', null, 'Glory')),
         divBar(g),
         h('small', { class: 'lg-next' }, r.next ? `Next: ${rankOf(r.next).name}` : 'The summit. Hold it.'),
         chips.length ? h('div', { class: 'lg-chips' }, ...chips) : null)));
 
-    // today's ranked fights
+    // today's ranked fights + Daily Spoils
     const left = rankedLeft(s, now);
     const resetIn = h('b', { class: 'num' }, fmtCountdown(DAY - (now % DAY)));
     tickers.push(() => { resetIn.textContent = fmtCountdown(DAY - (Date.now() % DAY)); });
+    const sp = dailySpoils(s, now);
     kids.push(h('section', { class: 'lg-daily' },
-      h('div', { class: 'lg-pips', 'aria-label': `${left} of ${LEAGUE_RANKED_PER_DAY} ranked fights left today` },
-        ...Array.from({ length: LEAGUE_RANKED_PER_DAY }, (_, i) => h('i', { class: i < LEAGUE_RANKED_PER_DAY - left ? 'used' : '' }, glyph('swords')))),
-      h('div', { class: 'lg-daily-t' },
-        h('b', null, left > 0 ? `${left} ranked ${left === 1 ? 'fight' : 'fights'} today` : 'Ranked fights done today'),
-        h('small', null, left > 0 ? `+${GLORY.ranked} bonus Glory and more XP each` : 'Spar for Glory, or come back in ', left > 0 ? null : resetIn))));
+      h('div', { class: 'lg-daily-row' },
+        h('div', { class: 'lg-pips', 'aria-label': `${left} of ${LEAGUE_RANKED_PER_DAY} ranked fights left today` },
+          ...Array.from({ length: LEAGUE_RANKED_PER_DAY }, (_, i) => h('i', { class: i < LEAGUE_RANKED_PER_DAY - left ? 'used' : '' }, glyph('swords')))),
+        h('div', { class: 'lg-daily-t' },
+          h('b', null, left > 0 ? `${left} ranked ${left === 1 ? 'bout' : 'bouts'} today` : 'Ranked bouts done today'),
+          h('small', null, left > 0 ? `+${GLORY.ranked} bonus Glory and more XP each` : 'Spar for Glory. New ranked bouts in ', left > 0 ? null : resetIn))),
+      spoilsMeter(sp.wins, sp.paid)));
 
     const fight = activeLeagueFight(s);
     if (fight) {
+      const tw = getTwist(fight.opp.twist);
       kids.push(h('section', { class: 'lg-card lg-live' },
         h('h3', { class: 'lg-sub' }, 'Bout in progress'),
         h('div', { class: 'lg-ch sel' }, portrait(fight.opp), h('span', { class: 'lg-ch-t' }, h('b', null, fight.opp.name), h('small', null, fight.opp.epithet),
-          h('span', { class: 'lg-twist' }, glyph('twist'), getTwist(fight.opp.twist).name)), emblem(rankOf(fight.opp.glory).index, 40))));
+          h('span', { class: 'lg-twist' }, glyph('twist'), h('b', null, tw.name), h('span', null, tw.text))),
+        h('span', { class: 'lg-ch-r' }, emblem(rankOf(fight.opp.glory).index, 40), h('small', { class: 'lg-ch-g' }, h('span', null, 'Glory '), h('b', { class: 'num' }, fmtN(fight.opp.glory)))))));
     } else {
       kids.push(h('h3', { class: 'lg-sub' }, 'Choose your challenger'));
       const list = h('div', { class: 'lg-chs', role: 'radiogroup', 'aria-label': 'Challengers' });
@@ -225,9 +326,8 @@ register('league', () => {
         const win = gloryFor({ won: true, ranked, mine: g, theirs: c.glory, streak: l.streak ?? 0 }).total;
         const loss = gloryFor({ won: false, ranked, mine: g, theirs: c.glory, streak: 0 }).total;
         const tw = getTwist(c.twist);
-        const w = getWeapon(c.weapon);
         const card = h('button', { class: `lg-ch s-${c.slot}${picked === c.slot ? ' sel' : ''}`, type: 'button', role: 'radio', 'aria-checked': String(picked === c.slot),
-          'aria-label': `${SLOT_LABEL[c.slot]}: ${c.name} ${c.epithet}, ${rankOf(c.glory).name}. Twist: ${tw.name}, ${tw.text} Win ${win} Glory, lose ${loss}.` },
+          'aria-label': `${SLOT_LABEL[c.slot]}: ${c.name} ${c.epithet}, ${rankOf(c.glory).name}, ${c.glory} Glory. Twist: ${tw.name}, ${tw.text} Win ${win} Glory, lose ${Math.abs(loss)}.` },
         h('span', { class: 'lg-slot' }, SLOT_LABEL[c.slot]),
         portrait(c),
         h('span', { class: 'lg-ch-t' },
@@ -235,16 +335,15 @@ register('league', () => {
           h('span', { class: 'lg-twist' }, glyph('twist'), h('b', null, tw.name), h('span', null, tw.text))),
         h('span', { class: 'lg-ch-r' },
           emblem(rankOf(c.glory).index, 38),
-          h('small', { class: 'num' }, fmtN(c.glory)),
-          w ? h('span', { class: 'lg-wpn', title: w.name }, itemArt(w.id, 24)) : null,
-          h('span', { class: 'lg-odds num' }, h('em', { class: 'up' }, `+${win}`), h('em', { class: 'down' }, `${loss}`))));
+          h('small', { class: 'lg-ch-g' }, h('span', null, 'Glory '), h('b', { class: 'num' }, fmtN(c.glory)))),
+        odds(win, loss));
         card.addEventListener('click', () => { if (picked === c.slot) return; picked = c.slot; leagueSfx('leagueSelect'); buzz(6); render(); });
         list.append(card);
       }
       kids.push(list);
     }
 
-    // season ladder
+    // this week's season ladder
     const rows = standings(s, now);
     const place = placeOf(rows);
     const ends = isoWeek(now).endsAt;
@@ -261,36 +360,39 @@ register('league', () => {
     });
     const season = l.season;
     const fightsLeft = Math.max(0, LEAGUE_MIN_SEASON_FIGHTS - (season?.fights ?? 0));
-    const full = h('button', { class: 'lg-link', type: 'button' }, 'Full standings');
+    const full = h('button', { class: 'lg-link', type: 'button' }, 'Full standings and rewards');
     full.addEventListener('click', () => { sfx('tap'); openStandings(rows); });
-    const rw = seasonReward(place);
+    const rw = claimReward(s, { place, reward: seasonReward(place) });
     kids.push(h('section', { class: 'lg-card lg-season' },
-      h('div', { class: 'lg-season-top' }, h('h3', { class: 'lg-sub' }, glyph('ladder'), 'Weekly season'), h('span', { class: 'lg-ends' }, glyph('clock'), 'ends in ', endsEl)),
-      h('div', { class: 'lg-place' }, h('b', { class: 'num' }, `#${place}`), h('span', null, `of ${rows.length}`),
-        h('span', { class: 'lg-place-rw' }, ...(fightsLeft > 0 ? [h('small', null, `Fight ${fightsLeft} more ${fightsLeft === 1 ? 'bout' : 'bouts'} to earn season rewards`)] : rewardChips(rw)))),
+      h('div', { class: 'lg-season-top' }, h('h3', { class: 'lg-sub' }, glyph('ladder'), 'This week'), h('span', { class: 'lg-ends' }, glyph('clock'), 'ends in ', endsEl)),
+      h('div', { class: 'lg-place' },
+        h('span', { class: 'lg-place-n' }, h('small', null, 'Live place'), h('b', { class: 'num' }, `#${place}`), h('span', null, `of ${rows.length}`)),
+        h('span', { class: 'lg-place-rw' }, ...(fightsLeft > 0
+          ? [h('small', null, `Fight ${fightsLeft} more ${fightsLeft === 1 ? 'bout' : 'bouts'} to earn a placement chest`)]
+          : [h('small', null, 'If the week ended now'), h('span', { class: 'lg-place-chips' }, ...rewardChips(rw, 'sm', true))]))),
       ladder, full));
 
     // tier rewards
-    const tiers = h('div', { class: 'lg-tiers scroll-x' });
+    const tiers = h('div', { class: 'lg-tiers' });
     TIERS.forEach((t, i) => {
       const reached = (l.bestTier ?? 0) >= i;
       const rwd = TIER_REWARDS[i];
-      tiers.append(h('div', { class: `lg-tier t-${t.id}${reached ? ' got' : ''}${r.tierIndex === i ? ' here' : ''}` },
-        emblem(i * 3 + 2, 64, { divs: false, locked: !reached }),
+      tiers.append(h('div', { class: `lg-tier t-${t.id}${reached ? ' got' : ''}${r.tierIndex === i ? ' here' : ''}${rwd?.chest === 'vault' ? ' vault' : ''}` },
+        emblem(i * 3 + 2, 52, { divs: false, locked: !reached }),
         h('b', null, t.title),
-        h('small', { class: 'num' }, `${fmtN(i * 3 * DIV_GLORY)}+`),
-        rwd ? h('div', { class: 'lg-tier-rw' }, ...rewardChips(rwd, 'sm', true)) : h('small', { class: 'lg-tier-rw none' }, 'Start'),
-        reached && rwd ? h('span', { class: 'lg-got' }, 'Earned') : null));
+        h('small', { class: 'num' }, `${fmtN(i * 3 * DIV_GLORY)}+ Glory`, reached && rwd ? h('span', { class: 'lg-got' }, ' · Earned') : r.tierIndex === i ? h('span', { class: 'lg-here' }, ' · You') : null),
+        rwd ? h('div', { class: 'lg-tier-rw' }, ...rewardChips(rwd, 'sm', true)) : h('small', { class: 'lg-tier-rw none' }, 'Start')));
     });
-    kids.push(h('section', { class: 'lg-card' }, h('h3', { class: 'lg-sub' }, glyph('crown'), 'Tier rewards'), h('p', { class: 'lg-fine left' }, 'Paid once, the first time you reach each tier.'), tiers));
+    kids.push(h('section', { class: 'lg-card' }, h('h3', { class: 'lg-sub' }, glyph('crown'), 'Tier rewards'), h('p', { class: 'lg-fine left' }, 'Paid once, the first time you reach each tier. Ember and Frost hold Aurora Vaults.'), tiers));
 
     kids.push(h('section', { class: 'lg-card lg-how' }, h('h3', { class: 'lg-sub' }, 'How it works'),
       h('ul', null,
         h('li', null, `Win bouts for Glory. Every ${DIV_GLORY} Glory is a division; three divisions make a tier.`),
-        h('li', null, `Your first ${LEAGUE_RANKED_PER_DAY} fights each day are ranked: +${GLORY.ranked} Glory on a win.`),
+        h('li', null, `Your first ${LEAGUE_RANKED_PER_DAY} bouts each day are ranked: +${GLORY.ranked} Glory on a win.`),
+        h('li', null, `Win ${LEAGUE_DAILY_WINS} bouts in a day (ranked or spar) for the Daily Spoils chest.`),
         h('li', null, 'Champions are tougher but pay more; win streaks add Glory.'),
         h('li', null, 'Losses never drop you out of a tier, and a fresh promotion is shielded once.'),
-        h('li', null, 'Seasons end every Monday (UTC): placement rewards, then Glory drops one tier.'))));
+        h('li', null, 'Seasons end every Monday (UTC): a placement chest, then Glory drops one tier.'))));
 
     body.replaceChildren(...kids);
 
@@ -320,12 +422,14 @@ register('league', () => {
 
   const openStandings = (rows: RivalRow[]) => {
     const list = h('ol', { class: 'lg-ladder full' }, ...rows.map((r, i) => ladderRow(r, i + 1)));
+    const crowned = (leagueOf(store.save).titles ?? []).includes('Season Champion');
     openModal(h('div', { class: 'panel lg-sheet' },
-      h('div', { class: 'lg-sheet-top' }, h('h2', { class: 'ribbon small' }, 'Season standings'), iconBtn('close', 'Close', () => closeModal(), 'sm')),
+      h('div', { class: 'lg-sheet-top' }, h('h2', { class: 'ribbon small' }, 'This week'), iconBtn('close', 'Close', () => closeModal(), 'sm')),
       h('div', { class: 'lg-sheet-body scroll-y' }, list,
         h('h3', { class: 'lg-sub' }, 'Placement rewards'),
-        h('div', { class: 'lg-prw' }, ...[[1, '1st'], [3, '2nd–3rd'], [10, '4th–10th'], [21, '11th+']].map(([p, lbl]) =>
-          h('div', null, h('b', null, String(lbl)), h('span', null, ...rewardChips(seasonReward(Number(p)))))))),
+        h('p', { class: 'lg-fine left' }, `Fight at least ${LEAGUE_MIN_SEASON_FIGHTS} bouts in the week to qualify.`),
+        h('div', { class: 'lg-prw' }, ...SEASON_BANDS.map((b) => h('div', null, h('b', null, b.label), h('span', null, ...rewardChips(seasonReward(b.upTo), 'sm', true))))),
+        crowned ? null : h('div', { class: 'lg-prw crown' }, h('div', null, h('b', null, 'First 1st place'), h('span', null, ...rewardChips(FIRST_CROWN, 'sm', true))))),
     ));
   };
 
@@ -384,105 +488,226 @@ function versus(opp: Challenger, ranked: boolean, done: () => void): void {
 
 // ---------------------------------------------------------------- season results
 
+function finalTable(rows: FinalRow[]): HTMLElement {
+  const ol = h('ol', { class: 'lg-ladder lg-final' });
+  let prev = 0;
+  for (const r of rows) {
+    if (prev && r.place > prev + 1) ol.append(h('li', { class: 'gap', 'aria-hidden': 'true' }, '···'));
+    ol.append(h('li', { class: `${r.you ? 'you' : ''} p${Math.min(4, r.place)}` },
+      h('span', { class: 'lg-lp num' }, String(r.place)),
+      h('span', { class: 'lg-av' }, h('img', { src: avatarImg(r.avatar), alt: '' })),
+      h('span', { class: 'lg-ln' }, h('b', null, r.you ? 'You' : r.name)),
+      emblem(r.rank, 24, { divs: false }),
+      h('span', { class: 'lg-lg num' }, fmtN(r.glory))));
+    prev = r.place;
+  }
+  return ol;
+}
+
 function seasonModal(res: SeasonResult, after: () => void): void {
   leagueSfx('leagueSeason');
   const r = rankOf(res.glory);
   const podium = res.place <= 3;
-  const box = h('div', { class: `panel lg-seasonres${podium ? ' podium' : ''}` },
-    h('h2', { class: 'ribbon small' }, 'Season over'),
-    h('p', { class: 'lg-fine' }, `Season ${res.key.replace('-W', ' · Week ')}`),
-    h('div', { class: 'lg-sr-em' }, emblem(r.index, 120)),
-    h('div', { class: 'lg-sr-place' }, h('b', { class: 'num' }, `#${res.place}`), h('span', null, `of ${res.of} · ${r.name}`)),
-    res.reward ? h('div', { class: 'lg-sr-rw' }, ...rewardChips(res.reward, 'md')) : h('p', { class: 'lg-fine' }, `Fight at least ${LEAGUE_MIN_SEASON_FIGHTS} bouts in a season to earn placement rewards.`),
-    h('p', { class: 'lg-fine' }, 'A new season begins. Your Glory dropped one tier: climb back and higher.'),
-    button(res.reward && !res.claimed ? 'Claim' : 'Continue', 'gold wide', () => {
+  const reward = res.reward && !res.claimed ? claimReward(store.save, res) : res.reward;
+  const crown = reward === FIRST_CROWN;
+  const box = h('div', { class: `panel lg-seasonres${podium ? ' podium' : ''}${crown ? ' crown' : ''}` },
+    h('h2', { class: 'ribbon small' }, 'Last week'),
+    h('p', { class: 'lg-fine' }, `Final standings · ${res.key.replace('-W', ' · Week ')}`),
+    h('div', { class: 'lg-sr-top' },
+      h('div', { class: 'lg-sr-em' }, emblem(r.index, 84)),
+      h('div', { class: 'lg-sr-place' }, h('small', null, 'You finished'), h('b', { class: 'num' }, `#${res.place}`), h('span', null, `of ${res.of} · ${r.name}`))),
+    res.table?.length ? finalTable(res.table) : null,
+    reward ? h('div', { class: 'lg-sr-rw' }, h('small', null, crown ? 'First crown: Aurora Vault' : 'Placement chest'), h('div', null, ...rewardChips(reward, 'md')))
+      : h('p', { class: 'lg-fine' }, `Fight at least ${LEAGUE_MIN_SEASON_FIGHTS} bouts in a week to earn a placement chest.`),
+    h('p', { class: 'lg-fine' }, 'This week has begun and your Glory dropped one tier. Climb back, and higher.'),
+    button(res.reward && !res.claimed ? 'Claim' : 'Continue', 'gold wide glow', () => {
       const c = claimSeason(store.save);
       store.set(c.save);
       closeModal();
-      if (res.reward && !res.claimed) { sfx('coin'); celebrateXp(c.xpSummary ?? null, 300); }
+      if (res.reward && !res.claimed) {
+        sfx('coin');
+        if (c.result?.chests?.length) toast(c.result.reward?.chest === 'vault' ? 'Aurora Vault added' : 'Victory Chest added');
+        celebrateXp(c.xpSummary ?? null, 300);
+      }
       after();
     }));
   openModal(box, { dismissable: false });
-  if (podium && !reduced()) window.setTimeout(() => confetti(box, { count: 40 }), 250);
+  if ((podium || crown) && !reduced()) window.setTimeout(() => confetti(box, { count: 40 }), 250);
 }
 
 // ---------------------------------------------------------------- result + promotion ceremony
 
 register('leagueresult', () => {
   const el = h('div', { class: 'lg-screen lg-result' });
-  el.append(h('div', { class: 'lg-bg', 'aria-hidden': 'true' }, h('i', { class: 'lg-aurora' }), h('i', { class: 'lg-grid' })));
   const res = leagueOf(store.save).last ?? null;
   if (!res) {
+    el.append(h('div', { class: 'lg-bg', 'aria-hidden': 'true' }, h('i', { class: 'lg-aurora' })));
     return { el, onShow: () => { setTimeout(() => app.replace('league'), 0); } };
   }
+  const won = res.won;
+  el.classList.add(won ? 'win' : 'loss');
+  const st = stage(battleBgKey(res.opp.chapter), 1280 / 850);
+  st.el.style.filter = battleBgFilter(res.opp.chapter);
+  el.append(st.el, h('div', { class: 'lg-res-veil', 'aria-hidden': 'true' }));
+
   const rb = rankOf(res.before);
   const ra = rankOf(res.after);
-  const stamp = h('div', { class: `lg-stamp ${res.won ? 'win' : 'loss'}` }, res.won ? 'Victory' : res.forfeit ? 'Forfeit' : 'Defeat');
-  const vsLine = h('div', { class: 'lg-res-vs' }, portrait(res.opp, 'sm'), h('span', null, h('small', null, res.ranked ? 'Ranked bout' : 'Spar'), h('b', null, res.opp.name)));
-  const em = h('div', { class: 'lg-res-em' }, emblem(rb.index, 120));
+  const l = leagueOf(store.save);
+
+  // top: the shared ribbon plaque and the bout line
+  const plaque = ribbon(won ? 'Victory' : res.forfeit ? 'Forfeit' : 'Defeat');
+  plaque.classList.add('lg-plaque');
+  const sub = h('p', { class: 'lg-res-sub' }, h('span', null, res.ranked ? 'Ranked bout' : 'Spar'), h('i', { 'aria-hidden': 'true' }, '·'), h('b', null, `vs ${res.opp.name}`));
+
+  // scene: your hero over the beaten rival (or the rival standing tall over you)
+  const scene = h('div', { class: 'lg-res-scene', 'aria-hidden': 'true' });
+  const lo = res.hero && res.weapon && getHero(res.hero) && getWeapon(res.weapon) ? { hero: res.hero, skin: res.skin ?? '', weapon: res.weapon } : store.save.loadout;
+  const rig = buildRig({ hero: lo.hero, skin: lo.skin, weapon: lo.weapon, family: getWeapon(lo.weapon)?.family, pose: won ? 'victory' : 'guard', height: 210, breathe: true });
+  rig.classList.add('lg-res-hero');
+  const foe = h('div', { class: 'lg-res-foe' }, h('img', { src: img(enemyArtKey(res.opp.enemyId)), alt: '' }));
+  scene.append(h('i', { class: 'lg-res-rays' }), h('i', { class: 'lg-res-floor' }), foe, rig);
+
+  // rank card: emblem, name, one animated Glory value, the bar and its label
+  const em = h('div', { class: 'lg-res-em' }, emblem(rb.index, 92));
   const rankName = h('h2', { class: 'lg-rank-name' }, rb.name);
   const gloryNum = h('b', { class: 'num' }, fmtN(res.before));
-  const delta = h('span', { class: `lg-delta ${res.delta >= 0 ? 'up' : 'down'}` }, `${res.delta >= 0 ? '+' : ''}${res.delta}`);
-  const bar = h('div', { class: `lg-bar t-${rb.tier.id}` }, h('i', { style: { width: `${rb.progress * 100}%` } }), h('b', { class: 'num' }, ''));
+  const delta = h('span', { class: `lg-delta ${res.delta >= 0 ? 'up' : 'down'}` }, `${res.delta >= 0 ? '+' : '−'}${Math.abs(res.delta)}`);
+  const bar = h('div', { class: `lg-bar big t-${rb.tier.id}` }, h('i', { style: { width: `${barPct(res.before, rb)}%` } }), h('b', { class: 'num' }, barLabel(res.before, rb)));
+  const barFill = bar.firstChild as HTMLElement;
   const barTxt = bar.querySelector('b')!;
-  const setBarText = (g: number) => { const r = rankOf(g); barTxt.textContent = r.next ? `${g - r.floor} / ${DIV_GLORY}` : `${fmtN(g)} Glory`; };
-  setBarText(res.before);
-  const rows = h('ul', { class: 'lg-rows' }, ...res.rows.map((r) => h('li', { class: r.value >= 0 ? 'up' : 'down' }, h('span', null, r.label), h('b', { class: 'num' }, `${r.value >= 0 ? '+' : ''}${r.value}`))));
+  barFill.style.transition = 'none';
+  let shownRank = rb;
+  const show = (g: number, as: RankInfo) => {
+    gloryNum.textContent = fmtN(g);
+    barFill.style.width = `${barPct(g, as)}%`;
+    const t = barLabel(g, as);
+    barTxt.textContent = t;
+    bar.classList.toggle('full', t === 'Promoted!');
+  };
+  const setRank = (r: RankInfo) => {
+    shownRank = r;
+    em.replaceChildren(emblem(r.index, 92));
+    rankName.textContent = r.name;
+    bar.className = `lg-bar big t-${r.tier.id}`;
+  };
+
+  const rows = h('ul', { class: 'lg-rows' }, ...res.rows.map((r) => h('li', { class: r.value >= 0 ? 'up' : 'down' }, h('span', null, r.label), h('b', { class: 'num' }, `${r.value >= 0 ? '+' : '−'}${Math.abs(r.value)}`))));
+
+  // streak flame, XP, chests
   const extra = h('div', { class: 'lg-res-extra' });
+  if (won && res.streak >= 1) extra.append(h('span', { class: `lg-flame${res.streak >= 3 ? ' hot' : ''}`, 'aria-label': `${res.streak} win streak` }, glyph('streak', 'lg-g lg-flame-g'), h('b', { class: 'num' }, `×${res.streak}`), h('small', null, 'streak')));
   if (res.xp > 0) extra.append(rewardChip({ kind: 'xp', amount: res.xp }, { size: 'md' }));
-  if (res.streak >= 2) extra.append(h('span', { class: 'lg-chip streak' }, glyph('streak'), `${res.streak} win streak`));
   if (res.shieldUsed) extra.append(h('span', { class: 'lg-chip shield' }, glyph('shield'), 'Shield held your division'));
+  if (res.floorHeld) extra.append(h('span', { class: 'lg-chip shield' }, glyph('shield'), `${rb.tier.name} floor held`));
   if (res.xpCapped) extra.append(h('small', { class: 'lg-fine' }, 'Daily league XP limit reached.'));
-  const actions = h('div', { class: 'lg-actions two' },
-    button('Home', 'plum wide', () => { app.reset('home'); }),
-    button('Next bout', 'gold wide', () => { app.back(); }));
+
+  // Daily Spoils
+  const sp = dailySpoils(store.save, Date.now());
+  const spoils = spoilsMeter(res.dayWins ?? sp.wins, res.spoils || sp.paid, res.spoils ? 'fresh' : '');
+
+  // next tier preview (what the next climb pays)
+  const nextBox = h('div', { class: 'lg-next-tier' });
+  const fillNext = () => {
+    const r = rankOf(res.after);
+    if (!r.next) { nextBox.replaceChildren(h('span', { class: 'lg-nt-t' }, h('b', null, 'The summit'), h('small', null, 'Hold Frost Champion through the week.'))); return; }
+    const nr = rankOf(r.next);
+    const newTier = nr.tierIndex > (l.bestTier ?? 0) ? TIER_REWARDS[nr.tierIndex] : null;
+    nextBox.replaceChildren(emblem(nr.index, 44, { locked: true }),
+      h('span', { class: 'lg-nt-t' }, h('small', null, newTier ? 'Next tier' : 'Next division'), h('b', null, nr.name), h('span', { class: 'num' }, `${fmtN(r.next - res.after)} Glory to go`)),
+      ...(newTier ? [h('span', { class: 'lg-nt-rw' }, ...rewardChips(newTier, 'sm', true).slice(0, 2))] : []));
+  };
+  fillNext();
+
+  // the next challenger, teased
+  const nextC = !activeLeagueFight(store.save) ? challengers(store.save).find((c) => c.slot === picked) ?? null : null;
+  const left = rankedLeft(store.save, Date.now());
+  const teaser = nextC ? h('div', { class: `lg-teaser s-${nextC.slot}` },
+    portrait(nextC, 'sm'),
+    h('span', { class: 'lg-teaser-t' }, h('small', null, `Next up · ${SLOT_LABEL[nextC.slot]}`), h('b', null, nextC.name),
+      h('span', null, glyph('twist'), getTwist(nextC.twist).name)),
+    emblem(rankOf(nextC.glory).index, 34, { divs: false })) : null;
+
   const card = h('section', { class: 'lg-card lg-res-card' },
-    h('div', { class: 'lg-res-top' }, em, h('div', { class: 'lg-res-rk' }, rankName, h('div', { class: 'lg-glory' }, glyph('glory'), gloryNum, delta), bar)),
-    rows, extra);
-  el.append(h('div', { class: 'lg-body lg-res-body' }, stamp, vsLine, card, actions));
+    h('div', { class: 'lg-res-top' }, em, h('div', { class: 'lg-res-rk' }, rankName, h('div', { class: 'lg-glory' }, glyph('glory'), gloryNum, h('span', null, 'Glory'), delta), bar)),
+    rows, extra.childElementCount ? extra : null, nextBox);
+
+  const actions = h('div', { class: 'lg-actions two lg-res-actions' },
+    button('Continue', 'plum wide', () => { sfx('tap'); app.back(); }),
+    button(h('span', { class: 'lg-go' }, h('span', null, 'Next bout'), h('small', null, left > 0 ? `Ranked · ${left} left` : 'Spar')), 'gold wide glow lg-next-btn', () => nextBout()));
+
+  const body = h('div', { class: 'lg-body lg-res-body scroll-y' }, h('div', { class: 'lg-res-head' }, plaque, sub), scene, card, spoils, teaser);
+  el.append(body, h('div', { class: 'lg-cta lg-res-cta' }, actions));
+
+  const nextBout = () => {
+    if (!nextC) { app.back(); return; }
+    const r = startLeagueFight(store.save, nextC.slot, Date.now());
+    if (r.error) { app.back(); return; }
+    store.set(r.save);
+    leagueSfx('leagueVersus'); buzz([20, 30, 40]);
+    const f = activeLeagueFight(store.save)!;
+    versus(f.opp, f.ranked, () => app.replace('combat', { league: true }));
+  };
+
+  /** One animated Glory value drives the number, the bar and its label (they can never disagree). */
+  const tally = (from: number, to: number, as: RankInfo, ms: number): Promise<void> => new Promise((done) => {
+    if (ms <= 0 || from === to) { show(to, as); done(); return; }
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms);
+      const e = 1 - Math.pow(1 - k, 3);
+      show(Math.round(from + (to - from) * e), as);
+      if (k < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
 
   let played = false;
   const play = async () => {
     if (played) return; played = true;
     const fast = reduced();
-    sfx(res.won ? 'victory' : 'defeat');
+    sfx(won ? 'victory' : 'defeat');
     if (!fast) {
-      await anim(stamp, [{ transform: 'scale(2.2) rotate(-6deg)', opacity: 0 }, { transform: 'scale(1) rotate(-3deg)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'both' });
+      void anim(plaque, [{ transform: 'scale(1.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'both' });
+      if (won) window.setTimeout(() => foe.classList.add('beaten'), 220);
+      await wait(320);
       const lis = [...rows.children] as HTMLElement[];
-      for (let i = 0; i < lis.length; i++) {
-        lis[i].classList.add('in'); leagueSfx('leagueGlory', { n: i }); await wait(170);
-      }
+      for (let i = 0; i < lis.length; i++) { lis[i].classList.add('in'); leagueSfx('leagueGlory', { n: i }); await wait(190); }
     } else [...rows.children].forEach((x) => x.classList.add('in'));
-    // Glory and bar: fill to the division edge first on a promotion
-    const fillTo = async (from: number, to: number, ms: number) => {
-      countUp(gloryNum, from, to, ms, { format: fmtN, sound: false });
-      const r = rankOf(to);
-      const pct = rankOf(from).index !== r.index ? (to > from ? 100 : 0) : r.progress * 100;
-      (bar.firstChild as HTMLElement).style.width = `${pct}%`;
-      setBarText(to);
-      await wait(ms);
-    };
+    if (fast && won) foe.classList.add('beaten');
+    barFill.style.transition = '';
     if (res.promoted) {
-      await fillTo(res.before, Math.min(res.after, rb.next ?? res.after), fast ? 0 : 600);
+      await tally(res.before, rb.next ?? res.after, rb, fast ? 0 : 750);
+      if (!fast) await wait(260);
       await promotion(res);
-      em.replaceChildren(emblem(ra.index, 120));
-      rankName.textContent = ra.name;
-      bar.className = `lg-bar t-${ra.tier.id}`;
-      (bar.firstChild as HTMLElement).style.transition = 'none';
-      (bar.firstChild as HTMLElement).style.width = '0%';
-      void bar.offsetWidth;
-      (bar.firstChild as HTMLElement).style.transition = '';
-      await fillTo(ra.floor, res.after, fast ? 0 : 400);
-      gloryNum.textContent = fmtN(res.after);
+      setRank(ra);
+      barFill.style.transition = 'none'; show(ra.floor, ra); void bar.offsetWidth; barFill.style.transition = '';
+      await tally(ra.floor, res.after, ra, fast ? 0 : 500);
     } else {
-      await fillTo(res.before, res.after, fast ? 0 : 700);
-      if (res.demoted) { leagueSfx('leagueDemote'); em.replaceChildren(emblem(ra.index, 120)); rankName.textContent = ra.name; bar.className = `lg-bar t-${ra.tier.id}`; (bar.firstChild as HTMLElement).style.width = `${ra.progress * 100}%`; toast(`Demoted to ${ra.name}`); }
+      await tally(res.before, Math.max(res.after, res.demoted ? rb.floor : res.after), rb, fast ? 0 : 750);
+      if (res.demoted) { leagueSfx('leagueDemote'); setRank(ra); show(res.after, ra); toast(`Demoted to ${ra.name}`); }
       else if (res.shieldUsed) leagueSfx('leagueShield');
     }
+    show(res.after, shownRank);
+    if (res.spoils) { spoils.classList.add('pop'); if (!fast) rewardBurst(spoils, { rarity: 'rare', sound: false }); sfx('coin'); }
+    nextBox.classList.add('in');
+    teaser?.classList.add('in');
     celebrateXp(res.xpSummary ?? null, 400);
   };
 
-  return { el, onShow: () => { playMusic('home'); void play(); } };
+  /** Keep the whole hero (weapon included) inside the scene. */
+  const fitHero = () => {
+    rig.style.scale = '';
+    const room = scene.clientHeight - 4;
+    let top = Infinity, bot = -Infinity;
+    rig.querySelectorAll('img').forEach((im) => { const b = im.getBoundingClientRect(); if (b.height) { top = Math.min(top, b.top); bot = Math.max(bot, b.bottom); } });
+    if (room > 0 && bot > top) rig.style.scale = String(Math.max(0.4, Math.min(1, room / (bot - top))));
+  };
+  const onResize = () => { st.layout(); fitHero(); };
+  return {
+    el,
+    onShow: () => { playMusic('home'); onResize(); requestAnimationFrame(fitHero); window.addEventListener('resize', onResize); void play(); },
+    onHide: () => window.removeEventListener('resize', onResize),
+  };
 });
 
 /** The promotion ceremony: the old emblem breaks away, the new one slams in with rays; a new tier adds its rewards. */
@@ -498,7 +723,7 @@ function promotion(res: LeagueResult): Promise<void> {
     const rw = res.tierReward;
     const rwRow = tierUp && rw ? h('div', { class: 'lg-cer-rw' }, h('small', null, `${ra.tier.title} tier reward`), h('div', null, ...rewardChips(rw, 'md'))) : null;
     const btn = button('Continue', 'gold wide', () => close());
-    const ov = h('div', { class: `lg-ceremony t-${ra.tier.id}${big ? ' tier' : ''}`, role: 'dialog', 'aria-label': `Promoted to ${ra.name}` },
+    const ov = h('div', { class: `lg-ceremony t-${ra.tier.id}${big ? ' tier' : ''}${rw?.chest === 'vault' ? ' vault' : ''}`, role: 'dialog', 'aria-label': `Promoted to ${ra.name}` },
       h('i', { class: 'lg-cer-rays', 'aria-hidden': 'true' }), h('i', { class: 'lg-cer-flash', 'aria-hidden': 'true' }),
       h('div', { class: 'lg-cer-stage' }, oldEm, newEm),
       h('div', { class: 'lg-cer-txt' }, h('small', null, big ? 'New tier' : 'Promoted'), h('b', null, ra.name)),
@@ -522,7 +747,7 @@ function announce(): void {
     h('div', { class: 'lg-ann-art', 'aria-hidden': 'true' }, h('i', { class: 'lg-aurora' }), emblem(15, 96, { divs: false, cls: 'float' }), emblem(17, 128, { divs: false, cls: 'float' }), emblem(9, 96, { divs: false, cls: 'float' })),
     h('small', null, 'New mode unlocked'),
     h('h2', { class: 'display' }, `The ${LEAGUE_NAME}`),
-    h('p', null, `Duel rival champions for Glory. Climb from Iron to Frost Champion, win ${LEAGUE_RANKED_PER_DAY} ranked bouts a day, and top the weekly season.`),
+    h('p', null, `Duel rival champions for Glory. Climb from Iron to Frost Champion, win ${LEAGUE_DAILY_WINS} bouts a day for the Daily Spoils, and top the weekly season.`),
     h('div', { class: 'lg-actions two' },
       button('Later', 'plum wide', () => closeModal()),
       button('Enter', 'gold wide glow', () => { closeModal(); app.push('league'); })));

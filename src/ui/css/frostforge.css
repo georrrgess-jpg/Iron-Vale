@@ -167,3 +167,55 @@
 /* level reward icon with an Aurora Vault riding on its corner (Warden levels 20/40/60) */
 .rw-ic.has-vault { position: relative; overflow: visible; }
 .rw-ic .rw-vault { position: absolute; right: -18%; bottom: -14%; z-index: 1; filter: drop-shadow(0 2px 3px rgba(2,6,12,.6)); pointer-events: none; }
+
+/* ---------------- Home: Proving Grounds card + one reward action (critic A3/A4) ----------------
+   In the action column under PLAY (normal flow, so it can never cover the mission card). The tier colour tints the
+   emblem well and the Glory bar; the frame stays glacier steel. */
+.home-pills.hm-row { display: flex; gap: 8px; align-items: stretch; }
+.hm-league { position: relative; flex: 1 1 auto; min-width: 0; min-height: 56px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 5px 10px 5px 6px; border: 0; cursor: pointer; color: var(--ivory); text-align: left; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  background: none; border-image: var(--ff-plate-ready) 12 fill / 9px; filter: drop-shadow(0 3px 6px rgba(2,6,12,.5)); }
+.hm-league::after { content: ''; position: absolute; inset: 1px; pointer-events: none; clip-path: var(--chamfer-s);
+  background: radial-gradient(80% 140% at 0% 50%, color-mix(in srgb, var(--tc, var(--teal)) 30%, transparent), transparent 60%),
+              linear-gradient(100deg, transparent 40%, rgba(160,230,255,.10) 50%, transparent 60%) no-repeat -120% 0 / 60% 100%; }
+.hm-league.ready::after { animation: hl-sheen 3.6s ease-in-out 1.2s infinite; }
+@keyframes hl-sheen { 0%, 55% { background-position: 0 0, -120% 0; } 100% { background-position: 0 0, 260% 0; } }
+.hm-league .hl-em { position: relative; z-index: 1; width: 44px; height: 44px; display: grid; place-items: center; clip-path: var(--chamfer-s);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tc, #62d8ff) 45%, #13202f), #0b121c 78%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc-hi, #62d8ff) 55%, transparent); }
+.hm-league .hl-em .lg-emblem { width: 40px; height: 40px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.hm-league .hl-txt { position: relative; z-index: 1; display: grid; gap: 2px; min-width: 0; }
+.hm-league .hl-txt small { font: 800 .6875rem/1.1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--teal-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-league .hl-txt b { font: 700 1rem/1.1 var(--font-display); letter-spacing: .02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-league .hl-bar { display: block; height: 5px; margin-top: 2px; background: rgba(3,8,14,.8); box-shadow: inset 0 0 0 1px rgba(98,216,255,.16); }
+.hm-league .hl-bar i { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--tc, #1fb4e8) 70%, #0b121c), var(--tc-hi, #62d8ff)); box-shadow: 0 0 6px color-mix(in srgb, var(--tc-hi, #62d8ff) 60%, transparent); }
+.hm-league .hl-cta { position: relative; z-index: 1; display: grid; justify-items: center; line-height: 1; padding-left: 8px; border-left: 1px solid rgba(98,216,255,.22); }
+.hm-league .hl-cta b { font: 800 1.125rem/1 var(--font-ui); color: var(--gold-hi); }
+.hm-league .hl-cta small { font: 700 .6875rem/1.1 var(--font-ui); color: var(--ivory-dim); text-transform: uppercase; letter-spacing: .08em; }
+.hm-league .rb-dot { top: -4px; right: -3px; }
+.hm-league:active { transform: translateY(1px) scale(.985); filter: brightness(1.1) drop-shadow(0 2px 4px rgba(2,6,12,.5)); }
+.reduced .hm-league.ready::after { animation: none; }
+
+/* Claim all: one ember action; a count badge instead of a pile of dots */
+.claimall-pill.ready { border-image-source: var(--ff-plate-ember) !important; }
+.claimall-pill .pb-ico { color: var(--gold-hi); }
+.claimall-pill.ready small { color: var(--gold-hi); }
+.claimall-pill .ca-count { flex: none; margin-left: 2px; min-width: 22px; height: 22px; padding: 0 5px; display: grid; place-items: center;
+  font: 900 .8125rem/1 var(--font-ui); font-style: normal; color: #fff; background: linear-gradient(#ff7a5c, #e0432f); border: 1.5px solid #ffd6c9; box-shadow: 0 1px 3px rgba(0,0,0,.55); }
+.hm-row .claimall-pill.compact, .hm-row .pill-btn.open-chest { flex: 0 0 auto; max-width: 42%; }
+.hm-row .claimall-pill.compact { padding: 3px 12px 3px 8px; gap: 6px; }
+.hm-row .pill-btn.open-chest small { display: none; }
+@container homebody (max-width: 24rem) {
+  .hm-league { gap: 7px; padding: 5px 8px 5px 5px; }
+  .hm-league .hl-em { width: 36px; height: 36px; }
+  .hm-league .hl-em .lg-emblem { width: 32px; height: 32px; }
+  .hm-league .hl-txt small { font-size: .625rem; letter-spacing: .07em; }
+  .hm-league .hl-cta { padding-left: 6px; }
+  .hm-row .claimall-pill.compact .pb-ico { display: none; }
+  .hm-row .claimall-pill.compact { padding: 3px 20px 3px 10px; }
+  .hm-row .claimall-pill.compact .ca-count { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 3px; font-size: .6875rem; border-width: 1px; }
+  .hm-row .pill-btn.open-chest .fc-ring { display: none; }
+}
+/* the Rewards count badge sits inside its button (no label spill at large text sizes) */
+.rewards-btn .rb-count { top: 2px; right: 2px; min-width: 20px; height: 20px; font-size: 12px; }
+@media (max-height: 620px) { .hm-league { min-height: 50px; } .hm-league .hl-bar { display: none; } }
+@media (max-height: 600px) { .home-pills[data-n="1"] .claimall-pill small { display: block; } }

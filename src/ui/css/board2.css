@@ -3,15 +3,15 @@
 
 /* ---------- frame + grooves ---------- */
 .combat-screen .board {
-  background: repeating-linear-gradient(135deg, rgba(255,255,255,.018) 0 2px, rgba(0,0,0,0) 2px 6px), radial-gradient(130% 110% at 50% 0%, #34294a 0, #261d37 55%, #1c1529 100%);
+  background: repeating-linear-gradient(135deg, rgba(255,255,255,.018) 0 2px, rgba(0,0,0,0) 2px 6px), radial-gradient(130% 110% at 50% 0%, #2f3844 0, #222932 55%, #191e25 100%);
   border-color: #8a6aa0 #6a4f80 #54406a #7a5d90;
-  box-shadow: 0 0 0 2px #1b1426, 0 9px 18px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,214,140,.30), inset 0 3px 10px rgba(0,0,0,.7);
+  box-shadow: 0 0 0 2px #171c23, 0 9px 18px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,182,140,.30), inset 0 3px 10px rgba(0,0,0,.7);
   contain: layout style;
 }
 .combat-screen .board .board-fx { contain: paint; }
 .combat-screen .board .cell:not(.tile) {
-  background: radial-gradient(120% 120% at 50% 0%, #1d1529 0, #0f0a16 100%);
-  box-shadow: inset 0 2px 4px rgba(0,0,0,.85), inset 0 -1px 0 rgba(255,235,190,.07), 0 1px 0 rgba(255,235,190,.06), 0 0 0 1px rgba(0,0,0,.35);
+  background: radial-gradient(120% 120% at 50% 0%, #191e25 0, #0f0a16 100%);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.85), inset 0 -1px 0 rgba(255,214,190,.07), 0 1px 0 rgba(255,214,190,.06), 0 0 0 1px rgba(0,0,0,.35);
 }
 
 /* ---------- gem / rune-stone tiles ---------- */
@@ -26,34 +26,34 @@
     linear-gradient(135deg, rgba(255,255,255,.26) 0, rgba(255,255,255,.04) 42%, rgba(0,0,0,0) 52%, rgba(0,0,0,.2) 100%),
     linear-gradient(180deg, var(--t-hi) 0, var(--t-face) 16%, var(--t-face) 62%, var(--t-lo) 100%);
   box-shadow: inset 0 1.5px 0 rgba(255,255,255,.62), inset 0 -3px 0 rgba(0,0,0,.28), inset 1.5px 0 0 rgba(255,255,255,.16), inset -1.5px 0 0 rgba(0,0,0,.15),
-    inset 0 0 0 1px var(--t-edge), 0 0 0 1.5px #140c1d, 0 2px 3px 1px rgba(0,0,0,.45);
+    inset 0 0 0 1px var(--t-edge), 0 0 0 1.5px #0f141a, 0 2px 3px 1px rgba(0,0,0,.45);
 }
 /* gloss: one diagonal band that sweeps across a tile when `.tglint` is set (idle, and on placement) */
 .tile::after { content: ''; position: absolute; inset: -30% -60%; pointer-events: none; opacity: 0; transform: translateX(-70%) skewX(-18deg);
   background: linear-gradient(90deg, rgba(255,255,255,0) 38%, rgba(255,255,255,.62) 50%, rgba(255,255,255,0) 62%); }
 .tile.tglint::after { animation: tileGlint .78s var(--gd, 0ms) ease-out both; }
 @keyframes tileGlint { 0% { opacity: 0; transform: translateX(-70%) skewX(-18deg); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateX(70%) skewX(-18deg); } }
-.piece .tile { box-shadow: inset 0 1.5px 0 rgba(255,255,255,.62), inset 0 -3px 0 rgba(0,0,0,.28), inset 1.5px 0 0 rgba(255,255,255,.16), inset -1.5px 0 0 rgba(0,0,0,.15), inset 0 0 0 1px var(--t-edge), 0 0 0 1.5px #140c1d, 0 3px 4px rgba(0,0,0,.5); }
+.piece .tile { box-shadow: inset 0 1.5px 0 rgba(255,255,255,.62), inset 0 -3px 0 rgba(0,0,0,.28), inset 1.5px 0 0 rgba(255,255,255,.16), inset -1.5px 0 0 rgba(0,0,0,.15), inset 0 0 0 1px var(--t-edge), 0 0 0 1.5px #0f141a, 0 3px 4px rgba(0,0,0,.5); }
 
 /* ---------- drag: lifted piece, ghost, previews ---------- */
 .combat-screen .piece.floating { transition: rotate .16s ease-out; will-change: transform, rotate; filter: none; }
 .combat-screen .piece.floating.lifted, .combat-screen .piece.floating.lifted.snapped { filter: none; }
-.combat-screen .piece.floating.lifted .tile { box-shadow: inset 0 1.5px 0 rgba(255,255,255,.62), inset 0 -3px 0 rgba(0,0,0,.28), inset 0 0 0 1px var(--t-edge), 0 0 0 1.5px #140c1d, 0 0 0 3px rgba(95,240,224,.6), 0 12px 10px -3px rgba(0,0,0,.55); }
-.combat-screen .piece.floating.lifted.snapped .tile { box-shadow: inset 0 1.5px 0 rgba(255,255,255,.62), inset 0 -3px 0 rgba(0,0,0,.28), inset 0 0 0 1px var(--t-edge), 0 0 0 1.5px #140c1d, 0 0 0 3px rgba(255,226,150,.85), 0 6px 6px -2px rgba(0,0,0,.5); }
-.combat-screen .piece.floating.invalid .tile { box-shadow: inset 0 1.5px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.28), 0 0 0 1.5px #140c1d, 0 0 0 3px rgba(232,120,120,.65), 0 12px 10px -3px rgba(0,0,0,.5); }
+.combat-screen .piece.floating.lifted .tile { box-shadow: inset 0 1.5px 0 rgba(255,255,255,.62), inset 0 -3px 0 rgba(0,0,0,.28), inset 0 0 0 1px var(--t-edge), 0 0 0 1.5px #0f141a, 0 0 0 3px rgba(95,240,224,.6), 0 12px 10px -3px rgba(0,0,0,.55); }
+.combat-screen .piece.floating.lifted.snapped .tile { box-shadow: inset 0 1.5px 0 rgba(255,255,255,.62), inset 0 -3px 0 rgba(0,0,0,.28), inset 0 0 0 1px var(--t-edge), 0 0 0 1.5px #0f141a, 0 0 0 3px rgba(255,188,150,.85), 0 6px 6px -2px rgba(0,0,0,.5); }
+.combat-screen .piece.floating.invalid .tile { box-shadow: inset 0 1.5px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.28), 0 0 0 1.5px #0f141a, 0 0 0 3px rgba(232,120,120,.65), 0 12px 10px -3px rgba(0,0,0,.5); }
 .ghost.ok { animation: ghostIn 150ms ease-out both; }
 .ghost.ok::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; box-shadow: 0 0 12px 2px var(--g-hi), inset 0 0 8px var(--g-hi); opacity: .5; animation: ghostGlow .75s ease-in-out infinite alternate; }
 @keyframes ghostIn { from { transform: scale(.88); opacity: .3; } to { transform: none; opacity: 1; } }
 @keyframes ghostGlow { from { opacity: .3; } to { opacity: .85; } }
 .ghost.bad { animation: ghostIn 120ms ease-out both; }
-.line-mark { border-color: rgba(255,244,205,.95); box-shadow: 0 0 12px rgba(255,226,150,.5); background: rgba(255,230,160,.10); animation: linePulse .8s ease-in-out infinite alternate; }
+.line-mark { border-color: rgba(255,223,205,.95); box-shadow: 0 0 12px rgba(255,188,150,.5); background: rgba(255,195,160,.10); animation: linePulse .8s ease-in-out infinite alternate; }
 @keyframes linePulse { from { opacity: .55; } to { opacity: 1; } }
-.cell.willclear { filter: none; box-shadow: inset 0 0 0 2px #fff4cf, inset 0 0 10px rgba(255,236,170,.6), 0 0 8px rgba(255,226,150,.55); }
-.cell.willclear::after, .cell.tile.willclear::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(255,248,215,.45); opacity: .3; transform: none; animation: wcPulse .7s ease-in-out infinite alternate; }
+.cell.willclear { filter: none; box-shadow: inset 0 0 0 2px #ffe1cf, inset 0 0 10px rgba(255,201,170,.6), 0 0 8px rgba(255,188,150,.55); }
+.cell.willclear::after, .cell.tile.willclear::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(255,230,215,.45); opacity: .3; transform: none; animation: wcPulse .7s ease-in-out infinite alternate; }
 @keyframes wcPulse { from { opacity: .12; } to { opacity: .5; } }
 /* almost-complete lines: the missing cells shimmer faintly */
 .cell.near::after { content: ''; position: absolute; inset: 1px; border-radius: inherit; pointer-events: none; opacity: 0;
-  box-shadow: inset 0 0 0 1px rgba(255,218,130,.55), inset 0 0 7px rgba(255,214,120,.3); animation: nearPulse 2.6s ease-in-out infinite; }
+  box-shadow: inset 0 0 0 1px rgba(255,176,130,.55), inset 0 0 7px rgba(255,170,120,.3); animation: nearPulse 2.6s ease-in-out infinite; }
 @keyframes nearPulse { 0%, 100% { opacity: 0; } 50% { opacity: .85; } }
 
 /* ---------- clear FX ---------- */
@@ -61,7 +61,7 @@
 .combat-screen .board .cfx.lite { animation: cfxlite2 var(--t) var(--d) ease-in both; will-change: transform, opacity; }
 @keyframes cfxrich2 { 0% { transform: scale(1); opacity: 1; } 26% { transform: scale(1.18); opacity: 1; } 60% { opacity: 1; } 100% { transform: scale(.15) rotate(var(--r)); opacity: 0; } }
 @keyframes cfxlite2 { from { transform: scale(1); opacity: 1; } to { transform: scale(.25); opacity: 0; } }
-.cfx.tile::after { inset: 0; transform: none; opacity: 0; background: #fff8dc; }
+.cfx.tile::after { inset: 0; transform: none; opacity: 0; background: #ffe9dc; }
 .cfx.rich.tile::after { animation: cfxFlash var(--t) var(--d) ease-out both; }
 .cfx.lite.tile::after { animation: cfxFlash var(--t) var(--d) ease-out both; }
 @keyframes cfxFlash { 0% { opacity: 0; } 16% { opacity: .95; } 55% { opacity: .55; } 100% { opacity: 0; } }
@@ -71,30 +71,30 @@
   6% { opacity: 1; }
   38% { transform: translate(calc(-50% + var(--sx) * .75), calc(-50% + var(--sy) * .75 - var(--sf) * .45)) scale(1.05) rotate(calc(var(--sr) * .5)); opacity: 1; animation-timing-function: cubic-bezier(.5,0,.9,.6); }
   100% { transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy) + var(--sf))) scale(.3) rotate(var(--sr)); opacity: 0; } }
-.cshard.acc { background: #fff3c4; box-shadow: 0 0 6px #ffd36a; border-radius: 50%; }
+.cshard.acc { background: #ffdac4; box-shadow: 0 0 6px #ffa16a; border-radius: 50%; }
 .cring { position: absolute; border-radius: 50%; display: none; pointer-events: none; opacity: 0; border: 4px solid rgba(var(--rc), .95); box-shadow: 0 0 16px rgba(var(--rc), .7), inset 0 0 16px rgba(var(--rc), .4);
   will-change: transform, opacity; animation: ringOut var(--rt, 460ms) var(--d, 0ms) cubic-bezier(.2,.7,.3,1) both; }
 @keyframes ringOut { 0% { transform: scale(.08); opacity: 1; } 70% { opacity: .8; } 100% { transform: scale(1); opacity: 0; } }
-.cpuff { position: absolute; border-radius: 50%; display: none; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 50%, rgba(255,240,205,.6), rgba(255,240,205,0) 70%); will-change: transform, opacity; animation: puffUp 480ms var(--d, 0ms) ease-out both; }
+.cpuff { position: absolute; border-radius: 50%; display: none; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 50%, rgba(255,223,205,.6), rgba(255,223,205,0) 70%); will-change: transform, opacity; animation: puffUp 480ms var(--d, 0ms) ease-out both; }
 @keyframes puffUp { 0% { transform: translateY(0) scale(.4); opacity: 0; } 25% { opacity: .9; } 100% { transform: translateY(-5px) scale(1.7, 1.2); opacity: 0; } }
 .board-vig { position: absolute; inset: 0; z-index: 29; pointer-events: none; opacity: 0; will-change: opacity;
   background: radial-gradient(ellipse at 50% 55%, rgba(var(--vc, 255,220,130), 0) 42%, rgba(var(--vc, 255,220,130), .5) 100%); }
 
 /* ---------- tray: carved stone sockets with a gold rim ---------- */
 .combat-screen .slot {
-  background: radial-gradient(130% 100% at 50% 0%, #3a2c4d 0, #2a2037 58%, #1f1829 100%);
-  border: 2px solid #c19a5b;
-  box-shadow: inset 0 3px 8px rgba(0,0,0,.68), inset 0 -2px 0 rgba(255,225,160,.12), 0 0 0 1px #140c1d, 0 2px 0 rgba(255,225,160,.16);
+  background: radial-gradient(130% 100% at 50% 0%, #323b47 0, #242b33 58%, #1b2026 100%);
+  border: 2px solid #c1805b;
+  box-shadow: inset 0 3px 8px rgba(0,0,0,.68), inset 0 -2px 0 rgba(255,195,160,.12), 0 0 0 1px #0f141a, 0 2px 0 rgba(255,195,160,.16);
   transition: border-color .12s, box-shadow .12s;
 }
-.combat-screen .slot:not(.empty):active { border-color: #ffe7ae; box-shadow: inset 0 3px 8px rgba(0,0,0,.5), 0 0 0 1px #140c1d, 0 0 14px rgba(255,214,120,.55); }
+.combat-screen .slot:not(.empty):active { border-color: #ffccae; box-shadow: inset 0 3px 8px rgba(0,0,0,.5), 0 0 0 1px #0f141a, 0 0 14px rgba(255,170,120,.55); }
 .combat-screen .slot:not(.empty):not(.nofit) .piece { animation: trayBob 3.6s ease-in-out infinite; }
 .combat-screen .slot:nth-child(2) .piece { animation-delay: -1.2s; } .combat-screen .slot:nth-child(3) .piece { animation-delay: -2.4s; }
 .combat-screen .slot:active .piece { animation-play-state: paused; }
 @keyframes trayBob { 0%, 100% { translate: 0 1px; scale: 1; } 50% { translate: 0 -2.5px; scale: 1.035; } }
 .combat-screen .slot.nofit { border-color: #7d6551; }
 .combat-screen .slot.nofit .piece { opacity: .5; filter: grayscale(.55) brightness(.85); }
-.combat-screen .slot.nofit::after { content: ''; position: absolute; right: 6px; top: 6px; width: 16px; height: 16px; pointer-events: none; opacity: .9; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='3.5' y='7' width='9' height='7' rx='1.6' fill='%23d9b27a'/><path d='M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7' fill='none' stroke='%23d9b27a' stroke-width='1.6'/><circle cx='8' cy='10.4' r='1.1' fill='%23352440'/></svg>") center / contain no-repeat; }
+.combat-screen .slot.nofit::after { content: ''; position: absolute; right: 6px; top: 6px; width: 16px; height: 16px; pointer-events: none; opacity: .9; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='3.5' y='7' width='9' height='7' rx='1.6' fill='%23d99d7a'/><path d='M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7' fill='none' stroke='%23d99d7a' stroke-width='1.6'/><circle cx='8' cy='10.4' r='1.1' fill='%2329313b'/></svg>") center / contain no-repeat; }
 
 /* ---------- pauses + reduced motion ---------- */
 .combat-screen.timing-live .cell.near::after, .combat-screen.timing-live .ghost::after, .combat-screen.timing-live .line-mark, .combat-screen.timing-live .cell.willclear::after { animation-play-state: paused; }

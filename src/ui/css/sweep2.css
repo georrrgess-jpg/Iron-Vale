@@ -4,34 +4,34 @@
    transform writes in sweep_scale.ts. Looping ornaments (medal, ring, shimmer) are compositor-only and pause while the cursor sweeps. */
 
 /* ---- the card: engraved metal, gold hairline, riveted corners ---- */
-.combat-screen .tp-card { --tp-glow: rgba(255,130,56,.24); --tp-ring: rgba(255,150,60,.55); --tp-hair: #e0b25c; --tp-hair2: rgba(217,172,92,.30);
+.combat-screen .tp-card { --tp-glow: rgba(255,130,56,.24); --tp-ring: rgba(255,150,60,.55); --tp-hair: #e08c5c; --tp-hair2: rgba(217,138,92,.30);
   position: relative; overflow: hidden; isolation: isolate; display: grid; gap: 4px; padding: 9px 12px 8px; border-radius: 18px; border: 1px solid var(--tp-hair);
   background:
     radial-gradient(125% 95% at 0% 0%, var(--tp-glow), transparent 62%),
     repeating-linear-gradient(90deg, rgba(255,255,255,.014) 0 2px, transparent 2px 4px),
-    linear-gradient(180deg, #33254a 0%, #231933 52%, #170f24 100%);
-  box-shadow: 0 0 0 1px #0d0816, 0 0 0 2px var(--tp-hair2), 0 10px 24px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,236,190,.26), inset 0 0 0 3px rgba(12,8,20,.5), inset 0 -14px 22px rgba(0,0,0,.28); }
+    linear-gradient(180deg, #2c3643 0%, #1e252e 52%, #131920 100%);
+  box-shadow: 0 0 0 1px #0d0816, 0 0 0 2px var(--tp-hair2), 0 10px 24px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,214,190,.26), inset 0 0 0 3px rgba(12,8,20,.5), inset 0 -14px 22px rgba(0,0,0,.28); }
 .combat-screen .tp-card.k-guard { --tp-glow: rgba(70,210,200,.22); --tp-ring: rgba(110,230,220,.55); --tp-hair: #b9d8cf; --tp-hair2: rgba(120,220,208,.34); }
 /* rivets */
 .combat-screen .tp-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0; border-radius: inherit;
-  background: radial-gradient(circle at 7px 7px, #f6d98f 0 1.6px, #2b1a0a 2.2px, transparent 2.8px), radial-gradient(circle at calc(100% - 7px) 7px, #f6d98f 0 1.6px, #2b1a0a 2.2px, transparent 2.8px),
-    radial-gradient(circle at 7px calc(100% - 7px), #f6d98f 0 1.6px, #2b1a0a 2.2px, transparent 2.8px), radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #f6d98f 0 1.6px, #2b1a0a 2.2px, transparent 2.8px); opacity: .85; }
+  background: radial-gradient(circle at 7px 7px, #f6b58f 0 1.6px, #2b1a0a 2.2px, transparent 2.8px), radial-gradient(circle at calc(100% - 7px) 7px, #f6b58f 0 1.6px, #2b1a0a 2.2px, transparent 2.8px),
+    radial-gradient(circle at 7px calc(100% - 7px), #f6b58f 0 1.6px, #2b1a0a 2.2px, transparent 2.8px), radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #f6b58f 0 1.6px, #2b1a0a 2.2px, transparent 2.8px); opacity: .85; }
 /* the result ring: a static inset glow whose opacity fades in on the grade */
 .combat-screen .tp-card::after { content: ""; position: absolute; inset: 0; z-index: 6; border-radius: inherit; pointer-events: none; border: 2px solid transparent; opacity: 0; transition: opacity 90ms linear; }
-.combat-screen .tp-card[data-res="perfect"]::after { opacity: 1; border-color: #ffe08a; box-shadow: inset 0 0 20px rgba(255,214,120,.55); }
+.combat-screen .tp-card[data-res="perfect"]::after { opacity: 1; border-color: #ffb58a; box-shadow: inset 0 0 20px rgba(255,170,120,.55); }
 .combat-screen .tp-card[data-res="good"]::after { opacity: 1; border-color: #7be6d8; box-shadow: inset 0 0 16px rgba(100,230,214,.4); }
 .combat-screen .tp-card[data-res="miss"]::after { opacity: .75; border-color: #a8566a; box-shadow: inset 0 0 14px rgba(168,86,106,.35); }
 .combat-screen .tp-card > * { position: relative; z-index: 1; }
 .combat-screen .tp-card > .tp-sheen { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; width: 38%; opacity: 0; pointer-events: none; transform: translateX(-130%) skewX(-18deg);
-  background: linear-gradient(100deg, rgba(255,246,214,0), rgba(255,246,214,.6) 50%, rgba(255,246,214,0)); }
+  background: linear-gradient(100deg, rgba(255,229,214,0), rgba(255,229,214,.6) 50%, rgba(255,229,214,0)); }
 
 /* ---- header: medal + title and chips + the big damage readout ---- */
 .combat-screen .tp-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; justify-content: stretch; }
-.tp-medal { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; border: 2px solid #e0b25c;
+.tp-medal { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; border: 2px solid #e08c5c;
   background: radial-gradient(circle at 34% 26%, #6a4326, #2b160b 72%); box-shadow: inset 0 0 0 2px #190d07, 0 0 10px var(--tp-ring), 0 2px 4px rgba(0,0,0,.5); }
 .tp-medal .ico svg *:not(svg) { stroke-width: .9; }
 .tp-medal .ico svg g, .tp-medal .ico svg path { stroke: #1d0f08; }
-.tp-medal .ico { width: 30px; height: 30px; color: #ffd98a; transform-origin: 50% 85%; animation: tpsway 2.4s ease-in-out infinite; }
+.tp-medal .ico { width: 30px; height: 30px; color: #ffb58a; transform-origin: 50% 85%; animation: tpsway 2.4s ease-in-out infinite; }
 .tp-medal::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--tp-ring); opacity: 0; animation: tpring 2.4s ease-out infinite; }
 .k-guard .tp-medal { border-color: #aee9df; background: radial-gradient(circle at 34% 26%, #2c7580, #0c2c36 72%); }
 .k-guard .tp-medal .ico { color: #b6f6ee; transform-origin: 50% 50%; animation-name: tpbreath; }
@@ -40,32 +40,32 @@
 @keyframes tpring { 0% { opacity: .75; transform: scale(.92); } 70%, 100% { opacity: 0; transform: scale(1.28); } }
 .tp-id { min-width: 0; display: grid; gap: 5px; }
 .tp-line .tp-title { flex: none; }
-.tp-title { margin: 0; font: 900 1.25rem/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: #ffe2a0; -webkit-text-stroke: 3px #2a1408; paint-order: stroke fill; text-shadow: 0 2px 0 #2a1408, 0 0 12px rgba(255,160,70,.5); }
+.tp-title { margin: 0; font: 900 1.25rem/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: #ffc3a0; -webkit-text-stroke: 3px #2a1408; paint-order: stroke fill; text-shadow: 0 2px 0 #2a1408, 0 0 12px rgba(255,160,70,.5); }
 .k-guard .tp-title { color: #c9fbf4; -webkit-text-stroke-color: #082a32; text-shadow: 0 2px 0 #082a32, 0 0 12px rgba(100,230,214,.5); }
 .tp-chips { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
-.tp-chip { flex: none; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 7px 3px; border-radius: 999px; font: 800 0.6875rem/1 var(--font-ui); letter-spacing: .03em; color: var(--ivory-dim); background: rgba(8,5,14,.5); border: 1px solid rgba(217,172,92,.38); }
+.tp-chip { flex: none; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 7px 3px; border-radius: 999px; font: 800 0.6875rem/1 var(--font-ui); letter-spacing: .03em; color: var(--ivory-dim); background: rgba(8,5,14,.5); border: 1px solid rgba(217,138,92,.38); }
 .tp-chip.wpn { flex: 0 1 auto; min-width: 0; color: var(--ivory); }
-.tp-chip.atk { color: #ffd98a; border-color: rgba(255,190,90,.6); }
+.tp-chip.atk { color: #ffb58a; border-color: rgba(255,150,90,.6); }
 .tp-chip.perk { color: #ffb48a; border-color: rgba(255,140,80,.6); background: rgba(70,24,8,.5); }
 .k-guard .tp-chip { border-color: rgba(130,226,214,.38); }
 .k-guard .tp-chip.atk { color: #a8f2e8; border-color: rgba(120,230,214,.6); }
 .k-guard .tp-chip.perk { color: #ffd0d8; border-color: rgba(220,120,140,.6); background: rgba(60,16,30,.5); }
 .tp-read { display: grid; justify-items: end; gap: 3px; contain: layout style; padding: 0 2px 2px 0; }
-.tp-num { margin: 0; min-width: 2ch; text-align: right; font: 900 2rem/.9 var(--font-display); font-variant-numeric: tabular-nums; color: #ffe08a; text-shadow: 0 2px 0 #2a1408, 0 0 14px rgba(255,170,70,.6); transform-origin: 100% 60%; }
+.tp-num { margin: 0; min-width: 2ch; text-align: right; font: 900 2rem/.9 var(--font-display); font-variant-numeric: tabular-nums; color: #ffb58a; text-shadow: 0 2px 0 #2a1408, 0 0 14px rgba(255,170,70,.6); transform-origin: 100% 60%; }
 .k-guard .tp-num { color: #bdf8f0; text-shadow: 0 2px 0 #082a32, 0 0 14px rgba(100,230,214,.55); }
-.tp-num[data-g="perfect"] { color: #fff3b8; text-shadow: 0 2px 0 #3a1c04, 0 0 18px rgba(255,200,80,.95); }
+.tp-num[data-g="perfect"] { color: #ffd2b8; text-shadow: 0 2px 0 #3a1c04, 0 0 18px rgba(255,144,80,.95); }
 .tp-num[data-g="good"] { color: #c4fff2; text-shadow: 0 2px 0 #06303a, 0 0 14px rgba(90,230,210,.8); }
-.tp-read small { font: 800 0.625rem/1 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: rgba(236,214,170,.7); }
+.tp-read small { font: 800 0.625rem/1 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: rgba(236,194,170,.7); }
 
 /* ---- multi-hit Guard: one pip per pulse ---- */
 .combat-screen .tpulses { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 0; }
 .combat-screen .tpulses:empty { display: none; }
-.tpulses .tphit { font: 800 0.6875rem/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: rgba(236,214,170,.75); margin-right: 3px; }
-.combat-screen .tpulses i { position: relative; width: 14px; height: 14px; border-radius: 50%; background: #241830; border: 1.5px solid #7c6290; box-shadow: inset 0 2px 3px rgba(0,0,0,.6); }
-.combat-screen .tpulses i.now { background: radial-gradient(circle at 35% 30%, #fff, #ffe2b0 58%, #d99a48); border-color: #ffd0a0; }
-.combat-screen .tpulses i.now::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #ffd7a0; opacity: 0; animation: tpnow 1s ease-out infinite; }
+.tpulses .tphit { font: 800 0.6875rem/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: rgba(236,194,170,.75); margin-right: 3px; }
+.combat-screen .tpulses i { position: relative; width: 14px; height: 14px; border-radius: 50%; background: #1d232b; border: 1.5px solid #7c6290; box-shadow: inset 0 2px 3px rgba(0,0,0,.6); }
+.combat-screen .tpulses i.now { background: radial-gradient(circle at 35% 30%, #fff, #ffcdb0 58%, #d99a48); border-color: #ffd0a0; }
+.combat-screen .tpulses i.now::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #ffc3a0; opacity: 0; animation: tpnow 1s ease-out infinite; }
 @keyframes tpnow { 0% { opacity: .9; transform: scale(.7); } 100% { opacity: 0; transform: scale(1.25); } }
-.combat-screen .tpulses i.g-perfect { background: radial-gradient(circle at 35% 30%, #fff6cc, #f1c75d 55%, #b9852f); border-color: #fff0b8; box-shadow: 0 0 8px rgba(255,205,100,.8); }
+.combat-screen .tpulses i.g-perfect { background: radial-gradient(circle at 35% 30%, #ffdfcc, #f1935d 55%, #b9622f); border-color: #ffd2b8; box-shadow: 0 0 8px rgba(255,157,100,.8); }
 .combat-screen .tpulses i.g-good { background: radial-gradient(circle at 35% 30%, #c8fff4, #2aa89c 60%, #137a78); border-color: #a6f0e4; box-shadow: 0 0 7px rgba(90,230,210,.6); }
 .combat-screen .tpulses i.g-miss { background: #5a4868; border-color: #8c7a9a; box-shadow: none; }
 .combat-screen .tpulses i.pop { animation: tppop 340ms cubic-bezier(.2,.9,.3,1.2) both; }
@@ -73,14 +73,14 @@
 
 /* ---- the Perfect-chain meter: sits on the title row, fills gold with each Perfect in a row ---- */
 .tp-line { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.tp-chain { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 18px; padding: 0 8px; border-radius: 999px; position: relative; background: rgba(6,4,12,.5); border: 1px solid rgba(217,172,92,.24); }
+.tp-chain { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 18px; padding: 0 8px; border-radius: 999px; position: relative; background: rgba(6,4,12,.5); border: 1px solid rgba(217,138,92,.24); }
 .tp-chain .segs { display: inline-flex; gap: 5px; }
-.tp-chain .segs i { width: 8px; height: 8px; rotate: 45deg; background: #241830; border: 1px solid #6e5780; }
-.tp-chain .segs i.on { background: linear-gradient(135deg, #fffbe6, #f2c862 52%, #b9852f); border-color: #fff0b8; box-shadow: 0 0 6px rgba(255,205,110,.75); }
-.tp-chain .cx { min-width: 0; text-align: left; font: 900 0.9375rem/1 var(--font-display); color: #ffe08a; text-shadow: 0 1px 0 #2a1408, 0 0 8px rgba(255,190,80,.7); }
+.tp-chain .segs i { width: 8px; height: 8px; rotate: 45deg; background: #1d232b; border: 1px solid #6e5780; }
+.tp-chain .segs i.on { background: linear-gradient(135deg, #ffefe6, #f29762 52%, #b9622f); border-color: #ffd2b8; box-shadow: 0 0 6px rgba(255,163,110,.75); }
+.tp-chain .cx { min-width: 0; text-align: left; font: 900 0.9375rem/1 var(--font-display); color: #ffb58a; text-shadow: 0 1px 0 #2a1408, 0 0 8px rgba(255,144,80,.7); }
 .tp-chain .cx:empty { display: none; }
-.tp-chain.hot { border-color: rgba(255,208,110,.75); background: rgba(58,38,8,.55); }
-.tp-chain.blaze::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid rgba(255,210,110,.9); box-shadow: 0 0 12px rgba(255,190,80,.7); opacity: 0; animation: tpblaze 1.3s ease-in-out infinite; }
+.tp-chain.hot { border-color: rgba(255,163,110,.75); background: rgba(58,26,8,.55); }
+.tp-chain.blaze::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid rgba(255,163,110,.9); box-shadow: 0 0 12px rgba(255,144,80,.7); opacity: 0; animation: tpblaze 1.3s ease-in-out infinite; }
 @keyframes tpblaze { 0%, 100% { opacity: .1; } 50% { opacity: .85; } }
 .combat-screen .thint { font: 700 0.75rem/1.2 var(--font-ui); }
 .combat-screen .thint.first { margin-top: 2px; }
@@ -90,8 +90,8 @@
 
 /* ---- the button: a heavy enamelled plate that sinks when pressed ---- */
 .combat-screen .tbtn { position: relative; isolation: isolate; border-width: 2px; margin-bottom: 4px; letter-spacing: .08em; text-transform: uppercase; }
-.combat-screen .tbtn.gold { color: #3a1608; text-shadow: 0 1px 0 rgba(255,244,210,.75); border-color: #fff3c8;
-  background: linear-gradient(180deg, #fff1bd 0%, #ffd062 32%, #f4a02c 64%, #d96a1c 100%);
+.combat-screen .tbtn.gold { color: #3a1608; text-shadow: 0 1px 0 rgba(255,226,210,.75); border-color: #ffdcc8;
+  background: linear-gradient(180deg, #ffd5bd 0%, #ff9c62 32%, #f4752c 64%, #d96a1c 100%);
   box-shadow: 0 6px 0 #7e330c, 0 11px 18px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.6), inset 0 -3px 0 rgba(150,60,10,.38); }
 .combat-screen .tbtn.guard { color: #07343c; text-shadow: 0 1px 0 rgba(220,255,250,.6); border-color: #d6fff8;
   background: linear-gradient(180deg, #adf5ec 0%, #55d2c8 34%, #279a9c 66%, #17636e 100%);
@@ -103,7 +103,7 @@
 .combat-screen .tbtn .ico { position: relative; z-index: 1; }
 .tb-clip { position: absolute; inset: 0; z-index: 2; border-radius: inherit; overflow: hidden; pointer-events: none; }
 /* waiting state: a dark veil fades in over the plate (opacity only; the old saturate/brightness filter re-rasterised the whole button on every pass change) */
-.tb-dim { position: absolute; inset: 0; opacity: 0; background: rgba(34,22,48,.5); transition: opacity 80ms linear; }
+.tb-dim { position: absolute; inset: 0; opacity: 0; background: rgba(27,34,43,.5); transition: opacity 80ms linear; }
 .combat-screen .tbtn.idle-btn { filter: none; }
 .combat-screen .tbtn.idle-btn .tb-dim { opacity: 1; }
 .tb-shine { position: absolute; top: -10%; bottom: -10%; left: 0; width: 26%; transform: translateX(-170%) skewX(-20deg);
@@ -112,29 +112,29 @@
 .tb-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(90% 150% at 50% 25%, #fff, rgba(255,255,255,0) 72%); }
 .tb-rip { position: absolute; top: 50%; left: 50%; width: 220px; height: 220px; border-radius: 50%; opacity: 0; background: radial-gradient(circle, rgba(255,255,255,.75), rgba(255,255,255,0) 68%); transform: translate(-50%,-50%) scale(.1); }
 /* anticipation halo: a pre-painted glowing frame; only its opacity moves (synchronised to the pass in combat.ts) */
-.tb-halo { position: absolute; inset: -5px; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0; border: 2px solid rgba(255,236,170,.95);
-  box-shadow: 0 0 20px 5px rgba(255,196,86,.8), inset 0 0 14px rgba(255,222,130,.55); }
+.tb-halo { position: absolute; inset: -5px; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0; border: 2px solid rgba(255,201,170,.95);
+  box-shadow: 0 0 20px 5px rgba(255,148,86,.8), inset 0 0 14px rgba(255,176,130,.55); }
 .tbtn.guard .tb-halo { border-color: rgba(190,255,246,.95); box-shadow: 0 0 20px 5px rgba(90,230,214,.8), inset 0 0 14px rgba(150,255,238,.55); }
 
 /* ---- the scale: Ready ticks, the first-use caret, the stamp, sparks and shards ---- */
 .tscale.sw .tready { display: flex; align-items: center; justify-content: center; gap: 9px; }
 .tscale.sw[data-stage="cue"] .tready { animation: none; opacity: 1; }
 .tscale.sw .tdots { display: inline-flex; gap: 5px; }
-.tscale.sw .tdots i { width: 5px; height: 5px; rotate: 45deg; background: #f5d58c; opacity: .25; }
+.tscale.sw .tdots i { width: 5px; height: 5px; rotate: 45deg; background: #f5b28c; opacity: .25; }
 .tscale.sw[data-stage="cue"] .tdots i { animation: swdot var(--cue-ms, 350ms) linear backwards; }
 .tscale.sw[data-stage="cue"] .tdots i:nth-child(2) { animation-delay: calc(var(--cue-ms, 350ms) / 3); }
 .tscale.sw[data-stage="cue"] .tdots i:nth-child(3) { animation-delay: calc(var(--cue-ms, 350ms) * 2 / 3); }
 .tscale.sw[data-stage="cue"] .tdots i { opacity: 1; }
 @keyframes swdot { 0% { opacity: .25; transform: scale(.8); } 18% { opacity: 1; transform: scale(1.7); } 45%, 100% { opacity: 1; transform: scale(1); } }
 .tscale.sw .tcoach { position: absolute; top: 1px; left: calc(var(--sw-pad) + (100% - 2 * var(--sw-pad)) * var(--f, .5)); width: 0; height: 0; margin-left: -6px; z-index: 2; pointer-events: none; opacity: 0;
-  border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid #ffe08a; animation: swcoach .9s ease-in-out infinite; }
+  border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid #ffb58a; animation: swcoach .9s ease-in-out infinite; }
 .tscale.sw[data-stage="cue"] .tcoach, .tscale.sw[data-stage="sweep"] .tcoach { opacity: .95; }
 @keyframes swcoach { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 /* the grade stamp: slams in, PERFECT with a gold glint, MISS shakes in muted */
 .tscale.sw .tresult .chip { position: relative; overflow: hidden; height: 26px; }
 .tscale.sw .tresult .chip b { font-size: 1.0625rem; }
 .tscale.sw .tresult .chip.pop { animation: swstamp 230ms cubic-bezier(.2,.9,.25,1) both; }
-.tscale.sw .tresult .chip.g-perfect.pop { animation-name: swstampbig; animation-duration: 300ms; box-shadow: 0 0 14px rgba(255,200,90,.55); }
+.tscale.sw .tresult .chip.g-perfect.pop { animation-name: swstampbig; animation-duration: 300ms; box-shadow: 0 0 14px rgba(255,150,90,.55); }
 .tscale.sw .tresult .chip.g-miss.pop { animation: swshake 280ms ease-out both; }
 @keyframes swstamp { 0% { opacity: 0; transform: scale(1.5); } 60% { opacity: 1; transform: scale(.95); } 100% { transform: scale(1); } }
 @keyframes swstampbig { 0% { opacity: 0; transform: scale(1.9); } 50% { opacity: 1; transform: scale(.92); } 75% { transform: scale(1.08); } 100% { transform: scale(1); } }
@@ -142,11 +142,11 @@
 .tscale.sw .tresult .chip .tsheen { position: absolute; top: 0; bottom: 0; left: 0; width: 38%; pointer-events: none; transform: translateX(-130%) skewX(-18deg);
   background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.75) 50%, rgba(255,255,255,0)); animation: swsheen 520ms 120ms ease-out both; }
 @keyframes swsheen { to { transform: translateX(330%) skewX(-18deg); } }
-.tscale.sw .tspark { position: absolute; left: -4px; top: calc(var(--sw-gut) + var(--sw-trk) / 2 - 4px); width: 8px; height: 8px; opacity: 0; pointer-events: none; background: #fff4c4;
+.tscale.sw .tspark { position: absolute; left: -4px; top: calc(var(--sw-gut) + var(--sw-trk) / 2 - 4px); width: 8px; height: 8px; opacity: 0; pointer-events: none; background: #ffdac4;
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
 .tscale.sw.res-perfect .tspark { animation: swspark 560ms var(--d, 0ms) cubic-bezier(.1,.7,.3,1) both; }
 @keyframes swspark { 0% { opacity: 1; transform: translate(0,0) scale(.4) rotate(0); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(120deg); } }
-.tscale.sw .tshard { position: absolute; top: -12%; bottom: -12%; left: 50%; width: 3px; opacity: 0; pointer-events: none; background: linear-gradient(#fff, #ffe9a0); transform: translateX(0) rotate(var(--rot, 0deg)); }
+.tscale.sw .tshard { position: absolute; top: -12%; bottom: -12%; left: 50%; width: 3px; opacity: 0; pointer-events: none; background: linear-gradient(#fff, #ffc3a0); transform: translateX(0) rotate(var(--rot, 0deg)); }
 .tscale.sw.res-perfect .tshard { animation: swshard 460ms cubic-bezier(.1,.7,.3,1) both; }
 @keyframes swshard { 0% { opacity: .95; transform: translateX(0) rotate(var(--rot, 0deg)) scaleY(1); } 100% { opacity: 0; transform: translateX(var(--dx, 0)) rotate(var(--rot, 0deg)) scaleY(.35); } }
 

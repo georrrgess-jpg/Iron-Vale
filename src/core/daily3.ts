@@ -84,7 +84,7 @@ function describe(id: string): { title: string; detail: string; target: number }
   const target = TARGET[k] ?? 1;
   switch (k) {
     case 'wins': return { title: `Win ${target} fights`, detail: 'Win any missions', target };
-    case 'perfects': return { title: `Land ${target} Perfect strikes`, detail: 'Hit the gold zone while you win', target };
+    case 'perfects': return { title: `Land ${target} Perfect strikes`, detail: 'Hit the bright centre of the sweep', target };
     case 'guards': return { title: `Land ${target} Perfect guards`, detail: 'Block on time while you win', target };
     case 'multi': return { title: 'Clear 2 lines with one piece', detail: 'Once, in a won fight', target };
     case 'chest': return { title: 'Open a chest', detail: 'Any Victory Chest', target };

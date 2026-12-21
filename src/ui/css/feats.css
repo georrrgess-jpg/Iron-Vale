@@ -125,7 +125,9 @@
 @keyframes ft-pop { from { transform: scale(.3) rotate(-14deg); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ---------------------------------------------------------------- toast */
-.ik-toast.ft-toast { cursor: pointer; pointer-events: auto; }
+.ik-toast.ft-toast { cursor: pointer; pointer-events: auto; padding-right: 44px; max-width: min(94%, 380px); }
+.ik-toast.ft-toast .an-x { right: 0; }
+.ik-toast.ft-toast .ik-t-txt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ik-toast.ft-toast .ik-t-ic { background: none; }
 
 /* ---------------------------------------------------------------- Settings plate */

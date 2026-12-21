@@ -993,11 +993,13 @@ function ubMythic(part: number): void {
   [0, 6, 11, 18].forEach((n, i) => brass(0.55 + i * 0.05, semis(146.83, n), 1.8, 0.07));
   duck(3, -8);
 }
-/** Aurora Vault landing: a cold crystal chord over a heavy stone knock. */
+/** Aurora Vault landing: a heavy stone knock, a cold crystal chord, then an airy aurora shimmer that hangs over the relic. */
 function ubVault(): void {
   thump(0, 70, 0.5, 0.8, 0.4); burst(0, 0.3, 0.1, 'lowpass', 900, 300, 0.7, false, 0.2);
   [0, 7, 11, 18].forEach((n, i) => pv(semis(1046.5, n), 0.9, 'sine', 0.05, 0.05 + i * 0.05, undefined, 0.5));
   ring(0.03, 1567.98, 0.06, 1.4, [1, 2.76, 5.4]);
+  riser(0.12, 0.7, 0.03, 2400, 9000, 1.4, 'highpass');
+  padSwell(0.2, [523.25, 783.99, 987.77, 1318.51], 0.5, 1.2, 0.022);
 }
 /**
  * Heartbeat pulse for the charge: a "lub-dub" that gets higher, tighter and louder with progress `k` (0..1);
@@ -1010,13 +1012,20 @@ function ubBeat(k: number, rarity: string): void {
   // the weight of the higher tiers rides on the first thump's level instead of extra voices (this fires every beat)
   void tier;
 }
-/** A chain link or padlock giving way: metallic crack, a short ring and a dull clank (`n` = piece 0..4, the padlock is the last). */
+/**
+ * A seal piece bursting off (`n` = piece 0..4): the four steel strap halves give a bright banded-steel "tang" that climbs
+ * piece by piece; the clasp seal (the last) shatters like ice with a short crystal chord over a dull knock.
+ */
 function ubSnap(n: number, rarity: string): void {
   const tier = UB_TIER[rarity] ?? 0, last = n >= 4;
-  burst(0, 0.05, 0.22, 'highpass', 3200, 3200, 1, true, 0.1);
-  ring(0.005, 1500 + n * 170, 0.07 + 0.02 * tier, 0.34, [1, 2.76]);
-  thump(0.01, 140 - n * 8, 0.12, 0.3 + 0.07 * n, 0.5);
-  if (last) { thump(0.02, 80, 0.3, 0.5, 0.4); ring(0.03, 700, 0.1, 0.7, [1, 2.76]); }
+  burst(0, 0.05, 0.2, 'highpass', 3600, 3600, 1, true, 0.1);
+  ring(0.005, 1180 + n * 150, 0.07 + 0.02 * tier, 0.42, [1, 2.4, 3.9]);
+  thump(0.01, 150 - n * 8, 0.1, 0.26 + 0.06 * n, 0.5);
+  if (last) {
+    burst(0.01, 0.18, 0.18, 'highpass', 5000, 9000, 1, true, 0.3);
+    [0, 7, 12].forEach((st, i) => pv(semis(1318.51, st), 0.5, 'sine', 0.045, 0.02 + i * 0.035, undefined, 0.45));
+    thump(0.02, 80, 0.3, 0.45, 0.4);
+  }
 }
 /** The item lifting out of the chest: a rising airy shimmer whose pitch ladder grows with the tier. */
 function ubHero(rarity: string): void {

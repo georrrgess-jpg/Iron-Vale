@@ -20,7 +20,7 @@ import {
 import { applyWinMastery, type MasteryAward } from './mastery';
 import { awardDefeatXp, awardWinXp, summaryOf, type XpSummary } from './xp';
 import { awardItem, catalog, computeOdds, grantVault, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_MAX, MASTERY_THRESHOLDS } from './chest';
-import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS, STAR_ARMOR_CHAPTERS, STAR_MILESTONE_TOKENS } from './balance';
+import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS, FAMILY_POWER, STAR_ARMOR_CHAPTERS, STAR_MILESTONE_TOKENS } from './balance';
 import { abandonProgressEvents, contractsForChapter, currentContractChapter, nextContract, recordProgressEvents, rewardLabel } from './contracts';
 import { CHALLENGES, IRONBOUND_SKIN, challengeLockText, challengeRecord, challengeRewardText, challengeUnlocked, setProfileCrest } from './challenges';
 
@@ -505,6 +505,17 @@ export function weaponAttack(save: Pick<SaveState, 'mastery'>, weaponId: WeaponI
   const w = getWeapon(weaponId);
   if (!w) return 0;
   return w.baseAttack * masteryMultiplier(save.mastery[weaponId] ?? 0);
+}
+
+/**
+ * Cross-family damage rating: Attack (with mastery) x the family's damage per Attack point (balance.ts FAMILY_POWER).
+ * Use it to compare weapons of different families (a bow's 9 Attack hits like a greatsword's 14); compare Attack within a
+ * family. Rarity bands are defined on this number (balance.ts WEAPON_ATTACK).
+ */
+export function weaponPower(save: Pick<SaveState, 'mastery'>, weaponId: WeaponId): number {
+  const w = getWeapon(weaponId);
+  if (!w) return 0;
+  return weaponAttack(save, weaponId) * (FAMILY_POWER[w.family] ?? 1);
 }
 
 export function masteryInfo(save: Pick<SaveState, 'mastery'>, weaponId: WeaponId) {

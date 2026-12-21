@@ -28,9 +28,21 @@ export function battleBgKey(chapter: number): string {
   const c = chapterArt(chapter).chapter; // chapters without their own backdrop borrow one (Frostforge: chapter 11)
   return img(`bg_battle_c${c}`) ? `bg_battle_c${c}` : 'bg_battle_c1';
 }
-/** CSS colour grade for a borrowed battle backdrop ('' when the chapter has its own art). */
+/** CSS colour grade for a borrowed battle backdrop ('' when the chapter has its own art). Chapter 11 gets a mild grade,
+ * `saturate(1.04)`, which css/map.css also reads as the hook for its snow-and-ember ambience over the arena. */
 export function battleBgFilter(chapter: number): string {
-  return chapterArt(chapter).filter;
+  return chapterArt(chapter).filter || (chapter === 11 ? 'saturate(1.04) contrast(1.02)' : '');
+}
+
+/**
+ * Size class for a display name in a fixed box (D4 / D5): ' fit-long' when the whole name passes `total` characters or
+ * a single word passes `word`, ' fit-xlong' when it is far past either. CSS steps the font down and wraps on spaces only,
+ * so a long name never breaks inside a word.
+ */
+export function nameFit(name: string, total: number, word: number): string {
+  const longest = Math.max(0, ...name.split(/\s+/).map((w) => w.length));
+  if (name.length > total * 1.5 || longest > word + 3) return ' fit-long fit-xlong';
+  return name.length > total || longest > word ? ' fit-long' : '';
 }
 
 /** Threat tags an enemy brings (the depth-pass moves and rules), so the preview says what to plan for. */
@@ -78,7 +90,7 @@ register('preview', (params) => {
     // The mission title sits on its own strip under the arena, never across the fighters.
     top.replaceChildren(arena,
       h('div', { class: 'pv-head' }, iconBtn('back', 'Back', () => app.back(), 'sm'), h('span', { class: 'subribbon small' }, `${meta.region} • ${m.chapter}-${m.index}`), h('span')),
-      h('div', { class: 'pv-titlebar' }, h('h1', { class: 'display pv-name' }, m.name),
+      h('div', { class: `pv-titlebar${nameFit(m.name, 13, 11)}` }, h('h1', { class: 'display pv-name' }, m.name),
         h('span', { class: `pv-rec t-${lv >= rec ? 'ok' : lv >= rec - 3 ? 'near' : 'low'}`, title: `Recommended level ${rec}, you are level ${lv}` }, `Lv ${rec}`),
         h('span', { class: `pv-kind k-${m.kind}` }, m.kind === 'boss' ? 'Boss' : m.kind === 'challenge' ? 'Challenge' : 'Mission')));
     requestAnimationFrame(() => {
@@ -115,7 +127,7 @@ register('preview', (params) => {
       h('span', { class: 'pv-relic-glow', 'aria-hidden': 'true' }),
       h('span', { class: 'pv-relic-art' }, itemArt(w.id, 56), rankBadge(w.id)),
       h('small', null, `ATK ${weaponAttack(s, w.id).toFixed(1).replace(/\.0$/, '')}${masteryStatus(s, w.id).rank > 1 ? ` • ${masteryStatus(s, w.id).name}` : ''}`),
-      h('b', null, w.name),
+      h('b', { class: nameFit(w.name, 10, 9).trim() || undefined }, w.name),
       h('em', null, 'Change'));
     const figure = h('div', { class: 'pv-fig ' + auraClass(w.id), 'aria-hidden': 'true' });
     const heroStage = h('div', { class: 'pv-hero-stage' },
@@ -125,7 +137,7 @@ register('preview', (params) => {
       h('div', { class: 'pv-hs-ring', 'aria-hidden': 'true' }, h('i', { class: 'r1' }), h('i', { class: 'r2' }), h('i', { class: 'r3' })),
       figure,
       h('button', { class: 'pv-hero-plate', type: 'button', onclick: () => app.push('heroes', { pushed: true }), 'aria-label': `Change hero: ${hero.name}` },
-        h('small', null, 'Hero'), h('b', { class: 'display' }, hero.name), h('span', null, skin ? skin.name : ''), h('em', null, 'Change')),
+        h('small', null, 'Hero'), h('b', { class: `display${nameFit(hero.name, 9, 7)}` }, hero.name), h('span', null, skin ? skin.name : ''), h('em', null, 'Change')),
       wTag);
     const heroCard = heroStage;
     requestAnimationFrame(() => {
