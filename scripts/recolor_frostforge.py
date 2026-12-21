@@ -205,6 +205,79 @@ def recolor_logo(im: Image.Image) -> Image.Image:
     return from_hsv_alpha(m.h, m.s, m.v, al, 'RGBA')
 
 
+# Chapter / hub backdrops that were painted in violet, lavender or pink. Each keeps its own identity: a different cool
+# target hue, and its warm sunset/forge/rose accents either kept or pushed to ember. Chapters 3, 4, 5, 7 and 8 have no
+# violet to speak of (harbour teal, swamp green, forge red, gilded bronze, storm blue) and are left as painted.
+#   cool:   target hue for violet stone / sky / cloth (the original hue spread is kept, compressed by `spread`)
+#   sat/val: saturation and value scale for that violet
+#   pink:   target for pale pinks (clouds, lit stone, petals): 'ember' (warm dusk accent) or a cool hue
+#   roses:  keep strongly saturated red-pinks (flowers, awnings) as painted
+#   lo:     lower hue edge of the violet mask (frost peaks are painted periwinkle, so they start lower)
+# The ember dusk is only allowed in the sky (top `sky` of the frame, soft edge): pink floors and cliffs go cool.
+BG_STYLE = {
+    1: dict(cool=214, sat=0.72, val=0.92, pink='ember', ember=24),       # Ruins: slate dawn with peach clouds
+    2: dict(cool=196, sat=0.70, val=0.95, pink='ember', ember=26, roses=True),  # Rose market: teal morning, roses kept
+    6: dict(cool=212, sat=0.70, val=1.0, pink=206, spread=0.3, lo=226),          # Frost peaks: glacier ice
+    9: dict(cool=184, sat=0.55, val=1.0, pink=190, spread=0.3),          # Masque palace: silver-aqua marble, teal drapes
+    10: dict(cool=220, sat=0.78, val=0.82, pink='ember', ember=12, spread=0.15),      # Crown ruins: midnight with crimson-ember glow
+    'hall': dict(cool=210, sat=0.70, val=0.9, pink='ember', ember=22, sky=0.4, warm_floor=True, ground=0.22),
+}
+
+
+def recolor_bg(im: Image.Image, cool=214, sat=0.72, val=0.92, pink='ember', ember=22, spread=0.25, roses=False, lo=240,
+               sky=0.5, warm_floor=False, ground=None) -> Image.Image:
+    """Violet/lavender/pink backdrop -> Frostforge steel and teal, with soft HSV masks so the paint keeps its texture."""
+    mode = im.mode
+    rgb, al = to_rgba_array(im)
+    h, s, v = hsv(rgb)
+    tint = smooth(s, 0.04, 0.12)  # greys stay grey; faint lavender tints in highlights still move
+    w_violet = band(h, lo, 318, 14) * tint
+    # pink sits between violet and red; strong reds (roses, fire, banners' red) are never touched by it
+    w_pink = band(h, 318, 345, 9) * tint
+    y = np.linspace(0, 1, im.height)[:, None] * np.ones((1, im.width))
+    in_sky = 1 - smooth(y, sky * 0.75, sky)
+    if roses:
+        # rose petals are deep and saturated; sunlit pink cloud in the sky is as saturated but much brighter
+        sunlit = in_sky * smooth(v, 0.78, 0.88)
+        w_pink = w_pink * (1 - smooth(s, 0.45, 0.6) * (1 - sunlit))
+        w_pink = np.maximum(w_pink, band(h, 340, 358, 6) * tint * sunlit)
+    else:
+        w_pink = np.maximum(w_pink, band(h, 340, 356, 6) * tint * (1 - smooth(s, 0.5, 0.65)) * smooth(v, 0.6, 0.75))
+
+    # Every target is a full colour and the paint is blended toward it in RGB: violet, cool pink and ember sit on
+    # different sides of the wheel, and a hue-arc blend at a soft mask edge would pass through green or magenta.
+    def lerp(a, b, w):
+        return a + (b - a) * w[..., None]
+
+    # violet: hue spread around 282 is kept (compressed), so shadows and light still differ in temperature; bright,
+    # pale violet (sky glow, marble, snow) loses less value than the deep shadow tones
+    t_violet = rgb_from_hsv(cool + np.clip(h - 282, -40, 40) * spread, np.clip(s * sat, 0, 0.82),
+                            np.clip(v * (val + (1 - val) * smooth(v, 0.6, 0.95)), 0, 1))
+    if pink == 'ember':
+        # pale pinks in the sky become a soft ember dusk (the palette's one warm accent); pink stone below goes cool
+        lit = smooth(v, 0.55, 0.8) * (1 - smooth(s, 0.7, 0.88)) * in_sky
+        cool_pink = rgb_from_hsv(np.full_like(h, cool + 4.0), np.clip(s * sat * 0.8, 0, 0.6), np.clip(v * val, 0, 1))
+        ember_pink = rgb_from_hsv(ember + np.clip(h - 330, -20, 20) * 0.15, np.clip(s * 0.82 + 0.04, 0, 0.62), v)
+        t_pink = lerp(cool_pink, ember_pink, lit)
+    else:
+        t_pink = rgb_from_hsv(pink + np.clip(h - 330, -20, 20) * 0.1, np.clip(s * sat * 0.9, 0, 0.6), v)
+    w_all = np.maximum(w_violet, w_pink)
+    f_pink = w_pink / np.maximum(w_violet + w_pink, 1e-6)
+    out = lerp(rgb, lerp(t_violet, t_pink, f_pink), w_all)
+    if warm_floor:
+        # battle floors and hall pillars were painted in sunset-lit salmon stone: below the sky line it goes cool steel,
+        # keeping a trace of warmth; saturated reds (roses, awnings) and dark wood are left alone
+        g0 = sky if ground is None else ground
+        below = smooth(y, g0 * 0.85, g0 + 0.08)
+        w_warm = band(h, 350, 34, 8) * smooth(s, 0.08, 0.16) * (1 - smooth(s, 0.42, 0.56)) * smooth(v, 0.45, 0.65) * below
+        steel = rgb_from_hsv(np.full_like(h, cool + 2.0), np.clip(s * 0.5, 0, 0.3), np.clip(v * 0.95, 0, 1))
+        out = lerp(out, steel, w_warm * 0.85 * (1 - w_all))
+    if mode == 'RGB':
+        return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGB')
+    res = np.concatenate([out, al[..., None]], -1)
+    return Image.fromarray((np.clip(res, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
+
+
 def clean_alpha(im: Image.Image) -> Image.Image:
     r, g, b, a = im.split()
     a = a.point(lambda x: 0 if x < 12 else x)
@@ -238,13 +311,21 @@ def prepare(name: str, kind: str, sp: dict, fn) -> Image.Image:
     return im
 
 
+def _bg_job(style):
+    return lambda im: recolor_bg(im, **style)
+
+
 JOBS = [(f'garrick_{p}', 'sprite', recolor, 86) for p in POSES] + [
     ('logo', 'sprite', recolor_logo, 86),
     ('title_sky', 'bg', lambda im: recolor_scene(im, sky=True), 80),
     ('title_ruins', 'layer', recolor_scene, 84),
     ('title_fore', 'layer', recolor_scene, 84),
     ('bg_title', 'bg', recolor_scene, 80),
-]
+    ('bg_hall', 'bg', _bg_job(BG_STYLE['hall']), 80),
+] + [(f'bg_{kind}_c{c}', 'bg', _bg_job({**extra, **BG_STYLE[c]}), 80)
+     for c in (1, 2, 6, 9, 10)
+     # battle floors are cooled too; map paths keep their warm sand
+     for kind, extra in (('battle', {'sky': 0.5, 'warm_floor': True}), ('map', {'sky': 0.2}))]
 
 
 def main() -> None:

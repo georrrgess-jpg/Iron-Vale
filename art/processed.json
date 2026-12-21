@@ -36,21 +36,21 @@
  },
  "bg_battle_c1": {
   "alpha": false,
-  "bytes": 108008,
+  "bytes": 104482,
   "h": 850,
   "kind": "bg",
   "w": 1280
  },
  "bg_battle_c10": {
   "alpha": false,
-  "bytes": 117524,
+  "bytes": 116440,
   "h": 688,
   "kind": "bg",
   "w": 1024
  },
  "bg_battle_c2": {
   "alpha": false,
-  "bytes": 122030,
+  "bytes": 124880,
   "h": 688,
   "kind": "bg",
   "w": 1024
@@ -78,7 +78,7 @@
  },
  "bg_battle_c6": {
   "alpha": false,
-  "bytes": 108622,
+  "bytes": 75844,
   "h": 688,
   "kind": "bg",
   "w": 1024
@@ -99,35 +99,35 @@
  },
  "bg_battle_c9": {
   "alpha": false,
-  "bytes": 105988,
+  "bytes": 99250,
   "h": 688,
   "kind": "bg",
   "w": 1024
  },
  "bg_hall": {
   "alpha": false,
-  "bytes": 136856,
+  "bytes": 122588,
   "h": 1910,
   "kind": "bg",
   "w": 1080
  },
  "bg_map_c1": {
   "alpha": false,
-  "bytes": 304616,
+  "bytes": 293108,
   "h": 1910,
   "kind": "bg",
   "w": 1080
  },
  "bg_map_c10": {
   "alpha": false,
-  "bytes": 222430,
+  "bytes": 216724,
   "h": 1344,
   "kind": "bg",
   "w": 752
  },
  "bg_map_c2": {
   "alpha": false,
-  "bytes": 269196,
+  "bytes": 274450,
   "h": 1344,
   "kind": "bg",
   "w": 752
@@ -155,7 +155,7 @@
  },
  "bg_map_c6": {
   "alpha": false,
-  "bytes": 225374,
+  "bytes": 180764,
   "h": 1344,
   "kind": "bg",
   "w": 752
@@ -176,7 +176,7 @@
  },
  "bg_map_c9": {
   "alpha": false,
-  "bytes": 249930,
+  "bytes": 249342,
   "h": 1344,
   "kind": "bg",
   "w": 752
