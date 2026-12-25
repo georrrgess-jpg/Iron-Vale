@@ -56,7 +56,7 @@ const ALLOW = [
   { kind: '*', sel: '.ft-toast', reason: 'feat-complete toast: transient, non-blocking, auto-dismisses after 2.6 s (tap opens Feats)' },
   { kind: 'small-target', sel: '.toggle', reason: 'switch hit area is extended to 48 px by its ::before box' },
   { kind: 'clipped-text', sel: '.title-screen .logo-wrap', reason: 'logo crest art' },
-  { kind: '*', sel: '.ar-scroll, .ar-dock, .ar-tabs, .ar-stage, .ar-head', when: '.armory-screen.sheet-open', reason: 'Armory detail sheet is open: the inert screen behind it is covered by design until the sheet closes (one tap)' },
+  { kind: '*', sel: '.ar-scroll, .ar-dock, .ar-tabs, .ar-stage, .ar-runes, .ar-head', when: '.armory-screen.sheet-open', reason: 'Armory detail sheet is open: the inert screen behind it is covered by design until the sheet closes (one tap)' },
   { kind: 'control-overlap', sel: '.ar-card', reason: 'card selection hint and badges sit on the card they belong to' },
   { kind: 'text-overlap', sel: '.preview-screen .pv-hero-plate b', reason: 'hero name is line-clamped to 2 lines with its own overflow hidden: the clamped-away line is never painted, but its glyph box is still measured' },
 ];

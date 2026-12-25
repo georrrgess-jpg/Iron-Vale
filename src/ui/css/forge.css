@@ -2,6 +2,7 @@
    embers from below; the only bright metal is the thing being worked on. Motion is transform/opacity only. */
 .forge-screen { display: flex; flex-direction: column; background: linear-gradient(#101a29, #0b121d 60%, #080d15); overflow: hidden; }
 .forge-screen .fg-head { flex: none; position: relative; z-index: 6; }
+.fg-head .icon-btn { width: 48px; height: 48px; } .page-head.fg-head .ribbon { padding-inline: 16px; } .page-head.fg-head .token-pill { flex: none; }
 .fg-stage { position: relative; flex: none; height: clamp(158px, 28vh, 250px); margin-top: -4px; overflow: hidden; isolation: isolate; container-type: inline-size;
   --ec: #cfe0f2; -webkit-mask-image: linear-gradient(transparent 0, #000 18px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(transparent 0, #000 18px, #000 calc(100% - 22px), transparent); }
 .fg-stage.el-ember { --ec: #ff6a3c; } .fg-stage.el-frost { --ec: #3fd0ff; } .fg-stage.el-storm { --ec: #ffb52e; } .fg-stage.el-ward { --ec: #5f8dff; }
@@ -120,7 +121,7 @@
   .fg-scroll { padding-top: 8px; } .fg-info { gap: 5px; } .fg-text { font-size: 1rem; }
   .fg-dock { padding-top: 7px; padding-bottom: calc(var(--safe-b) + 8px); } .fg-dock > .btn { min-height: 50px; }
 }
-@media (max-width: 359px) { .fg-sockets { gap: 8px; margin: 0 8px; } .fg-socks { gap: 4px; } .fg-pow b { font-size: 1.1875rem; } .fg-pow em { display: none; } .fg-setline { font-size: .75rem; } .fg-dock > .btn { font-size: 1rem; } }
+@media (max-width: 359px) { .fg-sockets { gap: 8px; margin: 0 8px; } .fg-socks { gap: 4px; } .fg-pow b { font-size: 1.1875rem; } .fg-pow em { display: none; } .fg-pow { flex-direction: column; align-items: flex-end; gap: 1px; } .fg-side { gap: 3px; } .fg-setline { font-size: .75rem; } .fg-dock > .btn { font-size: 1rem; } }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduced) .fg-glow { animation: fg-breathe 3.4s ease-in-out infinite; }
   html:not(.reduced) .fg-motes i { animation: fg-mote 4.6s linear infinite; } html:not(.reduced) .fg-motes i:nth-child(2n) { animation-duration: 5.8s; animation-delay: -2.1s; } html:not(.reduced) .fg-motes i:nth-child(3n) { animation-duration: 3.9s; animation-delay: -3.2s; }

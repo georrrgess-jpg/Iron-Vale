@@ -63,30 +63,30 @@ const R = (id: string, name: string, element: RuneElementId, rarity: Rarity, uni
 export const RUNES: readonly RuneDef[] = [
   // ember: damage over turns, breaking armor
   R('cinder', 'Cinder', 'ember', 'common', '%', [20, 25, 30, 35, 40], 'Fights start with Ember {v} charged.', (v) => ({ startCharge: { ember: v / 100 } })),
-  R('pyre', 'Pyre', 'ember', 'rare', '%', [10, 15, 20, 25, 30], 'Ember surges burn {v} hotter.', (v) => ({ surgePower: { ember: up(v) } })),
+  R('pyre', 'Pyre', 'ember', 'rare', '%', [6, 9, 12, 15, 18], 'Ember surges burn {v} hotter.', (v) => ({ surgePower: { ember: up(v) } })),
   R('brand', 'Brand', 'ember', 'epic', '%', [8, 11, 14, 17, 20], 'Strikes that break armor hit {v} harder.', (v) => ({ breakMult: up(v) })),
-  R('wildfire', 'Wildfire', 'ember', 'legendary', '%', [5, 8, 12, 16, 20], 'Every Ember surge adds 1 Attack. Ember charges {v} faster.', (v) => ({ surgeUnits: { ember: 1 }, elementGain: { ember: up(v) } })),
+  R('wildfire', 'Wildfire', 'ember', 'legendary', '%', [1, 2, 3, 4, 5], 'Every Ember surge adds 1 Attack. Ember charges {v} faster.', (v) => ({ surgeUnits: { ember: 1 }, elementGain: { ember: up(v) } })),
   // frost: weaker foes, time to think
   R('rime', 'Rime', 'frost', 'common', '%', [10, 14, 18, 22, 26], 'Frost charges {v} faster.', (v) => ({ elementGain: { frost: up(v) } })),
   R('icicle', 'Icicle', 'frost', 'rare', '%', [10, 15, 20, 25, 30], 'Frost surges chill {v} harder.', (v) => ({ surgePower: { frost: up(v) } })),
   R('glacier', 'Glacier', 'frost', 'epic', '%', [6, 9, 12, 16, 20], 'Perfect guards heal 2 HP. Frost charges {v} faster.', (v) => ({ perfectGuardHeal: 2, elementGain: { frost: up(v) } })),
   // storm: burst, perfect timing
   R('bolt', 'Bolt', 'storm', 'common', '%', [20, 25, 30, 35, 40], 'Fights start with Storm {v} charged.', (v) => ({ startCharge: { storm: v / 100 } })),
-  R('thunder', 'Thunder', 'storm', 'rare', '%', [2, 3, 4, 5, 6], 'Perfect strikes hit {v} harder.', (v) => ({ perfectMult: up(v) })),
-  R('chain', 'Chain', 'storm', 'epic', '%', [6, 9, 12, 16, 20], 'Clearing 3 lines at once adds 1 Attack. Storm charges {v} faster.', (v) => ({ bigClearUnits: 1, elementGain: { storm: up(v) } })),
-  R('tempest', 'Stormeye', 'storm', 'legendary', '%', [14, 18, 22, 26, 30], 'Fights start with half a Storm meter. Storm surges hit {v} harder.', (v) => ({ startCharge: { storm: 0.5 }, surgePower: { storm: up(v) } })),
+  R('thunder', 'Thunder', 'storm', 'rare', '%', [3, 4, 5, 6, 8], 'Perfect strikes hit {v} harder.', (v) => ({ perfectMult: up(v) })),
+  R('chain', 'Chain', 'storm', 'epic', '%', [4, 6, 8, 10, 13], 'Clearing 3 lines at once adds 1 Attack. Storm charges {v} faster.', (v) => ({ bigClearUnits: 1, elementGain: { storm: up(v) } })),
+  R('tempest', 'Stormeye', 'storm', 'legendary', '%', [10, 13, 16, 19, 22], 'Fights start with half a Storm meter. Storm surges hit {v} harder.', (v) => ({ startCharge: { storm: 0.5 }, surgePower: { storm: up(v) } })),
   // ward: guard and healing
   R('aegis', 'Aegis', 'ward', 'common', '%', [10, 14, 18, 22, 26], 'Ward charges {v} faster.', (v) => ({ elementGain: { ward: up(v) } })),
   R('bulwark', 'Bulwark', 'ward', 'rare', '%', [4, 8, 12, 16, 20], 'Every turn starts with 1 Guard. Ward surges are {v} stronger.', (v) => ({ turnGuard: 1, surgePower: { ward: up(v) } })),
   R('mend', 'Mend', 'ward', 'epic', 'hp', [1, 2, 3, 4, 5], 'Perfect strikes heal {v}.', (v) => ({ perfectHeal: v })),
   // neutral: any build
-  R('edge', 'Whetstone', 'neutral', 'common', '%', [1, 1.5, 2, 2.5, 3], 'Your strikes hit {v} harder.', (v) => ({ strikeMult: up(v) })),
+  R('edge', 'Whetstone', 'neutral', 'common', '%', [1, 1.5, 2, 3, 4], 'Your strikes hit {v} harder.', (v) => ({ strikeMult: up(v) })),
   R('focus', 'Keen Eye', 'neutral', 'rare', '%', [4, 6, 8, 10, 12], 'Your timing bands are {v} wider.', (v) => ({ timingWiden: v / 100 })),
   R('fury', 'Fury', 'neutral', 'epic', '%', [8, 11, 14, 17, 20], 'Your Ultimate charges {v} faster.', (v) => ({ ultGain: up(v) })),
-  R('crown', 'Kingmark', 'neutral', 'legendary', '%', [20, 25, 30, 35, 40], 'Fights start with your Ultimate {v} charged.', (v) => ({ ultStart: v / 100, ultPower: 1.05 })),
+  R('crown', 'Kingmark', 'neutral', 'legendary', '%', [10, 14, 18, 22, 26], 'Fights start with your Ultimate {v} charged.', (v) => ({ ultStart: v / 100 })),
   // mythic
-  R('phoenix', 'Phoenix', 'ember', 'mythic', '%', [10, 14, 18, 22, 26], 'Fights start with a full Ember meter. Ember surges burn {v} hotter.', (v) => ({ startCharge: { ember: 1 }, surgePower: { ember: up(v) } })),
-  R('prism', 'Prism', 'neutral', 'mythic', '%', [8, 10, 12, 14, 16], 'All four elements charge {v} faster.', (v) => ({ elementGain: { ember: up(v), frost: up(v), storm: up(v), ward: up(v) } })),
+  R('phoenix', 'Phoenix', 'ember', 'mythic', '%', [4, 6, 8, 10, 12], 'Fights start with a full Ember meter. Ember surges burn {v} hotter.', (v) => ({ startCharge: { ember: 1 }, surgePower: { ember: up(v) } })),
+  R('prism', 'Prism', 'neutral', 'mythic', '%', [4, 5, 6, 7, 8], 'All four elements charge {v} faster.', (v) => ({ elementGain: { ember: up(v), frost: up(v), storm: up(v), ward: up(v) } })),
 ];
 const BY_ID = new Map(RUNES.map((r) => [r.id, r]));
 export const getRune = (id: string | null | undefined): RuneDef | undefined => (id ? BY_ID.get(id) : undefined);
@@ -342,8 +342,8 @@ export function temper(save: SaveState, id: string): { save: SaveState; ok: bool
 
 // ---------------------------------------------------------------- gaining runes
 
-export const RUNE_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 46, rare: 34, epic: 16, legendary: 3.7, mythic: 0.3 };
-export const RUNE_WEIGHTS_HIGH: Readonly<Record<Rarity, number>> = { common: 0, rare: 56, epic: 34, legendary: 9, mythic: 1 };
+export const RUNE_WEIGHTS: Readonly<Record<Rarity, number>> = { common: 46, rare: 34, epic: 16, legendary: 3.8, mythic: 0.2 };
+export const RUNE_WEIGHTS_HIGH: Readonly<Record<Rarity, number>> = { common: 0, rare: 61, epic: 33, legendary: 5.6, mythic: 0.4 };
 /** Chance that a chest also holds a rune (its own roll; the item odds do not change). */
 export const CHEST_RUNE_CHANCE = { normal: 0.16, epic: 0.4, vault: 1 } as const;
 export const CAST_PRICE = 60;

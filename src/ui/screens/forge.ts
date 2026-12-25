@@ -168,7 +168,7 @@ register('forge', (params) => {
         'aria-label': have ? `${r.name}, ${r.rarity} ${RUNE_ELEMENT_NAME[r.element]} rune, level ${runeLevel(s, r.id)}${on ? ', socketed' : ''}${copies ? `, ${copies} spare` : ''}${isNew ? ', new' : ''}` : `${r.name}, not found yet`,
         onclick: () => { if (busy) return; if (r.id === sel && have && !on) { equip(); return; } sfx('tap'); buzz(6); select(r.id); } },
       runeArt(r.id, r.rarity, 52),
-      h('small', { class: isNew ? 'new' : '' }, isNew ? 'New' : have ? `Lv ${runeLevel(s, r.id)}` : ' ', copies && !isNew ? h('em', null, `+${copies}`) : null));
+      h('small', { class: isNew ? 'new' : '' }, isNew ? 'New' : have ? `Lv ${runeLevel(s, r.id)}` : RARITY_WORD[r.rarity], copies && !isNew ? h('em', null, `+${copies}`) : null));
     }));
   };
 
@@ -283,13 +283,13 @@ register('forge', (params) => {
       return a.finished.catch(() => undefined).then(() => { live.delete(a); });
     };
     const calm = store.reduced;
-    const base = new DOMMatrixReadOnly(getComputedStyle(set).transform).a || 1, near = `scale(${base * 1.1}) translateY(-3%)`;
+    const base = new DOMMatrixReadOnly(getComputedStyle(set).transform).a || 1, near = `translateY(16px) scale(${base * 1.08})`;
     const box = stage.getBoundingClientRect(), rb = runeBox.getBoundingClientRect();
     const X = rb.left - box.left + rb.width / 2, Y = rb.top - box.top + rb.height / 2;
     const colors = EL_RGB[getRune(sel)?.element ?? 'neutral'];
     if (!calm) {
       void play(set, [{ transform: `scale(${base})` }, { transform: near }], { duration: 320, easing: 'ease-out' });
-      const REST = 'translate(26px, 16px) rotate(12deg)', UP = (k: number) => `translate(${2 - k * 2}px, ${-54 - k * 4}px) rotate(${6 + k * 11}deg)`, HIT = 'translate(-6px, -90px) rotate(-86deg)';
+      const REST = 'translate(26px, 16px) rotate(12deg)', UP = (k: number) => `translate(${2 - k * 2}px, ${-54 - k * 4}px) rotate(${6 + k * 11}deg)`, HIT = 'translate(-6px, -80px) rotate(-86deg)';
       let from = REST;
       for (let i = 0; i < strikes; i++) {
         const big = i === strikes - 1, k = strikes === 1 ? 2 : i;
@@ -306,7 +306,7 @@ register('forge', (params) => {
         void play(heat, [{ opacity: 1 }, { opacity: big ? 0 : 0.3 + i * 0.22 }], { duration: 420, easing: 'ease-out' });
         void play(runeBox, [{ transform: 'translate(-50%,0) scale(1.16,.8)' }, { transform: 'translate(-50%,0) scale(1)' }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1.4)' });
         void play(ring, [{ opacity: 0.9, transform: 'translate(-50%,-50%) scale(.25)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${1 + k * 0.5})` }], { duration: 380 + k * 80, easing: 'cubic-bezier(.1,.7,.3,1)' });
-        if (!big) { from = 'translate(0, -92px) rotate(-60deg)'; await play(hammer, [{ transform: HIT }, { transform: from }], { duration: 130, easing: 'ease-out' }); await pause(50); }
+        if (!big) { from = 'translate(0, -82px) rotate(-60deg)'; await play(hammer, [{ transform: HIT }, { transform: from }], { duration: 130, easing: 'ease-out' }); await pause(50); }
       }
       void play(hammer, [{ transform: HIT }, { transform: REST }], { duration: 460, easing: 'cubic-bezier(.3,0,.2,1)' });
       void play(flash, [{ opacity: 0.95 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });

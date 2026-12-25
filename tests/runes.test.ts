@@ -9,7 +9,9 @@ import { claimCollection, collectionClaimable, collectionTracks } from '../src/c
 import { createNewSave, normalizeSave, parseSave, serializeSave } from '../src/core/save';
 import { MISSIONS } from '../src/core/content/campaign';
 import { computeOdds, makeChest, openChest } from '../src/core/chest';
-import { place, strikeCalc } from '../src/core/combat';
+import { createCombat, place, strikeCalc } from '../src/core/combat';
+import { ELEMENT_MAX } from '../src/core/elements';
+import { getWeapon } from '../src/core/content/items';
 import { explainStrike } from '../src/core/damage_explain';
 import { setup } from './combat_helpers';
 import type { SaveState } from '../src/core/types';
@@ -200,6 +202,15 @@ describe('runes in battle', () => {
     expect(b.total).toBe(strikeCalc(st, { ...ctx, mods }, 'good').damage);
     expect(b.rows.some((r) => r.label === 'Runes')).toBe(true);
     expect(b.rows.some((r) => r.label === 'Boons')).toBe(false);
+  });
+  it('a start-charge rune fills its meter before the first turn, and no other', () => {
+    const enc = MISSIONS.flatMap((m) => m.encounters).find((e) => e.elements)!;
+    const w = getWeapon('gatekeeper')!;
+    const plain = createCombat(enc, { hero: 'garrick', weapon: w, maxHp: 100, seed: 5 });
+    const s = createCombat(enc, { hero: 'garrick', weapon: w, maxHp: 100, seed: 5, mods: modsOfRunes([{ id: 'phoenix', lv: 1 }]) });
+    expect(plain.elements?.charge.ember ?? 0).toBe(0);
+    expect(s.elements!.charge.ember).toBe(ELEMENT_MAX);
+    expect(s.elements!.charge.frost).toBe(0);
   });
   it('every rune resolves to a known sentence at each level', () => {
     for (const r of RUNES) for (let l = 1; l <= RUNE_MAX_LEVEL; l++) expect(runeText(r, l)).toMatch(/\d/);

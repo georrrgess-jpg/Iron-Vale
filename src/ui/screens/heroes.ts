@@ -212,7 +212,8 @@ register('heroes', (params) => {
       if (heroSel === id && open && !isEq) { equipHero(); return; }
       if (heroSel === id) return;
       const prev = heroSel;
-      heroSel = id; sfx('tick'); buzz(6);
+      heroSel = id; sfx('tab'); buzz(6);
+      if (unlocked(id)) vo(`${id}_select`, { interrupt: true });
       if (s0().newItems.includes(id)) store.set(markSeen(s0(), id));
       roster.querySelector(`[data-hero="${prev}"]`)?.classList.remove('sel');
       card.classList.add('sel');

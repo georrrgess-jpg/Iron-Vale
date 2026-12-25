@@ -366,3 +366,7 @@
   .page-head .ribbon { font-size: 1.0625rem; padding: 8px 12px 11px; letter-spacing: .02em; }
   .mp-forge-txt small { font-size: .75rem; }
 }
+.bf-tray { min-height: var(--hit); }
+@media (max-height: 700px) { .cmp-dock { padding: 8px 10px 9px; gap: 6px; } }
+@media (max-height: 700px) { .bf-entry, .cmp-dock > .bc-chip { bottom: calc(100% + 3px); } .cmp-dock { padding-top: 6px; } }
+@media (max-width: 340px) { .ribbon-wrap > h1.ribbon:not(.defeat) { font-size: 1.0625rem; padding-left: 12px; padding-right: 12px; letter-spacing: .02em; } }

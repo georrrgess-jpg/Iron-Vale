@@ -118,3 +118,26 @@ Reading it:
 - Tokens from the Belfry stay capped at 6 a day (about one daily gift); act chests stay at 2 a week.
 - Claim all (Home pill, from two claimable sources up) claims levels, mastery, feats, daily, Today and contracts in one batched summary; it changes
   when rewards are taken, not how many, so the tables are unchanged by it.
+
+## Runes and the Forge: token income against sinks
+
+Runes are won, not bought: first clears of missions x-6 and every boss, a chest slot of its own (16% Victory, 40% Epic+, always in a Vault; the
+weapon roll and its odds are untouched), new league tiers, first Belfry act bosses and collection milestones. Tokens temper them (three strikes a
+level, a spare copy pays one strike) and cast new ones (60 tokens, Epic or better within ten casts).
+Measured with `npx tsx scripts/sim_runes.ts 0 250` (the campaign paths of `sim_economy.ts`, no casting, no tempering, no Belfry or league).
+
+| At the end of the campaign (median of 250 paths) | Value |
+| --- | --- |
+| Rune kinds owned, spare copies | 17 of 20, 30 |
+| Paths owning a Legendary / a Mythic rune | 82.8% / 12.4% |
+| Tokens left after the catalog | 289 |
+| New income: collection milestones reached (all of them) | 495 (1,075) |
+| Sink: the three best runes to level 5, copies used | 725 |
+| Sink: every rune owned to level 5, copies used | 2,409 |
+| Sink: one cast | 60 |
+
+- The milestones add about 500 tokens over a campaign, and finishing one set of three runes costs about 725, so the new sink is larger than the new
+  income before a player touches a fourth rune, a second hero's set or casting. The full collection of runes stays a long goal.
+- `sim_economy.ts` was run again after the chest slot was added (250 paths): 21 catalog purchases and 48 items owned at the median, 108 meaningful
+  unlocks, duplicate share 95.4%. The chest slot does not move the item model (`tests/runes.test.ts` opens the same chests with and without it).
+- Power: the shown rune bonus tops out near +12% with three maxed runes of the two highest rarities. `sim_runes.ts 14 0` measures it in fights.

@@ -232,7 +232,7 @@ register('armory', (params) => {
     const stat = h('button', { class: 'ar-power', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': now === null ? 'Power unknown' : `Total Power ${fmt(now)}${d ? `, ${d > 0 ? 'up' : 'down'} ${fmt(Math.abs(d))}` : ''}. Where it comes from`, onclick: () => { if (now !== null) powerSheet(w.id); } },
       h('small', null, 'Power', svg(ICONS.info, 'ico')), h('b', { class: 'num' }, now === null ? '?' : fmt(now)),
       d ? h('em', { class: 'num ' + (d > 0 ? 'up' : 'down') }, `${d > 0 ? '▲' : '▼'} ${fmt(Math.abs(d))}`) : null);
-    // An unowned weapon is never put in the hero's hands (critic G3): the hero keeps the equipped weapon and the relic shows a ghost.
+    // An unowned weapon is never put in the hero's hands (critic G3): the hero keeps the equipped weapon and the button shows its ghost.
     const owned = s.ownedWeapons.includes(w.id);
     return { hero: s.loadout.hero, skin: s.loadout.skin, weapon: owned ? w.id : s.loadout.weapon, rarity: hidden ? 'common' : w.rarity, title: hidden ? '???' : w.name, hidden, kind: 'weapons', id: w.id, stat, owned,
       meta: h('span', { class: 'ar-pm' }, hidden ? h('span', { class: 'ar-fl' }, 'Undiscovered') : rarityTag(w.rarity), hidden || !w.affinity ? null : elementIcon(w.affinity.element, 20, affinityText(w))) };
@@ -278,13 +278,12 @@ register('armory', (params) => {
     const who = getHero(sub.hero)!;
     let relic: HTMLElement | null = null;
     if (tab === 'crests') relic = crestMark(sub.id, 62, !s0().crests.includes(sub.id));
-    else if (tab === 'weapons' && !sub.owned) relic = sub.hidden ? h('span', { class: 'ar-q display' }, '?') : null;
     const isEq = tab === 'weapons' && s0().loadout.weapon === sub.id;
     // "Equipped on" only for the weapon really equipped; an owned spare is a try-on; an unowned one says how to get it
     const whoBtn = tab === 'weapons' && !sub.owned
       ? h('button', { class: 'ar-who ar-who-lock', type: 'button', 'aria-label': `Not owned. ${sub.hidden ? 'Undiscovered' : weaponSource(sub.id)}. Details`, onclick: () => openSheet() },
-        h('span', { class: 'ar-who-t' }, h('small', null, 'Not owned'), h('b', null, sub.hidden ? 'Undiscovered' : shortSource(sub.id))),
-        svg(ICONS.lock, 'ico ar-who-lk'))
+        sub.hidden ? svg(ICONS.lock, 'ico ar-who-lk') : h('span', { class: 'ar-ghost' }, itemArt(sub.id, 46)),
+        h('span', { class: 'ar-who-t' }, h('small', null, 'Not owned'), h('b', null, 'Details')))
       : h('button', { class: 'ar-who', type: 'button', 'aria-label': `Hero: ${who.name}. Change hero`, onclick: () => { sfx('tap'); buzz(8); app.push('heroes', { pushed: true }); } },
         h('span', { class: 'ar-who-t' }, h('small', null, tab === 'weapons' ? (isEq ? 'Equipped on' : 'Trying on') : tab === 'skins' ? 'Skin for' : 'Hero'), h('b', null, who.name)),
         svg(ICONS.back, 'ico chev'));
