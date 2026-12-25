@@ -471,7 +471,8 @@ register('combat', (params) => {
   let heroPose: Pose = 'battle';
   /** Tallest a sprite may be: it stands below the HUD row (cached), never up under the names and bars. */
   // a short arena (320x568 phones) has no slack: the sprites stay wholly below the intent strip, so its text never sits on a head
-  const spriteRoom = () => (arenaH < 200 ? Math.max(40, arenaH * 0.96 - (hudH || 0) - 4) : Math.max(arenaH * 0.42, arenaH - (hudH || 0) - 4));
+  // elsewhere the feet stand 4% above the arena's edge, and that lift counts too (a boss's art has open sky above its head, so it keeps its size)
+  const spriteRoom = () => (arenaH < 200 ? Math.max(40, arenaH * 0.96 - (hudH || 0) - 4) : Math.max(arenaH * 0.42, arenaH * (encounter.enemy.boss ? 1 : 0.958) - (hudH || 0) - 4));
   const drawHero = (pose: Pose = heroPose) => {
     heroPose = pose;
     const want = Math.min(arenaH * 0.62, spriteRoom());
