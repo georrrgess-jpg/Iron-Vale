@@ -123,7 +123,7 @@ register('forge', (params) => {
       h('div', { class: 'fg-side' },
         h('span', { class: 'fg-pow', 'aria-label': `Total Power ${fmtNum(pow.total)}` }, h('small', null, 'Power'), h('b', { class: 'num' }, fmtNum(pow.total)), pow.runes ? h('em', { class: 'num' }, `+${fmtNum(pow.runes)}`) : null),
         better && !step() ? button('Equip best', 'plum sm fg-best', () => { if (busy) return; const from = loadoutPower(s0()).total; store.set(autoSocket(s0())); sfx('equip'); buzz(18); pinned = null; renderAll(); landSockets(from); })
-          : h('span', { class: 'fg-setline' }, sets.length ? sets.map((x) => x.text).join(' ') : cur.some(Boolean) ? 'Two runes of one element make a set.' : 'Runes work in every battle.')));
+          : h('span', { class: 'fg-setline' }, sets.length ? sets.map((x) => x.text).join(' ') : cur.some(Boolean) ? 'Two runes of one element make a set.' : 'Runes work in missions and the Belfry.')));
   };
 
   const landSockets = (from: number) => {
@@ -235,7 +235,7 @@ register('forge', (params) => {
       renderAll();
       pop.replaceChildren(h('small', null, r.to >= RUNE_MAX_LEVEL ? 'Highest level' : 'Tempered'), h('b', { class: 'display' }, `Level ${r.to}`),
         h('span', { class: 'num' }, runeValue(def, r.from), h('i', { 'aria-hidden': 'true' }, '▸'), h('em', null, runeValue(def, r.to))));
-    }).then(() => { if (guided) toast('Your runes now work in every battle'); });
+    }).then(() => { if (guided) toast('Your runes now work in every mission'); });
   };
 
   const castSheet = () => {

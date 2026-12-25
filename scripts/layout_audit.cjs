@@ -171,16 +171,20 @@ function pageAudit(allow) {
       if (axis === 'y') { const off = r.top - sr.top + sc.scrollTop; sc.scrollTop = off - (sc.clientHeight - r.height) * f; }
       else { const off = r.left - sr.left + sc.scrollLeft; sc.scrollLeft = off - (sc.clientWidth - r.width) * f; }
     };
+    // The Armory stage folds in its scroll listener, which has not run yet inside this synchronous probe: fold it the same way.
+    const arm = c.closest('.armory-screen'), wasFolded = !!arm && arm.classList.contains('ar-folded');
+    const fold = () => { if (arm && sy[0] && sy[0].classList.contains('ar-scroll')) arm.classList.toggle('ar-folded', sy[0].scrollTop > 40); };
     const fr = Array.from({ length: 21 }, (_, i) => i / 20);
     for (const fx of sx[0] ? [0.5, 0, 1] : [null]) {
       for (const fy of sy[0] ? fr : [null]) {
         if (good) break;
         if (fx !== null) place(sx[0], 'x', fx);
-        if (fy !== null) place(sy[0], 'y', fy);
+        if (fy !== null) { place(sy[0], 'y', fy); fold(); place(sy[0], 'y', fy); }
         good = ok();
       }
     }
     const cover = good ? null : coverAt(c);
+    if (arm) arm.classList.toggle('ar-folded', wasFolded);
     all.forEach((s, i) => { s.scrollLeft = saved[i][0]; s.scrollTop = saved[i][1]; });
     return { good, cover };
   };

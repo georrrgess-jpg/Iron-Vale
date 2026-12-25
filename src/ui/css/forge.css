@@ -81,7 +81,7 @@
 .fg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
 .fg-tile { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 84px; padding: 6px 2px 5px; clip-path: var(--chamfer-s); color: var(--ivory-dim);
   background: linear-gradient(#18263a, #101927); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 38%, transparent); }
-.fg-tile small { display: flex; justify-content: center; gap: 5px; font: 800 .75rem/1.1 var(--font-ui); white-space: pre; }
+.fg-tile small { display: flex; justify-content: center; gap: 5px; font: 800 min(.75rem, 12.5px)/1.1 var(--font-ui); white-space: pre; }
 .fg-tile small em { font-style: normal; color: var(--teal-hi); }
 .fg-tile small.new { padding: 1px 7px; clip-path: var(--chamfer-s); background: linear-gradient(#ffa06b, #e2572a); color: #fff; letter-spacing: .06em; text-transform: uppercase; font-size: .6875rem; }
 .fg-tile.in { background: linear-gradient(#1b4260, #122a40); } .fg-tile.in small { color: #d7f5ff; }
