@@ -21,6 +21,10 @@ and the **How your damage is built** sheet (tap the Attack or Guard counter whil
 7. **Board specials (campaign, from 1-3).** A **Gem** on the board adds +1 Attack when you clear a line through it; a **Heart** (when you are below 75% HP, from chapter 3) heals 6 HP instead. Clear with all three pieces of one tray for a **Combo** (+1 Attack on the third). Empty the whole board for a **Board clear** (+3 Attack).
 8. **Foe moves.** **Barrier N** takes N off your next strike, unless that strike breaks the armor (then it shatters). **Stones** drop grey blocks that need two clears (the first cracks them). **Hex** seals your fullest row for one tray. **Mend** heals the foe on its turn (interrupt it by breaking armor if it is marked interruptible). **Windup** deals nothing now and a heavy hit next turn. Some foes **Enrage** at half HP: their moves hit 25% harder from then on.
 
+9. **Elements (campaign from 1-3, league, Belfry, challenges).** Every tile you clear charges its colour: cyan Frost, red Ember, orange Storm, blue Ward. 12 tiles fill a meter, and a full meter **surges** with your strike. Ember burns the foe for 3 turns, Frost makes its next hit 30% softer, Storm adds 2 Attack, Ward adds 5 Guard and heals 4. The badge by the foe shows its **weakness**: that surge is 50% stronger.
+10. **Reactions.** Two different surges in one turn react. Frost and Ember **Shatter** (breaks 4 armor, or +2 Attack), Ember and Storm **Wildfire** (Burn hits twice as hard), Frost and Storm **Freeze** (the foe loses its next move), Ward and anything **Bulwark** (+5 Guard, heals 4 more).
+11. **Ultimate (campaign from 1-4).** Lines and Perfects fill your hero's meter, and it stays between the fights of a mission. Fire it any time while you place pieces; it never costs the turn.
+
 **Biggest lever:** clear 2 or more lines with one piece (3 Attack instead of 2), then land Perfect.
 
 ---
@@ -67,6 +71,20 @@ taken          = round( sum over pulses of per pulse x (1 - GUARD_REDUCTION[grad
 Ward (Brann)   = x 0.75 on the whole attack when the intent has no status to cancel
 Covered        = guard >= attack: no prompt, no grades recorded, nothing taken
 ```
+
+### Elements and ultimates
+
+Rules and numbers: `src/core/elements.ts`, `src/core/ultimates.ts`; applied in `combat.ts`. Opt in per encounter (`EncounterDef.elements` / `ult`),
+so tutorials, trials, practice and fights saved before the update keep their old numbers.
+
+- `place()` charges meters from the cleared tiles (`charge` event). A full one is added to `bank.surges` at once: Storm units go through `perkLog`
+  and Ward guard into `bank.surgeGuard` (above the cap), so previews and sheets are already right. Burn, Chill and heals land in `resolveStrike`.
+- Chill lowers `enemy.intent.damage` itself and keeps the old number in `enemy.chilledFrom`. Burn ticks in `endTurn`, ignores armor and can win the fight.
+- `useUltimate()` works in `placement` and `jam`. Its damage ignores armor and shields. Nyx's multiplier is `strikeCalc().ultFactor`,
+  Kite's sure Perfects are read through `strikeCalc().grade`, Bast's `reflect` makes `attackCovered()` true (no guard prompt).
+- Boss phases can carry an arena rule (`arena`: boost, resist, weak, drain). Foe answers: `intent.siphon`, `intent.cleanse`.
+- Runes, boons and weapon affinity only use `CombatMods` (`elementGain`, `surgePower`, `startCharge`, `ultGain`, `ultStart`, `ultPower`).
+- Tests: `tests/elements.test.ts`.
 
 ### The explanation API (`src/core/damage_explain.ts`)
 

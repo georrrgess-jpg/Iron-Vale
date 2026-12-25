@@ -24,6 +24,8 @@ export interface BurstOpts {
   /** board rect in canvas-host px, and the cell metrics */
   board: { x: number; y: number; size: number };
   cell: number; pitch: number;
+  /** width of the canvas host (measured by the board, so a clear never reads layout) */
+  width: number;
   /** centre of the counters in host px */
   attack?: FxPoint | null; guard?: FxPoint | null;
   boardClear?: boolean;
@@ -41,22 +43,22 @@ interface Tile { x: number; y: number; at: number; color: number }
 interface Mote { x: number; y: number; cx: number; cy: number; tx: number; ty: number; at: number; life: number; color: number; size: number; kind: 'attack' | 'guard'; hit: boolean }
 interface Spark { x: number; y: number; vx: number; vy: number; g: number; at: number; life: number; size: number; color: number; star: boolean }
 interface Beam { row: boolean; x: number; y: number; len: number; from: number; at: number; per: number; hot: boolean }
-interface Ring { x: number; y: number; r: number; at: number; life: number; rgb: string; w: number }
+interface Ring { x: number; y: number; r: number; at: number; life: number; rgb: string; w: number; /** shield-glass hexagon instead of a shockwave circle */ hex?: boolean }
 interface Arc { pts: number[]; at: number; life: number; rgb: string }
 
 export class BoardFx {
   readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D | null;
   private dpr = 1; private w = 0; private h = 0; private top = 0;
-  private raf = 0; private t0 = 0; private end = 0;
+  private raf = 0; private t0 = 0; private end = 0; private closing = false;
   private tiles: Tile[] = []; private shards: Shard[] = []; private motes: Mote[] = []; private sparks: Spark[] = [];
   private beams: Beam[] = []; private rings: Ring[] = []; private arcs: Arc[] = [];
-  private flash = { at: 0, peak: 0, rgb: '255,255,255' };
+  private flash = { at: 0, peak: 0, x: 0, y: 0, hot: false };
   private box = { x: 0, y: 0, size: 0 };
   private cell = 40; private low = false;
   private arrive: BurstOpts['onArrive']; private arrived = { attack: false, guard: false };
   /** sprites at device size, rebuilt when the cell size changes */
-  private cache: { key: string; hot: HTMLCanvasElement[]; glow: HTMLCanvasElement[]; beam: HTMLCanvasElement } | null = null;
+  private cache: { key: string; hot: HTMLCanvasElement[]; glow: HTMLCanvasElement[]; beam: HTMLCanvasElement; ring: Map<string, HTMLCanvasElement> } | null = null;
 
   constructor(private host: HTMLElement) {
     this.canvas = document.createElement('canvas');
@@ -80,7 +82,7 @@ export class BoardFx {
   }
 
   private fit(width: number, top: number, height: number, low: boolean): void {
-    const dpr = low ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    const dpr = low ? 1 : Math.min(1.5, window.devicePixelRatio || 1); // everything here moves fast or glows: 1.5 looks the same as 3 and fills a quarter of the pixels
     const W = Math.max(1, Math.round(width * dpr)), H = Math.max(1, Math.round(height * dpr));
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
     if (this.w !== width || this.h !== height || this.top !== top) {
@@ -113,7 +115,13 @@ export class BoardFx {
       v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.3, 'rgba(0,0,0,.55)'); v.addColorStop(0.5, '#000'); v.addColorStop(0.7, 'rgba(0,0,0,.55)'); v.addColorStop(1, 'rgba(0,0,0,0)');
       x.fillStyle = v; x.fillRect(0, 0, 256, 64);
     });
-    this.cache = { key, hot, glow, beam };
+    // a pressure wave: soft inside, a bright crest, a crisp outer edge
+    const ring = new Map(['120,224,255', '255,150,90', '140,228,255', '255,255,255'].map((rgb) => [rgb, mk(256, 256, (x) => {
+      const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+      g.addColorStop(0.5, `rgba(${rgb},0)`); g.addColorStop(0.8, `rgba(${rgb},.22)`); g.addColorStop(0.92, `rgba(${rgb},.85)`); g.addColorStop(0.955, '#fff'); g.addColorStop(0.985, `rgba(${rgb},.5)`); g.addColorStop(1, `rgba(${rgb},0)`);
+      x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    })]));
+    this.cache = { key, hot, glow, beam, ring };
     return this.cache;
   }
 
@@ -127,8 +135,8 @@ export class BoardFx {
     this.low = !!o.lowFx; this.cell = o.cell; this.box = o.board; this.arrive = o.onArrive; this.arrived = { attack: false, guard: false };
     const tops = [o.board.y - o.cell * 1.3, ...(o.attack ? [o.attack.y - 26] : []), ...(o.guard ? [o.guard.y - 26] : [])];
     const top = Math.max(0, Math.floor(Math.min(...tops)));
-    const W = this.host.clientWidth || o.board.size;
-    this.fit(W, top, Math.ceil(o.board.y + o.board.size + o.cell * 1.6 - top), this.low);
+    const W = o.width;
+    this.fit(W, top, Math.ceil(o.board.y + o.board.size + o.cell * 2.4 - top), this.low);
     this.canvas.style.display = 'block';
     this.sprites(o.cell);
 
@@ -161,7 +169,7 @@ export class BoardFx {
         this.shards.push({
           x: k.x + Math.cos(a) * o.cell * 0.2, y: k.y + Math.sin(a) * o.cell * 0.2,
           vx: Math.cos(a) * v + (dx / dl) * 70 * S, vy: Math.sin(a) * v * 0.8 - (120 + rand() * 130) * S + (dy / dl) * 40 * S,
-          at, life: 430 + rand() * 300, size: o.cell * (j < 2 ? 0.46 + rand() * 0.2 : 0.22 + rand() * 0.18),
+          at, life: 470 + rand() * 300, size: o.cell * (j < 2 ? 0.8 + rand() * 0.3 : 0.34 + rand() * 0.3),
           row: (k.color - 1) * 3 + Math.floor(rand() * 3), f0: Math.floor(rand() * 8), spin: (rand() < 0.5 ? -1 : 1) * (0.012 + rand() * 0.018),
         });
       }
@@ -170,7 +178,7 @@ export class BoardFx {
       if (k.color === 2) for (let j = 0; j < 2; j++) this.sparks.push({ x: k.x + (rand() - 0.5) * o.cell * 0.7, y: k.y, vx: (rand() - 0.5) * 60 * S, vy: -(60 + rand() * 90) * S, g: -90 * S, at: at + rand() * 60, life: 420 + rand() * 260, size: (2 + rand() * 2.4) * S, color: 2, star: false });
       else if (k.color === 1) this.sparks.push({ x: k.x + (rand() - 0.5) * o.cell * 0.8, y: k.y + (rand() - 0.5) * o.cell * 0.8, vx: 0, vy: 14 * S, g: 0, at: at + 40 + rand() * 90, life: 360, size: (6 + rand() * 6) * S, color: 1, star: true });
       else if (k.color === 3) this.arcs.push({ pts: this.bolt(k.x, k.y, o.cell * (0.9 + rand() * 0.5)), at, life: 120, rgb: RGB[3] });
-      else if (n % 2 === 0) this.rings.push({ x: k.x, y: k.y, r: o.cell * 1.05, at, life: 260, rgb: RGB[4], w: 2.5 * S });
+      else if (n % 2 === 0) this.rings.push({ x: k.x, y: k.y, r: o.cell * 0.95, at, life: 240, rgb: '130,172,255', w: 4 * S, hex: true });
     });
 
     // energy: one mote per block (capped) to Attack, a share to Guard when the clear added some
@@ -181,9 +189,9 @@ export class BoardFx {
       const toGuard = !!o.guard && (!o.attack || n % 3 === 2);
       const t = toGuard ? o.guard : o.attack;
       if (!t) break;
-      const at = base + reach(k.row, k.col) + 30;
+      const at = base + reach(k.row, k.col) + 12;
       const side = n % 2 ? 1 : -1;
-      this.motes.push({ x: k.x, y: k.y, cx: k.x + side * (26 + rand() * 46) * S, cy: k.y + (rand() * 0.3 - 0.1) * Math.abs(t.y - k.y) - 10, tx: t.x, ty: t.y, at, life: 330 + rand() * 90, color: k.color, size: (11 + rand() * 5) * S, kind: toGuard ? 'guard' : 'attack', hit: false });
+      this.motes.push({ x: k.x, y: k.y, cx: k.x + side * (26 + rand() * 46) * S, cy: k.y + (rand() * 0.3 - 0.1) * Math.abs(t.y - k.y) - 10, tx: t.x, ty: t.y, at, life: 290 + rand() * 80, color: k.color, size: (15 + rand() * 6) * S, kind: toGuard ? 'guard' : 'attack', hit: false });
     }
 
     // escalation
@@ -192,8 +200,8 @@ export class BoardFx {
       const add = (d: number, r: number, rgb: string, w: number, life: number) => this.rings.push({ x: mx, y: my, r, at: base + d, life, rgb, w });
       if (tier >= 2) add(lead + 40, o.board.size * (tier >= 4 ? 0.85 : 0.6), tier >= 3 ? '255,150,90' : '120,224,255', (tier >= 3 ? 7 : 5) * S, 420 + tier * 30);
       if (tier >= 4) add(lead + 140, o.board.size * 0.7, '140,228,255', 6 * S, 480);
-      if (o.boardClear) { add(lead + 260, o.board.size, '255,255,255', 9 * S, 620); this.flash = { at: base + last * 0 + lead + 120, peak: 0.5, rgb: '210,244,255' }; }
-      else if (tier >= 3) this.flash = { at: base + lead + 60, peak: tier >= 4 ? 0.42 : 0.24, rgb: tier >= 4 ? '255,236,222' : '255,170,120' };
+      if (o.boardClear) { add(lead + 260, o.board.size, '255,255,255', 9 * S, 620); this.flash = { at: base + lead + 120, peak: 0.6, x: o.board.x + o.board.size / 2, y: o.board.y + o.board.size / 2, hot: false }; }
+      else if (tier >= 3) this.flash = { at: base + lead + 30, peak: tier >= 4 ? 0.62 : 0.55, x: mx, y: my, hot: tier < 4 };
       const extra = (tier >= 3 ? (tier - 2) * 12 : 0) + Math.min(5, Math.max(0, o.streak - 1)) * 4 + (o.boardClear ? 26 : 0);
       for (let j = 0; j < extra; j++) {
         const a = rand() * TAU, v = (90 + rand() * 260) * S;
@@ -214,12 +222,14 @@ export class BoardFx {
 
   private clearAll(): void {
     for (const l of [this.tiles, this.shards, this.motes, this.sparks, this.beams, this.rings, this.arcs]) l.length = 0;
-    this.flash.peak = 0; this.end = 0;
+    this.flash.peak = 0; this.end = 0; this.closing = false;
   }
 
   private loop = (now: number): void => {
     this.raf = 0;
     if (!this.canvas.isConnected) { this.clearAll(); return; }
+    // a timing prompt has opened: CSS fades the canvas out, and the loop ends with it so the sweep has every frame to itself
+    if (!this.closing && this.host.parentElement?.classList.contains('timing-live')) { this.closing = true; this.end = Math.min(this.end, now - this.t0 + 130); }
     if (now - this.t0 >= this.end) { this.clearAll(); this.ctx?.clearRect(0, 0, this.canvas.width, this.canvas.height); this.canvas.style.display = 'none'; return; }
     this.frame(now);
     this.raf = requestAnimationFrame(this.loop);
@@ -288,8 +298,12 @@ export class BoardFx {
       const u = (t - r.at) / r.life;
       if (u < 0 || u >= 1) continue;
       const e = 1 - (1 - u) ** 3;
+      const wave = r.hex ? undefined : cache.ring.get(r.rgb);
+      if (wave) { const q = r.r * (0.12 + 0.88 * e); c.globalAlpha = (1 - u) ** 1.4; c.drawImage(wave, r.x - q, r.y - q, q * 2, q * 2); continue; }
       c.globalAlpha = (1 - u) * 0.9; c.lineWidth = Math.max(0.5, r.w * (1 - u * 0.8)); c.strokeStyle = `rgb(${r.rgb})`;
-      c.beginPath(); c.arc(r.x, r.y, r.r * e + 1, 0, TAU); c.stroke();
+      c.beginPath();
+      if (r.hex) { for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + Math.PI / 6, q = r.r * (0.35 + 0.65 * e); c.lineTo(r.x + Math.cos(a) * q, r.y + Math.sin(a) * q); } c.closePath(); } else c.arc(r.x, r.y, r.r * e + 1, 0, TAU);
+      c.stroke();
     }
     for (const a of this.arcs) {
       const u = (t - a.at) / a.life;
@@ -332,9 +346,13 @@ export class BoardFx {
       }
     }
     if (this.flash.peak > 0) {
-      const u = (t - this.flash.at) / 260;
-      if (u >= 0 && u < 1) { c.globalAlpha = this.flash.peak * (u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85); c.fillStyle = `rgb(${this.flash.rgb})`; c.fillRect(this.box.x, this.box.y, this.box.size, this.box.size); }
+      const u = (t - this.flash.at) / 300;
+      if (u >= 0 && u < 1) { c.globalAlpha = this.flash.peak * (u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85); const z = this.box.size * 1.9; c.drawImage(cache.glow[this.flash.hot ? 2 : 0], this.flash.x - z / 2, this.flash.y - z / 2, z, z); }
     }
-    c.globalAlpha = 1;
+    // the light dies away before the canvas ends, so its lower edge is never a visible line
+    const fade = Math.min(48, this.h * 0.12), base = this.top + this.h, grad = c.createLinearGradient(0, base - fade, 0, base);
+    grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, '#000');
+    c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; c.fillStyle = grad; c.fillRect(0, base - fade, this.w, fade + 1);
+    c.globalCompositeOperation = 'source-over';
   }
 }

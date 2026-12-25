@@ -335,6 +335,8 @@ export interface CombatState {
   /** ultimate meter 0..100 (kept between the fights of a mission) and uses this fight */
   ult?: number;
   ultUsed?: number;
+  /** the meter this fight opened with (a retry opens with the same) */
+  ultIn?: number;
   /** Bast: the next enemy attack is blocked whole and thrown back x this */
   reflect?: number;
   /** Kite: this many more strikes land Perfect by themselves */

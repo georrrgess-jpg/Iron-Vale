@@ -1,7 +1,8 @@
 /**
  * Smoke test of the published single-file game under the host's content security policy.
- *   node scripts/smoke_single.cjs [path/to/index.html] [--shots dir] [--kbps n]
+ *   node scripts/smoke_single.cjs [path/to/index.html] [--shots dir] [--kbps n] [--noblob 1]
  * Fails (exit 1) on any page error, external request, broken image, undecoded music cue or late start.
+ * --noblob 1 forbids blob: images, to prove the data: fallback of assets.ts.
  * --kbps throttles the download (0 = off), so the time to interactive covers a real network.
  */
 const path = require('path');
@@ -14,9 +15,10 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args.splice(i, 2)[1]; };
 const shots = opt('--shots', '');
 const kbps = Number(opt('--kbps', 0));
+const noBlob = !!opt('--noblob', '');
 const file = path.resolve(args[0] || path.join(__dirname, '..', 'dist-single', 'index.html'));
 const html = fs.readFileSync(file);
-const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'";
+const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:" + (noBlob ? '' : ' blob:') + "; media-src data: blob:; font-src data:; connect-src 'none'";
 const TTI_MAX = 9000;
 
 (async () => {
@@ -33,7 +35,7 @@ const TTI_MAX = 9000;
   const page = await (await browser.newContext({ ...devices['iPhone 13'] })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push('console ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text()) && !(noBlob && /blob:/.test(m.text()))) errors.push('console ' + m.text()); });
   page.on('request', (r) => { const u = r.url(); if (!/^(data|blob):/.test(u) && !u.startsWith(url)) errors.push('external ' + u.slice(0, 80)); });
   // Interactive = document parsed, splash gone, title art decoded.
   await page.addInitScript(() => {
@@ -52,16 +54,18 @@ const TTI_MAX = 9000;
     const bad = await page.evaluate(async () => {
       const ims = [...document.images].filter((i) => i.getAttribute('src'));
       await Promise.all(ims.map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 3000); }))));
-      return { n: ims.length, bad: ims.filter((i) => !i.naturalWidth).map((i) => i.src.slice(0, 40)), empty: [...document.images].filter((i) => i.getAttribute('src') === '').length };
+      return { n: ims.length, bad: ims.filter((i) => !i.naturalWidth).map((i) => i.src.slice(0, 40)), empty: [...document.images].filter((i) => i.getAttribute('src') === '').map((i) => i.className || i.parentElement?.className || 'img') };
     });
     bad.bad.forEach((b) => broken.add(where + ' ' + b));
-    if (bad.empty) broken.add(`${where} ${bad.empty} empty src`);
+    bad.empty.forEach((c) => broken.add(`${where} empty src in .${String(c).replace(/ /g, '.')}`));
     await shot(where);
     return `${where}:${bad.n}`;
   };
   await page.waitForTimeout(1500);
   const seen = [await look('title')];
-  for (let i = 0; i < 4; i++) { await page.mouse.click(195, 600); await page.waitForTimeout(1500); }
+  // Real taps: the first unlocks sound (and skips the title's entrance), then Home.
+  for (let i = 0; i < 2; i++) { await page.mouse.click(195, 300); await page.waitForTimeout(700); }
+  await page.evaluate(() => window.__iv.app.reset('home')); await page.waitForTimeout(1500);
   seen.push(await look('home'));
   for (const s of ['campaign', 'armory', 'heroes', 'journal', 'league']) {
     await page.evaluate((r) => { const { app, store } = window.__iv; store.set({ ...store.save, activeEncounter: null }); app.reset('home'); app.push(r); }, s);
@@ -71,6 +75,7 @@ const TTI_MAX = 9000;
   await page.evaluate(() => { const { app } = window.__iv; app.reset('combat', { missionId: 'c1m1' }); });
   await page.waitForTimeout(3500);
   seen.push(await look('combat'));
+  const kept = await page.evaluate(() => [document.querySelectorAll('[id^="iv:img/"]').length, [...document.images].filter((i) => i.src.startsWith('blob:')).length]);
   const audio = await page.evaluate(() => JSON.parse(JSON.stringify(window.__iv.audioState())));
   const text = JSON.stringify(audio);
   // Every sound block and every packed clip decodes, straight from the page's own data.
@@ -104,6 +109,7 @@ const TTI_MAX = 9000;
   console.log(`file       ${file} ${(html.length / 1e6).toFixed(2)} MB`);
   console.log(`start      first paint ${nav.fcp} ms, parsed ${nav.parsed} ms, interactive ${tti} ms${kbps ? ` at ${kbps} kbps` : ''}`);
   console.log(`images     ${seen.join(' ')}  broken ${broken.size} ${[...broken].slice(0, 6).join('; ')}`);
+  console.log(`art        ${kept[0]} blocks not used yet, ${kept[1]} blob images on screen`);
   console.log(`music      ${text.slice(0, 220)}`);
   console.log(`sounds     ${sound.ok} decoded, bad ${sound.bad.length} ${sound.bad.slice(0, 5).join(' ')}`);
   console.log(`errors     ${errors.length} ${errors.slice(0, 5).join(' | ')}`);

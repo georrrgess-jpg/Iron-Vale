@@ -465,6 +465,12 @@ def do_frame():
 # ------------------------------------------------------------------ the sweep: a forged housing (3-slice, open channel) and the carriage that rides on it
 def do_sweep():
     # 324 x 54 css px at 3x; one unit is 27 css px. The channel is open: glass, zones and cursor are live elements underneath
+    if not os.environ.get('CAR'):
+      housing()
+    carriage()
+
+
+def housing():
     reset(972, 12.0, 72, tilt=0, key=.95); bpy.context.scene.render.resolution_y = 162
     # the strip is six times wider than a block: light it evenly along its length
     for x in (-5, -2.5, 0, 2.5, 5):
@@ -487,8 +493,12 @@ def do_sweep():
             me = bpy.data.meshes.new('rv'); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=10, radius=.062); bm.to_mesh(me); bm.free()
             link(me, steel('rvm', '#c3d3e4', .2, .96), True).location = (x * sx, y, .34)
     shot('housing')
-    # the carriage: a small forged arrowhead with a crystal core, pointing at the glass
+
+
+def carriage():
+    # a small forged arrowhead with a crystal core, pointing at the glass
     reset(192, 2.0, 96, tilt=0, key=1.05)
+    pl = steel('hp', '#9db2ca', .3, .85)  # the reset dropped the housing's materials
     A = [(-.92, .80), (.92, .80), (.92, .30), (.10, -.86), (-.10, -.86), (-.92, .30)]; A.reverse()
     link(loft([(-.05, [(x * 1.07, y * 1.07 + .0) for x, y in A]), (0, [(x * 1.07, y * 1.07) for x, y in A])]), flat('ink', '#060b13', .9))
     o = link(loft([(0, A), (.24, A), (.36, [(x * .84, y * .84) for x, y in A])]), pl); bevel(o, .03, 3)

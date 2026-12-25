@@ -1,0 +1,68 @@
+/* ================= The forged sweep (Ascendant, stream A3) =================
+   Loads after sweep.css, sweep2.css and combat_frost.css. The track's own box (position, 1.5 px border, height) is
+   unchanged, so the cursor still lands at track left + border + f * width; the housing is a frame drawn around it.
+   Strike burns ember in cool glass, Guard is shield blue with a white-hot core. Only transform / opacity animate. */
+
+.tscale.sw { --z-core: #ff7a34; --z-core-hi: #ffd9bf; --z-core-lo: #b83a08; --z-glow: 255,128,62; --z-good: 60,196,240; --z-good-hi: #b8f1ff; }
+.k-guard .tscale.sw { --z-core: #9fd8ff; --z-core-hi: #ffffff; --z-core-lo: #3f8dff; --z-glow: 130,196,255; --z-good: 52,96,236; --z-good-hi: #a9c4ff; }
+
+/* ---- the channel: dark glass, lit along the floor ---- */
+.tscale.sw .ttrack { border: 1.5px solid #03070d; border-radius: 5px;
+  background: radial-gradient(60% 90% at 50% 118%, rgba(var(--z-good),.30), rgba(var(--z-good),0) 70%), linear-gradient(180deg, #03070e 0%, #0a1526 46%, #11233c 100%);
+  box-shadow: inset 0 5px 10px rgba(0,0,0,.85), inset 0 -2px 6px rgba(var(--z-good),.22); }
+/* the pane in front: a bright lip, a soft window reflection and a falling diagonal */
+.tscale.sw .tglass { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255,255,255,.34) 0, rgba(255,255,255,.13) 26%, rgba(255,255,255,0) 44%), linear-gradient(104deg, rgba(255,255,255,0) 60%, rgba(255,255,255,.10) 60.5% 66%, rgba(255,255,255,0) 66.5% 69%, rgba(255,255,255,.07) 69.5% 71%, rgba(255,255,255,0) 71.5%); }
+
+/* ---- the zones: cool light either side, one unmistakable core ---- */
+.tscale.sw .tband.good { background: linear-gradient(180deg, rgba(var(--z-good),.95) 0%, rgba(var(--z-good),.50) 45%, rgba(var(--z-good),.85) 100%);
+  box-shadow: inset 2px 0 0 var(--z-good-hi), inset -2px 0 0 var(--z-good-hi), inset 0 0 12px rgba(var(--z-good),.9), 0 0 16px 2px rgba(var(--z-good),.55); }
+.tscale.sw .tband.perfect { overflow: visible; z-index: 1; background: radial-gradient(85% 75% at 50% 50%, #fff 0%, rgba(255,255,255,.55) 34%, rgba(255,255,255,0) 72%), linear-gradient(180deg, var(--z-core-hi) 0%, var(--z-core) 40%, var(--z-core) 66%, var(--z-core-lo) 100%);
+  box-shadow: inset 2px 0 0 #fff, inset -2px 0 0 #fff, 0 0 18px 4px rgba(var(--z-glow),.85); }
+.tscale.sw .tband.perfect::before { top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; rotate: 45deg; background: #fff; box-shadow: 0 0 8px 2px rgba(255,255,255,.9); }
+.tscale.sw .trule { height: 5px; background: repeating-linear-gradient(90deg, rgba(190,226,255,.30) 0 1px, transparent 1px calc(100% / 16)); }
+.tscale.sw .trule::before { height: 9px; background: repeating-linear-gradient(90deg, rgba(214,238,255,.6) 0 1px, transparent 1px 25%); }
+
+/* ---- the housing: a rendered steel frame, sliced so its clamps keep their shape at any width ---- */
+.tscale.sw .thouse { position: absolute; z-index: 2; pointer-events: none; box-sizing: border-box; display: none;
+  left: calc(var(--sw-pad) - 11px); right: calc(var(--sw-pad) - 11px); top: calc(var(--sw-gut) - 6px); height: calc(var(--sw-trk) + 12px);
+  border: 0 solid transparent; border-width: 8px 44px; border-image-slice: 24 132; border-image-width: 8px 44px; border-image-repeat: stretch; }
+.bk-on .tscale.sw .thouse { display: block; }
+.bk-on .tscale.sw .ttrack { border-color: transparent; background-clip: padding-box; }
+
+/* ---- the carriage and its blade ---- */
+.tscale.sw .tcursor .stem { left: -1.5px; width: 3px; top: 12px; bottom: 4px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(3,8,16,.85), 0 0 10px 2px rgba(150,232,255,.95); }
+.bk-on .tscale.sw .tgem { left: -14px; top: -5px; width: 28px; height: 28px; clip-path: none; background: none center / 100% 100% no-repeat; box-shadow: none; }
+.tscale.sw .tglow { left: -26px; width: 52px; height: 52px; top: calc(var(--sw-gut) + var(--sw-trk) / 2 - 26px); background: radial-gradient(circle, rgba(200,244,255,.65), rgba(98,216,255,0) 68%); }
+.tscale.sw .ttrail i { border-radius: 0; background: linear-gradient(270deg, rgba(235,252,255,.95) 0, rgba(140,230,255,.55) 14%, rgba(98,216,255,.2) 50%, rgba(98,216,255,0)); }
+.tscale.sw .tcursor.back .ttrail i { border-radius: 0; background: linear-gradient(90deg, rgba(235,252,255,.95) 0, rgba(140,230,255,.55) 14%, rgba(98,216,255,.2) 50%, rgba(98,216,255,0)); }
+.bk-on .tscale.sw .tcursor.m-perfect .tgem, .bk-on .tscale.sw .tcursor.m-good .tgem, .bk-on .tscale.sw .tcursor.m-miss .tgem { background: none center / 100% 100% no-repeat; }
+.bk-on .tscale.sw .tcursor.m-miss .tgem { opacity: .55; }
+.tscale.sw .tcursor.m-perfect .stem { background: #fff; box-shadow: 0 0 0 1px rgba(3,8,16,.85), 0 0 14px 3px rgba(var(--z-glow),1); }
+.tscale.sw .tcursor.m-perfect .tglow { background: radial-gradient(circle, #fff 0, rgba(var(--z-glow),.85) 30%, rgba(var(--z-glow),0) 70%); }
+
+/* ---- Perfect: the glass cracks and light pours out ---- */
+.tscale.sw .tcrack { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; opacity: 0; pointer-events: none; z-index: 2; }
+.tscale.sw .tcrack svg { position: absolute; left: -90px; top: 50%; width: 180px; height: 72px; margin-top: -36px; overflow: visible; filter: drop-shadow(0 0 3px rgba(var(--z-glow),1)); }
+.tscale.sw.res-perfect .tcrack { opacity: 1; }
+.tscale.sw.res-perfect .tcrack svg { animation: swcrack 170ms cubic-bezier(.1,.8,.2,1) both; }
+@keyframes swcrack { 0% { transform: scale(.1); opacity: 0; } 40% { opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+.tscale.sw.res-perfect .tband.good { opacity: .8; }
+.tscale.sw.res-perfect .tband.perfect { box-shadow: inset 2px 0 0 #fff, inset -2px 0 0 #fff, 0 0 30px 10px rgba(var(--z-glow),1); }
+.tscale.sw.res-good .tband.good { box-shadow: inset 2px 0 0 #fff, inset -2px 0 0 #fff, inset 0 0 16px rgba(255,255,255,.8), 0 0 20px 5px rgba(var(--z-good),.9); }
+.tscale.sw .ttrack::after { z-index: 3; background: linear-gradient(90deg, rgba(var(--z-glow),0), rgba(var(--z-glow),.6) 28%, #fff 50%, rgba(var(--z-glow),.6) 72%, rgba(var(--z-glow),0)); }
+.tscale.sw.res-perfect .tspark:nth-child(odd) { background: var(--z-core-hi); }
+.tscale.sw .tshard { background: linear-gradient(#fff, var(--z-core-hi)); }
+.k-guard .tscale.sw .tresult .chip.g-perfect { background: linear-gradient(180deg, #a5d6ff 0%, #3a78f0 55%, #1a3aa8 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 0 1px rgba(214,234,255,.6); text-shadow: 0 1px 0 #06123e, 0 0 10px rgba(200,226,255,.9); }
+.k-guard .tscale.sw .tresult .chip.g-perfect small { color: #e2efff; }
+
+/* the guard card answers in its own colour */
+.combat-screen .tp-card.k-guard[data-res="perfect"]::after { border-color: #cfe6ff; box-shadow: inset 0 0 24px rgba(96,160,255,.7); }
+.k-guard .tscale.sw .tcoach { border-top-color: #cfe6ff; }
+.k-guard .tscale.sw .tresult .chip.g-perfect.pop { box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 0 1px rgba(214,234,255,.6); }
+
+/* ---- small phones, reduced motion, contrast ---- */
+.bk-on .combat-screen.short .tscale.sw .tgem { top: -7px; }
+.reduced .tscale.sw.res-perfect .tcrack svg { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tscale.sw.res-perfect .tcrack svg { animation: none; } }
+@media (prefers-contrast: more), (forced-colors: active) { .tscale.sw .tglass { display: none; } }

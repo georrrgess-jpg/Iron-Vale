@@ -29,6 +29,8 @@ import { perkFx } from '../battle_fx';
 import { PlateHud, type PlateStatus } from '../battle_hud';
 import { ElementRails, UltButton, foeChip, glyph, openElementSheet, surgeLine, surgeSay, ultCutIn } from '../element_hud';
 import { gfx } from '../../gfx/bus';
+import { mountStage } from '../../gfx/stage';
+import '../css/stage.css';
 import { ELEMENTS, ELEMENT_IDS, REACTIONS, type ElementId } from '../../core/elements';
 import { ULTIMATES, ULT_MS } from '../../core/ultimates';
 import { explainStrike } from '../../core/damage_explain';
@@ -115,6 +117,10 @@ function seedFor(base: number, tx: string, enc: number): number {
 const CRACK_SVG = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="s1" d="M52 30 L47 40 L54 47 L49 58"/><path class="s1" d="M54 47 L62 50"/>
 <path class="s2" d="M49 58 L41 64 L44 72"/><path class="s2" d="M47 40 L37 37 L33 44"/><path class="s2" d="M62 50 L68 60"/>
 <path class="s3" d="M44 72 L52 80"/><path class="s3" d="M33 44 L27 52"/><path class="s3" d="M68 60 L64 70 L70 76"/><path class="s3" d="M52 30 L58 22"/></svg>`;
+
+/** Colour grades of the enemy variants (combat css `.cb-foe[data-variant]`) and the mastery glow of the weapon (mastery.css `--aura`), for the living stage. */
+const VARIANT_GRADE: Record<string, string> = { initiate: 'saturate(.7) brightness(1.1)', acolyte: 'hue-rotate(-28deg) saturate(1.3) drop-shadow(0 0 6px rgba(255,140,60,.4))', recruit: 'saturate(.55) brightness(1.12)', warden: 'sepia(.35) hue-rotate(-10deg) saturate(1.45)' };
+const AURA_GLOW: Record<string, string> = { bronze: 'rgba(201,129,74,.8)', steel: 'rgba(159,210,245,.85)', ember: 'rgba(255,106,44,.9)', aurora: 'rgba(255,47,95,.9)' };
 
 register('combat', (params) => {
   // ---------------------------------------------------------------- session setup
@@ -206,7 +212,7 @@ register('combat', (params) => {
     encounter = withMercy(mission.encounters[encIndex], mercyPct(store.save, mission.id));
     const saved = ae.progressTally && ae.progressTally.enc === encIndex ? ae.progressTally : null;
     if (params?.retry) {
-      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: ae.combat.seed, ...mpOpening() });
+      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: ae.combat.seed, ...mpOpening(), ult: ae.combat.ultIn });
       tally = freshTally(encIndex, (saved?.attempt ?? 0) + 1);
     } else {
       state = ae.combat;
@@ -255,6 +261,7 @@ register('combat', (params) => {
   const timingPanel = h('div', { class: 'timing-panel hidden' });
   lower.appendChild(timingPanel);
   const fx = h('div', { class: 'fx-layer' });
+  board.attachFx(fx); // the clear plays on one canvas in this layer, so its energy can reach the counters
   /**
    * Battle notices (rules, mechanics, first-sighting tips) have their own slot: the line under the mission / turn header
    * (the header itself never goes away). One at a time: they queue in the 'banner' lane and play one after another, so a
@@ -351,6 +358,12 @@ register('combat', (params) => {
   const CH_TINT = ['#62d8ff', '#7fd0a0', '#ff9a5c', '#7fc6ff', '#ff8f7e', '#ffb468', '#a6e3ff', '#ff6f8f'];
   arena.style.setProperty('--rim', CH_TINT[((mission?.chapter ?? climb?.chapter ?? league?.chapter ?? 1) - 1 + CH_TINT.length) % CH_TINT.length]);
   arena.append(motes, heroBox, foeBox, vig, hud);
+  /** The living stage (src/gfx): draws backdrop, fighters and effects over the DOM scene. Null or `!on` = today's DOM scene shows. */
+  const gl = store.save.settings.reducedMotion === true ? null : mountStage({
+    arena, chapter: mission?.chapter ?? climb?.chapter ?? league?.chapter ?? 1, bgKey: battleBgKey(mission?.chapter ?? climb?.chapter ?? league?.chapter ?? 1), bgFilter: battleBgFilter(mission?.chapter ?? climb?.chapter ?? league?.chapter ?? 1),
+    aura: sandbox ? '' : AURA_GLOW[/mst-aura-(\w+)/.exec(auraClass(weapon.id))?.[1] ?? ''],
+    reduced: () => store.reduced, flash: () => store.save.settings.flash, shake: () => store.save.settings.shake, calm: () => !!timing, paused: () => paused,
+  });
 
   let busy = false;
   let committing = false;
@@ -447,6 +460,7 @@ register('combat', (params) => {
     fxa.style.clipPath = `inset(${ar.top.toFixed(1)}px ${(W - ar.left - ar.width).toFixed(1)}px ${(H - ar.top - ar.height).toFixed(1)}px ${ar.left.toFixed(1)}px round 16px)`;
     board.invalidate();
     st.layout();
+    gl?.layout();
     drawActors();
     board.render(state, glyphs());
     if (!drag) renderTray();
@@ -461,14 +475,17 @@ register('combat', (params) => {
   const drawHero = (pose: Pose = heroPose) => {
     heroPose = pose;
     const want = Math.min(arenaH * 0.62, spriteRoom());
+    let tall = want;
     let rig = buildRig({ hero: heroId, skin, weapon: weapon.id, family: weapon.family, pose, height: want, breathe: pose === 'battle' });
     // a pose with a raised arm (victory) has a taller box than its body height: scale it back so it still stands below the strip
     const got = parseFloat(rig.style.height) || want;
+    if (got > want + 1) tall = (want * want) / got;
     if (got > want + 1) rig = buildRig({ hero: heroId, skin, weapon: weapon.id, family: weapon.family, pose, height: (want * want) / got, breathe: pose === 'battle' });
     heroBox.replaceChildren(heroShadow, heroAura, rig);
     Object.assign(rig.style, { left: '0', bottom: '0', top: 'auto' });
     heroBox.style.width = rig.style.width;
     heroBox.style.height = rig.style.height;
+    gl?.hero({ hero: heroId, skin, weapon: weapon.id, family: weapon.family, pose, height: tall });
   };
   /** Foe sprite height: its usual share of the arena, but never tall enough to rise under the HUD row. */
   const foeHeight = () => `${Math.round(Math.min(arenaH * (encounter.enemy.boss ? 0.72 : 0.6), spriteRoom()))}px`;
@@ -484,6 +501,8 @@ register('combat', (params) => {
     // later boss phases keep a lasting arena accent (ember rim), so the change reads after the banner
     arena.classList.toggle('boss-late', boss && state.enemy.phase > 0);
     updateArmorVisual(false);
+    gl?.foe({ key, height: parseFloat(foeImg.style.height) || arenaH * 0.6, filter: foeImg.style.filter || VARIANT_GRADE[foeBox.dataset.variant ?? ''] || (foeBox.classList.contains('phase2') ? 'hue-rotate(-12deg) saturate(1.3) drop-shadow(0 0 10px rgba(255,120,60,.6))' : ''),
+      boss, alive: state.enemy.hp > 0, elite: foeBox.classList.contains('elite'), exposed: foeBox.classList.contains('exposed'), crack: armorStage() });
   };
   const drawActors = () => { drawHero(); drawFoe(); renderPlates(); };
 
@@ -502,6 +521,7 @@ register('combat', (params) => {
     crack.dataset.stage = String(s);
     const e = state.enemy;
     foeBox.classList.toggle('exposed', (e.maxArmor > 0 && e.armorBroken) || (!!encounter.enemy.boss && e.phase > 0));
+    gl?.armor(s, foeBox.classList.contains('exposed'));
   };
 
   /** The attack that is coming, as the loudest thing on screen: big damage number, hit rhythm, interrupt bolt. */
@@ -556,6 +576,8 @@ register('combat', (params) => {
     if (nextChip && nextText !== shownNext && shownNext !== '' && !reduced()) { sfx('nextChip'); void anim(nextChip, [{ transform: 'translateY(4px) scale(.85)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); }
     shownNext = nextText;
   };
+  /** Once the strike has landed the ready surges are spent: the meters show what is left. */
+  const surgesFired = () => !['placement', 'jam', 'strikeCue', 'strike'].includes(state.phase);
   let shownNext = '';
   /** What the ultimate left on the hero, shown as status gems: the reflect, the sure Perfects, the big next strike. */
   const ultBuffs = (): PlateStatus[] => [
@@ -575,7 +597,7 @@ register('combat', (params) => {
     });
     const extras: Node[] = [];
     if (e.shielded) extras.push(h('span', { class: 'tag shield' }, svg(ICONS.shield, 'ico'), 'Shielded −50%'));
-    for (const x of e.statuses ?? []) extras.push(foeChip(x, (t) => { sfx('tap'); chipTip(t); }));
+    for (const x of e.statuses ?? []) if (x.id === 'burn' || x.id === 'chill') extras.push(foeChip(x, (t) => { sfx('tap'); chipTip(t); }));
     if (e.stance) extras.push(h('span', { class: 'tag stance' }, `Favors ${e.stance}`));
     if (e.enraged) extras.push(h('span', { class: 'tag enraged' }, svg(ICONS.skull, 'ico'), 'Enraged'));
     floorTags.replaceChildren(...extras);
@@ -659,7 +681,7 @@ register('combat', (params) => {
     syncPill(grdP, guard, pending?.guard ?? 0);
     setRing(grdP, state.enemy.intent.damage > 0 ? flatGuard(state) / state.enemy.intent.damage : 0);
     // Perk chips: tap (or click) for a one-line explainer; rebuilt only when their content changes
-    const key = [bonus, ward ? `${ward.units}:${ward.turn === state.turn}` : '', weapon.family, state.hammerCharges, b.hammerReleased, b.chain, b.spearAwarded, b.spearRow, b.spearCol, streak, (b.surges ?? []).map((x) => x.element).join(), b.reaction ?? ''].join('|');
+    const key = [bonus, ward ? `${ward.units}:${ward.turn === state.turn}` : '', weapon.family, state.hammerCharges, b.hammerReleased, b.chain, b.spearAwarded, b.spearRow, b.spearCol, streak, surgesFired() ? '' : (b.surges ?? []).map((x) => x.element).join(), b.reaction ?? ''].join('|');
     let bonusChip: HTMLElement | null = null;
     let streakChip: HTMLElement | null = null;
     if (key !== chipKey) {
@@ -669,7 +691,7 @@ register('combat', (params) => {
       const lbl = (t: string) => h('span', { class: 'lbl' }, t);
       const kids: Node[] = [atkP.node, grdP.node];
       // elements ready this turn: their glyphs and what they do (the reaction's name when two meet)
-      const sg = b.surges ?? [];
+      const sg = surgesFired() ? [] : b.surges ?? [];
       if (sg.length) kids.push(chip(`surge-chip el-${sg[sg.length - 1].element}${b.reaction ? ' rx' : ''}`, surgeSay(sg, b.reaction), h('span', { class: 'sc-g', 'aria-hidden': 'true' }, ...sg.map((x) => glyph(x.element))), h('span', { class: 'sc-t' }, b.reaction ? REACTIONS[b.reaction].name : ELEMENTS[sg[0].element].effect)));
       // Keystone Maul: a separate bonus-guard chip (steel and gold, dashed), never merged into the Guard counter
       bonusChip = bonus > 0 ? chip('bonus-guard', `Bonus guard +${bonus}: above the guard cap, expires after this enemy response.`,
@@ -710,7 +732,7 @@ register('combat', (params) => {
     if (!bonusChip && !chipKeyHasBonus() && shownBank.bonus > 0 && !reduced()) expireChip('+' + shownBank.bonus);
     shownBank = { strike: b.strikeUnits, guard, bonus };
     shownStreak = streak;
-    if (elementsOn(encounter)) rails.update(state.elements?.charge, (b.surges ?? []).map((x) => x.element));
+    if (elementsOn(encounter)) rails.update(state.elements?.charge, surgesFired() ? [] : (b.surges ?? []).map((x) => x.element));
     updatePending();
   };
   const chipKeyHasBonus = () => bonusGuardOf(state) > 0;
@@ -771,7 +793,7 @@ register('combat', (params) => {
       const slot = h('div', { class: 'slot' + (p ? '' : ' empty') + (selectMode?.kind === 'swap' && selectMode.picks.includes(i) ? ' picked' : ''), 'data-slot': String(i), role: 'button', 'aria-label': p ? `Piece ${i + 1}` : 'Placed' });
       if (p) {
         const { rows, cols } = pieceDims(p);
-        const cell = Math.min((slotW - 18) / Math.max(cols, 3), (slotH - 14) / Math.max(rows, 3), board.cell * 0.62);
+        const cell = Math.min((slotW - 18) / Math.max(cols, 3), (slotH - 9) / Math.max(rows, 2.5), board.cell * 0.72);
         const pe = pieceEl(p, cell, Math.max(2, cell * 0.08), glyphs());
         if (state.phase === 'placement') {
           const n = anchorsForSlot(state, i).length;
@@ -922,14 +944,15 @@ register('combat', (params) => {
     }
     if (t === 'strike' && !f['tut:strike'] && state.turn === 1) return state.bank.placements === 0 ? COACH.attackVsGuard : COACH.openSheet;
     if (t === 'defense' && !f['tut:defense'] && state.turn === 1) return COACH.armor;
+    rails.left.classList.remove('teach'); rails.right.classList.remove('teach'); ultBtn.el.classList.remove('teach');
     if (mission) {
       // Ascendant lessons: elements (1-3), then the foe's weakness, then the ultimate (1-4). Each shows for one turn, once.
       if (elementsOn(encounter)) {
         const armed = !!state.bank.surges?.length;
         const m = (armed ? lesson('surge', COACH.surge) : '') || lesson('elements', COACH.elements) || (f['tut:surge'] && !armed && state.bank.placements === 0 && weaknessOf(encounter, state.enemy.phase) ? lesson('weak', COACH.weak) : '');
-        if (m) return m;
+        if (m) { if (m === COACH.elements) { rails.left.classList.add('teach'); rails.right.classList.add('teach'); } return m; }
       }
-      if (ultOn(encounter)) { const m = ultimateReady(state) ? lesson('ultReady', COACH.ultReady) : lesson('ult', COACH.ult); if (m) return m; }
+      if (ultOn(encounter)) { const m = ultimateReady(state) ? lesson('ultReady', COACH.ultReady) : lesson('ult', COACH.ult); if (m) { ultBtn.el.classList.add('teach'); return m; } }
     }
     // the bottom button, explained once (from the first real fight's second tray): a hero skill, never 'end turn'
     if (!f['tut:ability'] && !sandbox && !trial && t !== 'place') {
@@ -1024,7 +1047,7 @@ register('combat', (params) => {
     const move = (cx: number, cy: number) => {
       const l = toLocal(cx, cy);
       const left = l.x - gx, topY = l.y - gy - lift;
-      placeFloat(left, topY);
+      placeFloat(left, topY); // follows the finger exactly; the magnet below is a separate eased offset
       // the piece's top-left cell corner in client coordinates
       const g = board.gridFromPoint(er.left + left * k, er.top + topY * k);
       let row = Math.round(g.fy), col = Math.round(g.fx);
@@ -1063,6 +1086,8 @@ register('combat', (params) => {
         float.classList.toggle('invalid', near);
         if (near) board.showLooseGhost(row, col, p); else board.clearGhost();
       }
+      // magnet: a snapped piece leans a quarter of the way into its seat
+      if (!reduced()) float.style.translate = target === null ? '0 0' : `${(((target % 8) - g.fx) * board.pitch * 0.26).toFixed(1)}px ${((Math.floor(target / 8) - g.fy) * board.pitch * 0.26).toFixed(1)}px`;
     };
     move(e.clientX, e.clientY);
 
@@ -1078,6 +1103,7 @@ register('combat', (params) => {
     };
     const returnHome = (ms: number, bounce = false) => {
       const back = localRect(src);
+      float.style.translate = '0 0';
       const done = () => {
         float.remove(); src.style.opacity = ''; renderBank(); if (drag === handle) drag = null;
         // recovery: the slot acknowledges the returned piece once
@@ -1098,7 +1124,7 @@ register('combat', (params) => {
         if (!reduced()) { const bd = localRect(board.el); cellPx.x = bd.left + board.borderLeft + board.pad + (target % 8) * board.pitch; cellPx.y = bd.top + board.borderTop + board.pad + Math.floor(target / 8) * board.pitch; }
         const from = pos;
         if (reduced()) float.remove();
-        else { float.classList.remove('lifted', 'snapped'); window.clearTimeout(tiltT); float.style.rotate = '0deg'; void anim(float, [{ transform: `translate(${from.x}px, ${from.y}px) scale(1)` }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1.04)`, offset: 0.7 }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1)`, opacity: 0.2 }], { duration: 90, easing: 'ease-out' }).then(() => float.remove()); }
+        else { float.classList.remove('lifted', 'snapped'); window.clearTimeout(tiltT); float.style.rotate = '0deg'; float.style.translate = '0 0'; void anim(float, [{ transform: `translate(${from.x}px, ${from.y}px) scale(1)` }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1.04)`, offset: 0.7 }, { transform: `translate(${cellPx.x}px, ${cellPx.y}px) scale(1)`, opacity: 0.2 }], { duration: 90, easing: 'ease-out' }).then(() => float.remove()); }
         drag = null;
         commitPlace(slot, target);
       } else {
@@ -1149,7 +1175,7 @@ register('combat', (params) => {
     setCombo();
     clearedBy = {};
     for (const c of clears) for (const i of c.cells) { const id = ELEMENT_IDS[((placed?.cells.includes(i) ? color : prevBoard[i]) || 0) - 1]; if (id) (clearedBy[id] ??= []).push(i); }
-    if (clears.length) playClears(clears, (i) => (placed?.cells.includes(i) ? color : prevBoard[i]), geo);
+    if (clears.length) playClears(clears, (i) => (placed?.cells.includes(i) ? color : prevBoard[i]), geo, placed?.cells);
     for (const e of res.events) {
       if (e.type !== 'perk') continue;
       const kind = perkKind(e);
@@ -1172,7 +1198,7 @@ register('combat', (params) => {
       // final-piece handoff: let the clear sweep land, then the timing cue takes over (fresh touch required)
       busy = true;
       renderFoot();
-      void wait(reduced() ? 40 : clears.length ? T.clear - 70 : T.handoff).then(() => { busy = false; void afterAction(); });
+      void wait(reduced() ? 40 : clears.length ? T.clear + 70 * Math.min(3, clears.reduce((n, c) => n + c.rows.length + c.cols.length, 0) - 1) : T.handoff).then(() => { busy = false; void afterAction(); });
     }
   };
 
@@ -1194,7 +1220,7 @@ register('combat', (params) => {
       }
       if (e.type === 'combo' && e.units > 0) window.setTimeout(() => sfx('comboPay'), 200);
       if (e.type === 'charge') chargeFx(e.gains, e.filled, geo?.board ?? null);
-      if (e.type === 'ultReady') { window.setTimeout(() => sfx('levelUp'), 260); buzz([15, 30, 25]); }
+      if (e.type === 'ultReady') { window.setTimeout(() => sfx('sweepPerfect', { n: 1 }), 260); buzz([15, 30, 25]); }
       if (e.type === 'combo' && e.n === 2 && !encounter.tutorial) coachOnce('combo', COACH.combo);
       if (e.type === 'boardClear') coachOnce('boardClear', COACH.boardClear);
     }
@@ -1236,12 +1262,25 @@ register('combat', (params) => {
    * The clear: sweep + pop + shards on the board, a board nudge scaled by lines, a callout, the streak, sound and
    * haptics, and arcs of sparks that fly to the Attack counter (and the readout) so each clear visibly feeds the strike.
    */
-  const playClears = (clears: Array<Extract<CombatEvent, { type: 'cleared' }>>, colorOf: (i: number) => number, geo: { atk: Rect; grd: Rect; board: Rect; foe: Rect } | null) => {
+  const playClears = (clears: Array<Extract<CombatEvent, { type: 'cleared' }>>, colorOf: (i: number) => number, geo: { atk: Rect; grd: Rect; board: Rect; foe: Rect } | null, from?: number[]) => {
     const red = reduced();
     const total = clears.reduce((n, c) => n + c.rows.length + c.cols.length, 0);
     const tier = Math.max(1, Math.min(4, total));
     const tint = total >= 3 ? RARITY_TINT.hot : RARITY_TINT[(weapon as { rarity?: string }).rarity ?? 'common'] ?? RARITY_TINT.common;
-    for (const c of clears) {
+    // the energy lands on the counter's emblem; the counter answers with a small pump, at most one every 90 ms
+    const seat = (q: Rect) => ({ x: q.left + Math.min(q.width, q.height) / 2, y: q.top + q.height / 2 });
+    const pumped = { attack: 0, guard: 0 };
+    const onCanvas = !!geo && !red && board.burstClear(clears.flatMap((c) => c.cells), colorOf, {
+      rows: clears.flatMap((c) => c.rows), cols: clears.flatMap((c) => c.cols), lines: total, streak, placed: from, lowFx: fxLow, boardClear: isBoardEmpty(state.board),
+      attack: seat(geo.atk), guard: clears.some((c) => c.guard > 0) ? seat(geo.grd) : null,
+      onArrive: (kind) => {
+        const now = performance.now();
+        if (now - pumped[kind] < 90) return;
+        pumped[kind] = now;
+        (kind === 'attack' ? atkP : grdP).node.animate([{ scale: '1' }, { scale: String(1.05 + 0.012 * tier), offset: 0.35 }, { scale: '1' }], { duration: 200, easing: 'ease-out' });
+      },
+    });
+    if (!onCanvas) for (const c of clears) {
       const lines = c.rows.length + c.cols.length;
       board.flashClear(c.cells, colorOf, c.rows, red ? T.clearReduced : T.clear, { cols: c.cols, lines, tint, reduced: red, lowFx: fxLow, maxShards: fxLow ? 6 : undefined });
       if (geo) {
@@ -1703,15 +1742,17 @@ register('combat', (params) => {
     // tap the arena to skip ahead: running motion plays at 3x and the rest of the sequence compresses
     fxSkip = false;
     const A = (el: Element, f: Keyframe[], o: KeyframeAnimationOptions) => anim(el, f, fxSkip ? { ...o, duration: Math.max(24, Number(o.duration) / 3) } : o);
-    const onSkip = () => { fxSkip = true; for (const x of arena.getAnimations({ subtree: true })) x.playbackRate = 3; };
+    const onSkip = () => { fxSkip = true; gl?.rate(3); for (const x of arena.getAnimations({ subtree: true })) x.playbackRate = 3; };
     arena.addEventListener('pointerdown', onSkip, { once: true });
     auraPulse('gold', m.antic + 160);
+    gl?.cue('antic', m.antic);
     // anticipation
     if (!red) {
       await A(heroBox, [{ transform: 'none' }, { transform: `translateX(${-W * 0.03}px) rotate(${m.lean}deg) scaleY(${m.squash ?? 1})` }],
         { duration: m.antic, easing: 'cubic-bezier(.4,0,.7,.4)', fill: 'forwards' });
     }
     drawHero('attack');
+    gl?.cue('swing', m.contact);
     // contact
     const dashX = W * m.dash;
     if (!red) {
@@ -1731,6 +1772,8 @@ register('combat', (params) => {
       sfxHit(weapon.family, grade);
       buzz(grade === 'perfect' ? 40 : m.heavy ? 26 : 18);
       hitFlash(foeImg);
+      gfx.emit('hit', { grade, family: weapon.family, amount: s.damage, heavy: !!m.heavy, power: dmgFrac });
+      if (s.armorBroken && !before.enemy.armorBroken) gfx.emit('break', {});
       vignette(grade === 'perfect' ? 'gold' : 'white', 0.4 + dmgFrac * 2.5 + (grade === 'perfect' ? 0.3 : 0));
       spendPending();
       if (grade !== 'miss') { impactRing(grade); weaponAccent(grade); }
@@ -1766,6 +1809,7 @@ register('combat', (params) => {
       }
     }
     for (const e of events) {
+      if (e.type === 'heal') gfx.emit('heal', { amount: e.amount, target: 'hero' });
       if (e.type === 'heal') dmgPop({ kind: 'heal', amount: e.amount, max: state.maxHp }, 'hero', ['foe']); // after the strike number: the two never fight over the gap between the fighters
       if (e.type === 'phaseQueued') note(e.notice);
       if (e.type === 'barrier' && e.absorbed > 0) { sfx('barrierHit'); floatText(`Barrier −${e.absorbed}`, foeBox, 'block'); }
@@ -1778,6 +1822,7 @@ register('combat', (params) => {
     // recovery
     if (!red) {
       await wait(m.heavy ? 90 : 60);
+      gl?.cue('recover', m.recover);
       await A(heroBox, [{ transform: m.projectile ? `translateX(${-W * 0.05}px)` : `translateX(${dashX}px)` }, { transform: 'none' }], { duration: m.recover, easing: 'ease-out', fill: 'forwards' });
     }
     heroBox.getAnimations().forEach((a) => a.cancel());
@@ -1785,6 +1830,7 @@ register('combat', (params) => {
     drawHero('battle');
     arena.removeEventListener('pointerdown', onSkip);
     fxSkip = false;
+    gl?.rate(1);
   };
 
   /** The surges go off with the strike: each meter flares, the stage shows the element, and one plain line says what it did. */
@@ -1798,13 +1844,14 @@ register('combat', (params) => {
     });
     for (const e of events) if (e.type === 'foeStatus') gfx.emit('status', { id: e.id, on: e.on, target: 'foe' });
     sfx(rx ? 'crystalShatter' : 'perk', { n: 3 }); buzz(rx ? [20, 30, 30] : 18);
-    lanes.push('centre', { pri: 50, hold: rx ? 1500 : 1200, maxWait: 2600, key: 'surge', waitFor: ['foe'], run: () => showSurgeLine(list, rx) });
+    renderBank();
+    lanes.push('centre', { pri: 50, hold: rx ? 1500 : 1200, maxWait: 2600, key: 'surge', ...(arenaH < 190 ? { waitFor: ['foe' as const] } : {}), run: () => showSurgeLine(list, rx) });
   };
   const showSurgeLine = (list: Array<Extract<CombatEvent, { type: 'surge' }>>, rx?: Extract<CombatEvent, { type: 'reaction' }>['id']): HTMLElement => {
     const t = surgeLine(list, rx), lane = arenaLane();
     fxa.appendChild(t);
-    t.style.maxWidth = `${lane.right - lane.left}px`;
-    Object.assign(t.style, { left: `${(lane.left + lane.right) / 2}px`, top: `${lane.bottom - t.offsetHeight - 2}px` });
+    t.style.maxWidth = `${arena.clientWidth - 16}px`; // the floor line may use the whole width of the arena
+    Object.assign(t.style, { left: '50%', top: arenaH < 190 ? `${lane.bottom - t.offsetHeight - 2}px` : `${Math.max(hudH || 0, strip.offsetTop + strip.offsetHeight) + 4}px` }); // clear of the damage number on the foe
     const dur = rx ? 1500 : 1200;
     void anim(t, reduced() ? [{ transform: 'translate(-50%,0)', opacity: 0 }, { transform: 'translate(-50%,0)', opacity: 1, offset: 0.1 }, { transform: 'translate(-50%,0)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,0)', opacity: 0 }]
       : [{ transform: 'translate(-50%,8px) scale(.7)', opacity: 0 }, { transform: 'translate(-50%,0) scale(1.08)', opacity: 1, offset: 0.13 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: 0.84 }, { transform: 'translate(-50%,-6px) scale(1)', opacity: 0 }], { duration: dur, easing: 'ease-out' }).then(() => t.remove());
@@ -1822,7 +1869,6 @@ register('combat', (params) => {
     const res = useUltimate(state, ctx);
     if (res.error) { sfx('invalid'); chipTip(heroId === 'vela' ? 'The board is empty: fill some rows first.' : 'Not right now.'); return; }
     busy = true;
-    closeModal();
     state = res.state;
     track(res.events);
     persist();
@@ -1856,12 +1902,13 @@ register('combat', (params) => {
       if (!red) board.nudge(3, !store.save.settings.shake);
     }
     if (u.damage > 0) {
+      gl?.cue('swing', 130);
       if (!red) await anim(heroBox, [{ transform: `translateX(${-W * 0.04}px) rotate(-6deg)` }, { transform: `translateX(${W * 0.22}px) rotate(4deg)` }], { duration: 130, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
       sfxHit(weapon.family, 'perfect'); sfx('koHit'); buzz([40, 30, 60]);
       hitFlash(foeImg); vignette('gold', 1.3); impactRing('perfect'); goldBurst(16); cameraPunch(0.08); shake(foeBox, 2); recoil(u.damage / Math.max(1, before.enemy.maxHp));
       if (!red && store.save.settings.flash) screenFlash('perf');
       gfx.emit('hit', { grade: 'perfect', family: weapon.family, amount: u.damage, heavy: true });
-      dmgPop({ kind: 'strike', amount: u.damage, max: before.enemy.maxHp, hpBefore: before.enemy.hp, grade: 'perfect', killed, from: u.damage, steps: [], parts: [], armorBroken: !!u.armorBroken, interrupted: false, steel: false, ring: false, sparks: true }, 'foe');
+      dmgPop({ kind: 'strike', amount: u.damage, max: before.enemy.maxHp, hpBefore: before.enemy.hp, grade: 'perfect', killed, from: u.damage, steps: [], parts: [], armorBroken: !!u.armorBroken, interrupted: false, steel: false, ring: false, sparks: true, note: 'ULTIMATE' }, 'foe');
       if (u.armorBroken) { sfx('armorBreak'); playFx('fx_armor_shatter', foeCenter(0.45), Math.min(foeImg.clientHeight, arenaH) * 0.75, 0, 420, 'shatter'); armorShards(); gfx.emit('break', {}); }
       updateArmorVisual(true);
       renderPlates();
@@ -1876,6 +1923,7 @@ register('combat', (params) => {
     }
     if (killed) await koFlourish();
     else await wait(red ? 80 : u.damage > 0 ? 320 : 200);
+    if (u.damage > 0) gl?.cue('recover', 220);
     if (!red && u.damage > 0) await anim(heroBox, [{ transform: `translateX(${W * 0.22}px)` }, { transform: 'none' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
     heroBox.getAnimations().forEach((a) => a.cancel());
     heroBox.style.transform = '';
@@ -1889,6 +1937,7 @@ register('combat', (params) => {
     // anticipation: a readable wind-up pose during the first cue
     drawHero('guard');
     foeBox.classList.add('telegraph');
+    gl?.cue('foeWind', Math.round(300 * (intent.tempo ?? 1))); gl?.cue('brace', 200);
     // the intent chip charges in step with the wind-up (and fires its pulse at each contact)
     intentEl.classList.add('charging');
     intentEl.style.setProperty('--wind', `${Math.round(300 * (intent.tempo ?? 1))}ms`);
@@ -1937,10 +1986,12 @@ register('combat', (params) => {
   /** One contact per scored pulse, following the sequential timeline: the animation shows that pulse's result. */
   const defenseContact = async (i: number, g: TimingGrade, hits: number) => {
     const W = arena.clientWidth;
+    gl?.cue('foeLunge', 110);
     const lunge = `translateX(${-W * 0.2}px) rotate(-6deg)`;
     if (!reduced()) await anim(foeBox, [{ transform: 'translateX(14px) rotate(5deg)' }, { transform: lunge }], { duration: 110, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
     if (!reduced()) { intentEl.classList.remove('fire'); void intentEl.offsetWidth; intentEl.classList.add('fire'); }
     const hc = heroCenter();
+    if (g === 'perfect' || g === 'good') gfx.emit('guard', { grade: g }); else gfx.emit('hit', { grade: 'miss', amount: 0, target: 'hero', power: state.enemy.intent.damage / Math.max(1, hits) / Math.max(1, state.maxHp) });
     if (g === 'perfect' || g === 'good') {
       sfx(g === 'perfect' ? 'guardPerfect' : 'guard');
       buzz(g === 'perfect' ? 22 : 14);
@@ -1957,6 +2008,7 @@ register('combat', (params) => {
     }
     // recover toward the wind-up for the next pulse, or home after the last one
     const last = i >= hits - 1;
+    gl?.cue(last ? 'foeHome' : 'foeBack', 220);
     if (!reduced()) await anim(foeBox, [{ transform: lunge }, { transform: last ? 'none' : 'translateX(14px) rotate(5deg)' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
   };
 
@@ -1974,10 +2026,12 @@ register('combat', (params) => {
   };
   const fullyGuardedBeat = async () => {
     const W = arena.clientWidth;
+    gl?.cue('foeLunge', 140);
     const lunge = `translateX(${-W * 0.2}px) rotate(-6deg)`;
     if (!reduced()) await anim(foeBox, [{ transform: 'translateX(14px) rotate(5deg)' }, { transform: lunge }], { duration: 140, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
     sfx('guard'); buzz(12);
     const hc = heroCenter();
+    gfx.emit('guard', { grade: 'good' }); gl?.cue('foeHome', 240);
     playFx('fx_guard_shield', { x: hc.x + 14, y: hc.y }, arenaH * 0.4, 0, 300, 'shield');
     guardMark('good');
     dmgPop({ kind: 'guard', amount: Math.max(1, state.enemy.intent.damage), max: state.maxHp, blocked: state.enemy.intent.damage }, 'hero');
@@ -2004,12 +2058,14 @@ register('combat', (params) => {
     foeBox.getAnimations().forEach((x) => x.cancel());
     foeBox.style.transform = '';
     intentEl.classList.remove('charging', 'fire');
+    gl?.cue('foeHome', 160); gl?.cue('unbrace', 220);
     drawHero('battle');
   };
 
   /** Foe moves that change the board or its HP: stones fall into the board, mends heal the foe. */
   const foeMoveFx = (events: CombatEvent[]) => {
     for (const e of events) {
+      if (e.type === 'enemyHeal' && e.amount > 0) gfx.emit('heal', { amount: e.amount, target: 'foe' });
       if (e.type === 'enemyHeal' && e.amount > 0) { dmgPop({ kind: 'heal', amount: e.amount, max: state.enemy.maxHp }, 'foe'); sfx('dmgHeal'); }
       if (e.type === 'siphon') { sfx('hexSeal'); floatText(`${ELEMENTS[e.element].name} meter −${Math.round(e.amount)}`, bank, 'block'); }
       if (e.type === 'cleanse') floatText('Burn shaken off', foeBox, 'block');
@@ -2090,6 +2146,7 @@ register('combat', (params) => {
   /** Short phase-change beat; skippable (tap) once this phase has been seen before. A brief hit-stop and flash lead into the banner. */
   const phaseBeat = async (phase: number, notice: string, armorRestored: boolean) => {
     sfx('phase'); buzz([40, 30, 60]);
+    gfx.emit('phase', { index: phase });
     const flag = `seen:phase:${encounter.enemy.id}:${phase}`;
     const skippable = !!store.save.flags[flag];
     const red = reduced();
@@ -2097,6 +2154,7 @@ register('combat', (params) => {
     const b = h('div', { class: 'phase-banner', role: 'status' },
       h('b', { class: 'display' }, `Phase ${ROMAN[phase + 1] ?? phase + 1}`),
       h('span', { class: 'pb-text' }, h('span', { class: 'pb-notice' }, notice),
+        elementsOn(encounter) && arenaOf(encounter, phase) ? h('span', { class: 'pb-arena' }, h('b', null, arenaOf(encounter, phase)!.name), arenaOf(encounter, phase)!.text.split('. ').pop()!) : null, // the rule alone; the Elements sheet has the whole text
         armorRestored ? h('em', null, 'Armor restored') : null, skippable ? h('small', { class: 'pb-skip' }, 'Tap to continue') : null));
     // hit-stop: the whole arena holds for a beat, with a flash, before the foe rears up
     if (!red) {
@@ -2134,9 +2192,11 @@ register('combat', (params) => {
     sfx('phase'); sfx('introSting', { n: 1.2 }); buzz([30, 40, 60]);
     const red = reduced();
     const e = encounter.enemy;
+    const weakAt = elementsOn(encounter) ? weaknessOf(encounter, state.enemy.phase) : null;
     const card = h('div', { class: 'boss-intro', role: 'status' },
       h('i', { class: 'bi-bar top' }), h('i', { class: 'bi-bar bot' }),
-      h('div', { class: 'bi-card' }, h('small', null, mission?.kind === 'boss' ? 'Boss' : 'Elite'), h('b', { class: 'display' }, e.name), h('span', null, e.boss?.phases[0].notice ?? ''), h('em', null, 'Tap to continue')));
+      h('div', { class: 'bi-card' }, h('small', null, mission?.kind === 'boss' ? 'Boss' : 'Elite'), h('b', { class: 'display' }, e.name), e.title ? h('i', { class: 'bi-title' }, e.title) : null,
+        h('span', null, e.boss?.phases[0].notice ?? ''), weakAt ? h('div', { class: 'bi-weak' }, 'Weak to', glyph(weakAt), h('b', null, ELEMENTS[weakAt].name)) : null, h('em', null, 'Tap to continue')));
     arena.appendChild(card);
     arena.classList.add('intro-on'); // HP bars, intent and the foe's stats hide behind the opaque card (CSS), so nothing ghosts through it
     if (!red) {
@@ -2171,6 +2231,7 @@ register('combat', (params) => {
   const runJam = () => {
     sfx('invalid'); buzz(30);
     const ab = HERO_ABILITY[heroId];
+    if (heroId === 'vela' && ultOn(encounter) && ultimateReady(state)) { note(`No piece fits: use ${ULTIMATES.vela.name}`); renderFoot(); return; }
     if (abilityReady(state) && (ab.id === 'lantern' || ab.id === 'swap')) {
       note(`No piece fits — use ${ab.label} first`);
       renderFoot();
@@ -2598,7 +2659,7 @@ register('combat', (params) => {
   const SPRITE_ASPECT: Record<string, number> = { fx_slash_greatsword: 512 / 285, fx_slash_twin: 400 / 348, fx_impact_hammer: 400 / 207, fx_thrust_spear: 512 / 116, fx_arrow_trail: 512 / 135, fx_guard_shield: 1, fx_armor_shatter: 360 / 358 };
   /** Play a pooled sprite centred at (x, y) local px with height hgt; returns when done. */
   const playFx = (key: string, at: { x: number; y: number }, hgt: number, rot: number, dur: number, style: string): Promise<void> => {
-    if (reduced() && style !== 'shatter') return Promise.resolve();
+    if (gl?.on || (reduced() && style !== 'shatter')) return Promise.resolve();
     const e = fxEl(key);
     const css = e.classList.contains('css-slash');
     const w = css ? hgt * 1.6 : hgt * (SPRITE_ASPECT[key] ?? 1);
@@ -2636,6 +2697,7 @@ register('combat', (params) => {
     }
   };
   const projectile = async (key: string, dur: number) => {
+    if (gl?.on) { await wait(dur); return; }
     const hc = heroCenter(), fc = foeCenter(0.45);
     const e = fxEl(key);
     const hgt = arenaH * 0.12, w = hgt * (SPRITE_ASPECT[key] ?? 4);
@@ -2829,7 +2891,7 @@ register('combat', (params) => {
   const expireChip = (txt: string) => floatText(`Bonus guard ${txt} expired`, bank, 'block');
   /** Armor break: cracks resolve into a few purposeful shards that fall away from the plate. */
   const armorShards = () => {
-    if (reduced()) return;
+    if (gl?.on || reduced()) return;
     const c = foeCenter(0.42);
     const n = fxLow ? 3 : 7;
     for (let i = 0; i < n && liveParticles < MAX_FLY; i++) {
@@ -2850,7 +2912,7 @@ register('combat', (params) => {
   };
   /** Perfect strike: a sharper signature slash across the foe (on top of the family arc). */
   const signatureSlash = () => {
-    if (reduced()) return;
+    if (gl?.on || reduced()) return;
     const c = foeCenter(0.42);
     const w = Math.min(arenaH * 1.1, arena.clientWidth * 0.5);
     const e = fxEl('sigslash');
@@ -2862,6 +2924,7 @@ register('combat', (params) => {
   };
   /** Guard contact: a ripple for Good, a compact expanding crest for Perfect. */
   const guardMark = (g: 'good' | 'perfect') => {
+    if (gl?.on) return;
     const hc = heroCenter();
     const e = fxEl(g === 'perfect' ? 'guard-crest' : 'guard-ripple');
     e.className = `fxs ${g === 'perfect' ? 'guard-crest' : 'guard-ripple'}`;
@@ -2909,6 +2972,7 @@ register('combat', (params) => {
   let fxSkip = false;
   const hitStop = async (ms: number) => {
     if (reduced() || ms <= 0 || fxSkip) return;
+    gl?.freeze(ms);
     const running = arena.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
     for (const a of running) a.pause();
     await wait(ms);
@@ -2925,7 +2989,7 @@ register('combat', (params) => {
   };
   /** Expanding impact ring at the foe (white for Good, gold for Perfect, bigger for a kill). */
   const impactRing = (kind: 'good' | 'perfect' | 'ko', at = foeCenter(0.45), flat = 1) => {
-    if (reduced() || liveParticles >= MAX_FLY) return;
+    if (gl?.on || reduced() || liveParticles >= MAX_FLY) return;
     const e = fxEl(`impact-ring-${kind}`);
     const size = Math.min(arenaH * (kind === 'good' ? 0.34 : kind === 'perfect' ? 0.5 : 0.8), arena.clientWidth * 0.6);
     e.className = `fxs impact-ring ${kind}`;
@@ -2951,7 +3015,7 @@ register('combat', (params) => {
   };
   /** Radial burst of gold sparks from the point of contact. */
   const goldBurst = (n: number, at = foeCenter(0.45), reach = 0.34) => {
-    if (reduced()) return;
+    if (gl?.on || reduced()) return;
     if (fxLow) n = Math.max(3, Math.ceil(n / 3));
     for (let i = 0; i < n && liveParticles < MAX_FLY; i++) {
       liveParticles++;
@@ -2995,6 +3059,7 @@ register('combat', (params) => {
    * a gold burst, a white flash, a big K.O. stamp). Resolves when the beat is over; onEncounterWon fades the foe after.
    */
   const koFlourish = async () => {
+    gfx.emit('death', { boss: !!encounter.enemy.boss });
     sfx('koHit'); buzz([30, 40, 80]);
     impactRing('ko'); goldBurst(16, foeCenter(0.45), 0.55); cameraPunch(0.07); vignette('ko', 1.4);
     if (store.save.settings.flash) screenFlash('perf');
@@ -3050,6 +3115,7 @@ register('combat', (params) => {
   const musicCue = () => encounter.enemy.boss ? 'boss' : (encounter.enemy.id.endsWith('_elite') || (!!mission && mission.encounters.length > 1 && encIndex === mission.encounters.length - 1)) ? 'battle_action' : 'battle';
   if (import.meta.env.DEV) {
     (window as unknown as { __cb: unknown }).__cb = {
+      get gl() { return gl; }, gfx,
       get state() { return state; }, get ctx() { return ctx; }, anchorsForSlot, previewPlacement, get busy() { return busy || committing || running; },
       /** current timing view (same clock as the cursor) */
       timing: () => (timing ? timingView(timing.sess, performance.now()) : null),
@@ -3118,7 +3184,7 @@ register('combat', (params) => {
       });
     },
     onHide: () => { cancelDrag(); downPointers.clear(); window.removeEventListener('pointerup', onPointerUp, true); window.removeEventListener('pointercancel', onPointerUp, true); window.removeEventListener('iv:background', onBackground); window.removeEventListener('blur', onBlur); window.removeEventListener('resize', onResize); landscapeMq.removeEventListener('change', onLandscape); },
-    onDestroy: () => { exiting = true; stopDirector(); lanes.clear(); cancelAnimationFrame(mon.raf); if (timing) cancelAnimationFrame(timing.raf); timing = null; },
+    onDestroy: () => { exiting = true; gl?.destroy(); stopDirector(); lanes.clear(); cancelAnimationFrame(mon.raf); if (timing) cancelAnimationFrame(timing.raf); timing = null; },
     onBack: () => { if (exiting) return false; if (!paused) openPause(); return true; },
   };
 });

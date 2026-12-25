@@ -15,7 +15,7 @@ export interface GfxEvents {
   /** the player skipped the ultimate: jump to its final flash */
   ultSkip: Record<string, never>;
   /** a strike lands. `target` defaults to the foe */
-  hit: { grade: GfxGrade | string; family?: string; amount: number; heavy?: boolean; target?: GfxSide };
+  hit: { grade: GfxGrade | string; family?: string; amount: number; heavy?: boolean; target?: GfxSide; /** share of the target's health it took, 0..1 */ power?: number };
   /** the hero braces against a blow */
   guard: { grade: GfxGrade | string };
   /** the foe's armor shatters */

@@ -17,8 +17,10 @@ import { battleBgKey, mercyFor } from './preview';
 import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
 import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
 import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIMIT, MYTHIC_PITY_LIMIT, type ChestOdds } from '../../core/chest';
-import { createUnbox, artDecor, rarityBanner, type UnboxCtl, type ResultParts } from '../unbox';
-import { chestEl, chestTierOf, CHEST_NAME, type ChestTier } from '../chest_art';
+import { createUnbox, artDecor, rarityBanner, type UnboxCtl, type UnboxExtra, type ResultParts } from '../unbox';
+import { chestEl, chestTierOf, warmChest, CHEST_NAME, type ChestTier } from '../chest_art';
+import { runeArt } from '../rune_art';
+import { getRune } from '../../core/runes';
 import { setVaultOddsOpener } from '../vault_card';
 import { victoryMasteryBlock, rankUpMoment, rewardChips as rankChips } from '../mastery';
 import { createXpTally, type XpTally } from '../xp_tally';
@@ -192,7 +194,7 @@ register('victory', (params) => {
   const st = stage(battleBgKey(chest?.chapter ?? chapter), 3 / 2);
   el.append(st.el, h('div', { class: 'rw-veil' }));
 
-  const top = h('div', { class: 'rw-top' }, ribbon(chestOnly ? (chest?.kind === 'vault' ? 'Aurora Vault' : 'Victory Chest') : 'Victory'));
+  const top = h('div', { class: 'rw-top' }, ribbon(chestOnly ? CHEST_NAME[chestTierOf(chest) === 'free' ? 'victory' : chestTierOf(chest)] : 'Victory'));
   const scene = h('div', { class: 'vc-scene' });
   const lo = s.loadout;
   const weapon = getWeapon(lo.weapon);
@@ -200,6 +202,7 @@ register('victory', (params) => {
   rig.classList.add('vc-hero');
   const chestTier: ChestTier = chestTierOf(chest);
   const chestImg = chestEl(chestTier, 0, 'vc-chest');
+  if (chest) warmChest(chestTier);
   chestImg.removeAttribute('aria-hidden');
   chestImg.setAttribute('aria-label', CHEST_NAME[chestTier]);
   const chestWrap = h('div', { class: 'vc-chestwrap' }, chestImg);
@@ -661,6 +664,7 @@ register('reveal', (params) => {
   let odds: ChestOdds | null = null;
   let chapter = 1;
   let tierArt: ChestTier = store.save.pendingReveal?.chest === 'vault' ? 'vault' : 'victory';
+  if (import.meta.env.DEV && params?.tier) tierArt = params.tier as ChestTier;
 
   if (!outcome) {
     const chest = store.save.chests.find((c) => c.id === params?.chestId) ?? store.save.chests[0];
@@ -692,6 +696,9 @@ register('reveal', (params) => {
     quick: quickDup,
     chain: sitting.length,
     chest: tierArt,
+    title: itemName(out.itemId),
+    extras: chestExtras(out),
+    onSettled: () => skip.remove(),
     onBlast: (ctl) => {
       if (shown) return;
       shown = true;
@@ -701,6 +708,7 @@ register('reveal', (params) => {
   });
   el.append(st.el, h('div', { class: 'rw-veil' }), top, ub.el, skip);
   if (oddsBtn) el.append(oddsBtn);
+  // before the lid opens Skip shows the result at once; while the cards turn it finishes the entrance
   skip.addEventListener('click', () => { sfx('tap'); ub.skip(); });
   // Tap anywhere (but a button) to fast-forward the current stage: the charge cuts to the blast, the stamp-in finishes.
   el.addEventListener('pointerdown', (e) => { const t = e.target as Element; if (!t.closest('button') && (!shown || ub.entering)) ub.advance(); });
@@ -898,6 +906,8 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   }
 
   const extra: HTMLElement[] = [];
+  const rune = out.rune ? getRune(out.rune.id) : undefined;
+  if (out.rune && rune) extra.push(h('div', { class: `ub-also r-${out.rune.rarity}` }, runeArt(out.rune.id, out.rune.rarity, 30), h('span', null, h('b', null, rune.name), ' rune'), h('em', null, out.rune.isNew ? 'New' : `${out.rune.copies} owned`)));
   const pity = pityLine(out);
   if (pity) extra.push(pity);
   if (sitting.length > 1) {
@@ -921,8 +931,8 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   links.append(more);
   view.append(tagRow, art, name, chip, ...extra, actions, links, details);
   if (ctl) {
-    // The stage stays up for the item flight and stamp-in; only the ribbon, skip and odds buttons leave now.
-    el.querySelectorAll('.rvl-skip, .rv-odds').forEach((n) => n.remove());
+    // The stage stays up for the item flight and stamp-in; the ribbon and the odds button leave now, Skip leaves when the summary lands.
+    el.querySelectorAll('.rv-odds').forEach((n) => n.remove());
     el.querySelectorAll('.rw-top').forEach((n) => { const a = (n as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }); a.onfinish = () => n.remove(); });
   } else el.querySelectorAll('.rvl-stage, .rvl-skip, .rv-odds, .rw-top').forEach((n) => n.remove());
   el.append(view);
@@ -947,6 +957,14 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   }
   onChip?.();
   sfx('glint');
+}
+
+/** What came out of the chest beside the item: a rune, when it held one. */
+function chestExtras(out: ChestOutcome): UnboxExtra[] {
+  const list: UnboxExtra[] = [];
+  const g = out.rune, r = g ? getRune(g.id) : undefined;
+  if (g && r) list.push({ rarity: g.rarity, art: runeArt(g.id, g.rarity, 58), label: r.name, sub: g.isNew ? 'New rune' : 'Rune' });
+  return list;
 }
 
 /** The pity/odds tip under the stats, only from what the committed outcome and the balance table say (nothing invented). */
@@ -1071,14 +1089,15 @@ if (import.meta.env.DEV) {
     mythic: { weapon: WEAPONS.find((w) => w.rarity === 'mythic')?.id ?? 'dawnspike', skin: 'garrick_duskguard' },
   };
   /** `__unbox('legendary', { duplicate: true, skin: true, pityBefore: 9 })` opens a preview reveal of that rarity (no real chest is spent). */
-  const preview = (rarity: Rarity = 'legendary', o: { duplicate?: boolean; skin?: boolean; pityBefore?: number; reduced?: boolean; vault?: boolean } = {}) => {
+  const preview = (rarity: Rarity = 'legendary', o: { duplicate?: boolean; skin?: boolean; pityBefore?: number; reduced?: boolean; vault?: boolean; tier?: ChestTier; rune?: string } = {}) => {
     const dup = !!o.duplicate, gain = { common: 1, rare: 2, epic: 4, legendary: 8, mythic: 15 }[rarity] ?? 1;
     const s = JSON.parse(JSON.stringify(store.save));
     s.pendingReveal = { txId: `dev${Date.now()}`, itemKind: o.skin ? 'skin' : 'weapon', itemId: o.skin ? ITEM[rarity].skin : ITEM[rarity].weapon, rarity, guaranteed: false, tutorial: false,
       duplicate: dup, masteryGain: dup ? gain : 0, tokenGain: dup ? gain : 0, pityBefore: o.pityBefore ?? 3, pityAfter: rarity === 'epic' || rarity === 'legendary' || rarity === 'mythic' ? 0 : (o.pityBefore ?? 3) + 1,
-      ...(o.vault || rarity === 'mythic' ? { chest: 'vault' } : {}) };
+      ...(o.vault || rarity === 'mythic' ? { chest: 'vault' } : {}),
+      ...(o.rune ? { rune: { id: o.rune, rarity: 'rare', isNew: true, copies: 1, source: 'chest' } } : {}) };
     store.set(s);
-    app.push('reveal', { from: 'home' });
+    app.push('reveal', { from: 'home', tier: o.tier });
   };
   Object.assign(window as unknown as Record<string, unknown>, { __unbox: preview });
   // ?unbox=legendary (optionally &dup=1&skin=1) opens the preview once the shell is up

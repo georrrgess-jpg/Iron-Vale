@@ -1,0 +1,180 @@
+/* Battle HUD: elements and ultimates. Imported after the combat themes.
+   1 meters beside the board  2 ultimate slot  3 weakness, status chips, surge chip  4 surge line  5 intent hierarchy
+   6 ultimate cut-in  7 Elements sheet  8 boss name plate. Everything that moves is transform / opacity. */
+.el-ico { display: inline-grid; place-items: center; width: 1em; height: 1em; flex: none; }
+.el-ico svg { width: 100%; height: 100%; display: block; }
+
+/* ---------------------------------------------------------------- 1 meters: slim glass tubes in the board's gutters */
+.combat-screen .cb-mid { --rail: min(var(--gut, 40px), 46px); }
+.el-rail { position: absolute; top: 50%; z-index: 1; width: var(--rail); height: calc(var(--bd, 300px) - 2px); transform: translateY(-50%); padding: 0; border: 0; background: none; color: inherit;
+  display: flex; flex-direction: column; gap: 10px; align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.el-rail[hidden] { display: none; }
+.el-rail.l { left: calc(var(--gut) - var(--rail)); } .el-rail.r { right: calc(var(--gut) - var(--rail)); }
+.el-rail:active .sock { transform: scale(.92); }
+.em { position: relative; flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; }
+.em .tube { position: relative; flex: 1; min-height: 0; width: 11px; margin-bottom: -6px; border-radius: 6px 6px 3px 3px; overflow: hidden;
+  background: linear-gradient(90deg, #04080f, #15243a 45%, #0a1322); box-shadow: 0 0 0 1.5px #2c4263, 0 0 0 2.5px #050a12, inset 0 3px 5px rgba(0,0,0,.8); }
+/* twelve tiles fill it: a faint notch at every quarter keeps the count readable */
+.em .tube::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(255,255,255,.28) 0 2px, transparent 2px 100%) 2px 0 / 7px 100% no-repeat, repeating-linear-gradient(0deg, transparent 0 calc(25% - 1px), rgba(4,8,15,.75) calc(25% - 1px) 25%); }
+.em .tube i { position: absolute; inset: 0; transform: scaleY(0); transform-origin: 50% 100%; }
+.em .fill { background: linear-gradient(0deg, var(--el), var(--e) 60%, var(--eh)); transition: transform .38s cubic-bezier(.2,.8,.25,1); }
+.em .ghost { background: var(--eh); opacity: .55; transition: transform .1s linear; }
+.em .sock { position: relative; z-index: 1; width: min(27px, calc(var(--rail) - 6px)); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; transition: transform .1s;
+  background: radial-gradient(circle at 36% 28%, #2b405e, #0d1726 72%); box-shadow: 0 0 0 1.5px #3c5579, 0 0 0 3px #050a12, 0 3px 5px rgba(0,0,0,.55); }
+.em .sock .el-ico { width: 72%; height: 72%; opacity: .62; filter: saturate(.75); transition: opacity .2s; }
+.em.some .sock .el-ico, .em.will .sock .el-ico { opacity: 1; filter: none; }
+.em .halo { position: absolute; inset: -8px; border-radius: 50%; opacity: 0; pointer-events: none; background: radial-gradient(circle, rgba(var(--er), .85) 30%, rgba(var(--er), 0) 70%); }
+.em.will .halo { opacity: .55; }
+.em.armed .tube { box-shadow: 0 0 0 1.5px var(--eh), 0 0 0 2.5px #050a12, 0 0 12px rgba(var(--er), .8); }
+.em.armed .fill { background: linear-gradient(0deg, var(--e), var(--eh) 80%, #fff); }
+.em.armed .sock { background: radial-gradient(circle at 36% 28%, #fff, var(--e) 38%, var(--el) 80%); box-shadow: 0 0 0 2px var(--eh), 0 0 0 3.5px #050a12, 0 0 16px rgba(var(--er), .95); }
+.em.armed .halo { animation: emhalo 1.1s ease-in-out infinite alternate; }
+@keyframes emhalo { from { opacity: .35; transform: scale(.9); } to { opacity: .95; transform: scale(1.18); } }
+.combat-screen .fxs.spark.el-frost, .combat-screen .fxs.spark.el-ember, .combat-screen .fxs.spark.el-storm, .combat-screen .fxs.spark.el-ward { background: radial-gradient(circle, #fff 0 22%, var(--sp) 46%, transparent 72%); }
+.fxs.spark.el-frost { --sp: #4fe3ff; } .fxs.spark.el-ember { --sp: #ff4b2b; } .fxs.spark.el-storm { --sp: #ffb01f; } .fxs.spark.el-ward { --sp: #3f74ff; }
+
+/* ---------------------------------------------------------------- 2 the ultimate: one slot, two states, never a new box */
+.combat-screen .cb-foot.has-ult { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 10px; }
+.combat-screen .cb-foot:has(.select-bar.show) > .btn.ability, .combat-screen .cb-foot:has(.select-bar.show) > .ult-btn { visibility: hidden; }
+.combat-screen .cb-foot.has-ult .btn.ability { padding-inline: 8px; gap: 3px 7px; flex-wrap: wrap; align-content: center; }
+.combat-screen .cb-foot.has-ult .btn.ability .ab-name { font-size: clamp(1.0625rem, 5vw, 1.25rem); }
+.combat-screen .cb-foot.has-ult .btn.ability .ab-what { display: none; }
+.combat-screen .cb-foot.has-ult .btn.ability .ab-state { padding: 3px 7px; }
+.combat-screen .cb-foot.has-ult .btn.ability .ab-state.on { display: none; } /* a lit button beside a dark one already says ready */
+.ult-btn { position: relative; min-width: 0; min-height: 52px; padding: 0; border: 0; background: none; color: var(--ivory); cursor: pointer; text-align: left; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.ult-btn[hidden] { display: none; }
+.combat-screen.short .ult-btn { min-height: 44px; }
+.ult-body { position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 6px; overflow: hidden; clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  background: linear-gradient(180deg, #223450, #121e31 58%, #0b1422); box-shadow: inset 0 0 0 1.5px #3c5579, inset 0 1px 0 1.5px rgba(255,255,255,.1); transition: transform .08s; }
+.ult-btn:active .ult-body { transform: translateY(2px); }
+.ult-face { flex: none; position: relative; width: clamp(34px, 2.6rem, 44px); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#5d7fa6, #24374f); box-shadow: 0 0 0 1px #050a12; }
+.ult-face i { position: absolute; inset: 2.5px; border-radius: 50%; background: #131f30 no-repeat 50% 4% / 250% auto; filter: saturate(.55) brightness(.82); }
+.ult-txt { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.ult-big { display: none; }
+.ult-name { font: 800 0.8125rem/1 var(--font-ui); letter-spacing: .03em; color: var(--ivory-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ult-meter { display: flex; align-items: center; gap: 7px; }
+.ult-bar { position: relative; flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: #050a12; box-shadow: inset 0 1px 3px #000, 0 0 0 1px #2c4263; }
+.ult-bar i { position: absolute; inset: 0; transform: scaleX(0); transform-origin: 0 50%; transition: transform .4s cubic-bezier(.2,.8,.25,1); background: linear-gradient(180deg, #ffd9c0, #ff8a4c 45%, #d9491a); }
+.ult-meter .num { font: 900 0.8125rem/1 var(--font-ui); color: #ffd0b8; min-width: 2.1em; text-align: right; }
+.ult-btn.gain .ult-bar::after { content: ''; position: absolute; inset: 0; background: #fff; animation: hpflash .5s ease-out both; }
+/* ready: the slot burns */
+.ult-btn.ready .ult-body { background: linear-gradient(180deg, #fff0e2 0, #ffb27e 12%, #ff7a36 44%, #e4470f 78%, #a82805); box-shadow: inset 0 0 0 2px #ffe6d2, inset 0 -5px 0 rgba(120,24,0,.45); }
+.ult-btn.ready .ult-big { display: block; font: 900 clamp(1rem, 5.3vw, 1.4375rem)/1 var(--font-display); letter-spacing: .02em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #8a1f02, 0 0 14px rgba(120,20,0,.6); white-space: nowrap; }
+.ult-btn.ready .ult-name { color: #45100a; font-weight: 900; text-shadow: 0 1px 0 rgba(255,220,190,.45); }
+.ult-btn.ready .ult-meter { display: none; }
+.ult-btn.ready .ult-txt { gap: 3px; }
+.ult-btn.ready .ult-face { background: linear-gradient(#fff, #ffcda8); box-shadow: 0 0 0 1.5px #8a1f02, 0 0 12px rgba(255,255,255,.7); }
+.ult-btn.ready .ult-face i { filter: none; }
+.ult-glow { position: absolute; inset: -9px; border-radius: 16px; opacity: 0; pointer-events: none; background: radial-gradient(closest-side, rgba(255,140,70,.95), rgba(255,90,20,.45) 70%, rgba(255,90,20,0)); }
+.ult-btn.ready .ult-glow { animation: ultglow 1s ease-in-out infinite alternate; }
+@keyframes ultglow { from { opacity: .4; transform: scale(.98); } to { opacity: 1; transform: scale(1.03, 1.08); } }
+.ult-shine { position: absolute; top: 0; bottom: 0; left: 0; width: 38%; opacity: 0; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255,255,255,.75), transparent); }
+.ult-btn.ready .ult-shine { animation: ultshine 2.2s ease-in-out infinite; }
+@keyframes ultshine { 0%, 35% { transform: translateX(-130%) skewX(-18deg); opacity: 1; } 75%, 100% { transform: translateX(330%) skewX(-18deg); opacity: 1; } }
+.ult-btn.ready.off { filter: brightness(.72) saturate(.8); }
+.combat-screen.timing-live .em .halo, .combat-screen.timing-live .ult-glow, .combat-screen.timing-live .ult-shine { animation-play-state: paused; }
+.combat-screen.fx-low .em .halo, .combat-screen.fx-low .ult-glow, .combat-screen.fx-low .ult-shine, .reduced .em .halo, .reduced .ult-glow, .reduced .ult-shine { animation: none; }
+.reduced .em.armed .halo, .combat-screen.fx-low .em.armed .halo, .reduced .ult-btn.ready .ult-glow, .combat-screen.fx-low .ult-btn.ready .ult-glow { opacity: .7; }
+
+/* ---------------------------------------------------------------- 3 weakness, status chips, the ready chip */
+.combat-screen .armor-row.none > .weak-tag:not([hidden]) { display: inline-flex !important; }
+.combat-screen .plate.foe > .armor-row { justify-content: flex-end; }
+.weak-tag { position: relative; flex: none; display: inline-flex; align-items: center; gap: 3px; height: 17px; margin: 1px 4px 0 2px; padding: 0 2px 0 6px; border: 0; border-radius: 9px; cursor: pointer; pointer-events: auto; touch-action: manipulation;
+  font: 800 0.6875rem/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; color: #fff; background: rgba(6,12,22,.82); box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+.weak-tag[hidden] { display: none; }
+.weak-tag .el-ico { width: 15px; height: 15px; }
+.weak-tag::before, .combat-screen .gem::before, .fst::before { content: ''; position: absolute; inset: -13px -8px; }
+.weak-tag.el-frost { box-shadow: 0 0 0 1.5px #4fe3ff; } .weak-tag.el-ember { box-shadow: 0 0 0 1.5px #ff6a4a; } .weak-tag.el-storm { box-shadow: 0 0 0 1.5px #ff9d2e; } .weak-tag.el-ward { box-shadow: 0 0 0 1.5px #6f97ff; }
+.combat-screen.narrow .armor-row:not(.none) .weak-tag span:not(.el-ico) { display: none; }
+.combat-screen.narrow .armor-row:not(.none) .weak-tag { padding-left: 2px; }
+.combat-screen .gem { padding: 0; pointer-events: auto; cursor: pointer; }
+.combat-screen .gem.st-gale, .combat-screen .gem.st-pounce, .combat-screen .gem.st-mountain { --g1: #ffe2cf; --g2: #e4581c; width: 20px; height: 20px; border-color: #fff; box-shadow: 0 0 9px rgba(255,138,76,.9); }
+.combat-screen .cb-strip .fst { position: relative; display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 3px; border: 0; border-radius: 11px; pointer-events: auto; cursor: pointer; color: #fff; background: rgba(6,12,22,.88); box-shadow: 0 0 0 1.5px var(--e), 0 0 9px rgba(var(--er), .55); font: 900 0.8125rem/1 var(--font-ui); letter-spacing: 0; text-transform: none; }
+.fst .el-ico { width: 16px; height: 16px; } .fst .ico { width: 13px; height: 13px; } .fst b { font: inherit; }
+.combat-screen .pill.mini.surge-chip { --c: 98,216,255; gap: 4px; padding: 0 9px 0 5px; background: linear-gradient(180deg, #1d2f49, #101b2c); border: 1.5px solid rgb(var(--c)); box-shadow: 0 0 12px rgba(var(--c), .65), inset 0 0 10px rgba(var(--c), .25); }
+.combat-screen .pill.mini.surge-chip.el-frost { --c: 79,227,255; } .combat-screen .pill.mini.surge-chip.el-ember { --c: 255,90,52; } .combat-screen .pill.mini.surge-chip.el-storm { --c: 255,160,40; } .combat-screen .pill.mini.surge-chip.el-ward { --c: 90,132,255; }
+.surge-chip .sc-g { display: inline-flex; } .surge-chip .sc-g .el-ico { width: 19px; height: 19px; } .surge-chip .sc-g .el-ico + .el-ico { margin-left: -5px; }
+.combat-screen .surge-chip .sc-t { font: 800 0.8125rem/1 var(--font-ui); color: #fff; letter-spacing: .01em; text-transform: none; }
+.combat-screen .cb-bank:has(> :nth-child(4)) .surge-chip .sc-t { display: none; }
+.combat-screen .cb-bank:has(> :nth-child(4)) .surge-chip { padding-right: 5px; }
+
+/* ---------------------------------------------------------------- 4 the surge line (arena floor) */
+.surge-line { position: absolute; z-index: 9; display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 5px 14px 5px 8px; white-space: nowrap; pointer-events: none;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); background: linear-gradient(90deg, rgba(var(--er), .5), rgba(8,14,25,.96) 30% 78%, rgba(var(--er), .35)); box-shadow: inset 0 0 0 1.5px var(--e); }
+.surge-line { width: max-content; } .surge-line .sl-g { flex: none; display: inline-flex; padding-left: 4px; } .surge-line .sl-g .el-ico { width: 26px; height: 26px; filter: drop-shadow(0 0 6px rgba(var(--er), .9)); } .surge-line .sl-g .el-ico + .el-ico { margin-left: -7px; }
+.surge-line .sl-t { display: grid; gap: 1px; min-width: 0; }
+.surge-line .sl-t b { font: 900 1rem/1.05 var(--font-display); letter-spacing: .03em; color: #fff; text-shadow: 0 2px 0 #03070e; }
+.surge-line.rx .sl-t b { font-size: 1.3125rem; color: var(--eh); text-transform: uppercase; }
+.surge-line .sl-t span { font: 800 0.8125rem/1.1 var(--font-ui); color: var(--ivory); overflow: hidden; text-overflow: ellipsis; }
+.surge-line .sl-t em { position: absolute; right: 16px; top: 6px; font: 900 0.75rem/1 var(--font-ui); font-style: normal; color: #ffb68a; }
+.surge-line .sl-t:has(em) b { padding-right: 5.6em; }
+
+/* ---------------------------------------------------------------- 5 intent: the first thing read in a battle */
+.combat-screen .cb-strip { height: 32px; gap: 6px; }
+.combat-screen .intent { height: 32px; padding: 0 14px 0 8px; gap: 8px; }
+.combat-screen .intent .igem { width: 23px; height: 23px; } .combat-screen .intent .igem .ico { width: 14px; height: 14px; } .combat-screen .intent .igem .el-ico { width: 15px; height: 15px; }
+.combat-screen .intent .dmg, .combat-screen .intent.danger .dmg { font-size: 1.5rem; }
+.combat-screen .intent .iname { font-size: 0.9375rem; }
+.combat-screen .intent .dmg s { font-size: .6em; opacity: .65; margin-right: 4px; text-decoration-thickness: 2px; } .combat-screen .intent .dmg.chilled { color: #a8f0ff; }
+.combat-screen .intent .ilost { font: 900 0.9375rem/1 var(--font-ui); color: #a8f0ff; } .combat-screen .intent .iname.struck { opacity: .6; text-decoration: line-through; }
+.combat-screen.short .cb-strip { height: 26px; } .combat-screen.short .intent { height: 26px; }
+.combat-screen.short .intent .igem { width: 19px; height: 19px; } .combat-screen.short .intent .dmg, .combat-screen.short .intent.danger .dmg { font-size: 1.25rem; } .combat-screen.short .intent .iname { font-size: 0.8125rem; }
+.combat-screen.short .cb-strip .fst { height: 20px; padding-right: 5px; font-size: 0.75rem; }
+
+/* ---------------------------------------------------------------- 6 the ultimate's cut-in (arena only) */
+.ult-cut { --u: 255,138,76; --uh: #ffe2cf; position: absolute; inset: 0; z-index: 44; overflow: hidden; border-radius: inherit; pointer-events: auto; }
+.ult-cut.h-bast { --u: 63,200,190; --uh: #d8fff8; } .ult-cut.h-kite { --u: 98,216,255; --uh: #e4fbff; } .ult-cut.h-vela { --u: 150,190,255; --uh: #eef5ff; } .ult-cut.h-nyx { --u: 60,120,220; --uh: #cfe4ff; } .ult-cut.h-sable { --u: 130,225,255; --uh: #f0fcff; } .ult-cut.h-brann { --u: 255,96,52; --uh: #ffd9c6; }
+.uc-dim { position: absolute; inset: 0; background: radial-gradient(90% 80% at 50% 50%, rgba(4,8,16,.62), rgba(4,8,16,.93)); }
+.uc-band { position: absolute; left: -6%; right: -6%; top: 22%; height: 58%; overflow: hidden; background: linear-gradient(180deg, rgba(var(--u), 1), rgba(var(--u), .72) 40%, #08101e 130%); box-shadow: inset 0 4px 0 var(--uh), inset 0 -4px 0 var(--uh); }
+.uc-lines { position: absolute; inset: 0 auto 0 0; width: 200%; opacity: .5; background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.55) 46px 49px, transparent 49px 120px, rgba(255,255,255,.35) 120px 121px, transparent 121px 160px); }
+.uc-face { position: absolute; left: -2%; top: -6%; bottom: -30%; width: 76%; background: no-repeat var(--fx, 50%) var(--fy, 0%) / auto 330%; -webkit-mask: linear-gradient(90deg, #000 66%, transparent 98%); mask: linear-gradient(90deg, #000 66%, transparent 98%); }
+.ult-cut.h-vela { --fx: 60%; --fy: 6%; } .ult-cut.h-sable { --fx: 56%; --fy: 3%; } .ult-cut.h-kite { --fx: 56%; } .ult-cut.h-bast { --fx: 60%; }
+.uc-name { position: absolute; right: 9%; top: 50%; translate: 0 -50%; display: grid; justify-items: end; gap: 3px; max-width: 62%; text-align: right; }
+.uc-name small { font: 800 0.8125rem/1 var(--font-ui); letter-spacing: .34em; margin-right: -.34em; text-transform: uppercase; color: var(--uh); text-shadow: 0 1px 2px #03070e; }
+.uc-name b { font: 900 clamp(1.5rem, 9vw, 2.5rem)/.98 var(--font-display); text-transform: uppercase; color: #fff; -webkit-text-stroke: 5px #08101e; paint-order: stroke fill; text-shadow: 0 5px 0 #08101e; }
+.combat-screen.short .uc-name b { font-size: clamp(1.375rem, 8vw, 2rem); }
+.uc-flash { display: none; }
+
+/* ---------------------------------------------------------------- 7 the Elements sheet (on the damage sheet's shell) */
+.es-lead { margin: 0; text-align: center; font: 700 0.9375rem/1.3 var(--font-ui); color: var(--ivory-dim); }
+.es-sheet .es-body { display: flex; flex-direction: column; gap: 6px; } .es-body > * { flex: none; }
+.es-row, .es-rx { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 12px 5px 8px; border-radius: 5px; background: linear-gradient(90deg, rgba(var(--er, 98,216,255), .2), rgba(14,24,39,.9) 42%); box-shadow: inset 0 0 0 1px var(--line); }
+.es-row.on { box-shadow: inset 0 0 0 1.5px var(--e), 0 0 12px rgba(var(--er), .45); }
+.es-g .el-ico { width: 30px; height: 30px; } .es-g { display: grid; }
+.es-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.es-t b { font: 800 1rem/1.15 var(--font-ui); color: var(--ivory); } .es-t > span { font: 700 0.875rem/1.2 var(--font-ui); color: var(--ivory-dim); }
+.es-t em { margin-left: 7px; padding: 1px 6px; border-radius: 3px; font: 800 0.6875rem/1.3 var(--font-ui); font-style: normal; letter-spacing: .03em; text-transform: uppercase; vertical-align: 1px; }
+.es-weak { background: var(--gold); color: #2a0c02; } .es-res { background: #33496a; color: var(--ivory); }
+.es-n { font: 900 1rem/1 var(--font-ui); color: var(--eh); }
+.es-h { margin: 8px 0 0; font: 800 0.8125rem/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--teal-hi); }
+.es-rx { min-height: 38px; background: rgba(14,24,39,.7); } .es-rx.on { box-shadow: inset 0 0 0 1.5px var(--teal-hi); }
+.es-pair { flex: none; width: 58px; display: flex; align-items: center; gap: 2px; } .es-pair .el-ico { width: 23px; height: 23px; } .es-pair small { font: 700 0.75rem/1 var(--font-ui); color: var(--ivory-dim); white-space: nowrap; }
+.es-arena { display: grid; gap: 1px; padding: 7px 12px; border-radius: 5px; background: rgba(90,40,18,.55); box-shadow: inset 0 0 0 1px rgba(255,138,76,.6); } .es-arena b { font: 800 0.9375rem/1.2 var(--font-ui); color: var(--gold-hi); } .es-arena span { font: 700 0.875rem/1.25 var(--font-ui); color: var(--ivory); }
+
+/* ---------------------------------------------------------------- 8 boss name plate */
+.combat-screen .bi-card .bi-title { font: 700 calc(clamp(0.875rem, 4vw, 1.0625rem) * max(var(--bi-k, 1), .85))/1.1 var(--font-display); font-style: normal; letter-spacing: .04em; color: var(--gold-hi); }
+.bi-weak { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 10px; border-radius: 4px; font: 800 0.875rem/1.2 var(--font-ui); color: var(--ivory-dim); background: rgba(6,12,22,.7); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.bi-weak .el-ico { width: 20px; height: 20px; } .combat-screen .bi-card .bi-weak b { padding: 0; font: 800 0.9375rem/1.2 var(--font-ui); letter-spacing: 0; text-transform: none; color: #fff; text-shadow: none; } .combat-screen .bi-card .bi-weak b::after { display: none; }
+.combat-screen .bi-card.tight .bi-weak { padding-block: 1px; }
+.combat-screen .phase-banner .pb-arena { font: 700 0.75rem/1.2 var(--font-ui); color: #c8f4ff; } .combat-screen .phase-banner .pb-arena b { display: inline; margin-right: 5px; font: 800 0.75rem/1.2 var(--font-ui); letter-spacing: 0; color: var(--gold-hi); -webkit-text-stroke: 0; text-shadow: none; }
+.combat-screen .phase-banner:has(.pb-arena) .pb-notice { display: none; } /* the notice was already said when the threshold broke */
+.combat-screen .phase-banner:has(.pb-arena) em { display: none; }
+
+/* ---------------------------------------------------------------- lessons point at the thing they teach */
+.el-rail.teach .sock { animation: elteach .9s ease-in-out infinite alternate; }
+.el-rail.r.teach .sock { animation-delay: .2s; }
+.el-rail.teach .sock .el-ico { opacity: 1; filter: none; }
+@keyframes elteach { from { transform: scale(1); } to { transform: scale(1.22); } }
+.ult-btn.teach .ult-body { box-shadow: inset 0 0 0 2px var(--gold), inset 0 0 18px rgba(255,138,76,.45); }
+.reduced .el-rail.teach .sock, .combat-screen.fx-low .el-rail.teach .sock { animation: none; transform: scale(1.12); }
+
+/* ---------------------------------------------------------------- 9 narrow phones: the ready button is all word */
+.combat-screen.narrow .cb-foot.has-ult .btn.ability { padding-inline: 4px; column-gap: 5px; }
+.combat-screen.narrow .cb-foot.has-ult .btn.ability .ab-name { font-size: 0.9375rem; }
+.combat-screen.narrow .cb-foot.has-ult .btn.ability > .ico { width: 18px; height: 18px; }
+.combat-screen.short .bi-card .bi-title { display: none; } /* a short arena keeps the name big */
+.combat-screen.narrow .ult-btn.ready .ult-face { display: none; }
+.combat-screen.narrow .ult-btn.ready .ult-body { padding-inline: 10px; }
+.combat-screen.narrow .ult-btn.ready .ult-txt { justify-items: center; }
+.combat-screen.narrow .ult-btn.ready .ult-big { font-size: clamp(1rem, 6.2vw, 1.375rem); }
+.combat-screen.narrow .ult-face { width: clamp(30px, 2.3rem, 36px); }

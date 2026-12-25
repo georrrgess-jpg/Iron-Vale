@@ -1,0 +1,8 @@
+/* The living stage (src/gfx): a WebGL canvas that covers the painted DOM scene while it is on. The DOM scene keeps its boxes
+   (popups are anchored to them) but is not painted, so nothing is drawn twice; without `.gfx-on` it simply shows. */
+.cb-arena > .gfx-stage { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .22s ease-out; }
+.cb-arena.gfx-on .stage, .cb-arena.gfx-on .stage::before, .cb-arena.gfx-on .stage::after, .cb-arena.gfx-on .cb-hero .rig, .cb-arena.gfx-on .gshadow, .cb-arena.gfx-on .haura,
+.cb-arena.gfx-on .foe-img, .cb-arena.gfx-on .core-glow, .cb-arena.gfx-on .armor-crack, .cb-arena.gfx-on .cb-motes { visibility: hidden !important; transition: visibility 0s .24s; }
+.cb-arena.gfx-on .stage > img, .cb-arena.gfx-on .cb-hero .rig, .cb-arena.gfx-on .foe-img, .cb-arena.gfx-on .core-glow, .cb-arena.gfx-on .cb-motes i { animation: none !important; }
+/* the brightness step of a killing blow is done by the stage's own light */
+.combat-screen .cb-arena.gfx-on.ko-dim .cb-hero, .combat-screen .cb-arena.gfx-on.ko-dim .stage { filter: none !important; }

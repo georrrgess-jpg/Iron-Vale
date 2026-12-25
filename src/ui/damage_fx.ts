@@ -294,7 +294,8 @@ export class DamageFx {
     c.tags.style.maxWidth = laneH >= 150 ? `${Math.max(150, Math.round(laneW - 16))}px` : '';
     const tag = (cls: string, text: string, icon?: string) => { const t = h('span', { class: `dfx-tag ${cls}` }, icon ? svg(icon, 'dfx-ico') : null, text); c.tags.appendChild(t); return t; };
     if (spec.kind === 'strike') {
-      if (grade === 'perfect') tag('perfect', 'PERFECT!', ICONS.star);
+      if (spec.note) tag('perfect', spec.note, ICONS.star); // an ultimate or a thrown-back attack names itself, not a grade
+      else if (grade === 'perfect') tag('perfect', 'PERFECT!', ICONS.star);
       else if (grade === 'good') tag('good', 'GOOD');
       if (spec.armorBroken) tag('steel', 'ARMOR BROKEN', ICONS.shield);
       if (spec.interrupted) tag('ember', 'INTERRUPTED');

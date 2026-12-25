@@ -150,19 +150,21 @@ export const ENEMY_DAMAGE_PER_CHAPTER = 0.03;
 export const ELITE_HP_FACTOR = 1.1;
 export const ELITE_DAMAGE_FACTOR = 1.08;
 /** Applied to every chapter boss's authored HP and intent damage (tuned with scripts/sim_combat.ts). */
-export const BOSS_HP_FACTOR = 0.8;
+export const BOSS_HP_FACTOR = 0.87;
 export const BOSS_DAMAGE_FACTOR = 1;
 /** Extra per-chapter boss damage multiplier (1 when absent). Raised with the board specials update (gems, combos, board clears and mechanic moves made bosses ~25 points easier).
  * Chapter 10: shorter, harder-hitting final boss (HP x0.85, damage x1.13) so planning shows (planned ~80-85% vs casual ~65-75%).
  * Chapters 1-2 raised again with the rarity step (Wolffangs 11 / Bellbreaker 11 Attack, docs/balance_report.md "Part I"). */
-export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.5, 2: 1.4, 3: 1.5, 4: 1.32, 5: 1.32, 6: 1.28, 7: 1.15, 8: 1.2, 9: 1.18, 10: 1.32, 11: 1.24 };
+export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.7, 2: 1.55, 3: 1.65, 4: 1.6, 5: 1.48, 6: 1.4, 7: 1.36, 8: 1.33, 9: 1.3, 10: 1.42, 11: 1.55 };
 /** Extra per-chapter boss HP multiplier on top of BOSS_HP_FACTOR (shield and twin-weapon chapters). */
-export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.2, 2: 1.25, 3: 1.15, 4: 1.05, 5: 1.05, 6: 1.2, 7: 1.05, 8: 1.2, 9: 1.35, 10: 1.05, 11: 1.0 };
+export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.12, 2: 1.25, 3: 1.18, 4: 1.05, 5: 1.05, 6: 1.2, 7: 1.08, 8: 1.2, 9: 1.35, 10: 1.05, 11: 1.0 };
 /**
  * Per-chapter multiplier on every regular (and Veteran) enemy intent's damage, on top of ENEMY_DAMAGE_PER_CHAPTER.
  * Found with `scripts/sim_combat.ts --fights`: two chained fights with no heal cost too much HP from chapter 6 on.
  */
-export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 2: 1.1, 3: 1.15, 4: 1.2, 5: 1.25, 6: 1.25, 7: 1.08, 8: 1.2, 9: 1.18, 10: 0.88, 11: 1.05 };
+export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 2: 1.1, 3: 1.15, 4: 1.2, 5: 1.25, 6: 1.25, 7: 1.08, 8: 1.15, 9: 1.1, 10: 0.88, 11: 1.05 };
+/** Per-chapter HP factor for regular foes: keeps their fights at 4 to 6 turns where the weapon pool is slower. */
+export const CHAPTER_HP_TUNE: Readonly<Record<number, number>> = { 5: 0.92, 10: 0.88 };
 /**
  * Weapon Attack by id (Frostforge rarity pass, critic D3). The authored values in content/items.ts match; this table wins.
  *

@@ -215,64 +215,76 @@ export class UnboxFx {
 }
 
 // ------------------------------------------------------------------ the big shapes
-/** The pillar of light out of the open chest: a hot core, a wide sheath and motes that climb inside it. */
-export function beam(x: number, y: number, w: number, top: number, cols: readonly string[], twin: boolean): Shape {
+const rgb = (hex: string): [number, number, number] => { const v = parseInt(hex.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
+const smooth = (a: number, b: number, v: number) => easeInOut((v - a) / (b - a));
+/** A sprite computed per pixel once: `f(u, v)` returns [alpha, whiteness, colour index] for u, v in -1..1. */
+function field(w: number, h: number, cols: readonly string[], f: (u: number, v: number) => [number, number, number]): HTMLCanvasElement {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d')!, d = g.createImageData(w, h), C = cols.map(rgb);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [a, wh, ci] = f(((x + 0.5) / w) * 2 - 1, ((y + 0.5) / h) * 2 - 1), i = (y * w + x) * 4, q = clamp01(ci) * (C.length - 1), n = Math.min(C.length - 2, Math.floor(q)), m = C.length > 1 ? q - n : 0;
+    for (let k = 0; k < 3; k++) { const base = C.length > 1 ? C[n][k] * (1 - m) + C[n + 1][k] * m : C[0][k]; d.data[i + k] = base + (255 - base) * clamp01(wh); }
+    d.data[i + 3] = 255 * clamp01(a);
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+
+/** The pillar of light out of the open chest: a white-hot core in a soft streaked sheath, with thin blades fanning out. */
+export function beam(base: () => { x: number; y: number }, w: number, top: number, cols: readonly string[], twin: boolean): Shape {
+  const col = (c: string) => field(96, 96, [c], (u, v) => {
+    const f = (v + 1) / 2, wd = 0.34 + 0.3 * (1 - f), x = u / wd, st = 0.78 + 0.22 * Math.sin(u * 41 + Math.sin(u * 17) * 2);
+    return [Math.exp(-x * x * 1.6) * st * Math.pow(f, 0.55) * smooth(1, 0.9, f) * smooth(1, 0.8, Math.abs(u)), Math.exp(-x * x * 9) * 0.95 * smooth(0, 0.35, f), 0];
+  });
+  const A = col(cols[0]), B2 = twin ? col(cols[1]) : A, fan = Array.from({ length: 6 }, (_, i) => ({ a: (i - 2.5) * 0.21 + rnd(-0.05, 0.05), l: rnd(0.55, 0.95), p: rnd(0, 6) }));
   return (g, k, t) => {
-    const a = env(k, 0.08, 0.55), rise = easeOut(clamp01(k / 0.14)), y1 = y - (y - top) * rise;
-    const col = (cx: number, half: number, spread: number, c: string, al: number) => {
-      const gr = g.createLinearGradient(0, y, 0, y1);
-      gr.addColorStop(0, c); gr.addColorStop(0.55, c); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.globalAlpha = a * al * (0.86 + 0.14 * Math.sin(t / 31 + cx)); g.fillStyle = gr;
-      g.beginPath(); g.moveTo(cx - half, y); g.lineTo(cx - half * spread, y1); g.lineTo(cx + half * spread, y1); g.lineTo(cx + half, y); g.closePath(); g.fill();
-    };
-    const pinch = 1 - 0.45 * clamp01((k - 0.45) / 0.55);
-    if (twin) {
-      const o = Math.sin(t / 260) * w * 0.3;
-      col(x - o, w * 0.55 * pinch, 1.7, cols[0], 0.5); col(x + o, w * 0.55 * pinch, 1.7, cols[1], 0.5);
-    } else col(x, w * 0.8 * pinch, 1.8, cols[0], 0.4);
-    col(x, w * 0.42 * pinch, 1.35, cols[0], 0.45);
-    col(x, w * 0.15 * pinch, 1.1, '#ffffff', 0.85);
-    g.globalAlpha = a; const s = w * 1.15; g.drawImage(glow(cols[0]), x - s, y - s * 0.45, s * 2, s * 0.9);
+    const b = base(), a = env(k, 0.06, 0.6), hh = (b.y - top) * easeOut(clamp01(k / 0.12)) * 1.06, pinch = 1 - 0.5 * easeInOut((k - 0.4) / 0.6);
+    const draw = (im: HTMLCanvasElement, dx: number, ang: number, ww: number, l: number, al: number) => { g.save(); g.translate(b.x + dx, b.y + hh * 0.05); g.rotate(ang); g.globalAlpha = a * al; g.drawImage(im, -ww, -hh * l, ww * 2, hh * l); g.restore(); };
+    fan.forEach((f, i) => draw(i % 2 ? B2 : A, f.a * w * 0.9, f.a + Math.sin(t / 420 + f.p) * 0.035, w * 0.34, f.l, 0.5));
+    const o = twin ? Math.sin(t / 240) * w * 0.32 : 0, fl = 0.92 + 0.08 * Math.sin(t / 27);
+    draw(A, -o, 0, w * 1.75 * pinch, 1, (twin ? 0.8 : 1) * fl);
+    draw(B2, o, 0, w * (twin ? 1.75 : 0.9) * pinch, 1, (twin ? 0.8 : 1) * fl);
+    const s = w * 1.25; g.globalAlpha = a; g.drawImage(glow(cols[0]), b.x - s, b.y - s * 0.42, s * 2, s * 0.84);
   };
 }
 
-/** Slow sun rays: long soft wedges in two counter-turning fans. */
-export function sunRays(x: number, y: number, r: number, cols: readonly string[], n = 11): Shape {
-  const wob = Array.from({ length: n * 2 }, () => rnd(0.55, 1));
+const fans = new Map<string, HTMLCanvasElement>();
+/** One fan of god rays, computed once per colour set. `unbox.ts` asks for both while the chest waits, so the reveal itself never stalls. */
+export function rayFan(cols: readonly string[], seed: 1 | 5): HTMLCanvasElement {
+  const key = cols.join() + seed; let c = fans.get(key);
+  if (!c) {
+    c = field(240, 240, cols, (u, v) => {
+      const q = Math.hypot(u, v); if (q >= 1) return [0, 0, 0];
+      const a = Math.atan2(v, u), n = 0.5 + 0.27 * Math.sin(a * 7 + seed) + 0.2 * Math.sin(a * 12 + seed * 2.3) + 0.16 * Math.sin(a * 19 + seed * 4.1);
+      const ray = Math.pow(clamp01(n), 2.3) * Math.pow(1 - q, 1.25), core = Math.exp(-q * q * 26) * 0.8;
+      return [clamp01(ray * 1.5 + core), Math.exp(-q * 5.5) * 0.75, 0.5 + 0.5 * Math.sin(a * 4 + seed)];
+    });
+    fans.set(key, c);
+  }
+  return c;
+}
+/** Soft god rays: two fans that turn against each other, hottest behind the card. */
+export function sunRays(x: number, y: number, r: number, cols: readonly string[]): Shape {
+  const f1 = rayFan(cols, 1), f2 = rayFan(cols, 5);
   return (g, k, t) => {
-    const a = env(k, 0.16, 0.22);
-    const gr = g.createRadialGradient(x, y, r * 0.08, x, y, r);
-    for (const f of [0, 1]) {
-      const c = cols[f % cols.length], turn = (f ? -1 : 1) * t * 0.00016;
-      const q = f ? g.createRadialGradient(x, y, r * 0.08, x, y, r * 0.8) : gr;
-      q.addColorStop(0, c); q.addColorStop(0.45, c); q.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = q; g.beginPath();
-      for (let i = 0; i < n; i++) {
-        const m = turn + (i / n) * Math.PI * 2, hw = (0.07 + 0.05 * wob[i + f * n]) * (0.85 + 0.15 * Math.sin(t / 420 + i * 2.1)), l = r * wob[(i * 3 + f * n) % (n * 2)];
-        g.moveTo(x, y); g.lineTo(x + Math.cos(m - hw) * l, y + Math.sin(m - hw) * l); g.lineTo(x + Math.cos(m + hw) * l, y + Math.sin(m + hw) * l); g.closePath();
-      }
-      g.globalAlpha = a * (f ? 0.22 : 0.34); g.fill();
-    }
+    const a = env(k, 0.14, 0.2);
+    for (const [im, w, s, al] of [[f1, 0.00013, 1, 0.95], [f2, -0.0001, 0.86, 0.75]] as const) { g.save(); g.translate(x, y); g.rotate(t * w); g.globalAlpha = a * al * (0.93 + 0.07 * Math.sin(t / 300)); const q = r * s * (0.8 + 0.2 * easeOut(k * 4)); g.drawImage(im, -q, -q, q * 2, q * 2); g.restore(); }
   };
 }
 
 /** Curtains of crimson and cyan that sway across the whole screen. */
 export function aurora(w: number, h: number, cols: readonly string[]): Shape {
-  const strip = (c: string) => {
-    const s = document.createElement('canvas'); s.width = 4; s.height = 128;
-    const g = s.getContext('2d')!, r = g.createLinearGradient(0, 0, 0, 128);
-    r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(0.62, c); r.addColorStop(0.9, c); r.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = r; g.fillRect(0, 0, 4, 128); return s;
-  };
+  // one soft-edged curtain fold: feathered sideways so neighbours blend without seams, long fade up, short glow below
+  const strip = (c: string) => field(24, 96, [c], (u, v) => { const f = (v + 1) / 2; return [(1 - Math.abs(u)) * Math.pow(smooth(0, 0.86, f), 1.7) * smooth(1, 0.84, f), 0.35 * smooth(0.6, 0.86, f), 0]; });
   const S = cols.map(strip);
   return (g, k, t) => {
-    const a = env(k, 0.12, 0.2), sx = 9;
+    const a = env(k, 0.12, 0.2), sx = 13;
     for (let b = 0; b < 4; b++) {
       const base = h * (0.24 + b * 0.17), len = h * (0.34 - b * 0.03), s = S[b % S.length], sp = t * (0.00034 + b * 0.00009) * (b % 2 ? -1 : 1);
       for (let x = -sx; x < w + sx; x += sx) {
         const u = x / w, y = base + Math.sin(u * 4.4 + sp * 2.2 + b) * h * 0.06 + Math.sin(u * 9.7 - sp * 3.1 + b * 2) * h * 0.022;
         const i = 0.5 + 0.5 * Math.sin(u * 13 + sp * 5 + b * 1.7) * Math.sin(u * 5.3 - sp * 2 + b);
-        g.globalAlpha = a * (0.1 + 0.34 * i); g.drawImage(s, x, y - len, sx + 0.6, len);
+        g.globalAlpha = a * (0.16 + 0.5 * i); g.drawImage(s, x - sx, y - len, sx * 2, len);
       }
     }
   };

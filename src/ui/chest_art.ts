@@ -18,10 +18,10 @@ export const CHEST_NAME: Record<ChestTier, string> = { victory: 'Victory Chest',
 
 /** x, y, w, h of the hero still inside the opening frame, as fractions (printed by chests_pack.py). */
 export const CHEST_BOX: Record<ChestTier, readonly [number, number, number, number]> = {
-  victory: [0.14, 0.32, 0.7, 0.625],
-  epic: [0.08, 0.25, 0.77, 0.7],
-  free: [0.17, 0.35, 0.66, 0.59],
-  vault: [0.14, 0.13, 0.76, 0.76],
+  victory: [0.1486, 0.3153, 0.6889, 0.6153],
+  epic: [0.0931, 0.2611, 0.7500, 0.6694],
+  free: [0.1778, 0.3556, 0.6306, 0.5625],
+  vault: [0.1194, 0.1458, 0.7611, 0.7611],
 };
 
 /** The art key for a chest shown `size` CSS px wide (0 = unknown or large). */
@@ -40,4 +40,9 @@ export function chestTierOf(c: { kind?: string; epicPlus?: boolean; source?: str
   if (c.epicPlus || guaranteed) return 'epic';
   if (c.source === 'free' || c.source === 'daily') return 'free';
   return 'victory';
+}
+
+/** Fetch and decode the opening of a chest that is about to be opened (a transient image: it is not kept in memory for good). */
+export function warmChest(tier: ChestTier): void {
+  for (const k of [chestKey(tier), `${chestKey(tier)}_seq`]) { const im = new Image(); im.decoding = 'async'; im.src = img(k); void im.decode?.().catch(() => undefined); }
 }

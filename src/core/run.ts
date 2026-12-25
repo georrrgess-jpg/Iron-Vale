@@ -81,6 +81,8 @@ export interface ClimbRun {
   /** boon ids in pick order (a repeated id is a stack) */
   boons: string[];
   offer?: { ids: string[]; source: OfferSource; floor: number } | null;
+  /** ultimate meter carried from the last fight (absent in older runs) */
+  ult?: number;
   /** live state of the current fight (stage 'fight') */
   combat?: CombatState | null;
   /** timing grades already committed in the open Strike/Guard prompt (the combat screen's pendingTiming; never replayed) */
@@ -396,7 +398,7 @@ function newCombat(run: ClimbRun): CombatState {
   const weapon = getWeapon(run.weapon)!;
   return createCombat(encounter, {
     hero: run.hero, weapon, maxHp, hp: Math.max(1, Math.min(maxHp, run.hp)), seed: mixSeed(run.seed, 0xc0 + run.floor),
-    openingGuard: eff.openingGuard, openingUnits: eff.openingUnits, mods,
+    openingGuard: eff.openingGuard, openingUnits: eff.openingUnits, mods, ult: run.ult,
   });
 }
 
@@ -526,6 +528,7 @@ export function finishFight(save: SaveState, state: CombatState): RunResult {
   run.stats.damage += state.stats.damageTaken;
   run.stats.turns += state.stats.turns;
   run.combat = null;
+  if (state.ult) run.ult = state.ult; else delete run.ult;
   delete run.timing;
   if (state.phase === 'defeat') {
     run.hp = 0;

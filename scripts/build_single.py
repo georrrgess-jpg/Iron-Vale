@@ -31,7 +31,7 @@ ENC = os.environ.get('IV_ENC', 'data')
 LIMIT = 16 * 1024 * 1024
 URI_WARN = 250                           # data: URIs in the page; "several hundred" stop the host's review
 
-BG_Q, SPRITE_Q, ALPHA_Q = 62, 76, 75     # WebP qualities
+BG_Q, SPRITE_Q, ALPHA_Q = 60, 76, 75     # WebP qualities
 KEEP_GAIN = 0.88                         # a file is recompressed only when that saves at least 12 % (art already delivered at its final size stays as is)
 MAX_PORTRAIT_W = 828                     # full-screen portrait art: 2.1x a 390 px phone
 MAX_BATTLE_W = 1024                      # battle backdrops: 2.1x the 477 px they cover on the largest phone

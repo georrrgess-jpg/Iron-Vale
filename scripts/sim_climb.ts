@@ -73,13 +73,14 @@ function playRun(p: Profile, toll: number, seed: number): RunOut {
       const { encounter, mods, maxHp } = fightSetup(run);
       const eff = runEffects(run);
       const r = runEncounter(encounter, run.hero, getWeapon(run.weapon)!, run.hp, mixSeed(seed, run.floor + 1), p.policy, TIMING_PROFILES[p.timing], rng,
-        { maxHp, mods, openingGuard: eff.openingGuard, openingUnits: eff.openingUnits });
+        { maxHp, mods, openingGuard: eff.openingGuard, openingUnits: eff.openingUnits, ult: run.ult });
       turns += r.turns;
       const c: CombatState = JSON.parse(JSON.stringify(run.combat));
       c.phase = r.won ? 'victory' : 'defeat';
       c.hp = r.won ? r.hp : 0;
       c.stats.damageTaken = r.diag.taken;
       c.stats.turns = r.turns;
+      c.ult = r.ult;
       s = finishFight(s, c).save;
       continue;
     }

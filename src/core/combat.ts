@@ -713,7 +713,7 @@ export function createCombat(encounter: EncounterDef, opts: CreateCombatOptions)
   if ((opts.dealHelp ?? 0) > 0) s.dealHelp = Math.min(1, opts.dealHelp!);
   const mods = mergeMods(weaponMods(opts.weapon), opts.mods);
   if (elementsOn(encounter)) s.elements = freshElements(mods);
-  if (ultOn(encounter)) s.ult = startUlt(opts.ult, mods);
+  if (ultOn(encounter)) { s.ult = startUlt(opts.ult, mods); if ((opts.ult ?? 0) > 0) s.ultIn = opts.ult; }
   s.enemy.nextIntent = nextIntentFor(encounter, s.enemy);
   startTurn(s, encounter, []);
   applyTurnMods(s.bank, opts.mods);

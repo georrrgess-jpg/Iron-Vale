@@ -68,6 +68,7 @@ import './ui/css/board_art.css';
 import './ui/css/sweep3.css';
 // the Frostforge shell layer (chamfered frames for menus, Home, rows and counters) comes after everything
 import './ui/css/frostforge.css';
+import './ui/css/elements.css'; // battle HUD: element meters, ultimate, foe status chips (after the combat themes)
 import { maybeCelebratePending } from './ui/levelup';
 
 store.init();

@@ -10,9 +10,9 @@ import type { CombatMods } from './mods';
 import type { HeroId } from './types';
 
 export const ULT_MAX = 100;
-/** Meter gained per line cleared, per Perfect strike and per Perfect guard response. */
-export const ULT_PER_LINE = 6;
-export const ULT_PER_PERFECT = 6;
+/** Meter gained per line cleared, per Perfect strike and per Perfect guard response. Tuned to about one ultimate per mission. */
+export const ULT_PER_LINE = 8;
+export const ULT_PER_PERFECT = 8;
 /** Cinematic length for the presentation (ms), and the shortened one for reduced motion. */
 export const ULT_MS = 1900;
 

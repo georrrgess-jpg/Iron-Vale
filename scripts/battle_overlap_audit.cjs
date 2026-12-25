@@ -50,6 +50,7 @@ const SAMPLER = () => {
   const SEL = {
     pause: '.cb-top .icon-btn', title: '.cb-title .cb-sub', note: '.cb-title .cb-note.show', herobar: '.bar.hp.hero', foebar: '.bar.hp.enemy', armor: '.armor-row', herotags: '.plate.hero .prow.tags',
     intent: '.cb-strip .intent', tags: '.cb-floor-tags .tag', coach: '.coach.show', pend: '.pend.on', bank: '.cb-bank .pill',
+    rail: '.el-rail', surge: '.surge-line',
     board: '.board', tray: '.cb-tray', foot: '.cb-foot button', sheet: '.timing-panel:not(.hidden) .tp-card', tbtn: '.timing-panel:not(.hidden) .tbtn', jam: '.jam-hint.show',
     badge: '.gain-badge', ftext: '.fx-layer .ftext', fnum: '.fx-layer .fnum', dtag: '.fx-layer .dfx-tag', dchip: '.fx-layer .dfx-chip', callout: '.fx-layer .callout', grade: '.fx-layer .grade-pop', stamp: '.fx-layer .stamp', turn: '.fx-layer .turn-banner',
     tip: '.fx-layer .chip-tip', phase: '.phase-banner', toast: '.toast', ready: '.ready-beat b', boss: '.boss-intro .bi-card',
@@ -59,6 +60,7 @@ const SAMPLER = () => {
   // pairs that overlap by design (parent/child and containers are skipped separately)
   const ALLOW_PAIR = [
     ['board', 'badge'], ['board', 'callout'], ['board', 'jam'], ['board', 'tray'], // placement feedback sits on the board; the jam tag hangs on its lower rim
+    ['rail', 'sheet'], ['rail', 'callout'], ['phase', 'coach'], // the sheet lies over the lower meters as it does over the board; a clear's call-out may cross a meter for a moment; the phase banner replaces the title row and its lines
     ['foot', 'tbtn'], ['tray', 'jam'], ['phase', 'title'], ['phase', 'note'], ['stamp', 'fnum'], ['stamp', 'ftext'], ['stamp', 'grade'], ['stamp', 'dtag'], ['stamp', 'dchip'], ['dtag', 'dchip'], ['dchip', 'dchip'], ['boss', 'herobar'], ['boss', 'foebar'], // the title ribbon is decoration; the boss card owns the arena
   ];
   const POPUP = new Set(['note', 'sheet', 'ftext', 'fnum', 'dtag', 'dchip', 'callout', 'grade', 'stamp', 'turn', 'tip', 'phase', 'toast', 'badge']);

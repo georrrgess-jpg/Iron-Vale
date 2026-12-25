@@ -175,7 +175,7 @@ const idle: Idle = (cb) => {
  * One image per idle slice, paused while the player is touching the screen or in combat.
  */
 export function preloadAllInBackground(maxChapter = 2): void {
-  const rest = Object.keys(LIST).filter((k) => !cache.has(k) && !UNSHOWN.has(k) && chapterOf(k) <= maxChapter)
+  const rest = Object.keys(LIST).filter((k) => !cache.has(k) && !UNSHOWN.has(k) && !k.endsWith('_seq') && chapterOf(k) <= maxChapter)
     .sort((a, b) => chapterOf(a) - chapterOf(b));
   let i = 0;
   const step = () => {

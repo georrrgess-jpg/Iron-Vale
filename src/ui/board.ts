@@ -73,7 +73,7 @@ export class BoardView {
   /** Badge size per text key: measured once, so showing the ghost never forces a layout for a seen label. */
   private badgeSize = new Map<string, { w: number; h: number }>();
   /** Cached on-screen rect + scale, measured once per drag / layout (pointermove never reads layout). */
-  private rc: { left: number; top: number; k: number; cl: number; ct: number; hx: number; hy: number } | null = null;
+  private rc: { left: number; top: number; k: number; cl: number; ct: number; hx: number; hy: number; hw: number } | null = null;
   private fxHost: HTMLElement | null = null;
   private fx: BoardFx | null = null;
   private lit: HTMLDivElement | null = null;
@@ -125,7 +125,7 @@ export class BoardView {
       if (!this.el.isConnected || !this.fx || this.size < 100) return;
       this.measure();
       const top = Math.max(0, this.rc!.hy - 80);
-      this.fx.warm(host.clientWidth, Math.floor(top), Math.ceil(this.size + this.cell * 1.6 + 80), this.cell);
+      this.fx.warm(host.clientWidth, Math.floor(top), Math.ceil(this.size + this.cell * 2.4 + 80), this.cell);
     }, 500));
   }
 
@@ -133,7 +133,7 @@ export class BoardView {
   burstClear(cells: number[], colorOf: (i: number) => number, o: BurstClearOpts): boolean {
     if (!this.fx?.ready || !cells.length) return false;
     if (!this.rc) this.measure();
-    const { hx, hy, cl, ct } = this.rc!;
+    const { hx, hy, hw, cl, ct } = this.rc!;
     const from = o.placed?.length ? o.placed : cells;
     const origin = { row: from.reduce((a, i) => a + Math.floor(i / 8), 0) / from.length, col: from.reduce((a, i) => a + (i % 8), 0) / from.length };
     // the light starts on a cell of each cleared line, never between two
@@ -142,7 +142,7 @@ export class BoardView {
     this.fx.burst({
       cells: cells.filter((i) => !seen.has(i) && !!seen.add(i)).map((i) => { const c = this.localCenter(i); return { x: hx + cl + c.x, y: hy + ct + c.y, color: colorOf(i) || 1, row: Math.floor(i / 8), col: i % 8 }; }),
       rows: o.rows, cols: o.cols, lines: o.lines, streak: o.streak, origin,
-      board: { x: hx + cl, y: hy + ct, size: this.size - 2 * cl }, cell: this.cell, pitch: this.pitch,
+      board: { x: hx + cl, y: hy + ct, size: this.size - 2 * cl }, cell: this.cell, pitch: this.pitch, width: hw,
       attack: o.attack, guard: o.guard, boardClear: o.boardClear, lowFx: o.lowFx, onArrive: o.onArrive,
     });
     return true;
@@ -194,7 +194,7 @@ export class BoardView {
     const r = this.el.getBoundingClientRect();
     const k = this.el.offsetWidth > 0 ? r.width / this.el.offsetWidth : 1;
     const host = this.fxHost?.getBoundingClientRect();
-    this.rc = { left: r.left, top: r.top, k, cl: this.el.clientLeft, ct: this.el.clientTop, hx: host ? (r.left - host.left) / k : 0, hy: host ? (r.top - host.top) / k : 0 };
+    this.rc = { left: r.left, top: r.top, k, cl: this.el.clientLeft, ct: this.el.clientTop, hx: host ? (r.left - host.left) / k : 0, hy: host ? (r.top - host.top) / k : 0, hw: host ? host.width / k : r.width / k };
   }
   /** Drop the cached rect (layout change, screen transition). */
   invalidate(): void { this.rc = null; }
@@ -353,13 +353,15 @@ export class BoardView {
       const clampY = (y: number) => Math.min(inner - bh - 2, Math.max(2, y));
       // anchored above the ghost; below, beside, then the open rows only when that would cover a clearing line
       const aboveY = gT - 4 - bh;
-      const xs = [midX - w / 2, gL - 4 - w, gR + 4, 2, inner - w - 2].map(clampX);
-      const ys = [aboveY, gB + 4, (gT + gB) / 2 - bh / 2, ...Array.from({ length: 8 }, (_, r) => pad + r * P + (this.cell - bh) / 2)].map(clampY);
+      // the lifted piece hovers up to a cell away from its ghost, on top of the board: keep the badge clear of it as well
+      const hov = P * 0.75;
+      const xs = [midX - w / 2, gL - 4 - w, gR + 4, gL - hov - w, gR + hov, 2, inner - w - 2].map(clampX);
+      const ys = [aboveY, aboveY - hov, gB + 4, gB + hov, (gT + gB) / 2 - bh / 2, ...Array.from({ length: 8 }, (_, r) => pad + r * P + (this.cell - bh) / 2)].map(clampY);
       const cost = (x: number, y: number) => {
         let c = 0;
         for (const r of rows) c += ov(x, y, w, bh, 0, pad + r * P, this.size, pad + r * P + this.cell);
         for (const col of cols) c += ov(x, y, w, bh, pad + col * P, 0, pad + col * P + this.cell, this.size);
-        return c + 2 * ov(x, y, w, bh, gL, gT, gR, gB);
+        return c + 2 * ov(x, y, w, bh, gL, gT, gR, gB) + ov(x, y, w, bh, gL - hov, gT - hov, gR + hov, gB + hov);
       };
       let best = { x: xs[0], y: ys[0], score: Infinity };
       for (const y of ys) for (const x of xs) {
@@ -392,6 +394,7 @@ export class BoardView {
     this.lowFxNow = !!o.lowFx;
     const cols = o.cols ?? [];
     const lines = o.lines ?? Math.max(1, rows.length + cols.length);
+    if (dur >= 260 && !o.reduced && this.burstClear(cells, colorOf, { rows, cols, lines, streak: 0, lowFx: o.lowFx })) return;
     const rich = dur >= 260 && !o.reduced;
     const free = this.fxPool.filter((d) => d.style.display === 'none');
     while (free.length < cells.length) {

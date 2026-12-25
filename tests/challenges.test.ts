@@ -83,7 +83,7 @@ describe('authored starting boards and trays', () => {
       const labels = events.filter((e) => e.type === 'perk').map((e) => (e as { label: string }).label);
       if (c.id === 'chal_bell') {
         expect(labels).toContain('Armor break ×2 (+3 break)');
-        expect(s.bank.armorBreak).toBe(7);
+        expect(s.bank.armorBreak).toBe(s.bank.surges?.some((x) => x.element === 'storm') ? 9 : 7); // a Storm surge on the way adds 2 Attack, so 2 more break
       }
       if (c.id === 'chal_briar') expect(labels).toEqual(expect.arrayContaining(['Row and column: +1 Attack', 'Cross clear: +2 Attack']));
       if (c.id === 'chal_anchor') expect(s.bank.clears).toHaveLength(2);

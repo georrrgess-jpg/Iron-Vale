@@ -60,9 +60,9 @@ export function ensureBoardArt(): Promise<boolean> {
     if (plain.some((x) => !x)) { started = null; return false; }
     hot.forEach((im, i) => { sprites.hot[i + 1] = im ?? plain[i]; });
     sprites.shards = shards;
-    const css = RULES.filter(([, key]) => has(key)).map(([sel, key]) => `.bk-on ${sel}{background-image:url("${img(key)}")}`);
+    const css = RULES.filter(([, key]) => has(key)).map(([sel, key]) => `.bk-on ${sel}{background-image:url("${img(key)}")!important}`);
     if (has('sw_house')) css.push(`.bk-on .tscale.sw .thouse{border-image-source:url("${img('sw_house')}")}`);
-    if (has('sw_car')) css.push(`.bk-on .tscale.sw .tgem{background-image:url("${img('sw_car')}")}`);
+    if (has('sw_car')) css.push(`.bk-on .tscale.sw .tgem{background-image:url("${img('sw_car')}")!important}`);
     const st = document.createElement('style');
     st.id = 'board-art';
     st.textContent = css.join('\n');

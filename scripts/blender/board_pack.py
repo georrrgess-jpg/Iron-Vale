@@ -43,8 +43,8 @@ S = 120
 for e in (1, 2, 3, 4):
     for h in ('', 'h'):
         im = load(f'b{e}{h}'); im = warm(im) if e == 3 else im
-        save(f'bk_{e}{h}', resize(im, (S, S)), 82 if not h else 74)
-save('bk_well', resize(tint(load('socket'), (150, 190, 255), 1.0, .72), (S, S)), 74)
+        save(f'bk_{e}{h}', resize(im, (S, S)), 90 if not h else 84)
+save('bk_well', resize(tint(load('socket'), (122, 186, 236), .72, 1.1), (S, S)), 74)
 save('bk_hex', resize(load('hex'), (S, S)), 76)
 save('bk_stone', resize(tint(load('stone'), (236, 244, 255), 1.0, 1.12), (S, S)), 76)
 save('bk_crack', resize(load('crack'), (S, S)), 76)
@@ -59,8 +59,8 @@ for e in (1, 2, 3, 4):
             im = load(f'sh{e}_{s}{f}').crop((4, 4, 92, 92)); im = warm(im) if e == 3 else im
             sh.paste(resize(im, (F, F)), (f * F, ((e - 1) * 3 + s) * F))
 save('bk_shards', sh, 72, 70)
-save('bk_frame', load('frame').resize((800, 800), Image.LANCZOS), 74, 80)
-save('sw_house', load('housing'), 78, 85)
-save('sw_car', resize(load('carriage'), (112, 112)), 82)
+save('bk_frame', load('frame').resize((800, 800), Image.LANCZOS), 84, 88)
+save('sw_house', tint(load('housing'), (156, 194, 226), .8, 1.0), 82, 88)
+save('sw_car', resize(load('carriage'), (84, 84)), 82)
 json.dump(log, open(LOG, 'w'), indent=1, sort_keys=True)
 print('total', total)

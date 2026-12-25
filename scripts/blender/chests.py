@@ -322,7 +322,7 @@ elif TIER == 'epic':
         for dx, hgt, rad, ang in ((0, .62, .13, 24), (-.2, .4, .1, 6), (.17, .36, .09, 46)):
             shard(hgt, rad, vio, L, (s * (W / 2 - .14 + dx * .6), -.12 + dx * .8, .62 - abs(dx) * .5), (0, math.radians(s * ang), 0))
         shard(.4, .11, vio, root, (s * (W / 2 + .08), -D / 2 + .02, .12), (math.radians(28), math.radians(s * 52), 0))
-    crest = shard(.62, .15, vio, L, (0, -.02, .74)); crest.scale = (1, .8, 1)
+    crest = shard(.7, .17, vio, L, (0, .02, .62)); crest.scale = (1, .8, 1)
     lock(trimm, vio, dark, '#c070ff', r=.42, n=8)
     open_lid(hinge, interior('#b768ff', '#ffffff'))
 elif TIER == 'free':

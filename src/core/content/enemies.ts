@@ -21,7 +21,7 @@
  */
 import type { EnemyDef, EncounterMechanic, Intent, StatusId } from '../types';
 import type { ArenaTwist, ElementId } from '../elements';
-import { BOSS_DAMAGE_BY_CHAPTER, BOSS_DAMAGE_FACTOR, CHAPTER_DAMAGE_TUNE, BOSS_HP_BY_CHAPTER, BOSS_HP_FACTOR, ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
+import { BOSS_DAMAGE_BY_CHAPTER, BOSS_DAMAGE_FACTOR, CHAPTER_DAMAGE_TUNE, CHAPTER_HP_TUNE, BOSS_HP_BY_CHAPTER, BOSS_HP_FACTOR, ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
 
 const hpScale = (ch: number) => 1 + ENEMY_HP_PER_CHAPTER * (ch - 1);
 const dmgScale = (ch: number) => 1 + ENEMY_DAMAGE_PER_CHAPTER * (ch - 1);
@@ -105,7 +105,7 @@ function regular(
   ch: number, id: string, name: string, hp: number, armor: number, pattern: Intent[], mechanics?: EncounterMechanic[], extra: Pick<EnemyDef, 'enrage'> = {},
 ): EnemyDef {
   const tune = CHAPTER_DAMAGE_TUNE[ch] ?? 1;
-  const e: EnemyDef = { id, name, maxHp: Math.round(hp * hpScale(ch)), armor, pattern: pattern.map((i) => ({ ...i, damage: Math.round(i.damage * tune) })) };
+  const e: EnemyDef = { id, name, maxHp: Math.round(hp * hpScale(ch) * (CHAPTER_HP_TUNE[ch] ?? 1)), armor, pattern: pattern.map((i) => ({ ...i, damage: Math.round(i.damage * tune) })) };
   if (mechanics?.length) e.mechanics = mechanics;
   if (extra.enrage) e.enrage = extra.enrage;
   const weak = WEAK[id] ?? WEAK[stripVariant(id)];

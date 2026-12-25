@@ -105,12 +105,11 @@ export function xpIcon(size = 20, cls = ''): HTMLElement {
 
 export type { ChestTier };
 /**
- * The chest picture by tier, drawn in code (ui/chest_art.ts): Victory (steel + glacier trim + ember core), Epic+ (violet
- * crystal star seal), free (frost steel, cyan core), Aurora Vault (obsidian, crimson/cyan crystal crown, prismatic heart).
+ * The chest picture by tier (3D renders, ui/chest_art.ts): Victory (timber and glacier steel), Epic+ (dark steel grown through
+ * with violet crystal), free (the snowed-in frost crate), Aurora Vault (crimson and cyan crystal petals, floating rings).
  */
 export function chestArt(tier: ChestTier = 'victory', size = 40, cls = ''): HTMLElement {
   const el = h('span', { class: `ik-chest t-${tier}${cls ? ' ' + cls : ''}`, style: `--ik:${size}px`, 'aria-hidden': 'true' }, chestEl(tier, size));
-  if (tier === 'epic' && size >= 30) el.append(h('i', { class: 'ik-seal' }, rarityGem('epic')));
   if (tier === 'vault') watchSparkle(el);
   return el;
 }

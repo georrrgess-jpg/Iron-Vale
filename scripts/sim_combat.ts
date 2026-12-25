@@ -69,7 +69,7 @@ interface SimBank { units: number; guardLines: number; chain: number; charges: n
   charge?: Record<ElementId, number>; surge?: number;
   combo?: number; stick?: number[]; gems?: number[]; hearts?: number[]; heal?: number }
 
-function stepPlacement(board: TileColor[], reserved: readonly number[], cells: ReadonlyArray<readonly [number, number]>, anchor: number, bank: SimBank, w: WeaponDef, armored: boolean, color: TileColor = 1): { board: TileColor[]; bank: SimBank; lines: number } | null {
+function stepPlacement(board: TileColor[], reserved: readonly number[], cells: ReadonlyArray<readonly [number, number]>, anchor: number, bank: SimBank, w: WeaponDef, armored: boolean, color: Exclude<TileColor, 0> = 1): { board: TileColor[]; bank: SimBank; lines: number } | null {
   if (!canPlace(board, reserved, cells, anchor)) return null;
   const r = applyPlacement(board, reserved, cells, anchor, color);
   const b = { ...bank };

@@ -1,7 +1,9 @@
 import { h } from './dom';
+import { ensureBoardArt } from './board_art';
 
 /**
- * The sweep scale: an engraved rail with two jewel bands, a gilded blade cursor, a trail and a result moment.
+ * The sweep scale: a forged steel housing around a glass channel, two lit zones, a carriage with a blade of light and its
+ * trail, and a result moment (a Perfect cracks the glass with light).
  * Shared by combat (Strike / Guard) and the calibration modal, so both look and behave the same.
  *
  * Frame cost is the whole point of this file: the per-frame path (`place`) writes two compositor transforms and
@@ -53,6 +55,11 @@ const SPARKS: ReadonlyArray<readonly [number, number, number]> = [[-34, -16, 0],
 const SHARDS: ReadonlyArray<readonly [number, number]> = [[-22, -14], [-9, 12], [6, -11], [19, 9], [30, -7]];
 
 /** An element with CSS custom properties (the shared h() helper assigns style keys, which does not reach custom properties). */
+/** The crack a Perfect leaves in the glass: jagged rays from the point of impact, drawn once and only faded / scaled. */
+const CRACK = '<svg viewBox="-60 -24 120 48" aria-hidden="true"><g fill="none" stroke-linejoin="round" stroke-linecap="round">'
+  + ['M0 0 9-7 14-19 25-24', 'M9-7 24-6 36-15 52-13', 'M0 0 12 5 19 16 33 24', 'M12 5 30 4 45 12 58 8', 'M0 0-10-6-15-17-28-24', 'M-10-6-26-4-37-12-54-9', 'M0 0-9 7-15 19-24 24', 'M-9 7-25 9-39 5-57 12']
+    .map((d, i) => `<path d="${d}" stroke="var(--z-core, #ff7a34)" stroke-opacity=".55" stroke-width="${i % 2 ? 4 : 6.5}"/><path d="${d}" stroke="#fff" stroke-width="${i % 2 ? 1.3 : 2.3}"/>`).join('') + '</g></svg>';
+
 const vi = (cls: string, vars: Record<string, string>): HTMLElement => { const e = h('i', { class: cls }); for (const k in vars) e.style.setProperty(k, vars[k]); return e; };
 
 export function buildSweepScale(o: { good: readonly [number, number]; perfect: readonly [number, number]; label: string; ready?: boolean; coach?: boolean; cueMs?: number }): SweepScale {
@@ -61,7 +68,11 @@ export function buildSweepScale(o: { good: readonly [number, number]; perfect: r
   const perfectBand = band('perfect', o.perfect);
   // a Perfect shatters the band into bright slivers that fly apart (transform / opacity only, inside the rail's own clip)
   for (const [dx, rot] of SHARDS) perfectBand.append(vi('tshard', { '--dx': `${dx}px`, '--rot': `${rot}deg` }));
-  const track = h('div', { class: 'ttrack', 'aria-hidden': 'true' }, band('good', o.good), perfectBand, h('i', { class: 'trule' }), h('i', { class: 'tveil' }));
+  const track = h('div', { class: 'ttrack', 'aria-hidden': 'true' }, band('good', o.good), perfectBand, h('i', { class: 'trule' }), h('i', { class: 'tveil' }), h('i', { class: 'tglass' }));
+  // the housing frames the channel from outside: it never changes the track's own box, which is what the score is read from
+  const house = h('i', { class: 'thouse', 'aria-hidden': 'true' });
+  const crack = h('i', { class: 'tcrack', html: CRACK });
+  track.append(crack);
   const trailTip = h('i');
   const trail = h('div', { class: 'ttrail', 'aria-hidden': 'true' }, trailTip);
   const gem = h('i', { class: 'tgem' });
@@ -76,9 +87,10 @@ export function buildSweepScale(o: { good: readonly [number, number]; perfect: r
   coach?.setAttribute('aria-hidden', 'true');
   const hold = h('div', { class: 'thold', role: 'status' });
   const wait = h('div', { class: 'twait', 'aria-hidden': 'true' }, 'Wait for the sweep');
-  const root = h('div', { class: 'tscale sw', role: 'img', 'aria-label': o.label, 'data-stage': 'cue', 'data-leg': '0' }, track, coach, passA, passB, cursor, ready, result, hold, wait);
+  const root = h('div', { class: 'tscale sw', role: 'img', 'aria-label': o.label, 'data-stage': 'cue', 'data-leg': '0' }, track, house, coach, passA, passB, cursor, ready, result, hold, wait);
   if (o.cueMs) root.style.setProperty('--cue-ms', `${o.cueMs}ms`);
 
+  void ensureBoardArt();
   let trackX = 0, trackW = 0, lastX = NaN, lastS = -1, stage: SweepStage | '' = 'cue', leg = 0, back = false, grade: SweepGrade | '' = '';
   const measure = () => {
     trackX = track.offsetLeft + track.clientLeft;
@@ -128,6 +140,7 @@ export function buildSweepScale(o: { good: readonly [number, number]; perfect: r
     // no forced style flush here: reset() clears the previous pulse's classes at its cue frame, so the ping and flash restart on their own
     root.classList.remove('res-perfect', 'res-good', 'res-miss');
     cursor.classList.remove('m-perfect', 'm-good', 'm-miss');
+    if (g === 'perfect' && Number.isFinite(lastX)) crack.style.left = `${lastX - trackX}px`;
     root.classList.add(`res-${g}`);
     cursor.classList.add(`m-${g}`);
     const chip = h('span', { class: `chip pop g-${g}` }, h('i', { class: 'tmark', html: MARK[g] }), h('b', null, GRADE_WORD[g]), hint ? h('small', null, hint) : null, g === 'perfect' ? h('i', { class: 'tsheen' }) : null);

@@ -447,7 +447,7 @@ export const COACH = {
   cleanse: 'Cleanse: this move shakes off your Burn',
   reaction: 'Two surges in one turn set off a reaction',
   /** elements (1-3), then the ultimate (1-4): one idea at a time, each shown once in the coach line */
-  elements: `Tile colours are elements. Clear ${ELEMENT_MAX} of one colour to fill its meter.`,
+  elements: `Clear ${ELEMENT_MAX} tiles of one colour to fill its meter.`,
   surge: 'Meter full: it surges with this strike.',
   weak: `The badge by the foe is its weakness: that surge is ${Math.round((WEAK_MULT - 1) * 100)}% stronger.`,
   ult: 'Lines and Perfects charge your ultimate, bottom right.',
