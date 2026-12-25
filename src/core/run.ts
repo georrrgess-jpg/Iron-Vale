@@ -28,7 +28,7 @@ import { makeChest } from './chest';
 import { awardXp, summaryOf, type XpSummary } from './xp';
 import { featEvent } from './feat_stats';
 import {
-  BOSS_DAMAGE_BY_CHAPTER, BOSS_HP_BY_CHAPTER, CHAPTER_DAMAGE_TUNE, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER,
+  BOSS_DAMAGE_BY_CHAPTER, BOSS_HP_BY_CHAPTER, CHAPTER_DAMAGE_TUNE, CHAPTER_HP_TUNE, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER,
   CLIMB_ACTS, CLIMB_BOSS, CLIMB_BOSS_HEAL, CLIMB_DMG, CLIMB_ELITE, CLIMB_FLOORS_PER_ACT, CLIMB_HP, CLIMB_OFFER_WEIGHTS,
   CLIMB_REST_HEAL, CLIMB_REST_HEAL_TOLL, CLIMB_REWARD, CLIMB_SCORE, CLIMB_TOLL, CLIMB_TOLL_MAX, CLIMB_ELITE_HEAL, CLIMB_COST_BOON_MIN_HP,
 } from './balance';
@@ -379,7 +379,7 @@ export function encounterFor(run: Pick<ClimbRun, 'seed' | 'pool' | 'toll'>, floo
   const k = base.pattern.length > 1 ? Math.floor(r * base.pattern.length) : 0;
   const rotated: EnemyDef = k ? { ...base, pattern: [...base.pattern.slice(k), ...base.pattern.slice(0, k)] } : base;
   const elite = kind === 'elite';
-  const hpF = (floorHp(floor) * (elite ? CLIMB_ELITE.hp : 1) * tHp) / hpCurve(ch);
+  const hpF = (floorHp(floor) * (elite ? CLIMB_ELITE.hp : 1) * tHp) / (hpCurve(ch) * (CHAPTER_HP_TUNE[ch] ?? 1));
   const dmgF = (floorDmg(floor) * (elite ? CLIMB_ELITE.dmg : 1) * tDmg) / (dmgCurve(ch) * (CHAPTER_DAMAGE_TUNE[ch] ?? 1));
   const e = scaleEnemy(rotated, hpF, dmgF, tArmor + (elite ? 2 : 0));
   if (elite) { e.id = `${base.id}_elite`; e.name = `Veteran ${base.name}`; }

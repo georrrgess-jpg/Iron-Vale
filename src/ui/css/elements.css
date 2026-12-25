@@ -128,7 +128,7 @@
 .uc-band { position: absolute; left: -6%; right: -6%; top: 22%; height: 58%; overflow: hidden; background: linear-gradient(180deg, rgba(var(--u), 1), rgba(var(--u), .72) 40%, #08101e 130%); box-shadow: inset 0 4px 0 var(--uh), inset 0 -4px 0 var(--uh); }
 .uc-lines { position: absolute; inset: 0 auto 0 0; width: 200%; opacity: .5; background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.55) 46px 49px, transparent 49px 120px, rgba(255,255,255,.35) 120px 121px, transparent 121px 160px); }
 .uc-face { position: absolute; left: -2%; top: -6%; bottom: -30%; width: 76%; background: no-repeat var(--fx, 50%) var(--fy, 0%) / auto 330%; -webkit-mask: linear-gradient(90deg, #000 66%, transparent 98%); mask: linear-gradient(90deg, #000 66%, transparent 98%); }
-.ult-cut.h-vela { --fx: 60%; --fy: 6%; } .ult-cut.h-sable { --fx: 56%; --fy: 3%; } .ult-cut.h-kite { --fx: 56%; } .ult-cut.h-bast { --fx: 60%; }
+.ult-cut.h-vela { --fx: 60%; --fy: 6%; } .ult-cut.h-sable { --fx: calc(50% - 17vw); --fy: 3%; } .ult-cut.h-kite { --fx: 56%; } .ult-cut.h-bast { --fx: calc(50% - 9vw); }
 .uc-name { position: absolute; right: 9%; top: 50%; translate: 0 -50%; display: grid; justify-items: end; gap: 3px; max-width: 62%; text-align: right; }
 .uc-name small { font: 800 0.8125rem/1 var(--font-ui); letter-spacing: .34em; margin-right: -.34em; text-transform: uppercase; color: var(--uh); text-shadow: 0 1px 2px #03070e; }
 .uc-name b { font: 900 clamp(1.5rem, 9vw, 2.5rem)/.98 var(--font-display); text-transform: uppercase; color: #fff; -webkit-text-stroke: 5px #08101e; paint-order: stroke fill; text-shadow: 0 5px 0 #08101e; }
@@ -178,3 +178,8 @@
 .combat-screen.narrow .ult-btn.ready .ult-txt { justify-items: center; }
 .combat-screen.narrow .ult-btn.ready .ult-big { font-size: clamp(1rem, 6.2vw, 1.375rem); }
 .combat-screen.narrow .ult-face { width: clamp(30px, 2.3rem, 36px); }
+/* long skill names (Lantern, Rimelance) stay on one line with their icon */
+.combat-screen .cb-foot.has-ult .btn.ability.long .ab-name { font-size: 0.9375rem; }
+.combat-screen.narrow .cb-foot.has-ult .btn.ability.long .ab-name { font-size: 0.8125rem; }
+.combat-screen.narrow .pill.mini.surge-chip { gap: 3px; padding: 0 6px 0 4px; }
+.combat-screen.narrow .surge-chip .sc-t { font-size: 0.6875rem; }

@@ -59,19 +59,24 @@ const DEG = Math.PI / 180;
 
 /** Everything that lives on the GL context; one context serves every fight of the session. */
 interface Kit { gl: GL; canvas: HTMLCanvasElement; back: Prog; mesh: Prog; act: Prog; rib: Prog; part: Prog; noise: WebGLTexture; mask: WebGLTexture; empty: WebGLVertexArrayObject; gridVao: WebGLVertexArrayObject; gridBuf: WebGLBuffer; quadVao: WebGLVertexArrayObject; quadBuf: WebGLBuffer; ribVao: WebGLVertexArrayObject; ribBuf: WebGLBuffer; nIdx: number; P: Particles }
-let shared: { gl: GL; canvas: HTMLCanvasElement; kit: Kit | null; owner: Stage | null } | null = null;
+interface Shared { gl: GL; canvas: HTMLCanvasElement; kit: Kit | null; owner: Stage | null }
+let shared: Shared | null = null;
 /** set when this device proved too slow or the shaders failed: later fights go straight to the DOM scene */
 let refused = '';
 
-function context(): NonNullable<typeof shared> | null {
+function context(): Shared | null {
   if (shared) return shared;
   const canvas = document.createElement('canvas');
   canvas.className = 'gfx-stage';
   canvas.setAttribute('aria-hidden', 'true');
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'default', preserveDrawingBuffer: import.meta.env.DEV });
   if (!gl) { refused = 'no webgl2'; return null; }
-  shared = { gl, canvas, kit: null, owner: null };
-  return shared;
+  const c: Shared = { gl, canvas, kit: null, owner: null };
+  shared = c;
+  // phones drop the context when they need memory, also between two fights: ask for it back either way
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); c.kit = null; c.owner?.lost(); });
+  canvas.addEventListener('webglcontextrestored', () => c.owner?.restored());
+  return c;
 }
 
 function crackMask(gl: GL): WebGLTexture {
@@ -135,6 +140,8 @@ class Stage implements LivingStage {
   private canvas: HTMLCanvasElement;
   private sprites = new Map<string, Sprite>();
   private loading = new Map<string, Promise<void>>();
+  /** every sprite this fight asked for, and which context generation is alive */
+  private wanted = new Map<string, boolean>(); private gen = 0;
   private H: Body = body('hero'); private F: Body = body('foe');
   private at: Atmos;
   private bgCm: Mat;
@@ -159,11 +166,11 @@ class Stage implements LivingStage {
   private off: Array<() => void> = [];
   readonly dev: LivingStage['dev'];
 
-  constructor(private o: StageOpts, private ctx: NonNullable<typeof shared>) {
+  constructor(private o: StageOpts, private ctx: Shared) {
     this.gl = ctx.gl; this.canvas = ctx.canvas;
     this.kit = ctx.kit ?? (ctx.kit = buildKit(ctx.gl, ctx.canvas));
     this.at = ATMOS[o.chapter] ?? ATMOS[1];
-    this.bgCm = parseFilter(o.bgFilter).m;
+    this.bgCm = parseFilter(`${o.bgFilter} ${this.at.grade ?? ''}`).m;
     this.auraC = o.aura ? parseColor(o.aura) : null;
     this.airN = this.at.air.map(([kind, n]) => ({ kind, n }));
     ctx.owner = this;
@@ -176,25 +183,48 @@ class Stage implements LivingStage {
       manual: (on) => { this.manual = on; if (on) { cancelAnimationFrame(this.raf); this.raf = 0; } else this.wake(); },
       step: (ms) => { for (let k = ms; k > 0; k -= 16) this.tick(Math.min(16, k) / 1000); this.draw(); },
     };
-    const lost = (e: Event) => { e.preventDefault(); this.show(false); cancelAnimationFrame(this.raf); this.raf = 0; this.sprites.clear(); this.loading.clear(); this.H.cur = this.H.old = this.F.cur = this.F.old = null; ctx.kit = null; };
-    const back = () => { try { this.kit = ctx.kit = buildKit(this.gl, this.canvas); void this.load(); } catch (err) { this.giveUp(String(err)); } };
     const vis = () => { if (document.hidden) { cancelAnimationFrame(this.raf); this.raf = 0; } else this.wake(); };
-    this.canvas.addEventListener('webglcontextlost', lost);
-    this.canvas.addEventListener('webglcontextrestored', back);
     document.addEventListener('visibilitychange', vis);
-    this.off.push(() => { this.canvas.removeEventListener('webglcontextlost', lost); this.canvas.removeEventListener('webglcontextrestored', back); document.removeEventListener('visibilitychange', vis); }, gfx.on((e, d) => this.event(e, d)));
+    this.off.push(() => { document.removeEventListener('visibilitychange', vis); }, gfx.on((e, d) => this.event(e, d)));
     void this.load();
   }
 
   // ---------------------------------------------------------------- loading and life cycle
   private need(key: string, sample = true): Promise<void> {
+    this.wanted.set(key, sample);
     if (this.sprites.has(key)) return Promise.resolve();
     let p = this.loading.get(key);
     if (!p) {
-      p = loadSprite(this.gl, key, sample).then((s) => { if (this.alive) this.sprites.set(key, s); else this.gl.deleteTexture(s.tex); this.loading.delete(key); });
+      const gen = this.gen, stale = () => new Promise<void>(() => undefined); // its context is gone: `restored` asks again
+      p = loadSprite(this.gl, key, sample).then((s) => {
+        if (gen !== this.gen) return stale();
+        this.loading.delete(key);
+        if (this.alive) this.sprites.set(key, s); else this.gl.deleteTexture(s.tex);
+        return undefined;
+      }, (e) => { if (gen !== this.gen || this.gl.isContextLost()) return stale(); this.loading.delete(key); throw e; });
       this.loading.set(key, p);
     }
     return p;
+  }
+  /** The context is gone: the DOM scene plays on until it is back. */
+  lost(): void {
+    this.gen++;
+    this.show(false);
+    cancelAnimationFrame(this.raf); this.raf = 0;
+    this.sprites.clear(); this.loading.clear();
+    for (const b of [this.H, this.F]) { b.cur = b.old = null; b.ghost = null; b.trail.length = 0; }
+  }
+  /** Rebuild everything the fight had on the new context, then take over from the DOM scene again. */
+  restored(): void {
+    if (!this.alive) return;
+    try {
+      this.kit = this.ctx.kit = buildKit(this.gl, this.canvas);
+      this.setQ(this.q);
+      for (const [key, sample] of this.wanted) void this.need(key, sample).catch(() => undefined);
+      if (this.heroOpt) this.hero(this.heroOpt);
+      if (this.foeSpec && this.F.a.dead < 0) this.foe(this.foeSpec);
+      void this.load();
+    } catch (err) { this.giveUp(String(err)); }
   }
   private async load(): Promise<void> {
     try {
@@ -291,14 +321,15 @@ class Stage implements LivingStage {
     if (!l) return;
     // the feet stay where the battle stance plants them, whatever the pose
     const stand = o.pose === 'battle' ? l : this.heroLook({ ...o, pose: 'battle', height: this.rest?.height ?? o.height }) ?? l;
-    this.H.a.hx = this.W * 0.04 + stand.tune.foot * stand.W; this.H.a.hy = this.Hh * 0.958;
+    const hx = Math.max(this.W * 0.04 + stand.tune.foot * stand.W, this.W * 0.012 + l.tune.foot * l.W); this.H.a.hy = this.Hh * 0.958;
+    if (first) this.H.a.hx = hx;
     if (first) {
       for (const pose of ['battle', 'attack', 'guard', 'victory'] as const) { try { void this.need(rigGeometry({ ...o, pose }).body).catch(() => undefined); } catch { /* a pose without art falls back */ } }
     }
     for (const w of l.weapons) void this.need(w.art.key).catch((e) => this.giveUp(String(e)));
     void this.need(l.body).then(() => {
       if (!this.alive || this.heroOpt?.pose !== o.pose) return;
-      this.pose(this.H, l);
+      this.H.a.hx = hx; this.pose(this.H, l);
       if (was !== o.pose && o.pose === 'victory') { this.H.a.set({ sq: 0.12 }); this.H.a.to({}, 320, ease.back); this.H.a.kick({ sq: -2.4, y: -190 }); this.K.P.puff(this.H.a.hx, this.H.a.hy, 5, [0.8, 0.85, 0.9], { a: 0.3, size: 12 }); }
     }, (e) => this.giveUp(String(e)));
   }
@@ -311,6 +342,9 @@ class Stage implements LivingStage {
       const t = b.old; b.old = b.cur; b.cur = t;
       b.ghost = { x: f[0], y: f[1], t: 0, ms: 130, col: b === this.H ? this.fam.color : this.foeT.glow };
     }
+    // the same body with another grip: the weapon swings over to its new angle instead of jumping there
+    const w0 = b.look?.weapons[0], w1 = l.weapons[0];
+    if (!swap && w0 && w1 && Math.abs(w0.rot - w1.rot) > 2) b.a.spr.wr += w0.rot - w1.rot;
     b.look = l; b.a.setLook(l);
     if (swap) b.trail.length = 0;
     this.fit(b);
@@ -322,14 +356,25 @@ class Stage implements LivingStage {
     const f = parseFilter(s.filter), a = this.F.a;
     void this.need(s.key).then(() => {
       if (!this.alive || this.foeSpec?.key !== s.key) return;
-      const sp = this.sprites.get(s.key)!, H = s.height, W = (H * sp.w) / sp.h;
-      a.hx = this.W * 0.96 - (1 - t.foot) * W; a.hy = this.Hh * 0.958;
+      const sp = this.sprites.get(s.key)!;
+      // a broad beast gives way: its back leaves the frame a little, then it shrinks, so it never stands on the hero
+      const room = this.W * 1.03 - (this.H.a.hx + (this.rest?.height ?? this.Hh * 0.5) * 0.36);
+      const H = s.height * Math.max(0.8, Math.min(1, room / ((s.height * sp.w) / sp.h))), W = (H * sp.w) / sp.h;
+      a.hx = Math.min(this.W * 1.04, Math.max(this.W * 0.96, this.W * 1.03 - room + W)) - (1 - t.foot) * W; a.hy = this.Hh * 0.958;
       a.outline = s.elite ? [1, 0.36, 0.32, 0.55] : f.glow ? [f.glow[0], f.glow[1], f.glow[2], Math.min(0.75, f.glow[3])] : null;
       this.pose(this.F, { body: s.key, W, H, tune: t, weapons: [], cm: f.m, hz: t.hz, breath: t.breath, mass: t.mass, float: t.float ?? 0, hot: t.hot ?? 0, tall: H }, was !== s.key && !first);
       this.armor(s.crack, s.exposed);
-      if (s.alive && (a.dead >= 0 || (was && was !== s.key && !s.key.startsWith(was)))) { a.dead = -1; a.alpha = 1; a.settle(); a.set({ x: 0, y: 0, lean: 0, sq: 0 }); this.status = { burn: false, chill: false, barrier: false, shock: false }; a.frostTo = 0; }
+      if (s.alive && (a.dead >= 0 || (was && was !== s.key && !s.key.startsWith(was)))) { a.dead = -1; a.alpha = 1; a.settle(); a.set({ x: 0, y: 0, lean: 0, sq: 0 }); this.status = { burn: false, chill: false, barrier: false, shock: false }; a.frostTo = 0; if (was && was !== s.key) this.enter(); }
       if (first) { this.layout(); this.wake(); }
     }, (e) => this.giveUp(String(e)));
+  }
+  /** The next foe of a mission strides in from the edge and plants its feet. */
+  private enter(): void {
+    const a = this.F.a, T = this.F.look?.tall ?? 110;
+    this.F.ghost = null;
+    a.set({ x: this.W * 0.46, lean: -0.1, y: 0 }); a.alpha = 1; a.outlineA = 0;
+    a.to({}, 420, ease.out);
+    this.wait(330, () => { a.kick({ sq: 1.5 * this.foeT.mass, lean: 0.8 }); this.jolt(2.5 * this.foeT.mass); this.K.P.puff(a.hx, a.hy, 6, [0.82, 0.86, 0.92], { v: 110, size: T * 0.1, a: 0.34, flat: 0.25 }); });
   }
   armor(stage: number, exposed: boolean): void {
     const a = this.F.a;
@@ -384,7 +429,7 @@ class Stage implements LivingStage {
         this.H.trailOn = 0; this.cam.pushTo = 0;
         h.to({ x: 0 }, ms, ease.inOut); h.kick({ y: -T * 1.5, wr: 40 });
         const r = this.rest;
-        if (r) this.wait(ms * 0.42, () => { const l = this.heroLook(r); if (l && this.sprites.has(l.body) && this.H.look?.body !== l.body) { this.pose(this.H, l); h.kick({ sq: 1.5, lean: -0.7 }); } });
+        if (r) this.wait(ms * 0.42, () => { const l = this.heroLook(r); if (l && this.sprites.has(l.body) && this.H.look?.body !== l.body) { h.hx = this.W * 0.04 + l.tune.foot * l.W; this.pose(this.H, l); h.kick({ sq: 1.5, lean: -0.7 }); } });
         this.wait(ms, () => P.puff(h.hx, h.hy, 3, [0.82, 0.86, 0.92], { v: 40, size: T * 0.07, a: 0.24, back: true }));
         break;
       }
@@ -402,7 +447,7 @@ class Stage implements LivingStage {
         const F = this.F.look?.tall ?? 100, k = this.foeT.attack;
         this.wind = 0; f.tremble = 0;
         if (k === 'magic') { f.to({ x: -W * 0.035, lean: -0.1, sq: 0.03 }, ms, ease.out); this.cast(ms); }
-        else f.to({ x: -W * (k === 'slam' ? 0.18 : 0.25), y: k === 'claw' || k === 'bite' ? -F * 0.05 : 0, lean: k === 'slam' ? -0.17 : -0.11, sq: k === 'slam' ? 0.06 : -0.05 }, ms, ease.in);
+        else f.to({ x: -Math.max(W * 0.07, Math.min(W * (k === 'slam' ? 0.18 : 0.25), f.hx - (this.F.look?.tune.foot ?? 0.5) * (this.F.look?.W ?? 0) - h.hx - T * 0.12)), y: k === 'claw' || k === 'bite' ? -F * 0.05 : 0, lean: k === 'slam' ? -0.17 : -0.11, sq: k === 'slam' ? 0.06 : -0.05 }, ms, ease.in);
         P.puff(f.hx, f.hy, 4, [0.82, 0.86, 0.92], { v: 60, size: F * 0.08, a: 0.3, back: true });
         break;
       }
@@ -454,29 +499,27 @@ class Stage implements LivingStage {
     const k = (g === 'perfect' ? 1.2 : g === 'good' || g === 'great' ? 0.85 : 0.5) * (d.family ? m.weight : 1) * (1 + frac * 0.8);
     const c = a.chest(), x = c[0] - T * 0.1, y = c[1], col: RGB = g === 'perfect' ? PERF : m.color, gy = a.hy;
     a.kick({ x: (440 * k) / this.foeT.mass, lean: (2.6 * k) / this.foeT.mass, sq: 2.1 * k, y: -60 * k });
-    this.blink(a, WHITE, g === 'miss' ? 0.5 : 0.95);
-    this.light(x, y, T * 2.2, col, 0.7 + 0.5 * k);
+    this.blink(a, WHITE, g === 'miss' ? 0.4 : 0.72);
+    this.light(x, y, T * 2, col, 0.45 + 0.3 * k);
     this.jolt(3.2 + 4 * k, 0.012 + 0.022 * k);
     if (this.ult && !this.ult.done) { this.finisher(x, y, T); return; }
     switch (d.family ? this.famId : '') {
       case 'greatsword':
-        P.slash(x, y, T * 0.74, T * 0.6, -26 * DEG, m.color, 0.32);
-        P.slash(x + T * 0.03, y + T * 0.02, T * 0.52, T * 0.4, -20 * DEG, WHITE, 0.24, 0.02);
+        P.cut(x, y, T * 0.74, T * 0.6, -26 * DEG, m.color, 0.32);
+        P.cut(x + T * 0.03, y + T * 0.02, T * 0.52, T * 0.4, -20 * DEG, WHITE, 0.24, 0.02);
         break;
       case 'twin':
-        P.slash(x, y - T * 0.04, T * 0.58, T * 0.42, -38 * DEG, m.color, 0.26);
-        P.slash(x, y + T * 0.05, T * 0.58, T * 0.42, 34 * DEG, col, 0.26, 0.085, true);
+        P.cut(x, y - T * 0.04, T * 0.58, T * 0.42, -38 * DEG, m.color, 0.26);
+        P.cut(x, y + T * 0.05, T * 0.58, T * 0.42, 34 * DEG, col, 0.26, 0.085, true);
         this.wait(85, () => { this.blink(a, WHITE, 0.6); a.kick({ x: 180 * k, sq: 1 }); this.jolt(4 * k); P.sparks(x, y, 7, col, { dir: 0, cone: 1.2 }); });
         break;
       case 'hammer':
         P.ring(x - T * 0.05, gy - 2, T * 0.95, [1, 0.8, 0.62], { flat: 0.24, life: 0.45 });
-        P.ring(x, y + T * 0.1, T * 0.62, m.color, { life: 0.3 });
         P.puff(x, gy - 4, 9, [0.8, 0.77, 0.74], { v: 190, size: T * 0.15, a: 0.55, up: 24, flat: 0.25 });
         P.shards(x, gy - 6, 8, [[0.42, 0.44, 0.5], [0.55, 0.56, 0.6], [0.32, 0.34, 0.42]], { v: 170, up: 300, size: T * 0.045, floor: gy });
         break;
       case 'spear':
         P.beam(x - T * 1.05, y + T * 0.04, x + T * 0.5, y - T * 0.02, T * 0.085, m.color, 0.22);
-        P.ring(x, y, T * 0.42, m.color, { life: 0.28 });
         P.sparks(x, y, 9, m.color, { dir: 0, cone: 0.35, v: 720 });
         break;
       case 'bow':
@@ -485,13 +528,13 @@ class Stage implements LivingStage {
         break;
       default: P.ring(x, y, T * 0.5, col, { life: 0.3 });
     }
-    P.glow(x, y, T * (0.42 + 0.2 * k), col, 0.95, 0.2);
+    P.glow(x, y, T * (0.3 + 0.12 * k), col, 0.3, 0.14);
     P.sparks(x, y, Math.round(7 + 9 * k), col, { dir: -0.35, cone: 1.35, v: 380 + 170 * k, size: 1.8 + 0.5 * k, floor: gy });
     if (g === 'perfect') {
-      P.glint(x, y, T * 0.95, [1, 0.8, 0.62], 0.34, 0, 0.3);
-      P.ring(x, y, T * 0.85, PERF, { life: 0.42 });
+      P.glint(x, y, T * 0.8, [1, 0.8, 0.62], 0.3, 0, 0.3);
+      P.ring(x, y, T * 0.8, PERF, { life: 0.4 });
       P.sparks(x, y, 12, [1, 0.86, 0.7], { v: 640, size: 2.2, life: 0.55, floor: gy });
-    } else if (g === 'good') P.ring(x, y, T * 0.5, [0.9, 0.97, 1], { life: 0.3, a: 0.8 });
+    }
     if (a.crack > 0) P.shards(x, y, 4, this.cols(this.F), { size: T * 0.03, v: 220, floor: gy });
   }
 
@@ -521,11 +564,11 @@ class Stage implements LivingStage {
     if (g === 'miss') { this.hurt({ grade: 'miss', amount: 0 }); return; }
     h.kick({ x: perf ? -70 : -210, sq: perf ? 1.1 : 1.8, lean: perf ? -0.3 : -1 });
     this.blink(h, [0.7, 0.92, 1], perf ? 0.45 : 0.3);
-    P.add({ kind: K.shield, x, y, w: T * 0.4, h: T * 0.46, w1: T * (perf ? 0.62 : 0.5), h1: T * (perf ? 0.7 : 0.56), life: perf ? 0.5 : 0.36, col, a: perf ? 1 : 0.8, add: 0.85, fin: 0.04, out: 0.45, ease: 0.4 });
+    P.add({ kind: K.shield, x, y, w: T * 0.3, h: T * 0.38, w1: T * (perf ? 0.44 : 0.38), h1: T * (perf ? 0.56 : 0.48), life: perf ? 0.46 : 0.34, col, a: perf ? 0.95 : 0.75, add: 0.6, fin: 0.04, out: 0.45, ease: 0.4 });
     P.sparks(x + T * 0.3, y, perf ? 20 : 9, col, { dir: -0.2, cone: 1.1, v: perf ? 620 : 380, floor: gy });
     this.light(x + T * 0.25, y, T * 2, col, perf ? 1.2 : 0.7);
     this.jolt(perf ? 5 : 3, perf ? 0.02 : 0);
-    if (perf) { P.ring(x, y, T * 0.85, col, { life: 0.4 }); P.glint(x + T * 0.2, y - T * 0.1, T * 0.6, col, 0.32); f.kick({ x: 420 / this.foeT.mass, lean: 2.6 / this.foeT.mass, sq: 1.4 }); }
+    if (perf) { P.ring(x, y, T * 0.8, col, { life: 0.36, a: 0.7 }); P.glint(x + T * 0.2, y - T * 0.1, T * 0.6, col, 0.32); f.kick({ x: 420 / this.foeT.mass, lean: 2.6 / this.foeT.mass, sq: 1.4 }); }
     else P.puff(h.hx - T * 0.2, gy, 4, [0.8, 0.84, 0.9], { v: 70, size: T * 0.07, a: 0.3 });
   }
 
@@ -533,9 +576,9 @@ class Stage implements LivingStage {
     const P = this.K.P, a = this.F.a, T = this.F.look?.tall ?? 120, c = a.chest(), cols = this.cols(this.F);
     P.shards(c[0], c[1], 22, cols.concat([[0.75, 0.88, 1], [0.55, 0.68, 0.8]]), { v: 420, up: 210, size: T * 0.065, spread: T * 0.2, floor: a.hy, life: 1.1 });
     P.ring(c[0], c[1], T * 1.05, [0.62, 0.9, 1], { life: 0.5 });
-    P.glint(c[0], c[1], T * 1.1, [0.75, 0.94, 1], 0.4);
-    P.glow(c[0], c[1], T, [0.5, 0.85, 1], 0.9, 0.3);
-    this.light(c[0], c[1], T * 2.6, [0.5, 0.85, 1], 1.5, 4);
+    P.glint(c[0], c[1], T * 0.85, [0.6, 0.9, 1], 0.36);
+    P.glow(c[0], c[1], T * 0.8, [0.4, 0.8, 1], 0.42, 0.3);
+    this.light(c[0], c[1], T * 2.6, [0.5, 0.85, 1], 0.8, 4);
     a.kick({ x: 420 / this.foeT.mass, lean: 4.4 / this.foeT.mass, sq: 3.4 });
     a.crackA = 0; a.crack = 0; a.core = 1;
     this.jolt(9, 0.03);
@@ -543,17 +586,17 @@ class Stage implements LivingStage {
 
   private death(boss: boolean): void {
     const P = this.K.P, a = this.F.a, T = this.F.look?.tall ?? 120, c = a.chest(), g = this.foeT.glow;
-    this.slowMo = 0.38; this.slowT = 0.42;
+    this.slowMo = 0.45; this.slowT = 0.3;
     a.outline = [g[0], g[1], g[2], 0.9];
     a.kick({ x: 330 / this.foeT.mass, lean: 2.8, sq: 2.2, y: -70 });
     a.to({ x: this.W * 0.04, lean: 0.13, sq: 0.05 }, 700, ease.out);
-    this.light(c[0], c[1], T * 3, [1, 0.8, 0.6], 1.6, 2.6);
-    P.ring(c[0], c[1], T * 1.25, [1, 0.88, 0.76], { life: 0.6 });
+    this.light(c[0], c[1], T * 2.6, [1, 0.72, 0.5], 0.9, 3.4);
+    P.ring(c[0], c[1], T * 1.1, [1, 0.8, 0.62], { life: 0.42, a: 0.8 });
     P.sparks(c[0], c[1], 18, [1, 0.72, 0.45], { v: 640, life: 0.7, floor: a.hy });
     this.jolt(11, 0.05);
-    if (boss) for (let i = 0; i < 3; i++) this.wait(120 + i * 150, () => { const p = this.spot(this.F); P.glow(p[0], p[1], T * 0.5, WHITE, 1, 0.24); P.ring(p[0], p[1], T * 0.5, g, { life: 0.34 }); P.sparks(p[0], p[1], 9, g, { v: 520 }); this.jolt(8); });
-    a.deadMs = boss ? 1150 : 900;
-    this.wait(boss ? 420 : 240, () => { a.dead = 0.02; this.status = { burn: false, chill: false, barrier: false, shock: false }; });
+    if (boss) for (let i = 0; i < 3; i++) this.wait(60 + i * 130, () => { const p = this.spot(this.F); P.glow(p[0], p[1], T * 0.4, g, 0.9, 0.2); P.sparks(p[0], p[1], 9, g, { v: 520 }); this.jolt(8); });
+    a.deadMs = boss ? 860 : 680;
+    this.wait(boss ? 90 : 40, () => { a.dead = 0.02; this.status = { burn: false, chill: false, barrier: false, shock: false }; });
   }
 
   private roar(): void {
@@ -588,12 +631,12 @@ class Stage implements LivingStage {
     if (el === 'ember') {
       a.kick({ sq: 1.4, x: 90 }); this.jolt(5 * k, 0.012);
       P.ring(x, gy - 2, T * 0.95, col, { flat: 0.25, life: 0.5 });
-      for (let i = 0; i < 26 * k; i++) { const s = rnd(-1, 1); P.add({ kind: K.flame, x: x + s * T * 0.36, y: gy - rnd(0, T * 0.12), vy: -rnd(140, 330), vx: -s * 34, w: rnd(0.07, 0.15) * T, h: rnd(0.16, 0.32) * T, w1: 2, h1: 6, life: rnd(0.35, 0.7), col: Math.random() < 0.3 ? [1, 0.7, 0.34] : col, a: 0.95, add: 0.85, fin: 0.15, out: 0.3 }, rnd(0, 0.32)); }
+      for (let i = 0; i < 26 * k; i++) { const s = rnd(-1, 1); P.add({ kind: K.flame, x: x + s * T * 0.36, y: gy - rnd(0, T * 0.12), vy: -rnd(140, 330), vx: -s * 34, w: rnd(0.1, 0.18) * T, h: rnd(0.17, 0.3) * T, w1: T * 0.04, h1: T * 0.09, life: rnd(0.35, 0.7), col: Math.random() < 0.3 ? [1, 0.62, 0.24] : col, a: 0.85, add: 0.5, fin: 0.15, out: 0.3 }, rnd(0, 0.32)); }
       for (let i = 0; i < 16; i++) P.add({ kind: K.dot, x: x + rnd(-0.4, 0.4) * T, y: gy - rnd(0, 0.4) * T, vy: -rnd(110, 260), vx: rnd(-50, 50), w: rnd(1, 2.4), w1: 0.4, life: rnd(0.6, 1.2), col, sway: 30 }, rnd(0, 0.4));
       this.blink(a, [1, 0.55, 0.25], 0.5);
     } else if (el === 'frost') {
       a.frost = Math.max(a.frost, 0.9); this.wait(900, () => { if (!this.status.chill) a.frostTo = 0; }); a.frostTo = 0.62; this.jolt(4 * k);
-      for (let i = 0; i < 7; i++) { const s = (i - 3) / 3, h = T * (0.44 - Math.abs(s) * 0.2) * k; P.add({ kind: K.spike, x: x + s * T * 0.46, y: gy - h * 0.92, w: T * 0.075, h: 1, w1: T * 0.095, h1: h, rot: s * 0.32, life: 0.95, col: [0.62, 0.9, 1], a: 0.96, add: 0.12, fin: 0.02, out: 0.78, ease: 0.14 }, Math.abs(s) * 0.09); }
+      for (let i = 0; i < 7; i++) { const s = (i - 3) / 3, h = T * (0.33 - Math.abs(s) * 0.16) * Math.min(1.25, k); P.add({ kind: K.spike, x: x + s * T * 0.46, y: gy - h * 0.92, w: T * 0.07, h: 1, w1: T * 0.085, h1: h, rot: s * 0.32, life: 0.95, col: [0.62, 0.9, 1], a: 0.96, add: 0.12, fin: 0.02, out: 0.78, ease: 0.14 }, Math.abs(s) * 0.09); }
       P.ring(x, gy - 2, T, col, { flat: 0.24, life: 0.55 });
       P.puff(x, gy - 6, 8, [0.8, 0.94, 1], { v: 130, size: T * 0.17, a: 0.42, add: 0.3, flat: 0.25, life: 1 });
       P.shards(c[0], c[1], 9, [[0.75, 0.95, 1], [0.5, 0.82, 1], [0.92, 0.98, 1]], { v: 200, up: 160, size: T * 0.035, floor: gy });
@@ -602,11 +645,11 @@ class Stage implements LivingStage {
       for (let i = 0; i < 2 + (k > 1.2 ? 1 : 0); i++) this.wait(i * 130, () => {
         const p = this.spot(b, 0.05, 0.5); P.bolt(p[0] + rnd(-60, 60), sky, p[0], p[1], col, T * 0.045, 3);
         P.glow(p[0], p[1], T * 0.55, [1, 0.88, 0.66], 1, 0.22); P.sparks(p[0], p[1], 11, col, { v: 520, floor: gy });
-        this.light(p[0], p[1], T * 3, [1, 0.86, 0.66], 1.6, 9); this.blink(a, [1, 0.92, 0.78], 0.8); a.kick({ x: 160, sq: 1.5 }); this.jolt(7 * k, 0.012); if (this.o.flash()) this.boltA = 0.5;
+        this.light(p[0], p[1], T * 3, [1, 0.86, 0.66], 1.6, 9); this.blink(a, [1, 0.92, 0.78], 0.55); a.kick({ x: 160, sq: 1.5 }); this.jolt(7 * k, 0.012); if (this.o.flash()) this.boltA = 0.5;
       });
       P.ring(x, gy - 2, T * 0.9, col, { flat: 0.24, life: 0.4 }, 0.05);
     } else {
-      P.add({ kind: K.shield, x: c[0], y: c[1] + T * 0.12, w: T * 0.4, h: T * 0.46, w1: T * 0.72, h1: T * 0.76, life: 0.95, col, a: 0.95, add: 0.85, ease: 0.35, out: 0.55 });
+      P.add({ kind: K.shield, x: c[0], y: c[1] + T * 0.12, w: T * 0.4, h: T * 0.46, w1: T * 0.72, h1: T * 0.76, life: 0.95, col, a: 0.9, add: 0.35, ease: 0.35, out: 0.55 });
       P.add({ kind: K.rune, x, y: gy - 3, w: T * 0.3, h: T * 0.08, w1: T * 0.66, h1: T * 0.17, life: 0.95, col, a: 0.9, ease: 0.4, out: 0.6, back: true });
       for (let i = 0; i < 14; i++) P.add({ kind: K.glint, x: x + rnd(-0.5, 0.5) * T, y: gy - rnd(0, 0.5) * T, vy: -rnd(40, 110), w: 2, w1: rnd(4, 8), life: rnd(0.5, 0.9), col: Math.random() < 0.5 ? col : [0.6, 1, 0.85] }, rnd(0, 0.4));
     }
@@ -634,25 +677,25 @@ class Stage implements LivingStage {
     P.add({ kind: K.rune, x: h.hx, y: h.hy - 3, w: T * 0.3, h: T * 0.08, w1: T * 0.95, h1: T * 0.24, life: (d.ms / 1000) * 0.92, col: u.a, a: 1, ease: 0.16, out: 0.85, back: true });
     for (let i = 0; i < 46; i++) { const an = rnd(0, 6.28), r = T * rnd(0.8, 1.6), t = 0.34; P.add({ kind: K.streak, x: h.hx + Math.cos(an) * r, y: h.hy - T * 0.45 + Math.sin(an) * r, vx: (-Math.cos(an) * r) / t, vy: (-Math.sin(an) * r) / t, w: 6, h: 1.7, life: t, col: i % 2 ? u.a : u.b, align: 0.05, fin: 0.35 }, rnd(0, (d.ms / 1000) * 0.55)); }
     for (let i = 0; i < 24; i++) P.add({ kind: K.flame, x: h.hx + rnd(-0.4, 0.4) * T, y: h.hy - rnd(0, 0.15) * T, vy: -rnd(100, 240), w: rnd(4, 9), h: rnd(9, 20), w1: 1, h1: 3, life: rnd(0.4, 0.8), col: i % 2 ? u.a : u.b, a: 0.85, back: i % 2 === 0 }, rnd(0, (d.ms / 1000) * 0.6));
-    this.light(h.hx, h.hy - T * 0.4, T * 2.4, u.a, 1.2, 0.9);
+    this.light(h.hx, h.hy - T * 0.4, T * 2.4, u.a, 0.75, 0.6);
   }
   /** The signature blow, by hero. */
   private finisher(x: number, y: number, T: number): void {
     const s = this.ult!; s.done = true;
     const u = ULT[s.hero] ?? ULT.garrick, P = this.K.P, gy = this.F.a.hy, a = this.F.a;
-    this.light(x, y, T * 3.6, u.a, 2, 2); this.jolt(13, 0.09);
+    this.light(x, y, T * 3.2, u.a, 1.3, 2.2); this.jolt(13, 0.09);
     a.kick({ x: 300, lean: 2, sq: 2 });
     const again = (ms: number, n: number, f: (i: number) => void) => { for (let i = 0; i < n; i++) this.wait(i * ms, () => { f(i); this.blink(a, i % 2 ? u.b : WHITE, 0.7); a.kick({ x: 120, sq: 0.9 }); this.jolt(7); }); };
     switch (u.style) {
-      case 'blades': again(62, 5, (i) => { P.slash(x + rnd(-0.1, 0.1) * T, y + rnd(-0.12, 0.12) * T, T * 0.9, T * 0.55, [-30, 40, -75, 12, -30][i] * DEG, i % 2 ? u.b : u.a, 0.36, 0, i % 2 === 1); }); break;
+      case 'blades': again(62, 5, (i) => { P.cut(x + rnd(-0.1, 0.1) * T, y + rnd(-0.12, 0.12) * T, T * 0.9, T * 0.55, [-30, 40, -75, 12, -30][i] * DEG, i % 2 ? u.b : u.a, 0.36, 0, i % 2 === 1); }); break;
       case 'quake': again(110, 3, (i) => { P.ring(x, gy - 2, T * (0.9 + i * 0.35), u.a, { flat: 0.24, life: 0.5 }); P.shards(x, gy - 6, 9, [[0.42, 0.44, 0.5], [0.6, 0.58, 0.56], u.b], { v: 230, up: 380, size: T * 0.06, floor: gy }); P.puff(x, gy - 4, 6, [0.76, 0.76, 0.76], { v: 240, size: T * 0.16, a: 0.45, flat: 0.2 }); }); break;
       case 'volley': again(48, 9, () => { const p = this.spot(this.F); P.beam(p[0] - T * rnd(0.7, 1.1), p[1] - T * rnd(1, 1.5), p[0], p[1], T * 0.05, u.a, 0.2); P.sparks(p[0], p[1], 5, u.b, { v: 420 }); P.ring(p[0], p[1], T * 0.26, u.a, { life: 0.24 }); }); break;
-      case 'lance': P.beam(-20, y + T * 0.05, this.W + 20, y - T * 0.05, T * 0.3, u.a, 0.55); P.beam(-20, y, this.W + 20, y, T * 0.12, WHITE, 0.4); again(90, 3, (i) => P.ring(x + i * T * 0.16, y, T * (0.4 + i * 0.2), u.b, { life: 0.4 })); break;
+      case 'lance': P.beam(-20, y + T * 0.05, this.W + 20, y - T * 0.05, T * 0.2, u.a, 0.55); P.beam(-20, y, this.W + 20, y, T * 0.06, WHITE, 0.36); again(90, 3, (i) => P.ring(x + i * T * 0.16, y, T * (0.4 + i * 0.2), u.b, { life: 0.4 })); break;
       case 'charge': again(100, 3, (i) => { P.ring(x, y, T * (0.7 + i * 0.4), i % 2 ? u.b : u.a, { life: 0.45 }); P.puff(x, gy - 4, 8, [0.85, 0.72, 0.62], { v: 260, size: T * 0.17, a: 0.5, flat: 0.25 }); P.sparks(x, y, 14, u.a, { v: 700, floor: gy }); }); break;
-      case 'shadow': again(70, 5, (i) => { P.slash(x, y, T * 0.95, T * 0.34, [45, -45, 80, -10, 45][i] * DEG, i % 2 ? u.b : u.a, 0.32, 0, i % 2 === 0); P.puff(x, y, 3, [0.1, 0.12, 0.26], { size: T * 0.2, a: 0.6 }); }); break;
+      case 'shadow': again(70, 5, (i) => { P.cut(x, y, T * 0.95, T * 0.34, [45, -45, 80, -10, 45][i] * DEG, i % 2 ? u.b : u.a, 0.32, 0, i % 2 === 0); P.puff(x, y, 3, [0.1, 0.12, 0.26], { size: T * 0.2, a: 0.6 }); }); break;
       case 'frost': a.frost = 1; a.frostTo = 0.7; this.wait(1200, () => { if (!this.status.chill) a.frostTo = 0; }); again(80, 4, (i) => { for (const s of [-1, 1]) P.add({ kind: K.spike, x: x + s * i * T * 0.2, y: gy - T * (0.36 - i * 0.05), w: T * 0.09, h: 1, w1: T * 0.12, h1: T * (0.42 - i * 0.06), rot: s * i * 0.12, life: 0.9, col: [0.66, 0.92, 1], a: 0.96, add: 0.12, out: 0.75, fin: 0.02, ease: 0.14 }); P.ring(x, gy - 2, T * (0.7 + i * 0.2), u.a, { flat: 0.24 }); P.puff(x, gy - 8, 4, [0.85, 0.96, 1], { v: 160, a: 0.4, add: 0.3, size: T * 0.16 }); }); break;
     }
-    P.glint(x, y, T * 1.6, u.b, 0.5); P.glow(x, y, T * 1.2, u.a, 1, 0.4);
+    P.glint(x, y, T * 1.05, u.b, 0.42); P.glow(x, y, T * 0.75, u.a, 0.42, 0.32);
     P.sparks(x, y, 26, u.a, { v: 760, life: 0.7, size: 2.6, floor: gy });
     this.endUlt(420);
   }
@@ -666,7 +709,7 @@ class Stage implements LivingStage {
     let dt = real * this.speed;
     if (this.slowT > 0) { this.slowT -= real; dt *= this.slowMo; if (this.slowT <= 0) this.slowMo = 1; }
     const held = this.hold > 0;
-    if (held) this.hold -= real;
+    if (held) { this.hold -= real; for (const b of [this.H, this.F]) b.a.flash *= Math.exp(-real * 13); }
     const bodyDt = held ? 0 : dt, fxDt = held ? dt * 0.3 : dt;
     this.t += real;
     for (let i = this.later.length - 1; i >= 0; i--) { const l = this.later[i]; l.t -= bodyDt; if (l.t <= 0) { this.later.splice(i, 1); l.run(); } }
@@ -680,7 +723,7 @@ class Stage implements LivingStage {
         if (b.trailOn && w && bodyDt > 0) { const p = b.a.weapon(w), f = b.a.foot(); b.trail.push({ tip: [p.tip[0] + f[0], p.tip[1] + f[1]], mid: [p.mid[0] + f[0], p.mid[1] + f[1]], t: 0 }); }
       }
       for (const s of b.trail) s.t += fxDt;
-      while (b.trail.length && (b.trail[0].t > 0.13 || b.trail.length > 70)) b.trail.shift();
+      while (b.trail.length && (b.trail[0].t > 0.15 || b.trail.length > 70)) b.trail.shift();
       if (b.ghost && (b.ghost.t += fxDt * 1000) > b.ghost.ms) b.ghost = null;
     }
     const c = this.cam;
@@ -789,7 +832,9 @@ class Stage implements LivingStage {
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, a.weapon(w, r * 1.1).quad);
         m.v4('uHalo', halo[0], halo[1], halo[2], halo[3] * 0.95).v2('uPx', r / w.width, r / w.height); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, a.weapon(w).quad);
+      const quad = a.weapon(w).quad;
+      for (let i = 0; i < 16; i += 4) { a.bx0 = Math.min(a.bx0, quad[i]); a.bx1 = Math.max(a.bx1, quad[i]); a.by0 = Math.min(a.by0, quad[i + 1]); a.by1 = Math.max(a.by1, quad[i + 1]); }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, quad);
       m.v4('uHalo', 0, 0, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
     for (const w of l.weapons) if (w.behind) weapon(w);
@@ -807,7 +852,7 @@ class Stage implements LivingStage {
     const p = k.act, A = this.at, hero = b === this.H, f = mode === 'ghost' ? [b.ghost!.x, b.ghost!.y] : a.foot();
     // a tight quad: only the figure's own bounds (plus room for weapon, glow and smear) are shaded
     let [x0, y0, w, h] = b.box;
-    if (!hero && mode === 'body') { const pad = l.tall * 0.13; const X0 = Math.max(x0, a.bx0 - pad), Y0 = Math.max(y0, a.by0 - pad), X1 = Math.min(x0 + w, a.bx1 + pad), Y1 = Math.min(y0 + h, a.by1 + pad); x0 = X0; y0 = Y0; w = X1 - X0; h = Y1 - Y0; }
+    if (mode !== 'ghost') { const pad = l.tall * 0.13 + Math.min(l.tall * 0.3, Math.abs(a.vx) * 0.026); const X0 = Math.max(x0, a.bx0 - pad), Y0 = Math.max(y0, a.by0 - pad), X1 = Math.min(x0 + w, a.bx1 + pad), Y1 = Math.min(y0 + h, a.by1 + pad); x0 = X0; y0 = Y0; w = X1 - X0; h = Y1 - Y0; }
     p.v4('uRect', f[0] + x0, f[1] + y0, w, h).v4('uUv', (x0 - b.box[0]) / b.box[2], (y0 - b.box[1]) / b.box[3], (x0 + w - b.box[0]) / b.box[2], (y0 + h - b.box[1]) / b.box[3]);
     const px = 1 / b.box[2], py = 1 / b.box[3];
     p.v2('uPx', px, py);
@@ -829,7 +874,6 @@ class Stage implements LivingStage {
     const d = 1 - this.dim * 0.45, own = this.ult && hero ? 1 : d;
     p.v3('uTop', A.top.map((v) => v * own)).v3('uBot', A.bot.map((v) => v * own * 0.97)).v3('uRim', A.rim.map((v) => v * (0.62 + this.boltA)));
     p.v2('uRimD', (hero ? -1.5 : 1.5) * px, -1.7 * py);
-    if (hero || mode === 'ghost') { gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -863,7 +907,7 @@ class Stage implements LivingStage {
     for (let i = 0; i < nl; i++) { const l = ls[i]; l1.set([l[0], l[1], l[2], l[6]], i * 4); l2.set([l[3], l[4], l[5]], i * 3); }
     b.i('uLn', nl).a4('uLi', l1).a3('uLc', l2);
     const f1 = new Float32Array(8), f2 = new Float32Array(8), fc = new Float32Array(6);
-    this.lights.forEach((l, i) => { const on = l.a > 0.02 ? l.a : 0; f1.set([(l.x * z + cx) / W, (l.y * z + cy) / H, (l.r * 1.25) / W, on * 0.75], i * 4); f2.set([l.x, l.y, l.r, on], i * 4); fc.set(l.c, i * 3); });
+    this.lights.forEach((l, i) => { const on = l.a > 0.02 ? l.a : 0; f1.set([(l.x * z + cx) / W, (l.y * z + cy) / H, (l.r * 1.25) / W, on * 0.42], i * 4); f2.set([l.x, l.y, l.r, on], i * 4); fc.set(l.c, i * 3); });
     b.a4('uFl', f1).a3('uFc', fc);
     gl.bindVertexArray(k.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     // air behind the fighters, their shadows, then the fighters: whoever acts stands in front
@@ -887,7 +931,7 @@ class Stage implements LivingStage {
     const T = b.trail, n = Math.min(70, T.length), gl = this.gl, k = this.K;
     if (n < 3) return;
     const d = new Float32Array(n * 8);
-    for (let i = 0; i < n; i++) { const p = T[T.length - n + i], u = Math.max(0, 1 - p.t / 0.13) * (i / (n - 1)); d.set([p.mid[0], p.mid[1], u, 0, p.tip[0], p.tip[1], u, 1], i * 8); }
+    for (let i = 0; i < n; i++) { const p = T[T.length - n + i], u = Math.pow(Math.max(0, 1 - p.t / 0.15), 0.75) * Math.min(1, i / 9); d.set([p.mid[0], p.mid[1], u, 0, p.tip[0], p.tip[1], u, 1], i * 8); }
     k.rib.use().v3('uCam', [z, cx, cy]).v2('uRes', this.W, this.Hh).v4('uC', this.fam.color[0], this.fam.color[1], this.fam.color[2], 0.95);
     gl.bindVertexArray(k.ribVao); gl.bindBuffer(gl.ARRAY_BUFFER, k.ribBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, n * 2);

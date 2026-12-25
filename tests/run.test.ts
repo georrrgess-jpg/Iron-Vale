@@ -216,6 +216,20 @@ describe('boon effects through the combat core', () => {
   });
 });
 
+describe('ultimate meter', () => {
+  it('carries from one Belfry fight into the next', () => {
+    let s = start();
+    const toFight = (x: SaveState) => { for (let i = 0; i < 8 && activeRun(x)!.stage !== 'fight'; i++) { const r = activeRun(x)!; x = r.stage === 'draft' ? pickBoon(x, r.offer!.ids[0]).save : r.stage === 'rest' ? restChoice(x, 'heal').save : chooseNode(x, 'fight').save; } return x; };
+    s = toFight(s);
+    const st: CombatState = JSON.parse(JSON.stringify(activeRun(s)!.combat));
+    st.phase = 'victory'; st.ult = 64;
+    s = finishFight(s, st).save;
+    expect(activeRun(s)!.ult).toBe(64);
+    s = toFight(parseSave(serializeSave(s))!.save);
+    expect(activeRun(s)!.combat!.ult).toBe(64);
+  });
+});
+
 describe('persistence and resume', () => {
   it('the run, including the live fight, survives a save round-trip', () => {
     let s = chooseNode(start(), 'fight').save;

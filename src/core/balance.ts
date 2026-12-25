@@ -155,7 +155,7 @@ export const BOSS_DAMAGE_FACTOR = 1;
 /** Extra per-chapter boss damage multiplier (1 when absent). Raised with the board specials update (gems, combos, board clears and mechanic moves made bosses ~25 points easier).
  * Chapter 10: shorter, harder-hitting final boss (HP x0.85, damage x1.13) so planning shows (planned ~80-85% vs casual ~65-75%).
  * Chapters 1-2 raised again with the rarity step (Wolffangs 11 / Bellbreaker 11 Attack, docs/balance_report.md "Part I"). */
-export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.7, 2: 1.55, 3: 1.65, 4: 1.6, 5: 1.48, 6: 1.4, 7: 1.36, 8: 1.33, 9: 1.3, 10: 1.42, 11: 1.55 };
+export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.7, 2: 1.62, 3: 1.76, 4: 1.6, 5: 1.53, 6: 1.45, 7: 1.38, 8: 1.37, 9: 1.35, 10: 1.5, 11: 1.64 };
 /** Extra per-chapter boss HP multiplier on top of BOSS_HP_FACTOR (shield and twin-weapon chapters). */
 export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.12, 2: 1.25, 3: 1.18, 4: 1.05, 5: 1.05, 6: 1.2, 7: 1.08, 8: 1.2, 9: 1.35, 10: 1.05, 11: 1.0 };
 /**
@@ -214,9 +214,9 @@ export const WARDEN_STRONG_GUARD = 6;
 /** Boss Challenge enemy tuning: HP, armor and a multiplier on the authored intent damage. */
 export interface ChallengeTuning { hp: number; armor: number; damage: number }
 export const CHALLENGE_TUNING: Readonly<Record<string, ChallengeTuning>> = {
-  chal_bell: { hp: 280, armor: 8, damage: 0.95 },
-  chal_briar: { hp: 320, armor: 0, damage: 1 },
-  chal_anchor: { hp: 260, armor: 0, damage: 1.05 },
+  chal_bell: { hp: 370, armor: 8, damage: 1.5 },
+  chal_briar: { hp: 420, armor: 0, damage: 1.6 },
+  chal_anchor: { hp: 335, armor: 0, damage: 1.42 },
 };
 /** Cross-clear bonus (Attack) in the Duchess challenge. */
 export const CHALLENGE_CROSS_UNITS = 2;
@@ -449,8 +449,8 @@ export const CLIMB_FLOORS_PER_ACT = 4;
  * Enemy scaling by floor (1-based). Roster enemies are first normalised to chapter-1 strength (their chapter's
  * HP / damage curve is divided out), then multiplied by these, so any unlocked chapter's foes fit any floor.
  */
-export const CLIMB_HP = { base: 0.8, perFloor: 0.075 } as const;
-export const CLIMB_DMG = { base: 0.8, perFloor: 0.05 } as const;
+export const CLIMB_HP = { base: 1.06, perFloor: 0.104 } as const;
+export const CLIMB_DMG = { base: 1.05, perFloor: 0.074 } as const;
 /** Elite and boss multipliers on top of the floor curve. */
 export const CLIMB_ELITE = { hp: 1.25, dmg: 1.08 } as const;
 export const CLIMB_BOSS = { hp: 0.9, dmg: 1.03 } as const;

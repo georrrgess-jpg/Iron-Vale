@@ -855,6 +855,7 @@ register('combat', (params) => {
     abilityBtn.replaceChildren(ic, h('span', { class: 'ab-name' }, ab.label), h('small', { class: 'ab-what' }, ABILITY_SHORT[ab.id]), h('em', { class: 'ab-state' + (ready && !statusBlocked ? ' on' : '') }, stateText));
     abilityBtn.setAttribute('aria-label', `Hero skill ${ab.label}: ${heroDef.ability.description} ${ready ? (statusBlocked ? 'Needs a status attack.' : 'Ready.') : `Ready in ${stateText}.`}`);
     abilityBtn.classList.toggle('disabled', !usable);
+    abilityBtn.classList.toggle('long', ab.label.length > 6);
     abilityBtn.classList.toggle('coach-pulse', abilityLessonTurn === state.turn && !store.save.flags['tut:ability']);
     abilityBtn.setAttribute('aria-disabled', String(!usable));
     const uOn = ultOn(encounter), eOn = elementsOn(encounter);
@@ -1325,8 +1326,11 @@ register('combat', (params) => {
     // a clear on the top rows must not rise over the counters above the board: keep the whole word on the board
     if (!final) {
       f.style.top = `${Math.max(y, bd.top + board.borderTop + f.offsetHeight * 0.8)}px`;
-      const half = f.offsetWidth * 1.3 / 2 + 4; // the pop scales up to 1.3
-      f.style.left = `${Math.min(el.clientWidth - half, Math.max(half, x))}px`;
+      // the whole pop stays between the element meters: the word is shrunk to the board if it must be, then kept inside it (it scales up to 1.3)
+      const room = bd.width - 8;
+      if (f.offsetWidth * 1.3 > room) f.style.fontSize = `${(parseFloat(getComputedStyle(f).fontSize) * room / (f.offsetWidth * 1.3)).toFixed(1)}px`;
+      const half = Math.min(room, f.offsetWidth * 1.3) / 2;
+      f.style.left = `${Math.min(bd.left + bd.width - 4 - half, Math.max(bd.left + 4 + half, x))}px`;
     }
     void anim(f, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-62%) scale(1.3)', opacity: 1, offset: 0.2 },
       { transform: 'translate(-50%,-70%) scale(1)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%,-110%) scale(1)', opacity: 0 }], { duration: 860 + lines * 60, easing: 'ease-out' }).then(() => f.remove());
@@ -2405,6 +2409,7 @@ register('combat', (params) => {
       persist();
       foeBox.style.opacity = ''; foeBox.style.transform = ''; foeBox.style.filter = '';
       foeBox.getAnimations().forEach((a) => a.cancel());
+      heroPose = 'battle'; // the cheer of the last fight ends as the next foe steps in
       drawActors();
       renderAll();
       note(`Fight ${encIndex + 1}: ${encounter.enemy.name}`);

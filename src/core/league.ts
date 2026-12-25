@@ -28,7 +28,7 @@ import { getHero, getWeapon, WEAPONS, HEROES } from './content/items';
 import { MISSIONS, bossMissionId, getMission, highestUnlockedChapter, isMissionCleared } from './content/campaign';
 import { grantVault, makeChest } from './chest';
 import { awardXp, summaryOf, type XpSummary } from './xp';
-import { CHAPTER_DAMAGE_TUNE, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from './balance';
+import { CHAPTER_DAMAGE_TUNE, CHAPTER_HP_TUNE, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from './balance';
 import { isoWeek, scaleEnemy, utcDay } from './run';
 export { LEAGUE_FRAMES, leagueFrames } from './league_frames';
 
@@ -343,10 +343,12 @@ const hpCurve = (ch: number) => 1 + ENEMY_HP_PER_CHAPTER * (ch - 1);
 const dmgCurve = (ch: number) => 1 + ENEMY_DAMAGE_PER_CHAPTER * (ch - 1);
 
 /** Foe strength (x chapter-1 strength) of a challenger at a rank index. */
+/** Elements and ultimates add about a fifth to the player's output; challengers grew with them. */
+const SURGE_TUNE = { hp: 1.12, dmg: 1.08 } as const;
 export function strengthAt(rank: number, slot: Slot): { hp: number; dmg: number } {
   const r = Math.max(0, Math.min(RANK_MAX, rank));
   const champ = slot === 'champion' ? 1.06 : slot === 'contender' ? 0.95 : 1;
-  return { hp: (0.82 + 0.032 * r) * champ, dmg: 0.82 + 0.022 * r };
+  return { hp: (0.82 + 0.032 * r) * champ * SURGE_TUNE.hp, dmg: (0.82 + 0.022 * r) * SURGE_TUNE.dmg };
 }
 
 const SLOT_OFFSET: Record<Slot, [number, number]> = { contender: [-90, -40], rival: [-10, 30], champion: [70, 140] };
@@ -409,7 +411,7 @@ export function challengerEncounter(c: Challenger): { encounter: EncounterDef; m
     case 'bulwark': hp *= 1.15; mods.turnGuard = 2; break;
     default: break;
   }
-  const e = scaleEnemy(rotated, hp / hpCurve(c.chapter), dmg / (dmgCurve(c.chapter) * (CHAPTER_DAMAGE_TUNE[c.chapter] ?? 1)), armor);
+  const e = scaleEnemy(rotated, hp / (hpCurve(c.chapter) * (CHAPTER_HP_TUNE[c.chapter] ?? 1)), dmg / (dmgCurve(c.chapter) * (CHAPTER_DAMAGE_TUNE[c.chapter] ?? 1)), armor);
   e.name = c.name;
   if (c.twist === 'berserk') e.enrage = { at: 0.5, mult: Math.max(1.3, e.enrage?.mult ?? 1) };
   if (c.twist === 'warded') e.mechanics = [...(e.mechanics ?? []).filter((m) => m.kind !== 'shielded'), { kind: 'shielded', every: 2 }];

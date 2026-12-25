@@ -806,3 +806,24 @@ elite x1.1 with boss 0.9 / 1.05 23%, too hard; shipped elite x1.08, boss 0.9 / 1
 - n = 40-72 per cell: differences under about 10 points are noise. Chapter 10 now sits in both bands (68 / 85%), but its boss fight is short (8.3-8.5 turns, under the 10-13 target): the price of opening the planning gap.
 - The casual Belfry player (mixed timing) rarely clears act 2 (8%); that was 15% before. The danger tag on elite nodes is the intended help.
 - c1 casual boss win reads 75% (target ~50-70%); the stronger Wolffangs make the first boss a little friendlier on purpose.
+
+## Elements and ultimates (Dec 25)
+
+Tile colours became elements (12 tiles fill a meter; surges, weaknesses, reactions) and every hero has an ultimate (8% a line, 8% a Perfect, carried between
+the fights of a mission). Together they add about a fifth to a fight's output, so foes were re-tuned. The bots of `sim_combat.ts` fire surges and ultimates; only
+`planned` and `setup` count colours. Results of `npx tsx scripts/sim_combat.ts 32 --report --bots casual,planned --skills goodHeavy` (casual at the shipped numbers
+for chapters 3, 6, 9 and 11; the rest one damage step, about 4%, earlier):
+
+| Fight | Turns per fight | Casual win | Planned win | Ultimates |
+|---|---|---|---|---|
+| Standard and challenge missions, chapters 1-11 | 4.5-6.5 | 100% | 100% | about 1 a mission |
+| Bosses, chapters 1-2 | 8.9-9.7 | 91-94% | 97% | 0.6-0.8 |
+| Bosses, chapters 3-11 | 8.9-10.8 | 69-84% | 91-100% | 0.6-1.0 |
+
+- Levers (`balance.ts`): `BOSS_HP_FACTOR` 0.8 -> 0.87, `BOSS_HP_BY_CHAPTER`, `BOSS_DAMAGE_BY_CHAPTER`, `CHAPTER_DAMAGE_TUNE`, new `CHAPTER_HP_TUNE`.
+- Boss Challenges (planned, mostly Good, n = 20): 85-95% in 10-13 turns after more HP and damage; without the change they read 100% with 70% HP left.
+- League: elements alone made fights 20% shorter, so challengers got x1.12 HP and x1.08 damage (`SURGE_TUNE`).
+- Belfry: `CLIMB_HP` and `CLIMB_DMG` rose by about a third. Fresh Good-timing Toll 0 full run: 33% with elements off, 100% with them at the old numbers, 35% after (n = 24, 40, 40).
+
+Honest gaps: casual boss wins sit above the old 50-70% band on purpose (a gentler first weeks curve). The first boss is the easiest. Higher Tolls, heroes other
+than each chapter's default and weapon affinities were not re-measured.

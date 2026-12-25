@@ -120,8 +120,8 @@ export class Particles {
   sparks(x: number, y: number, n: number, col: RGB, o: { dir?: number; cone?: number; v?: number; life?: number; size?: number; floor?: number } = {}): void {
     const { dir = 0, cone = Math.PI, v = 420, life = 0.42, size = 2, floor = 0 } = o;
     for (let i = 0; i < n; i++) {
-      const a = dir + rnd(-cone, cone), s = v * rnd(0.35, 1);
-      this.add({ kind: K.streak, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 700, drag: 3.2, w: rnd(2.5, 5), h: size * rnd(0.6, 1.15), w1: 1, h1: 0.5, life: life * rnd(0.6, 1.25), col, align: 0.035, floor, out: 0.45 });
+      const a = dir + rnd(-cone, cone), s = v * rnd(0.35, 1), o = s * rnd(0.02, 0.06); // born around the point, not stacked on it
+      this.add({ kind: K.streak, x: x + Math.cos(a) * o, y: y + Math.sin(a) * o, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 700, drag: 3.2, w: rnd(2.5, 5), h: size * rnd(0.6, 1.15), w1: 1, h1: 0.5, life: life * rnd(0.6, 1.25), col, align: 0.035, floor, out: 0.45 });
     }
   }
   /** Solid splinters, coloured like the thing that broke. */
@@ -141,7 +141,7 @@ export class Particles {
   }
   ring(x: number, y: number, r: number, col: RGB, o: { flat?: number; life?: number; a?: number; back?: boolean; from?: number } = {}, delay = 0): void {
     const { flat = 1, life = 0.38, a = 1, back = false, from = 0.15 } = o;
-    this.add({ kind: K.ring, x, y, w: r * from, h: r * from * flat, w1: r, h1: r * flat, life, col, a, ease: 0.45, out: 0.4, back, fin: 0 }, delay);
+    this.add({ kind: K.ring, x, y, w: r * from, h: r * from * flat, w1: r, h1: r * flat, life, col, a, add: 0.55, ease: 0.45, out: 0.4, back, fin: 0 }, delay);
   }
   glow(x: number, y: number, r: number, col: RGB, a = 1, life = 0.25, o: Partial<Part> = {}, delay = 0): void {
     this.add({ kind: K.glow, x, y, w: r * 0.7, w1: r, life, col, a, fin: 0, out: 0.15, ease: 0.5, ...o }, delay);
@@ -150,7 +150,11 @@ export class Particles {
     this.add({ kind: K.glint, x, y, w: r * 0.4, w1: r, life, col, rot, vr: 0.7, fin: 0.05, out: 0.35, ease: 0.45 }, delay);
   }
   slash(x: number, y: number, w: number, h: number, rot: number, col: RGB, life = 0.3, delay = 0, flip = false): void {
-    this.add({ kind: K.slash, x, y, w, h: flip ? -h : h, w1: w * 1.06, h1: (flip ? -h : h) * 1.06, rot, life, col, add: 0.75, fin: 0, out: 0.8 }, delay);
+    this.add({ kind: K.slash, x, y, w, h: flip ? -h : h, w1: w * 1.06, h1: (flip ? -h : h) * 1.06, rot, life, col, add: 0.3, fin: 0, out: 0.8 }, delay);
+  }
+  /** A slash whose belly passes through the point instead of circling it. */
+  cut(x: number, y: number, w: number, h: number, rot: number, col: RGB, life = 0.3, delay = 0, flip = false): void {
+    this.slash(x - Math.cos(rot) * w * 0.55, y - Math.sin(rot) * w * 0.55, w, h, rot, col, life, delay, flip);
   }
   beam(x: number, y: number, x1: number, y1: number, th: number, col: RGB, life = 0.16, delay = 0): void {
     const L = Math.hypot(x1 - x, y1 - y);

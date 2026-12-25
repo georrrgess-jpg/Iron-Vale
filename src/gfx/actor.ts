@@ -206,7 +206,7 @@ export class Actor {
     const out = new Float32Array(16);
     const c: Array<[number, number, number, number]> = [[-w.ox - pad, -w.oy - pad, -pad / w.width, -pad / w.height], [w.width - w.ox + pad, -w.oy - pad, 1 + pad / w.width, -pad / w.height], [-w.ox - pad, w.height - w.oy + pad, -pad / w.width, 1 + pad / w.height], [w.width - w.ox + pad, w.height - w.oy + pad, 1 + pad / w.width, 1 + pad / w.height]];
     c.forEach(([px, py, uu, vv], i) => { const p = at(px, py); out.set([p[0], p[1], uu, vv], i * 4); });
-    return { quad: out, tip: at(0, -w.oy * 0.97), mid: at(0, -w.oy * 0.34) };
+    return { quad: out, tip: at(0, -w.oy * 0.97), mid: at(0, -w.oy * 0.66) };
   }
 }
 
