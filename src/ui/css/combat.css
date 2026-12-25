@@ -7,9 +7,9 @@
 .cb-title small { font-size: 0.75rem; color: var(--ivory-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .cb-arena { position: relative; flex: none; overflow: hidden; margin: 0 8px; border-radius: 16px; border: 2px solid #6a839f; box-shadow: inset 0 0 30px rgba(13,20,27,.5); }
 .cb-arena::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(24,29,36,.55), transparent 42%); pointer-events: none; }
-.cb-hero { position: absolute; left: 4%; bottom: 4%; z-index: 1; }
+.cb-hero { position: absolute; left: var(--fi, 4%); bottom: 4%; z-index: 1; }
 .cb-hero .rig { position: absolute; }
-.cb-foe { position: absolute; right: 4%; bottom: 4%; z-index: 1; display: grid; justify-items: end; }
+.cb-foe { position: absolute; right: var(--fi, 4%); bottom: 4%; z-index: 1; display: grid; justify-items: end; }
 .foe-img { width: auto; filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)); animation: foebob 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes foebob { 50% { transform: scaleY(1.02) translateY(-2px); } }
 .reduced .foe-img { animation: none; }
@@ -144,10 +144,7 @@
 @keyframes multirim { 30% { box-shadow: 0 0 0 2px #171c23, 0 0 0 4px rgba(170,255,210,.85), 0 0 22px rgba(120,240,180,.6), inset 0 2px 8px rgba(0,0,0,.5); } }
 @keyframes multirim3 { 30% { box-shadow: 0 0 0 2px #171c23, 0 0 0 5px rgba(255,188,150,.95), 0 0 30px rgba(255,170,120,.7), inset 0 2px 8px rgba(0,0,0,.5); } }
 .reduced .board.multi, .reduced .board.multi3 { animation: none; }
-.gain-badge { position: absolute; z-index: 4; transform: translate(-50%, -100%); display: flex; gap: 4px; padding: 3px 8px; border-radius: 999px; white-space: nowrap; pointer-events: none;
   background: rgba(19,23,29,.92); border: 1.5px solid #5ff0e0; font: 800 0.8125rem/1.1 var(--font-ui); color: #c9fff8; box-shadow: 0 4px 10px rgba(0,0,0,.4); }
-.gain-badge b { font-weight: 900; } .gain-badge .g { color: #d7e4f5; } .gain-badge .lines { color: #a9f7c9; }
-.gain-badge.below { transform: translate(-50%, 0); }
 .slot { touch-action: none; }
 .slot .piece { transition: opacity 80ms; }
 

@@ -2,8 +2,8 @@
  * Story scenes: a voiced two-hander on a blurred chapter backdrop. Large half-body portraits slide in, the speaker comes
  * forward, the line types on in step with its recording.
  *
- * Controls: tap = finish the line, tap again = next. Skip (button, or press and hold anywhere) ends the scene. Auto keeps
- * going by itself; the opening always does. Back skips too. Reduced motion shows whole lines and only fades.
+ * Controls: tap = finish the line, tap again = next. Skip (button, or press and hold anywhere) ends the scene; Back skips too.
+ * The opening keeps going by itself (under 20 seconds in all). Reduced motion shows whole lines and only fades.
  *
  * The player is a routed screen ('story', params: { scene, next?, nextParams?, replay? }). When it is done it files the
  * scene as seen and replaces itself with `next`, or steps back when it was opened from the Journal.
@@ -25,7 +25,6 @@ import { getScene, isHeroSpeaker, sceneFlag, speakerPlate, type SpeakerId, type 
 import { REGION_FX } from './screens/map_art';
 import './css/dialogue.css';
 
-const AUTO_FLAG = 'story:auto';
 /** Hold this long anywhere to skip the scene. */
 const HOLD_MS = 650;
 
@@ -50,10 +49,11 @@ export function chapterBackdrop(chapter: number): HTMLElement {
   return h('div', { class: 'dl-bg', 'aria-hidden': 'true', style: `--p:${meta.theme.primary};--a:${meta.theme.accent}` }, h('img', { src: img(key), alt: '' }), h('i', { class: 'dl-wash' }));
 }
 
+type SceneEl = HTMLElement & { _skip?: () => void; _drop?: () => void };
 function playScene(scene: StoryScene, opts: { replay: boolean; onDone: () => void }): HTMLElement {
   const reduced = store.reduced;
   const isOpening = scene.kind === 'open';
-  let auto = isOpening || !!store.save.flags[AUTO_FLAG];
+  const auto = isOpening;
   let idx = -1, typing = false, done = false, started = false;
   let typeTimer = 0, autoTimer = 0;
   const timers: number[] = [];
@@ -72,9 +72,8 @@ function playScene(scene: StoryScene, opts: { replay: boolean; onDone: () => voi
   const pips = h('span', { class: 'dl-pips', 'aria-hidden': 'true' }, ...scene.lines.map(() => h('i')));
   const box = h('div', { class: 'dl-box' }, plate, text, h('div', { class: 'dl-foot' }, pips, caret));
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite' });
-  const autoBtn = h('button', { class: 'dl-btn dl-auto', type: 'button', 'aria-pressed': String(auto) }, h('i', { 'aria-hidden': 'true' }), h('span', null, 'Auto'));
   const skipBtn = h('button', { class: 'dl-btn dl-skip', type: 'button', 'aria-label': 'Skip this scene' }, h('span', null, 'Skip'), svg(ICONS.back, 'ico'), h('i', { class: 'dl-hold', 'aria-hidden': 'true' }));
-  const bar = h('div', { class: 'dl-top' }, h('span', { class: 'dl-where' }, isOpening ? 'Ironvale' : CHAPTERS[scene.chapter - 1].region), h('span', { class: 'dl-ctl' }, autoBtn, skipBtn));
+  const bar = h('div', { class: 'dl-top' }, h('span', { class: 'dl-where' }, isOpening ? 'Ironvale' : CHAPTERS[scene.chapter - 1].region), skipBtn);
   el.append(chapterBackdrop(scene.chapter), motes(scene.chapter), stage, h('div', { class: 'dl-shade', 'aria-hidden': 'true' }), flash, bar, box, live);
 
   const finish = () => {
@@ -160,7 +159,7 @@ function playScene(scene: StoryScene, opts: { replay: boolean; onDone: () => voi
       const n = Math.min(chars.length, Math.floor((performance.now() - t0) / per));
       if (secs <= 0 && n >= blipAt && n < chars.length && chars[n] !== ' ') { blipAt = n + 3; sfx('dialogueBlip', { n: tone }); }   // no recording: the letters talk
       said.textContent = chars.slice(0, n).join(''); rest.textContent = chars.slice(n).join('');
-      if (n >= chars.length) { clearInterval(typeTimer); settle(l, Math.max(650, read - chars.length * per + 650)); }
+      if (n >= chars.length) { clearInterval(typeTimer); settle(l, isOpening ? Math.max(240, read - chars.length * per + 240) : 0); }
     }, 32);
   };
   const complete = () => {
@@ -220,17 +219,11 @@ function playScene(scene: StoryScene, opts: { replay: boolean; onDone: () => voi
   /** Skipping never costs the player the news that someone joined. */
   const skip = () => { if (done) return; clearInterval(typeTimer); clearTimeout(autoTimer); typing = false; voStop(); if (scene.joins && !joined && !opts.replay) { idx = scene.lines.length; joinCard(); } else finish(); };
   skipBtn.addEventListener('click', () => { sfx('tap'); buzz(8); skip(); });
-  const paintAuto = () => { autoBtn.classList.toggle('on', auto); autoBtn.setAttribute('aria-pressed', String(auto)); };
-  autoBtn.addEventListener('click', () => {
-    auto = !auto; sfx('tick'); buzz(6); paintAuto();
-    store.set({ ...store.save, flags: { ...store.save.flags, [AUTO_FLAG]: auto } });
-    clearTimeout(autoTimer);
-    if (auto && started && !typing && !joined) autoTimer = window.setTimeout(next, 500);
-  });
-  paintAuto();
   const onKey = (e: KeyboardEvent) => { if (!el.isConnected) { document.removeEventListener('keydown', onKey); return; } if ((e.key === 'Enter' || e.key === ' ') && !(e.target as Element)?.closest?.('button')) { e.preventDefault(); advance(); } };
   document.addEventListener('keydown', onKey);
-  (el as HTMLElement & { _skip?: () => void })._skip = skip;
+  (el as SceneEl)._skip = skip;
+  // left from outside (a tab, a reset): the timers and the voice stop here and never navigate
+  (el as SceneEl)._drop = () => { if (done) return; done = true; timers.forEach(clearTimeout); clearTimeout(typeTimer); clearInterval(typeTimer); clearTimeout(autoTimer); clearTimeout(holdT); voStop(); };
 
   // ---------------------------------------------------------------- opening beat: letterbox, then a title card for a new land
   const begin = () => { if (started || done) return; started = true; el.classList.add('live'); next(); };
@@ -258,11 +251,20 @@ register('story', (params) => {
   };
   if (!scene) { const stub = h('div', { class: 'dl' }); return { el: stub, onShow: () => { window.setTimeout(leave, 0); } }; }
   let over = false;
-  const el = playScene(scene, { replay, onDone: () => { over = true; leave(); } });
+  const done = () => { if (over) return; over = true; leave(); };
+  let el: SceneEl;
+  // whatever goes wrong here, the road stays open: the scene counts as seen and the game goes on
+  try { el = playScene(scene, { replay, onDone: done }); } catch (e) {
+    console.warn('[story]', e);
+    store.setFlag(sceneFlag(scene.id));
+    return { el: h('div', { class: 'dl' }), onShow: () => { window.setTimeout(done, 0); } };
+  }
+  const guard = window.setTimeout(() => { if (!over && el.isConnected && !el.classList.contains('live')) done(); }, 6000);
   return {
     el,
     onShow: () => playMusic(scene.kind === 'boss' ? 'elite' : 'home'),
-    onBack: () => { if (over) return false; (el as HTMLElement & { _skip?: () => void })._skip?.(); return true; },
+    onBack: () => { if (over) return false; el._skip?.(); return true; },
+    onDestroy: () => { over = true; clearTimeout(guard); el._drop?.(); },
   };
 });
 

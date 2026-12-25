@@ -58,7 +58,9 @@ const ALLOW = [
   { kind: 'clipped-text', sel: '.title-screen .logo-wrap', reason: 'logo crest art' },
   { kind: '*', sel: '.ar-scroll, .ar-dock, .ar-tabs, .ar-stage, .ar-runes, .ar-head', when: '.armory-screen.sheet-open', reason: 'Armory detail sheet is open: the inert screen behind it is covered by design until the sheet closes (one tap)' },
   { kind: 'control-overlap', sel: '.ar-card', reason: 'card selection hint and badges sit on the card they belong to' },
-  { kind: 'text-overlap', sel: '.preview-screen .pv-hero-plate b', reason: 'hero name is line-clamped to 2 lines with its own overflow hidden: the clamped-away line is never painted, but its glyph box is still measured' },
+  { kind: '*', sel: '.jn, .jn *', reason: 'the campaign map scrolls under its header, mode keys and dock: a stop at the edge of the window is part of the road, one swipe away' },
+  { kind: 'text-overlap', sel: '.mb-slot > b', reason: 'hero and weapon names are line-clamped to 2 lines with their own overflow hidden: the clamped-away line is never painted, but its glyph box is still measured' },
+  { kind: '*', sel: '.lnd-card:not(.on), .lnd-card:not(.on) *', reason: 'gallery of the lands: the neighbouring cards peek in from the sides on purpose' },
 ];
 
 const STATES = {
@@ -67,6 +69,7 @@ const STATES = {
     'heroes', 'heroes-locked', 'heroes-ladder', 'heroes-pushed', 'skins', 'skins-tryon', 'preview', 'settings', 'settings-progress', 'save-code', 'save-import', 'save-reset', 'save-note', 'pause', 'armory', 'journal-tab', 'journal-crests', 'journal-guide', 'damage-sheet', 'damage-sheet-guard', 'damage-guide', 'mastery', 'mastery-ladder', 'level-top', 'level-guide',
     'title-intro', 'feats-top',
     'league-locked', 'armory-power', 'armory-collection', 'forge-intro',
+    'lands', 'story-open', 'journal-story',
   ],
   stress: [
     'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail', 'armory-top', 'armory-filtered', 'armory-detail', 'armory-skins', 'armory-crests', 'armory-sort', 'armory-detail-locked',
@@ -75,6 +78,7 @@ const STATES = {
     'title-resume', 'feats-top', 'feats-claimable', 'feats-detail', 'feat-toast',
     'victory-loot', 'reward-toast', 'chest-odds', 'buy-confirm',
     'climb-hub', 'climb-map', 'climb-draft', 'climb-end',
+    'lands', 'story-boss', 'story-join', 'land-freed', 'journal-story',
     'armory-power', 'armory-collection', 'forge', 'forge-end', 'forge-cast',
     'league-hub', 'league-hub-end', 'league-standings', 'league-result', 'league-season',
   ],
@@ -398,7 +402,7 @@ async function gotoState(page, name) {
     case 'campaign-c1': await selMission('c1m1'); await reset('campaign'); return settle(page, 500);
     case 'campaign-c5': await selMission('c5m4'); await reset('campaign'); return settle(page, 500);
     case 'campaign-c10': await selMission('c10m4'); await reset('campaign'); return settle(page, 500);
-    case 'campaign-locked': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.node.locked'); return settle(page);
+    case 'campaign-locked': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.jn.locked'); return settle(page);
     case 'collection': case 'armory-top': await reset('collection', { tab: 'weapons', family: 'all' }); return settle(page, 700);
     case 'collection-locked': await reset('collection', { tab: 'weapons', family: 'all' }); await settle(page, 500); await click('.ar-grid .ar-card.locked'); return settle(page, 500);
     case 'collection-filter': case 'armory-filtered': await reset('collection', { tab: 'weapons', family: 'all' }); await settle(page, 500); await click('.col-filters .chip[data-fam="bow"]'); return settle(page, 500);
@@ -471,6 +475,12 @@ async function gotoState(page, name) {
       if (await page.$('.today-pill')) await click('.today-pill'); else { await click('.rewards-btn'); await settle(page, 500); await click('.rwh-row[data-id="today"]'); }
       return settle(page, 700);
     case 'rewards-hub': await reset('home'); await settle(page, 700); await click('.rewards-btn'); return settle(page, 700);
+    // Story and the lands (src/ui/story_flow.ts, dialogue.ts, screens/campaign.ts)
+    case 'lands': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.jm-title'); return settle(page, 700);
+    case 'story-open': case 'story-boss': await reset('home'); await settle(page, 200); await ev((id) => window.__iv.app.push('story', { scene: id, replay: true }), name === 'story-open' ? 'open' : 'c10_boss'); return settle(page, 2600);
+    case 'story-join': await reset('home'); await settle(page, 200); await ev(() => window.__iv.app.push('story', { scene: 'c4_end', next: 'home' })); await settle(page, 700); await click('.dl-skip'); return settle(page, 1200);
+    case 'land-freed': await reset('home'); await settle(page, 200); await ev(() => window.__iv.app.push('landclear', { chapter: 9 })); return settle(page, 4200);
+    case 'journal-story': await reset('journal', { tab: 'story' }); return settle(page, 500);
     case 'campaign-rewards': await selMission('c1m5'); await reset('campaign'); return settle(page, 700);
     case 'victory-next': await reset('home'); await settle(page, 300);
       await ev(async () => { const { store, app } = window.__iv; const p = await import('/src/core/progression.ts');

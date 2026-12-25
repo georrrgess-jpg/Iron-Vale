@@ -3,6 +3,7 @@ import { ICONS, type IconName } from './icons';
 import { img, has, dims } from '../game/assets';
 import { sfx, buzz, unlockAudio, voPreview } from '../game/audio';
 import type { Rarity } from '../core/types';
+import { openSheet } from './sheet';
 import { getWeapon, getSkin, itemKind, itemName, itemRarity } from '../core/content/items';
 import { baseEnemyId } from '../core/content/enemies';
 import { isMythicArt, mythicLight } from './mythic';
@@ -12,8 +13,6 @@ import { createStrikeSession, frame, tap, timingView, eventTime, isFinished } fr
 import { openModal, closeModal } from '../app/app';
 import { buildSweepScale } from './sweep_scale';
 import { progressSection } from './save_ui';
-import { levelPlate } from './level_home';
-import { featsPlate } from './feat_badge';
 
 export { countUp, flyTo, rewardBurst, confetti, checkBadge, squash, glint, fillBar, banner, stagger, bump, markNew, gainTokens } from './juice';
 
@@ -195,6 +194,27 @@ export function toggleRow(label: string, icon: SetIcon, on: boolean, set: (v: bo
   return row;
 }
 
+/** Text size: three steps on the root font size, kept on this device (every size in the game is in rem). */
+const TEXT_KEY = 'ironvale.textSize';
+const TEXT_STEPS: ReadonlyArray<readonly [string, number]> = [['Normal', 100], ['Large', 112], ['Largest', 125]];
+export function applyTextSize(pct?: number): number {
+  let v = pct ?? 100;
+  try { if (pct === undefined) v = Number(localStorage.getItem(TEXT_KEY)) || 100; else localStorage.setItem(TEXT_KEY, String(pct)); } catch { /* private mode: this session only */ }
+  if (pct !== undefined || v !== 100) document.documentElement.style.fontSize = v === 100 ? '' : `${v}%`;
+  return v;
+}
+function textSizeRow(): HTMLElement {
+  let cur = applyTextSize();
+  const btns = TEXT_STEPS.map(([label, v]) => {
+    const b = h('button', { class: 'chip txt-step', type: 'button', role: 'radio', 'aria-label': `${label} text` }, h('span', { style: { fontSize: `${v * 0.0085}em` } }, 'Aa'));
+    b.addEventListener('click', () => { cur = applyTextSize(v); sfx('tick'); draw(); window.dispatchEvent(new Event('resize')); });
+    return b;
+  });
+  const draw = () => btns.forEach((b, i) => { const on = TEXT_STEPS[i][1] === cur; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  draw();
+  return h('div', { class: 'toggle-row' }, h('span', { class: 'toggle-label' }, setIcon('glyphs'), h('span', { class: 'set-txt' }, h('b', null, 'Text size'))), h('span', { class: 'set-adj', role: 'radiogroup', 'aria-label': 'Text size' }, ...btns));
+}
+
 export function openSettings(onClose?: () => void): void {
   const s = store.save.settings;
   const toggle = toggleRow;
@@ -210,13 +230,13 @@ export function openSettings(onClose?: () => void): void {
   const plus = h('button', { class: 'chip', 'aria-label': 'More offset', onclick: () => adj(10) }, '+');
   const sec = (title: string, ...rows: Child[]) => h('section', { class: 'set-sec' }, h('h3', null, title), ...rows);
   const body = h('div', { class: 'set-body scroll-y' },
-    sec('Warden level', levelPlate(() => closeModal()), featsPlate(() => closeModal())),
     sec('Audio',
       toggle('All audio', 'speaker', !store.muted, (v) => store.toggleMute(!v)),
       slider('Music', 'music', s.music, (v) => store.setSettings({ music: v })),
       slider('Sound', 'burst', s.sfx, (v) => store.setSettings({ sfx: v })),
       slider('Voice', 'voice', s.voiceOff ? 0 : s.voice ?? 0.9, (v) => { store.setSettings({ voice: v, voiceOff: v <= 0 }); voPreview(); })),
     sec('Comfort',
+      textSizeRow(),
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })),
       toggle('Reduced motion', 'motion', s.reducedMotion, (v) => { store.setFlag('motionChosen'); store.setSettings({ reducedMotion: v }); }),
       toggle('Screen flash', 'flash', s.flash, (v) => store.setSettings({ flash: v })),
@@ -234,11 +254,9 @@ export function openSettings(onClose?: () => void): void {
     const note = body.querySelector('.save-sec .sv-note');
     body.append(h('details', { class: 'set-sec set-adv' }, h('summary', null, h('b', null, 'Advanced'), h('small', null, 'Reset progress')), resetBtn, note));
   }
-  const panel = h('div', { class: 'panel set-panel' },
-    ribbon('Settings', true),
-    body,
-    button('Done', 'wide', () => closeModal()));
-  openModal(panel, { onClose });
+  body.append(h('details', { class: 'set-sec set-adv set-credits' }, h('summary', null, h('b', null, 'Credits'), h('small', null, 'Ironvale')),
+    h('p', { class: 'sv-note' }, 'Art, sound, music and voices made for Ironvale. Type: Cinzel and Barlow Semi Condensed, SIL Open Font License.')));
+  openSheet({ title: 'Settings', cls: 'set-panel', body: [body], foot: [button('Done', 'wide', () => closeModal())], onClose });
 }
 
 /** Token counter pill used in page heads; `data-fly` marks it as the landing spot for coin fly-ins. */

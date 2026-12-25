@@ -170,8 +170,8 @@ register('combat', (params) => {
   let hpCarry = 0;
   let prior: Stats = { ...ZERO };
   // personal-best tracking for the result screens (peak clear streak, biggest strike)
-  let peakStreak = 0, bestStrike = 0, bestGrade: TimingGrade | null = null, bestUnits = 0;
-  const fightStats = (won: boolean) => ({ hero: heroId, streak: peakStreak, damage: bestStrike, bestGrade, bestUnits, perfects: mergeStats(prior, state.stats).perfectStrikes, won });
+  let peakStreak = 0, bestStrike = 0, bestGrade: TimingGrade | null = null, bestUnits = 0, surgeCount = 0;
+  const fightStats = (won: boolean) => ({ hero: heroId, streak: peakStreak, damage: bestStrike, bestGrade, bestUnits, surges: surgeCount, perfects: mergeStats(prior, state.stats).perfectStrikes, won });
   let state: CombatState;
   let tally: ProgressTally = freshTally(0);
   /** Grades already committed in the open timing prompt; saved immediately so a reload never replays them. */
@@ -401,7 +401,7 @@ register('combat', (params) => {
   /** Cached at layout(): HUD row height, arena lane bounds, tray slot size. Commits never read layout for these. */
   let hudH = 0;
   let trayBox = { w: 0, h: 0 };
-  let laneBox = { left: 0, right: 0, top: 0, bottom: 0, bankMid: 0 };
+  let laneBox = { left: 0, right: 0, top: 0, bottom: 0, bankMid: 0, board: 0 };
 
   /** HUD height = HP plates + intent strip (+ the tutorial coach row while it shows). Sprites and FX lanes start below it. */
   const applyHud = (redraw: boolean) => {
@@ -423,6 +423,7 @@ register('combat', (params) => {
     if (!W || !H) return;
     el.classList.toggle('short', H < 680);
     el.classList.toggle('narrow', W < 380);
+    el.classList.toggle('tiny', H < 620);
     const fixed = top.offsetHeight + bank.offsetHeight + foot.offsetHeight;
     const midPad = 6;
     const minArena = H < 760 ? 140 : 156;
@@ -439,6 +440,7 @@ register('combat', (params) => {
     const apply = () => {
       arenaH = arenaPx;
       arena.style.height = `${arenaPx}px`;
+      arena.style.setProperty('--fi', arenaPx < 200 ? '13%' : '4%'); // a short stage keeps the two fighters close
       board.setSize(boardPx);
       mid.style.height = `${boardPx + midPad}px`;
       mid.style.setProperty('--gut', `${Math.floor((W - boardPx) / 2)}px`); // the free gutter beside the board holds the element meters
@@ -464,10 +466,11 @@ register('combat', (params) => {
     const padB = parseFloat(getComputedStyle(timingPanel).paddingBottom) || 8;
     timingPanel.style.setProperty('--tbtn-h', `${Math.max(44, Math.min(76, Math.floor(lower.clientHeight - (trayEl.offsetTop + trayEl.offsetHeight) - padB)))}px`);
     const [ar, bk] = localRects([arena, bank]);
-    laneBox = { left: ar.left + 6, right: ar.left + ar.width - 6, top: Math.min(ar.top + ar.height - 30, ar.top + hudH + 8), bottom: ar.top + ar.height - 6, bankMid: bk.left + bk.width / 2 };
+    laneBox = { left: ar.left + 6, right: ar.left + ar.width - 6, top: Math.min(ar.top + ar.height - 30, ar.top + hudH + 8), bottom: ar.top + ar.height - 6, bankMid: bk.left + bk.width / 2, board: bk.top + bk.height };
     // the arena FX layer shows only what is inside the arena's rounded frame (nothing bleeds onto the counters or the board)
     fxa.style.clipPath = `inset(${ar.top.toFixed(1)}px ${(W - ar.left - ar.width).toFixed(1)}px ${(H - ar.top - ar.height).toFixed(1)}px ${ar.left.toFixed(1)}px round 16px)`;
     board.invalidate();
+    fitBank(true);
     st.layout();
     gl?.layout();
     drawActors();
@@ -479,9 +482,9 @@ register('combat', (params) => {
   // ---------------------------------------------------------------- actors
   let heroPose: Pose = 'battle';
   /** Tallest a sprite may be: it stands below the HUD row (cached), never up under the names and bars. */
-  // a short arena (320x568 phones) has no slack: the sprites stay wholly below the intent strip, so its text never sits on a head
+  // a short arena (320x568 phones) has no slack: the sprites use every pixel under the intent strip, a plume or a hood may tuck behind it
   // elsewhere the feet stand 4% above the arena's edge, and that lift counts too (a boss's art has open sky above its head, so it keeps its size)
-  const spriteRoom = () => (arenaH < 200 ? Math.max(40, arenaH * 0.96 - (hudH || 0) - 4) : Math.max(arenaH * 0.42, arenaH * (encounter.enemy.boss ? 1 : 0.958) - (hudH || 0) - 4));
+  const spriteRoom = () => (arenaH < 200 ? Math.max(40, arenaH * 0.96 - (hudH || 0) + 7) : Math.max(arenaH * 0.42, arenaH * (encounter.enemy.boss ? 1 : 0.958) - (hudH || 0) - 4));
   const drawHero = (pose: Pose = heroPose) => {
     heroPose = pose;
     const want = Math.min(arenaH * 0.62, spriteRoom());
@@ -618,7 +621,7 @@ register('combat', (params) => {
   };
 
   // ---------------------------------------------------------------- bank / tray / ability
-  let pending: { strike: number; guard: number } | null = null;
+  let pending: { strike: number; guard: number; dmg: number; notes: string[] } | null = null;
   /** Keystone Maul bonus guard (tracked apart from natural guard; expires after the enemy response). */
   const bonusGuardOf = (s: CombatState) => Math.max(0, (s.bank as { bonusGuard?: number }).bonusGuard ?? 0);
   /** Guard shown on the Guard counter: natural (capped) + ability guard, without the Keystone bonus chip. */
@@ -690,6 +693,8 @@ register('combat', (params) => {
     const ward = wardenOf(state);
     syncPill(atkP, b.strikeUnits, pending?.strike ?? 0);
     syncPill(grdP, guard, pending?.guard ?? 0);
+    setForecast(pending?.dmg ?? 0);
+    showNotes(pending?.notes ?? []);
     setRing(grdP, state.enemy.intent.damage > 0 ? flatGuard(state) / state.enemy.intent.damage : 0);
     // Perk chips: tap (or click) for a one-line explainer; rebuilt only when their content changes
     const key = [bonus, ward ? `${ward.units}:${ward.turn === state.turn}` : '', weapon.family, state.hammerCharges, b.hammerReleased, b.chain, b.spearAwarded, b.spearRow, b.spearCol, streak, surgesFired() ? '' : (b.surges ?? []).map((x) => x.element).join(), b.reaction ?? ''].join('|');
@@ -733,6 +738,7 @@ register('combat', (params) => {
       }
       bank.replaceChildren(...kids);
     }
+    fitBank();
     // counter feedback: each committed increase bumps its counter exactly once
     const bump = (n: HTMLElement) => anim(n, [{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: T.counter, easing: 'ease-out' });
     if (b.strikeUnits > shownBank.strike) void bump(atkP.node);
@@ -747,6 +753,53 @@ register('combat', (params) => {
     updatePending();
   };
   const chipKeyHasBonus = () => bonusGuardOf(state) > 0;
+
+  /**
+   * The Attack / Guard row never runs off the screen: when chips, forecasts and three-digit damage meet, it packs in steps
+   * (labels go first, then pips and arrows, then the combo chip). Measured once per change, in the frame it changed.
+   */
+  let fitKey = '', fitRaf = 0;
+  const fitBank = (force = false) => {
+    const key = `${chipKey}|${String(state.bank.strikeUnits).length}|${String(baseGuard(state)).length}|${pending?.strike ?? 0}|${pending?.guard ?? 0}|${String(pendShown + (pending?.dmg ?? 0)).length}|${pendEl.classList.contains('on')}`;
+    if (key === fitKey && !force) return;
+    fitKey = key;
+    pendNum.style.minWidth = `${String(pendShown + (pending?.dmg ?? 0)).length}ch`; // room for the final number while it counts up
+    if (fitRaf) return;
+    fitRaf = requestAnimationFrame(() => {
+      fitRaf = 0;
+      const last = bank.lastElementChild as HTMLElement | null;
+      if (!last) return;
+      const room = bank.clientWidth - 8;
+      for (let step = 0; step <= 4; step++) {
+        if (step) bank.dataset.fit = String(step); else delete bank.dataset.fit;
+        // an unfitted row overflows both sides evenly, so its width is what counts
+        const kids = [...bank.children].filter((c) => (c as HTMLElement).offsetWidth > 0) as HTMLElement[];
+        if (!kids.length || kids[kids.length - 1].offsetLeft + kids[kids.length - 1].offsetWidth - kids[0].offsetLeft + 10 <= room) break;
+      }
+    });
+  };
+
+  /** While a piece hovers over a drop, the damage readout shows the strike it would make (it turns red when that would finish the foe). */
+  let foreShown = 0;
+  const setForecast = (dmg: number) => {
+    if (dmg === foreShown) return;
+    foreShown = dmg;
+    pendEl.classList.toggle('fore', dmg > 0);
+    pendEl.classList.toggle('on', dmg > 0 || pendShown > 0);
+    pendEl.classList.toggle('kill', dmg > 0 && pendShown + dmg >= state.enemy.hp);
+    setPendText(pendShown + dmg);
+  };
+  /** What else the drop would do (armor break, a reaction, a perk): one line on the arena floor above the counters, never over the board. */
+  const noteLine = h('div', { class: 'drop-notes', 'aria-hidden': 'true' });
+  arena.appendChild(noteLine);
+  let notesKey = '';
+  const showNotes = (notes: string[]) => {
+    const key = notes.join('|');
+    if (key === notesKey) return;
+    notesKey = key;
+    if (notes.length) noteLine.replaceChildren(...notes.map((n) => h('span', null, n.replace(/: \+(\d+) Attack$/, ' +$1 Attack'))));
+    noteLine.classList.toggle('on', notes.length > 0);
+  };
 
   // ---- pending damage readout (arena): the committed Attack total expressed as damage, ticking up per clear
   let pendShown = 0;
@@ -774,6 +827,7 @@ register('combat', (params) => {
     pendShown = target;
     pendEl.classList.remove('spend');
     pendEl.classList.toggle('on', target > 0);
+    fitBank();
     const hp = Math.max(1, state.enemy.hp), wasLethal = pendEl.classList.contains('lethal');
     pendEl.classList.toggle('hot', target >= hp * 0.25);
     pendEl.classList.toggle('lethal', target >= hp);
@@ -1083,8 +1137,8 @@ register('combat', (params) => {
             if (pv.strikeGain > 0) { try { const rs = place(state, ctx, slot, pick); if (!rs.error) dmg = Math.max(0, damageOf(rs.state) - pendingDamage()); } catch { dmg = 0; } }
             projected.set(pick, dmg);
           }
-          board.showGhost(pv.cells, true, p.color, pv.rows, pv.cols, pv.clearedCells, { strike: pv.strikeGain, guard: pv.guardGain, lines: pv.rows.length + pv.cols.length, dmg, perks: pv.perkPreview.map((x) => x.label) });
-          pending = { strike: pv.strikeGain, guard: pv.guardGain };
+          board.showGhost(pv.cells, true, p.color, pv.rows, pv.cols, pv.clearedCells);
+          pending = { strike: pv.strikeGain, guard: pv.guardGain, dmg, notes: pv.perkPreview.map((x) => x.label) };
           renderBank(); rails.ghost(pv.charge, pv.fills);
           float.classList.remove('invalid');
           float.classList.add('snapped');
@@ -1863,6 +1917,7 @@ register('combat', (params) => {
   const surgeFx = (events: CombatEvent[]) => {
     const list = events.filter((e): e is Extract<CombatEvent, { type: 'surge' }> => e.type === 'surge');
     if (!list.length) return;
+    surgeCount += list.length; // told on the result screen
     const rx = (events.find((e) => e.type === 'reaction') as Extract<CombatEvent, { type: 'reaction' }> | undefined)?.id;
     list.forEach((e, i) => {
       rails.release(e.element);
@@ -1873,14 +1928,13 @@ register('combat', (params) => {
     if (rx) window.setTimeout(() => { if (!exiting) sfx('reaction'); }, list.length * 140);
     haptic(rx ? 'reaction' : 'surge');
     renderBank();
-    lanes.push('centre', { pri: 50, hold: rx ? 1500 : 1200, maxWait: 2600, key: 'surge', ...(arenaH < 190 ? { waitFor: ['foe' as const] } : {}), run: () => showSurgeLine(list, rx) });
+    lanes.push('board', { pri: 50, hold: rx ? 1500 : 1200, maxWait: 1200, key: 'surge', run: () => boardLine(surgeLine(list, rx), rx ? 1500 : 1200) });
   };
-  const showSurgeLine = (list: Array<Extract<CombatEvent, { type: 'surge' }>>, rx?: Extract<CombatEvent, { type: 'reaction' }>['id']): HTMLElement => {
-    const t = surgeLine(list, rx), lane = arenaLane();
-    fxa.appendChild(t);
-    t.style.maxWidth = `${arena.clientWidth - 16}px`; // the floor line may use the whole width of the arena
-    Object.assign(t.style, { left: '50%', top: arenaH < 190 ? `${lane.bottom - t.offsetHeight - 2}px` : `${Math.max(hudH || 0, strip.offsetTop + strip.offsetHeight) + 4}px` }); // clear of the damage number on the foe
-    const dur = rx ? 1500 : 1200;
+  /** One line across the top of the board, which rests while a strike plays: the HP bars, the fighters and the damage number stay clear. */
+  const boardLine = (t: HTMLElement, dur: number): HTMLElement => {
+    fx.appendChild(t);
+    t.style.maxWidth = `${el.clientWidth - 24}px`;
+    Object.assign(t.style, { left: '50%', top: `${laneBox.board + 14}px` });
     void anim(t, reduced() ? [{ transform: 'translate(-50%,0)', opacity: 0 }, { transform: 'translate(-50%,0)', opacity: 1, offset: 0.1 }, { transform: 'translate(-50%,0)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,0)', opacity: 0 }]
       : [{ transform: 'translate(-50%,8px) scale(.7)', opacity: 0 }, { transform: 'translate(-50%,0) scale(1.08)', opacity: 1, offset: 0.13 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: 0.84 }, { transform: 'translate(-50%,-6px) scale(1)', opacity: 0 }], { duration: dur, easing: 'ease-out' }).then(() => t.remove());
     return t;
@@ -1917,6 +1971,7 @@ register('combat', (params) => {
     renderAll();
     await afterAction();
   };
+  const ULT_TINT: Record<string, string> = { bast: 'ward', kite: 'frost', sable: 'frost', vela: 'ward', nyx: 'ward', brann: 'ember', garrick: 'ember' };
   const ultLands = async (events: CombatEvent[], before: CombatState) => {
     const u = events.find((e) => e.type === 'ultimate') as Extract<CombatEvent, { type: 'ultimate' }> | undefined;
     if (!u) return;
@@ -1943,7 +1998,7 @@ register('combat', (params) => {
       if (!red) await hitStop(130);
     } else { auraPulse(heroId === 'bast' ? 'teal' : 'gold', 700); sfx('ability'); cameraPunch(0.04); }
     const say = heroId === 'bast' ? 'Next attack thrown back' : heroId === 'nyx' ? `Next strike ×${state.strikeX ?? 1}` : heroId === 'kite' && !killed ? `${state.surePerfects ?? 0} Perfect strikes ready` : heroId === 'brann' && !killed ? 'The foe loses its move' : heroId === 'sable' ? 'All four elements ready' : '';
-    if (say) floatText(say, bank, 'perk');
+    if (say) lanes.push('board', { pri: 50, hold: 1300, maxWait: 1200, key: 'surge', run: () => boardLine(h('div', { class: `surge-line say el-${ULT_TINT[heroId]}` }, h('span', { class: 'sl-t' }, h('b', null, say))), 1300) });
     for (const e of events) {
       if (e.type === 'enrage') { sfx('enrage'); foeBox.classList.add('enraged'); floatText('Enraged!', foeBox, 'int'); }
       if (e.type === 'phaseQueued') note(e.notice);
@@ -2428,6 +2483,7 @@ register('combat', (params) => {
       encIndex += 1;
       encounter = withMercy(mission.encounters[encIndex], mercyPct(store.save, mission.id));
       ctx = ctxFor(encounter);
+      lanes.clear(); stopDirector(); // nothing said about the last foe may show over the next one
       state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex), ...mpOpening(), mods: runeFx, ult: ultCarry });
       tally = freshTally(encIndex);
       pendingTiming = null;
@@ -3066,8 +3122,8 @@ register('combat', (params) => {
     }
   };
   /** Big stamped word over the foe ('K.O.'): slams in huge, settles with a tiny wobble, holds, fades. */
-  const stampWord = (text: string, cls: string, hold = 700) => {
-    lanes.push('foe', { pri: 100, hold: hold + 250, maxWait: Infinity, waitFor: ['centre'], run: () => showStamp(text, cls, hold) });
+  const stampWord = (text: string, cls: string, hold = 700, onShown?: () => void) => {
+    lanes.push('foe', { pri: 100, hold: hold + 250, maxWait: Infinity, waitFor: ['centre'], run: () => { onShown?.(); return showStamp(text, cls, hold); } });
   };
   const showStamp = (text: string, cls: string, hold: number): HTMLElement => {
     const lane = arenaLane();
@@ -3099,7 +3155,7 @@ register('combat', (params) => {
     impactRing('ko'); goldBurst(16, foeCenter(0.45), 0.55); cameraPunch(0.07); vignette('ko', 1.4);
     if (store.save.settings.flash) screenFlash('perf');
     intentEl.classList.add('gone'); // the foe is down: its next attack card fades out instead of lingering over the stamps
-    direct(() => stampWord('K.O.', 'ko', 900), 0); // last in the sequence, smaller on small screens (CSS clamp)
+    const stamped = new Promise<void>((done) => direct(() => stampWord('K.O.', 'ko', 900, done), 0)); // last in the sequence, smaller on small screens (CSS clamp)
     if (reduced()) { await wait(260); return; }
     arena.classList.add('ko-dim');
     await hitStop(170);
@@ -3107,6 +3163,8 @@ register('combat', (params) => {
     void anim(foeImg, [{ translate: '0 0', rotate: '0deg', filter: 'brightness(2.4)' }, { translate: '30px -6px', rotate: '10deg', filter: 'brightness(1.5)', offset: 0.35 }, { translate: '52px 10px', rotate: '16deg', filter: 'brightness(1)' }], { duration: 160 * slow, easing: 'cubic-bezier(.1,.8,.3,1)', fill: 'forwards' });
     shake(foeBox, 1.6); shake(st.el, 1.1);
     await wait(520);
+    // the stamp belongs to this foe: the fight never moves on before it has been seen
+    await Promise.race([stamped.then(() => wait(380)), wait(1300)]);
     arena.classList.remove('ko-dim');
   };
 

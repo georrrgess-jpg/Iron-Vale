@@ -55,6 +55,8 @@ type Enter = 'tab' | 'push' | 'pop' | 'plain' | 'zoom' | 'none';
 const FLAT_ENTER = new Set(['combat']);
 const ENTER_CLASSES = ['screen-enter', 'tab-enter', 'push-enter', 'pop-enter', 'zoom-enter', 'from-src'];
 
+type Detour = { name: string; params?: Record<string, unknown> } | 'stay' | null;
+
 class App {
   root!: HTMLElement;
   stack: Array<{ name: string; screen: Screen }> = [];
@@ -91,6 +93,22 @@ class App {
     return a < 0 || b < 0 || a === b ? 0 : b > a ? 1 : -1;
   }
 
+  /**
+   * Story hook (ui/story_flow.ts): a route change may be sent to a scene first, or held ('stay'). Null = go ahead. `tapMs` is the
+   * time since the player last touched the screen (Infinity for scripted navigation). A hook that throws is ignored.
+   */
+  redirect: ((name: string, params: Record<string, unknown> | undefined, how: 'reset' | 'push' | 'replace', tapMs: number) => Detour) | null = null;
+  /** True when the hook took over this route change. */
+  private detour(name: string, params: Record<string, unknown> | undefined, how: 'reset' | 'push' | 'replace'): boolean {
+    if (!this.redirect) return false;
+    try {
+      const to = this.redirect(name, params, how, this.lastTap ? performance.now() - this.lastTap.t : Infinity);
+      if (!to) return false;
+      if (to !== 'stay') this[how](to.name, to.params);
+      return true;
+    } catch (e) { console.warn('[story]', e); return false; }
+  }
+
   get top(): Screen | undefined { return this.stack[this.stack.length - 1]?.screen; }
   get topName(): string | undefined { return this.stack[this.stack.length - 1]?.name; }
 
@@ -112,6 +130,7 @@ class App {
   /** Replace the whole stack with one screen (used for tabs and major transitions). */
   reset(name: string, params?: Record<string, unknown>): void {
     name = route(name);
+    if (this.detour(name, params, 'reset')) return;
     if (this.stack.length === 1 && this.topName === name && this.cacheable(name, params)) {
       if (params) this.top!.onParams?.(params);
       this.top!.onShow?.();
@@ -135,6 +154,7 @@ class App {
 
   push(name: string, params?: Record<string, unknown>): void {
     name = route(name);
+    if (this.detour(name, params, 'push')) return;
     const prev = this.top;
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });
@@ -154,6 +174,7 @@ class App {
   /** Replace the top screen. */
   replace(name: string, params?: Record<string, unknown>): void {
     name = route(name);
+    if (this.detour(name, params, 'replace')) return;
     const old = this.stack.pop();
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });

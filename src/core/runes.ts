@@ -63,7 +63,7 @@ const R = (id: string, name: string, element: RuneElementId, rarity: Rarity, uni
 export const RUNES: readonly RuneDef[] = [
   // ember: damage over turns, breaking armor
   R('cinder', 'Cinder', 'ember', 'common', '%', [20, 25, 30, 35, 40], 'Fights start with Ember {v} charged.', (v) => ({ startCharge: { ember: v / 100 } })),
-  R('pyre', 'Pyre', 'ember', 'rare', '%', [5, 8, 10, 12, 15], 'Ember surges burn {v} hotter.', (v) => ({ surgePower: { ember: up(v) } })),
+  R('pyre', 'Pyre', 'ember', 'rare', '%', [4, 6, 8, 10, 12], 'Ember surges burn {v} hotter.', (v) => ({ surgePower: { ember: up(v) } })),
   R('brand', 'Brand', 'ember', 'epic', '%', [8, 11, 14, 17, 20], 'Strikes that break armor hit {v} harder.', (v) => ({ breakMult: up(v) })),
   R('wildfire', 'Wildfire', 'ember', 'legendary', '%', [1, 2, 3, 4, 5], 'Every Ember surge adds 1 Attack. Ember charges {v} faster.', (v) => ({ surgeUnits: { ember: 1 }, elementGain: { ember: up(v) } })),
   // frost: weaker foes, time to think
@@ -74,10 +74,10 @@ export const RUNES: readonly RuneDef[] = [
   R('bolt', 'Bolt', 'storm', 'common', '%', [20, 25, 30, 35, 40], 'Fights start with Storm {v} charged.', (v) => ({ startCharge: { storm: v / 100 } })),
   R('thunder', 'Thunder', 'storm', 'rare', '%', [3, 4, 5, 6, 8], 'Perfect strikes hit {v} harder.', (v) => ({ perfectMult: up(v) })),
   R('chain', 'Chain', 'storm', 'epic', '%', [4, 6, 8, 10, 13], 'Clearing 3 lines at once adds 1 Attack. Storm charges {v} faster.', (v) => ({ bigClearUnits: 1, elementGain: { storm: up(v) } })),
-  R('tempest', 'Stormeye', 'storm', 'legendary', '%', [8, 11, 14, 17, 20], 'Fights start with half a Storm meter. Storm surges hit {v} harder.', (v) => ({ startCharge: { storm: 0.5 }, surgePower: { storm: up(v) } })),
+  R('tempest', 'Stormeye', 'storm', 'legendary', '%', [6, 8, 10, 12, 15], 'Fights start with half a Storm meter. Storm surges hit {v} harder.', (v) => ({ startCharge: { storm: 0.5 }, surgePower: { storm: up(v) } })),
   // ward: guard and healing
-  R('aegis', 'Aegis', 'ward', 'common', '%', [10, 14, 18, 22, 26], 'Ward charges {v} faster.', (v) => ({ elementGain: { ward: up(v) } })),
-  R('bulwark', 'Bulwark', 'ward', 'rare', '%', [4, 8, 12, 16, 20], 'Every turn starts with 1 Guard. Ward surges are {v} stronger.', (v) => ({ turnGuard: 1, surgePower: { ward: up(v) } })),
+  R('aegis', 'Aegis', 'ward', 'common', '%', [8, 11, 14, 17, 20], 'Ward charges {v} faster.', (v) => ({ elementGain: { ward: up(v) } })),
+  R('bulwark', 'Bulwark', 'ward', 'rare', '%', [3, 5, 7, 9, 12], 'Every turn starts with 1 Guard. Ward surges are {v} stronger.', (v) => ({ turnGuard: 1, surgePower: { ward: up(v) } })),
   R('mend', 'Mend', 'ward', 'epic', 'hp', [1, 2, 3, 4, 5], 'Perfect strikes heal {v}.', (v) => ({ perfectHeal: v })),
   // neutral: any build
   R('edge', 'Whetstone', 'neutral', 'common', '%', [1, 1.5, 2, 3, 4], 'Your strikes hit {v} harder.', (v) => ({ strikeMult: up(v) })),
@@ -85,7 +85,7 @@ export const RUNES: readonly RuneDef[] = [
   R('fury', 'Fury', 'neutral', 'epic', '%', [8, 11, 14, 17, 20], 'Your Ultimate charges {v} faster.', (v) => ({ ultGain: up(v) })),
   R('crown', 'Kingmark', 'neutral', 'legendary', '%', [8, 11, 14, 17, 20], 'Fights start with your Ultimate {v} charged.', (v) => ({ ultStart: v / 100 })),
   // mythic
-  R('phoenix', 'Phoenix', 'ember', 'mythic', '%', [2, 4, 6, 8, 10], 'Fights start with a full Ember meter. Ember surges burn {v} hotter.', (v) => ({ startCharge: { ember: 1 }, surgePower: { ember: up(v) } })),
+  R('phoenix', 'Phoenix', 'ember', 'mythic', '%', [1, 2, 3, 4, 5], 'Fights start with a full Ember meter. Ember surges burn {v} hotter.', (v) => ({ startCharge: { ember: 1 }, surgePower: { ember: up(v) } })),
   R('prism', 'Prism', 'neutral', 'mythic', '%', [4, 5, 6, 7, 8], 'All four elements charge {v} faster.', (v) => ({ elementGain: { ember: up(v), frost: up(v), storm: up(v), ward: up(v) } })),
 ];
 const BY_ID = new Map(RUNES.map((r) => [r.id, r]));
@@ -102,7 +102,7 @@ export const runeTextParts = (r: RuneDef, level: number): [string, string, strin
 // ---------------------------------------------------------------- sets
 
 /** Runes of one element socketed together. Neutral pairs feed the Ultimate. */
-export const RUNE_SETS = { pair: 10, trio: 10, neutralPair: 5, neutralTrio: 5 } as const;
+export const RUNE_SETS = { pair: 5, trio: 5, neutralPair: 5, neutralTrio: 5 } as const;
 export interface RuneSet { element: RuneElementId; count: number; text: string }
 export function runeSets(ids: readonly (string | null)[]): RuneSet[] {
   const out: RuneSet[] = [];

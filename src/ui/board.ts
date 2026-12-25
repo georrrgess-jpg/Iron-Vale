@@ -16,16 +16,6 @@ import { BoardFx, type FxPoint } from './board_fx';
 
 export const GLYPH = ['', '◆', '●', '▲', '■'];
 
-export interface GhostGain {
-  strike: number;
-  guard: number;
-  lines: number;
-  /** damage this placement adds to the Attack bank (core preview), when known */
-  dmg?: number;
-  /** perk preview labels for this placement ('Armor break ×2 (+9 break)'), shown as the badge's second line */
-  perks?: string[];
-}
-
 /** `lowFx`: the device is struggling, so the glow waves are skipped and `maxShards` caps the shards (the tiles still pop and clear). */
 export interface ClearFxOpts { cols?: number[]; lines?: number; tint?: string; reduced?: boolean; maxShards?: number; lowFx?: boolean }
 
@@ -67,11 +57,8 @@ export class BoardView {
   private ghostPool: HTMLDivElement[] = [];
   private linePool: HTMLDivElement[] = [];
   private fxPool: HTMLDivElement[] = [];
-  private badge: HTMLDivElement;
   private wavePool: HTMLDivElement[] = [];
   private shardPool: HTMLDivElement[] = [];
-  /** Badge size per text key: measured once, so showing the ghost never forces a layout for a seen label. */
-  private badgeSize = new Map<string, { w: number; h: number }>();
   /** Cached on-screen rect + scale, measured once per drag / layout (pointermove never reads layout). */
   private rc: { left: number; top: number; k: number; cl: number; ct: number; hx: number; hy: number; hw: number } | null = null;
   private fxHost: HTMLElement | null = null;
@@ -109,9 +96,7 @@ export class BoardView {
     this.lineLayer = h('div', { class: 'board-lines' });
     this.ghostLayer = h('div', { class: 'board-ghost' });
     this.fxLayer = h('div', { class: 'board-fx' });
-    this.badge = h('div', { class: 'gain-badge', 'aria-live': 'polite' });
-    this.badge.style.display = 'none';
-    this.el.append(this.lineLayer, this.ghostLayer, this.fxLayer, this.badge);
+    this.el.append(this.lineLayer, this.ghostLayer, this.fxLayer);
     this.idleTimer = window.setInterval(() => this.idleGlint(), 2600);
     void ensureBoardArt();
   }
@@ -186,7 +171,6 @@ export class BoardView {
     });
     this.ghostKey = '';
     this.rc = null;
-    this.badgeSize.clear();
   }
 
   /** Read the board's screen rect and scale once; gridFromPoint reuses it until the next measure / resize. */
@@ -274,7 +258,6 @@ export class BoardView {
     for (const l of this.linePool) l.style.display = 'none';
     for (const i of this.willClear) this.cells[i].classList.remove('willclear');
     this.willClear = [];
-    this.badge.style.display = 'none';
   }
 
   private placeCell(d: HTMLDivElement, i: number): void {
@@ -285,9 +268,9 @@ export class BoardView {
     d.style.display = '';
   }
 
-  /** Snapped ghost: covered cells, the exact lines that clear, and one gain badge anchored above it. */
-  showGhost(cells: number[], valid: boolean, color: number, rows: number[], cols: number[], clearCells: number[], gain?: GhostGain): void {
-    const key = `${valid}|${color}|${cells.join(',')}|${rows.join(',')}|${cols.join(',')}|${gain ? `${gain.strike},${gain.guard},${gain.dmg ?? 0},${(gain.perks ?? []).join(';')}` : ''}`;
+  /** Snapped ghost: covered cells and the exact lines that clear (the gains show on the counters above the board). */
+  showGhost(cells: number[], valid: boolean, color: number, rows: number[], cols: number[], clearCells: number[]): void {
+    const key = `${valid}|${color}|${cells.join(',')}|${rows.join(',')}|${cols.join(',')}`;
     if (key === this.ghostKey) return;
     this.clearGhost();
     this.ghostKey = key;
@@ -321,55 +304,6 @@ export class BoardView {
       const d = lines[k++];
       d.className = 'line-mark col';
       Object.assign(d.style, { display: '', top: '', height: '', left: `${this.pad + c * this.pitch - 2}px`, width: `${this.cell + 4}px` });
-    }
-    const perks = gain?.perks ?? [];
-    if (gain && (gain.strike > 0 || gain.guard > 0 || perks.length)) {
-      // ONE badge: the gain line ('N lines +X Attack ≈ Y dmg +Z Guard') and, as a second line, the perk preview
-      // ('Armor break ×2 (+X break)'). It may wrap, never overflows the board, and is never split in two pieces.
-      const main: Node[] = [];
-      if (gain.lines > 0) main.push(h('span', { class: 'lines' }, `${gain.lines} line${gain.lines > 1 ? 's' : ''}`));
-      if (gain.strike > 0) main.push(h('span', null, h('b', null, `+${gain.strike}`), ' Attack', gain.dmg && gain.dmg > 0 ? h('i', { class: 'dmg' }, `≈ ${gain.dmg} dmg`) : null));
-      if (gain.guard > 0) main.push(h('span', { class: 'g' }, h('b', null, `+${gain.guard}`), ' Guard'));
-      const kids: Node[] = [];
-      if (main.length) kids.push(h('div', { class: 'gb-main' }, ...main));
-      if (perks.length) kids.push(h('div', { class: 'gb-perk' }, perks.join(' · ')));
-      this.badge.replaceChildren(...kids);
-      const inner = this.size - 2 * (this.rc ? this.rc.cl : 3); // inside the board's border
-      this.badge.style.maxWidth = `${Math.max(120, inner - 8)}px`;
-      this.badge.style.transform = 'none';
-      this.badge.style.display = '';
-      const rs = cells.map((i) => Math.floor(i / 8)), cs = cells.map((i) => i % 8);
-      const P = this.pitch, pad = this.pad;
-      const gT = pad + Math.min(...rs) * P, gB = pad + Math.max(...rs) * P + this.cell;
-      const gL = pad + Math.min(...cs) * P, gR = pad + Math.max(...cs) * P + this.cell;
-      const midX = (gL + gR) / 2;
-      const ov = (x: number, y: number, w: number, bh: number, x0: number, y0: number, x1: number, y1: number) => Math.max(0, Math.min(x + w, x1) - Math.max(x, x0)) * Math.max(0, Math.min(y + bh, y1) - Math.max(y, y0));
-      const sizeKey = `${inner}|${kids.map((n) => (n as HTMLElement).textContent).join('|')}`;
-      let sz = this.badgeSize.get(sizeKey);
-      if (!sz) { sz = { w: this.badge.offsetWidth || 120, h: this.badge.offsetHeight || 22 }; this.badgeSize.set(sizeKey, sz); }
-      const w = sz.w, bh = sz.h;
-      // always fully inside the board (never on its border), x clamped to its bounds
-      const clampX = (x: number) => Math.min(inner - w - 2, Math.max(2, x));
-      const clampY = (y: number) => Math.min(inner - bh - 2, Math.max(2, y));
-      // anchored above the ghost; below, beside, then the open rows only when that would cover a clearing line
-      const aboveY = gT - 4 - bh;
-      // the lifted piece hovers up to a cell away from its ghost, on top of the board: keep the badge clear of it as well
-      const hov = P * 0.75;
-      const xs = [midX - w / 2, gL - 4 - w, gR + 4, gL - hov - w, gR + hov, 2, inner - w - 2].map(clampX);
-      const ys = [aboveY, aboveY - hov, gB + 4, gB + hov, (gT + gB) / 2 - bh / 2, ...Array.from({ length: 8 }, (_, r) => pad + r * P + (this.cell - bh) / 2)].map(clampY);
-      const cost = (x: number, y: number) => {
-        let c = 0;
-        for (const r of rows) c += ov(x, y, w, bh, 0, pad + r * P, this.size, pad + r * P + this.cell);
-        for (const col of cols) c += ov(x, y, w, bh, pad + col * P, 0, pad + col * P + this.cell, this.size);
-        return c + 2 * ov(x, y, w, bh, gL, gT, gR, gB) + ov(x, y, w, bh, gL - hov, gT - hov, gR + hov, gB + hov);
-      };
-      let best = { x: xs[0], y: ys[0], score: Infinity };
-      for (const y of ys) for (const x of xs) {
-        const score = cost(x, y) * 1000 + Math.hypot(x + w / 2 - midX, y + bh / 2 - (aboveY + bh / 2));
-        if (score < best.score) best = { x, y, score };
-      }
-      this.badge.style.left = `${best.x}px`;
-      this.badge.style.top = `${best.y}px`;
     }
   }
 

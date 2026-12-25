@@ -241,8 +241,6 @@
 .combat-screen .grade-pop { background: linear-gradient(rgba(20,32,50,.96), rgba(10,18,30,.96)); }
 .combat-screen .grade-pop.g-perfect { color: #ffd2b0; box-shadow: 0 0 18px rgba(255,138,76,.6), 0 4px 12px rgba(0,0,0,.55); text-shadow: 0 2px 0 #1a0804, 0 0 12px rgba(255,138,76,.8); }
 .combat-screen .grade-pop.g-good { color: #9fe8ff; }
-.combat-screen .gain-badge { background: rgba(8,14,24,.94); border-color: var(--teal-hi); color: #e6fbff; border-radius: 6px; }
-.combat-screen .gain-badge .lines { color: var(--teal-hi); } .combat-screen .gain-badge .dmg { color: var(--gold-hi); }
 
 /* sparks that carry a clear into the counters: ember for Attack, glacier for Guard */
 .combat-screen .fxs.spark { background: radial-gradient(circle, #fff 0 26%, #ffc29a 44%, rgba(255,138,76,0) 72%); filter: drop-shadow(0 0 4px rgba(255,138,76,.9)); }

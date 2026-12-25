@@ -266,7 +266,6 @@
 .reduced .combat-screen .slot .piece, .combat-screen .cb-tray.dragging .piece { animation: none; }
 .combat-screen .piece.floating.lifted { filter: drop-shadow(0 14px 10px rgba(0,0,0,.5)); }
 .combat-screen .piece.floating.lifted.snapped { filter: drop-shadow(0 6px 5px rgba(0,0,0,.45)); }
-.combat-screen .gain-badge .dmg { font-style: normal; font-weight: 800; color: #ffc8a8; margin-left: 4px; }
 
 /* ================= FIXCOMBAT: FX director lanes, one gain badge, ready beat, Perfect chain, fit fixes ================= */
 /* arena-only FX layer: clipped to the arena's frame by layout() (clip-path), above the open layer */
@@ -276,12 +275,6 @@
 .combat-screen .cb-arena.fx-moment .intent { opacity: 0; } /* hidden, never a half-ghost row behind a stamp (critic P1-19) */
 .combat-screen .intent.gone, .combat-screen .cb-arena.fx-moment .intent.gone { opacity: 0; }
 
-/* ONE gain badge: the gain line, then (second line) the perk preview. Wraps rather than overflowing; 12 px minimum type. */
-.combat-screen .gain-badge { display: grid; gap: 1px; justify-items: center; width: max-content; padding: 3px 10px 4px; border-radius: 12px; text-align: center; white-space: normal; z-index: 6; font: 800 0.8125rem/1.18 var(--font-ui); }
-.combat-screen .gain-badge .gb-main { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; }
-.combat-screen .gain-badge .gb-main > span { white-space: nowrap; }
-.combat-screen .gain-badge .gb-perk { width: 100%; padding-top: 2px; border-top: 1px solid rgba(95,240,224,.35); font-size: 0.75rem; font-weight: 800; color: #ffc3a1; text-align: center; }
-.combat-screen .gain-badge .gb-main + .gb-perk { margin-top: 1px; }
 
 /* resumed prompt: 'Ready?' beat before the cue (the sweep clock does not exist yet) */
 .combat-screen .ready-beat { position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 6px; cursor: pointer; touch-action: manipulation; }

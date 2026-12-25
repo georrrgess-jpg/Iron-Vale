@@ -165,7 +165,7 @@ function visibleRects(skip: HTMLElement): Array<{ r: DOMRect; crit: boolean }> {
   const out: Array<{ r: DOMRect; crit: boolean }> = [];
   const W = window.innerWidth, H = window.innerHeight;
   document.querySelectorAll<HTMLElement>(`#app ${AVOID.split(',').join(', #app ')}`).forEach((n) => {
-    if (n === skip || skip.contains(n) || (n.parentElement?.closest('.an-note, .toast') ?? n.closest('.juice-layer, .modal-back-out'))) return;
+    if (n === skip || skip.contains(n) || n.classList.contains('hub-hero') || (n.parentElement?.closest('.an-note, .toast') ?? n.closest('.juice-layer, .modal-back-out'))) return;
     const r = n.getBoundingClientRect();
     if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) return;
     // a container that spans most of the screen (a whole screen or scroller) is not an obstacle; its children are

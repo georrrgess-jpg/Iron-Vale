@@ -321,7 +321,7 @@ class Stage implements LivingStage {
     if (!l) return;
     // the feet stay where the battle stance plants them, whatever the pose
     const stand = o.pose === 'battle' ? l : this.heroLook({ ...o, pose: 'battle', height: this.rest?.height ?? o.height }) ?? l;
-    const hx = Math.max(this.W * 0.04 + stand.tune.foot * stand.W, this.W * 0.012 + l.tune.foot * l.W); this.H.a.hy = this.Hh * 0.958;
+    const hx = Math.max(this.W * this.inset + stand.tune.foot * stand.W, this.W * 0.012 + l.tune.foot * l.W); this.H.a.hy = this.Hh * 0.958;
     if (first) this.H.a.hx = hx;
     if (first) {
       for (const pose of ['battle', 'attack', 'guard', 'victory'] as const) { try { void this.need(rigGeometry({ ...o, pose }).body).catch(() => undefined); } catch { /* a pose without art falls back */ } }
@@ -333,6 +333,8 @@ class Stage implements LivingStage {
       if (was !== o.pose && o.pose === 'victory') { this.H.a.set({ sq: 0.12 }); this.H.a.to({}, 320, ease.back); this.H.a.kick({ sq: -2.4, y: -190 }); this.K.P.puff(this.H.a.hx, this.H.a.hy, 5, [0.8, 0.85, 0.9], { a: 0.3, size: 12 }); }
     }, (e) => this.giveUp(String(e)));
   }
+  /** How far in from the edge the fighters stand (same share as `--fi` in the DOM scene): a short stage keeps them close. */
+  private get inset(): number { return this.Hh < 200 ? 0.13 : 0.04; }
   private get K(): Kit { return this.kit; }
   /** Change a figure's look; the pose it leaves stays for a moment as a ghost, so a swap reads as speed, not as a cut. */
   private pose(b: Body, l: Look, ghost = true): void {
@@ -360,7 +362,7 @@ class Stage implements LivingStage {
       // a broad beast gives way: its back leaves the frame a little, then it shrinks, so it never stands on the hero
       const room = this.W * 1.03 - (this.H.a.hx + (this.rest?.height ?? this.Hh * 0.5) * 0.36);
       const H = s.height * Math.max(0.8, Math.min(1, room / ((s.height * sp.w) / sp.h))), W = (H * sp.w) / sp.h;
-      a.hx = Math.min(this.W * 1.04, Math.max(this.W * 0.96, this.W * 1.03 - room + W)) - (1 - t.foot) * W; a.hy = this.Hh * 0.958;
+      a.hx = Math.min(this.W * 1.04, Math.max(this.W * (1 - this.inset), this.W * 1.03 - room + W)) - (1 - t.foot) * W; a.hy = this.Hh * 0.958;
       a.outline = s.elite ? [1, 0.36, 0.32, 0.55] : f.glow ? [f.glow[0], f.glow[1], f.glow[2], Math.min(0.75, f.glow[3])] : null;
       this.pose(this.F, { body: s.key, W, H, tune: t, weapons: [], cm: f.m, hz: t.hz, breath: t.breath, mass: t.mass, float: t.float ?? 0, hot: t.hot ?? 0, tall: H }, was !== s.key && !first);
       this.armor(s.crack, s.exposed);
@@ -429,7 +431,7 @@ class Stage implements LivingStage {
         this.H.trailOn = 0; this.cam.pushTo = 0;
         h.to({ x: 0 }, ms, ease.inOut); h.kick({ y: -T * 1.5, wr: 40 });
         const r = this.rest;
-        if (r) this.wait(ms * 0.42, () => { const l = this.heroLook(r); if (l && this.sprites.has(l.body) && this.H.look?.body !== l.body) { h.hx = this.W * 0.04 + l.tune.foot * l.W; this.pose(this.H, l); h.kick({ sq: 1.5, lean: -0.7 }); } });
+        if (r) this.wait(ms * 0.42, () => { const l = this.heroLook(r); if (l && this.sprites.has(l.body) && this.H.look?.body !== l.body) { h.hx = this.W * this.inset + l.tune.foot * l.W; this.pose(this.H, l); h.kick({ sq: 1.5, lean: -0.7 }); } });
         this.wait(ms, () => P.puff(h.hx, h.hy, 3, [0.82, 0.86, 0.92], { v: 40, size: T * 0.07, a: 0.24, back: true }));
         break;
       }

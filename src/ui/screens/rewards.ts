@@ -22,6 +22,8 @@ import { chestEl, chestTierOf, warmChest, CHEST_NAME, type ChestTier } from '../
 import { runeArt } from '../rune_art';
 import { getRune, shownWeaponPower } from '../../core/runes';
 import { runeRow } from '../rune_flow';
+import { openSheet } from '../sheet';
+import { autoSocket, forgeOpen, loadoutPower } from '../../core/runes';
 import { setVaultOddsOpener } from '../vault_card';
 import { victoryMasteryBlock, rankUpMoment, rewardChips as rankChips } from '../mastery';
 import { createXpTally, type XpTally } from '../xp_tally';
@@ -170,7 +172,6 @@ export function rewardLine(r: { kind: string; id?: string; amount?: number; chap
   return h('div', { class: 'vs-line' }, h('span', null, h('b', null, r.id ?? r.kind)));
 }
 
-const CREST_SVG = '<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M30 3 L55 12 V32 C55 48 44 59 30 66 C16 59 5 48 5 32 V12 Z" fill="#1c293c" stroke="#62d8ff" stroke-width="3.5" stroke-linejoin="round"/><path d="M30 16 L34.5 27 L46 27 L36.8 34 L40 45.5 L30 38.6 L20 45.5 L23.2 34 L14 27 L25.5 27 Z" fill="#62d8ff"/></svg>';
 
 // ---------------------------------------------------------------- Victory
 /**
@@ -201,21 +202,16 @@ register('victory', (params) => {
   const weapon = getWeapon(lo.weapon);
   const rig = buildRig({ hero: lo.hero, skin: lo.skin, weapon: lo.weapon, family: weapon?.family, pose: 'victory', height: 300, breathe: true });
   rig.classList.add('vc-hero');
-  const chestTier: ChestTier = chestTierOf(chest);
+  const chestTier: ChestTier = chestTierOf(chest, chest ? computeOdds(store.save, chest).guaranteedDraw : undefined);
   const chestImg = chestEl(chestTier, 0, 'vc-chest');
   if (chest) warmChest(chestTier);
   chestImg.removeAttribute('aria-hidden');
   chestImg.setAttribute('aria-label', CHEST_NAME[chestTier]);
   const chestWrap = h('div', { class: 'vc-chestwrap' }, chestImg);
-  const crest = h('div', { class: 'vs-crest', html: CREST_SVG });
-  const crestGlint = h('i', { class: 'vs-crest-glint' });
-  crest.append(crestGlint);
   scene.append(rays('vc-rays'), rig);
-  if (!chestOnly) scene.append(crest);
   if (chest) scene.append(chestWrap);
 
   const actions = h('div', { class: 'vc-actions' });
-  let row2: HTMLElement | null = null;
   const openChest = () => { if (chest) app.replace('reveal', { chestId: chest.id, from: chestOnly ? 'home' : 'campaign' }); };
   const odds = chest ? computeOdds(store.save, chest) : null;
   const oddsHint = () => {
@@ -242,53 +238,61 @@ register('victory', (params) => {
     card = victoryCard(m, summary, params ?? {});
     // Equip lives with the new items it belongs to (inside the card), so the sticky stack stays at three short rows.
     const equipInCard = equipButton(summary);
-    if (equipInCard) {
+    const equipSolo = equipInCard?.tagName === 'BUTTON' ? equipInCard as HTMLButtonElement : null;
+    if (equipInCard && !equipSolo) {
       const slot = h('div', { class: 'vs-sec vs-equip-row' }, equipInCard);
-      const after = [...card.querySelectorAll('.vs-loot, .vs-show')].pop() ?? card.querySelector('.vc-stars');
+      const after = [...card.querySelectorAll('.vs-loot, .vs-show')].pop() ?? card.querySelector('.vs-xp');
       if (after) after.after(slot); else card.append(slot);
     }
+    const parts = card as HTMLElement & VictoryParts;
+    if (parts.starsEl) top.append(parts.starsEl);
+    top.append(h('span', { class: 'df-where' }, `${m.chapter}-${m.index} ${m.name}`));
+    if (parts.details?.length) {
+      const claims = parts.details.filter((n) => n.querySelector('.vs-claim')).length;
+      card.append(h('button', { class: 'link-btn vs-more', type: 'button', onclick: () => {
+        sfx('tap'); skip();
+        openSheet({ title: 'Fight details', sub: `${m.chapter}-${m.index} ${m.name}`, cls: 'vs-sheet', body: parts.details! });
+      } }, 'Details', claims ? h('i', { class: 'vs-more-n num', 'aria-label': `${claims} to claim` }, String(claims)) : null));
+    }
     // A chest from THIS win that is still closed is the primary (gold) action; Next mission is the secondary then.
-    // With no fresh chest, ONE MORE RUN is the primary and an older chest stays one tap away below it.
+    // With no fresh chest, ONE MORE RUN is the primary. Two buttons at most: older chests wait in Home's one Rewards entry.
     const nextId = homeMission(store.save);
     const nm = getMission(nextId);
     const freshChest = !!(chest && summary?.chestId && chest.id === summary.chestId);
-    const nextName = nm ? h('div', { class: 'vs-next-name' }, `${nm.chapter}-${nm.index} · ${nm.name}`) : null;
-    const mapLink = () => h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); toCampaign(); } }, 'Map');
-    if (chest) {
+    const nextSub = nm ? h('span', { class: 'ik-cta-t' }, h('b', null, 'Next mission'), h('small', null, `${nm.chapter}-${nm.index} ${nm.name}`)) : 'Continue';
+    /** The quiet second action: wear the new item (then it makes way for the usual one), else the usual one. */
+    const second = (usual: HTMLElement): HTMLElement => {
+      if (!equipSolo) return usual;
+      equipSolo.classList.remove('sm');
+      equipSolo.addEventListener('click', () => window.setTimeout(() => { if (equipSolo.classList.contains('done') && equipSolo.isConnected) equipSolo.replaceWith(usual); }, 1100));
+      return equipSolo;
+    };
+    if (chest && freshChest) {
       const count = store.save.chests.length;
       // Open chest: the chest's tier art, the count, and the pity line (what the next opening is working toward)
       const left = (() => { try { return pityStatus(store.save).left; } catch { return 10; } })();
       const pity = chest.kind === 'vault' ? 'Aurora Vault • Mythic chance' : chest.tutorial ? 'Guaranteed new weapon' : odds?.guaranteedDraw ? 'Epic or better inside!' : left <= 1 ? 'Next one is Epic+' : `Epic+ within ${left}`;
       const label = count > 1 ? `Open chest • ${count}` : 'Open chest';
-      const openBtn = freshChest
-        ? button(h('span', { class: 'ik-cta-t' }, h('b', null, label), h('small', null, pity)), 'gold big wide glow vs-open-chest ik-chestcta vs-open-primary', openChest)
-        : button(h('span', { class: 'ik-cta-t' }, h('b', null, label), h('small', null, pity)), 'plum vs-open-chest ik-chestcta', openChest);
-      openBtn.prepend(chestArt(chestTierOf(chest, odds?.guaranteedDraw), freshChest ? 44 : 38));
+      const openBtn = button(h('span', { class: 'ik-cta-t' }, h('b', null, label), h('small', null, pity)), 'gold big wide glow vs-open-chest ik-chestcta vs-open-primary', openChest);
+      openBtn.prepend(chestArt(chestTierOf(chest, odds?.guaranteedDraw), 44));
       openBtn.setAttribute('aria-label', `Open chest${count > 1 ? `, ${count} waiting` : ''}. ${pity}`);
-      if (freshChest) {
-        const nextBtn = button(nm ? 'Next mission' : 'Continue', 'plum vs-next-sec', () => { goNextMission(); }, 'swords');
-        if (nm) nextBtn.setAttribute('aria-label', `Next mission: ${nm.chapter}-${nm.index} ${nm.name}`);
-        actions.append(openBtn, h('div', { class: 'vs-cta-row' }, nextBtn, mapLink()));
-      } else {
-        actions.append(button(nm ? 'Next mission' : 'Continue', 'gold big wide glow', () => { goNextMission(); }, 'swords'));
-        if (nextName) actions.append(nextName);
-        actions.append(h('div', { class: 'vs-cta-row' }, openBtn, mapLink()));
-      }
+      const nextBtn = button(nm ? 'Next mission' : 'Continue', 'plum wide vs-next-sec', () => { goNextMission(); });
+      if (nm) nextBtn.setAttribute('aria-label', `Next mission: ${nm.chapter}-${nm.index} ${nm.name}`);
+      actions.append(openBtn, second(nextBtn));
       // the chest in the scene opens it too, and disclosed odds stay one tap away (beside the chest, never on its art)
       chestImg.addEventListener('click', () => { sfx('tap'); openChest(); });
       chestImg.setAttribute('role', 'button');
       scene.append(iconBtn('info', 'Chest odds', () => oddsModal(odds!), 'sm vs-odds-btn vs-odds-side'));
     } else {
-      actions.append(button(nm ? 'Next mission' : 'Continue', 'gold big wide glow', () => { goNextMission(); }, 'swords'));
-      if (nextName) actions.append(nextName);
-      row2 = h('div', { class: 'vs-cta-row' }, mapLink());
-      actions.append(row2);
+      chestWrap.remove(); // an older chest is not part of this win's scene
+      const nextBtn = button(nextSub, 'gold big wide glow ik-chestcta vs-next-main', () => { goNextMission(); });
+      if (nm) nextBtn.setAttribute('aria-label', `Next mission: ${nm.chapter}-${nm.index} ${nm.name}`);
+      actions.append(nextBtn, second(button('Map', 'plum wide vs-map', () => toCampaign())));
     }
     el.append(top, scene, card, actions);
   }
 
-  const skipBtn = h('button', { class: 'link-btn vs-skip', type: 'button', 'aria-label': 'Skip to the summary' }, 'Skip');
-  // a clear corner of the scene (not the ribbon laurels), 48 px target on a solid plate
+  const skipBtn = h('button', { class: 'link-btn vs-skip', type: 'button', 'aria-label': 'Skip to the summary' }, 'Tap to skip');
   if (!chestOnly && card) scene.append(skipBtn);
 
   // Keep the whole figure (sword included) inside the scene, below the ribbon.
@@ -305,12 +309,14 @@ register('victory', (params) => {
     tally?.skip();
     lootCard?.lootSkip?.();
     (card as (HTMLElement & { mstFinish?: () => void }) | null)?.mstFinish?.();
+    card?.querySelectorAll<HTMLElement>('.vh-cell b').forEach((n) => { n.textContent = Number(n.dataset.n ?? 0).toLocaleString('en-US'); });
     // finish our WAAPI choreography at its final frame (CSS loops such as the chest bob keep running)
     el.getAnimations({ subtree: true }).forEach((a) => { if ((a as CSSAnimation).animationName === undefined) { try { a.finish(); } catch { a.cancel(); } } });
     skipBtn.remove();
   };
   skipBtn.addEventListener('click', () => { sfx('tap'); skip(); });
-  scene.addEventListener('pointerdown', () => skip());
+  // tap anywhere that is not a control: straight to the settled result
+  el.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('button, .vc-chest')) skip(); });
 
   const tally = (card as (HTMLElement & { xpTally?: XpTally }) | null)?.xpTally;
   const lootCard = card as (HTMLElement & { lootPlay?: () => Promise<void>; lootSkip?: () => void; lootMs?: number }) | null;
@@ -364,34 +370,39 @@ register('victory', (params) => {
     if (store.reduced) { skip(); if (tally) { void tally.play(); } return; }
     // 0–260 ms: hero settle (drops in, small squash, recovers)
     anim(rig, [{ transform: 'translateY(-14px) scaleY(1.02)', opacity: 0.6 }, { transform: 'translateY(2px) scaleY(.97)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' });
-    // 200–620 ms: crest flourish with a glint
-    anim(crest, [{ transform: 'translate(-50%, -50%) scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.12) rotate(3deg)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }], { duration: 420, delay: 200, easing: 'cubic-bezier(.34,1.4,.64,1)', fill: 'backwards' });
-    anim(crestGlint, [{ transform: 'translateX(-120%) skewX(-20deg)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'translateX(120%) skewX(-20deg)', opacity: 0 }], { duration: 380, delay: 520, fill: 'backwards' });
-    timers.push(window.setTimeout(() => sfx('glint'), 520));
+    // the verdict lands: the banner slams in, the scene takes the hit
+    const banner = top.querySelector<HTMLElement>('.ribbon-wrap');
+    if (banner) anim(banner, [{ transform: 'scale(2.1)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.55 }, { transform: 'scale(1.03)', offset: 0.78 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 60, easing: 'cubic-bezier(.3,.8,.35,1)', fill: 'backwards' });
+    timers.push(window.setTimeout(() => { buzz([26, 30, 14]); anim(scene, [{ transform: 'translateY(0)' }, { transform: 'translateY(6px)' }, { transform: 'translateY(-2px)' }, { transform: 'none' }], { duration: 220 }); }, 290));
     // 560 ms: one grouped summary card rises, its rows follow quickly
-    anim(card, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 560, easing: 'ease-out', fill: 'backwards' });
-    card.querySelectorAll<HTMLElement>('.vs-sec').forEach((n, i) => anim(n, [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: 640 + i * 150, easing: 'ease-out', fill: 'backwards' }));
+    anim(card, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 980, easing: 'ease-out', fill: 'backwards' });
+    card.querySelectorAll<HTMLElement>('.vs-sec').forEach((n, i) => anim(n, [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: 1040 + i * 140, easing: 'ease-out', fill: 'backwards' }));
     // Stars pop one after another: earned ones burst in gold with a glint, missed ones just settle in dim.
-    card.querySelectorAll<HTMLElement>('.vc-star').forEach((cell, i) => {
+    top.querySelectorAll<HTMLElement>('.vc-star').forEach((cell, i) => {
       const n = cell.querySelector<HTMLElement>('.star');
       if (!n) return;
-      const at = 760 + i * 190;
+      const at = 420 + i * 260;
       if (cell.classList.contains('on')) {
-        timers.push(window.setTimeout(() => { sfx('starPop', { n: i + 1 }); buzz(12); rewardBurst(cell, { rarity: 'gold', count: 9 + i * 3, radius: 70 }); }, at));
-        anim(n, [{ transform: 'scale(2.6) rotate(-50deg)', opacity: 0 }, { transform: 'scale(.82) rotate(6deg)', opacity: 1, offset: 0.62 }, { transform: 'scale(1) rotate(0)', opacity: 1 }], { duration: 420, delay: at, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
-        anim(cell, [{ boxShadow: '0 0 0 rgba(255,214,120,0)' }, { boxShadow: '0 0 26px rgba(255,214,120,.75)', offset: 0.4 }, { boxShadow: '0 0 12px rgba(255,214,120,.3)' }], { duration: 700, delay: at, fill: 'backwards' });
+        timers.push(window.setTimeout(() => { sfx('starPop', { n: i + 1 }); buzz(12); rewardBurst(cell, { rarity: 'gold', count: 10 + i * 4, radius: 80 }); }, at));
+        anim(n, [{ transform: 'scale(2.2) rotate(-50deg)', opacity: 0 }, { transform: 'scale(.82) rotate(6deg)', opacity: 1, offset: 0.62 }, { transform: 'scale(1) rotate(0)', opacity: 1 }], { duration: 420, delay: at, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
       } else {
         anim(n, [{ transform: 'scale(1.35)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, delay: at, easing: 'ease-out', fill: 'backwards' });
       }
     });
-    anim(actions, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 700, fill: 'backwards' });
+    // highlights: each number races up and lands with a tick
+    card.querySelectorAll<HTMLElement>('.vh-cell b').forEach((n, i) => {
+      const to = Number(n.dataset.n ?? 0), at = 1150 + i * 260;
+      n.textContent = '0';
+      timers.push(window.setTimeout(() => { countUp(n, 0, to, 380); sfx('tick'); anim(n, [{ transform: 'scale(1)' }, { transform: 'scale(1.35)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 460 }); }, at));
+    });
+    anim(actions, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 1300, easing: 'cubic-bezier(.2,1.1,.35,1)', fill: 'backwards' });
     // Rewards that tick up: the mastery bar fills with a glint (the bounty flies in with the loot row).
     card.querySelectorAll<HTMLElement>('.ps-bar i.gain').forEach((g) => { const w = parseFloat(g.style.width) || 0; fillBar(g, 0, w, 700, 1100); });
     card.querySelectorAll<HTMLElement>('.vs-row.contract .ps-bar i:not(.gain)').forEach((g, i) => { const w = parseFloat(g.style.width) || 0; fillBar(g, 0, w, 650, 1000 + i * 120); });
     (card as HTMLElement & { mstPlay?: (t: number[]) => void }).mstPlay?.(timers);
-    if (tally) timers.push(window.setTimeout(() => void tally.play(), 1100));
+    if (tally) timers.push(window.setTimeout(() => void tally.play(), 2050));
     // the loot row flips in once the XP tally is done (or after the card settles when there is no tally)
-    if (lootPlay) { if (tally) afterTally(() => void lootPlay(), 200); else timers.push(window.setTimeout(() => void lootPlay(), 1300)); }
+    if (lootPlay) { if (tally) afterTally(() => void lootPlay(), 200); else timers.push(window.setTimeout(() => void lootPlay(), 2100)); }
     // the mastery rank moment follows the tally and the loot flips (a hero rank stays the inline line on the mastery block)
     if (card.dataset.rankup) {
       const wid = card.dataset.rankup, from = Number(card.dataset.rankFrom), to = Number(card.dataset.rankTo);
@@ -399,7 +410,8 @@ register('victory', (params) => {
       else afterTally(() => rankStep(wid, from, to), store.reduced ? 700 : 2900);
     }
     if (chest) anim(chestImg, [{ transform: 'translateY(-30px) scale(.8)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 420, delay: 380, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
-    timers.push(window.setTimeout(() => skipBtn.remove(), 1300));
+    // the prompt leaves once everything has landed
+    if (tally) void tally.finished.then(() => window.setTimeout(() => skipBtn.remove(), lootMs)); else timers.push(window.setTimeout(() => skipBtn.remove(), 2400 + lootMs));
   };
 
   return {
@@ -519,7 +531,7 @@ function lootRow(entries: LootEntry[], summary: CompletionSummary): { el: HTMLEl
     if (!store.reduced) el.classList.add('face-down');
     tiles.push({ el, rar, tokens });
   }
-  const el = h('div', { class: 'vs-sec vs-loot ik-lootrow', role: 'list', 'aria-label': 'Loot' }, ...tiles.map((t) => t.el));
+  const el = h('div', { class: 'vs-sec vs-loot ik-lootrow', role: 'list', 'aria-label': 'Loot', 'data-n': String(tiles.length) }, ...tiles.map((t) => t.el));
   let gave = false;
   const payTokens = (from: HTMLElement) => {
     const n = tiles.reduce((a, t) => a + t.tokens, 0);
@@ -544,23 +556,34 @@ function lootRow(entries: LootEntry[], summary: CompletionSummary): { el: HTMLEl
   return { el, play, skip, ms };
 }
 
+/** What the victory screen takes off the card: the stars (they join the verdict at the top) and the folded rows (Details sheet). */
+interface VictoryParts { starsEl?: HTMLElement; details?: HTMLElement[] }
 function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: CompletionSummary | undefined, params: Record<string, unknown>): HTMLElement {
   const s = store.save;
   const card = h('div', { class: 'vs-card', role: 'group', 'aria-label': 'Victory summary' });
-  card.append(h('div', { class: 'vs-head' }, h('b', null, `${m.chapter}-${m.index} ${m.name}`), h('span', null, summary?.firstClear ? 'First clear' : 'Cleared')));
   if (!summary) return card;
-  // Stars (compact)
+  /** Everything that is not the verdict, the highlights, XP or loot: one tap away, in the Details sheet. */
+  const details: HTMLElement[] = [];
   const labels = ['Complete', `Above ${Math.round(m.hpStarThreshold * 100)}% HP`, m.skill.text];
-  card.append(h('div', { class: 'vs-sec vc-stars vs-stars' }, ...summary.stars.map((on, i) =>
-    h('div', { class: 'vc-star' + (on ? ' on' : ''), title: labels[i] }, svg(ICONS.star, 'star' + (on ? ' on' : '')), h('small', null, labels[i])))));
-  // short screens hide the per-star labels; the missed condition still reads as one line
-  const missed = labels.filter((_, i) => !summary.stars[i]);
-  if (missed.length) card.append(h('div', { class: 'vs-sec vs-missed' }, h('small', null, 'Missed'), h('span', null, missed.join(' • '))));
+  const got = summary.stars.filter(Boolean).length;
+  const starsEl = h('div', { class: 'vc-stars vs-stars', role: 'img', 'aria-label': `${got} of 3 stars` }, ...summary.stars.map((on, i) =>
+    h('div', { class: 'vc-star' + (on ? ' on' : ''), title: labels[i] }, svg(ICONS.star, 'star' + (on ? ' on' : '')))));
+  details.push(h('ul', { class: 'vd-stars', 'aria-label': 'Star goals' }, ...summary.stars.map((on, i) =>
+    h('li', { class: on ? 'on' : '' }, svg(ICONS.star, 'star' + (on ? ' on' : '')), h('span', null, labels[i]), h('small', null, on ? 'Earned' : 'Missed')))));
 
+  // Two or three highlights of the fight, big and countable
   const records = shownRecords(params, true);
-  const fs = params.fightStats as { damage?: number; bestGrade?: TimingGrade | null; bestUnits?: number } | undefined;
-  if (fs?.damage) card.append(h('div', { class: 'vs-sec vs-best' }, svg(ICONS.swords, 'ico'), bestStrikeLine(fs.damage, fs.bestGrade ?? null, fs.bestUnits ?? 0)));
-  if (records.length) card.append(h('div', { class: 'vs-sec vs-records' }, ...records.map((t, i) => h('span', { class: 'vs-record', style: `animation-delay:${600 + i * 160}ms` }, svg(ICONS.star, 'ico'), t))));
+  const fs = params.fightStats as { damage?: number; bestGrade?: TimingGrade | null; bestUnits?: number; perfects?: number; surges?: number; streak?: number } | undefined;
+  const cells: Array<[number, string]> = [];
+  if (fs?.damage) cells.push([fs.damage, 'Best hit']);
+  if (fs?.perfects) cells.push([fs.perfects, fs.perfects === 1 ? 'Perfect' : 'Perfects']);
+  if (fs?.surges) cells.push([fs.surges, fs.surges === 1 ? 'Surge' : 'Surges']);
+  if (cells.length < 3 && (fs?.streak ?? 0) > 1) cells.push([fs!.streak!, 'Best streak']);
+  if (cells.length) card.append(h('div', { class: 'vs-sec vs-high', 'data-n': String(cells.length) }, ...cells.slice(0, 3).map(([n, label]) =>
+    h('span', { class: 'vh-cell' }, h('b', { class: 'num', 'data-n': String(n) }, n.toLocaleString('en-US')), h('small', null, label)))));
+  if (fs?.damage) details.push(h('div', { class: 'vs-sec vs-best' }, svg(ICONS.swords, 'ico'), bestStrikeLine(fs.damage, fs.bestGrade ?? null, fs.bestUnits ?? 0)));
+  if (records.length) card.append(h('div', { class: 'vs-sec vs-records' }, ...records.slice(0, 2).map((t, i) => h('span', { class: 'vs-record', style: `animation-delay:${1500 + i * 160}ms` }, svg(ICONS.star, 'ico'), t))));
+  if (summary.xp && summary.xp.total > 0) details.push(h('ul', { class: 'vd-xp', 'aria-label': 'XP earned' }, ...summary.xp.rows.filter((r) => r.amount > 0).map((r) => h('li', null, h('span', null, r.label), h('b', { class: 'num' }, `+${r.amount} XP`)))));
 
   // XP: itemised rows with a rising tick, the level bar filling row by row, the level-up moment and the carrot (ui/xp_tally.ts)
   if (summary.xp && summary.xp.total > 0) {
@@ -575,8 +598,10 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   const order = orderLoot(summary.fixedRewards, summary.heroesUnlocked, summary.trophies, summary.bountyTokens);
   // a new skin leads with the large silhouette reveal on the hero who wears it
   const showcase = order.find((e) => e.kind === 'new' && e.item === 'skin') as { kind: 'new'; item: 'skin'; id: string } | undefined;
-  if (showcase) card.append(h('div', { class: 'vs-sec vs-show' }, revealBlock('skin', showcase.id, 120)));
-  const loot = lootRow(order.filter((e) => e !== showcase).reverse(), summary);
+  // (alone only: with more loot it joins the row, so the card never grows past the screen)
+  const solo = order.length === 1 ? showcase : undefined;
+  if (solo) card.append(h('div', { class: 'vs-sec vs-show' }, revealBlock('skin', solo.id, 120)));
+  const loot = lootRow(order.filter((e) => e !== solo).reverse(), summary);
   if (loot) {
     card.append(loot.el);
     Object.assign(card, { lootPlay: loot.play, lootSkip: loot.skip, lootMs: loot.ms });
@@ -598,7 +623,8 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
   if (w && aw) {
     // Mastery ranks: crest, XP bar with count-up, bonus lines and the rank-up moment (see ui/mastery.ts)
     const blockM = victoryMasteryBlock(aw, masteryStatus(s, wid));
-    card.append(blockM.el);
+    // a rank-up is a moment and stays on the card; plain progress goes to the details
+    if (aw.rankAfter > aw.rankBefore) card.append(blockM.el); else details.push(blockM.el);
     if (aw.rankAfter > aw.rankBefore) { card.dataset.rankup = wid; card.dataset.rankFrom = String(aw.rankBefore); card.dataset.rankTo = String(aw.rankAfter); }
     Object.assign(card, { mstPlay: blockM.play, mstFinish: blockM.finish });
   } else if (w) {
@@ -610,7 +636,7 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
     const gain = (sg > 0 ? sg : 0) + dupGain;
     const before = Math.max(0, mi.points - gain);
     const lvlUp = summary.masteryLevelUp && summary.masteryWeapon === wid;
-    card.append(h('div', { class: 'vs-sec vs-row vs-mastery', 'data-levelup': lvlUp ? `${w.name} · Level ${mi.level}` : null }, h('small', null, 'Mastery'), h('b', null, w.name),
+    details.push(h('div', { class: 'vs-sec vs-row vs-mastery', 'data-levelup': lvlUp ? `${w.name} · Level ${mi.level}` : null }, h('small', null, 'Mastery'), h('b', null, w.name),
       h('span', { class: 'ps-bar' }, h('i', { style: { width: `${Math.min(100, (before / max) * 100)}%` } }),
         gain ? h('i', { class: 'gain', style: { left: `${Math.min(100, (before / max) * 100)}%`, width: `${Math.min(100, (gain / max) * 100)}%` } }) : null),
       h('span', { class: 'num' }, mi.mastered ? 'Mastered' : `Lv ${mi.level}${gain ? ` +${gain}` : ''}${summary.masteryLevelUp && summary.masteryWeapon === wid ? ' Level up!' : ''}`)));
@@ -642,14 +668,15 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
       });
       row.append(claim);
     } else row.append(h('span', { class: 'num' }, `${have}/${v.target}${added > 0 ? ` (+${added})` : ''}`));
-    card.append(row);
+    details.push(row);
   }
 
   // What's next (core/goals.ts): the single best next goal with a one-tap button; the contracts already listed above are not repeated.
   const shownIds = new Set(shown.map((v) => `contract.${v.def.id}`));
-  const featRow = featVictoryRow(); if (featRow) card.append(featRow); // Feats completed by this fight (ui/feats.ts)
+  const featRow = featVictoryRow(); if (featRow) details.push(featRow); // Feats completed by this fight (ui/feats.ts)
   const next = whatsNext((g) => shownIds.has(g.id) || g.id === 'claim.contract' || (!!featRow && g.id === 'claim.feats'));
-  if (next) card.append(next);
+  if (next) details.push(next);
+  Object.assign(card, { starsEl, details } satisfies VictoryParts);
   return card;
 }
 
@@ -994,6 +1021,20 @@ function pityLine(out: ChestOutcome): HTMLElement | null {
  * Defeat: the enemy holds the field, the hero stands spent (dimmed idle pose, no kneel art exists), and the
  * actions read in one order: Retry (primary), Change loadout (secondary), quiet links (Practice, Home).
  */
+/** The one thing that makes the next try stronger right now: a better weapon already owned, runes left out of their sockets, else the loadout. */
+function strongerNow(): { label: string; sub: string; apply: () => boolean } | null {
+  try {
+    const s = store.save, now = loadoutPower(s).total;
+    const best = s.ownedWeapons.filter((id) => id !== s.loadout.weapon).map((id) => ({ id, p: loadoutPower(s, { weapon: id }).total })).sort((a, b) => b.p - a.p)[0];
+    if (best && best.p > now) return { label: `Equip ${itemName(best.id)}`, sub: `+${best.p - now} Power`, apply: () => { const r = equip(store.save, { weapon: best.id }); if (r.ok) store.set(r.save); return r.ok; } };
+    if (forgeOpen(s)) {
+      const n = autoSocket(s), gain = n === s ? 0 : loadoutPower(n).total - now;
+      if (gain > 0) return { label: 'Socket your best runes', sub: `+${gain} Power`, apply: () => { store.set(autoSocket(store.save)); return true; } };
+    }
+  } catch { /* the plain loadout button covers it */ }
+  return null;
+}
+
 register('defeat', (params) => {
   const missionId = String(params?.missionId ?? store.save.selectedMission);
   const m = getMission(missionId);
@@ -1006,11 +1047,14 @@ register('defeat', (params) => {
   const lo = s.loadout;
   const rig = buildRig({ hero: lo.hero, skin: lo.skin, weapon: lo.weapon, family: getWeapon(lo.weapon)?.family, pose: 'idle', height: 260 });
   rig.classList.add('df-hero');
-  const title = reason === 'jam' ? 'No room left' : 'You fell';
+  // kind first: how close it was is the first thing you read
+  const foeState = s.activeEncounter?.missionId === missionId ? s.activeEncounter.combat.enemy : null;
+  const near = !!foeState && foeState.hp > 0 && foeState.hp <= foeState.maxHp * 0.35;
+  const title = near ? 'So close' : reason === 'jam' ? 'No room left' : 'Not this time';
   const causeKind = reason === 'jam' ? 'jam' : String(params?.causeKind ?? 'attack');
   const cause = String(params?.cause ?? '');
   const why = reason === 'jam'
-    ? `No piece in the tray fit the board, and the breakout was not taken. ${enemy} holds the field.`
+    ? `No piece in the tray fit the board.`
     : causeKind === 'burn' ? `The burn wore you down. ${enemy} outlasted you.`
     : causeKind === 'thorns' ? `A thorn burst landed the final blow. ${enemy} holds the field.`
     : attackCauseLine(enemy, cause, s.activeEncounter?.missionId === missionId ? s.activeEncounter.combat : null);
@@ -1030,27 +1074,28 @@ register('defeat', (params) => {
   // Retry mercy (boss / elite): shown only when core provides it.
   const mercy = mercyFor(missionId);
   const records = shownRecords(params ?? undefined, false);
-  const cheer = records[0] ?? (canRetry ? 'So close. One more run.' : 'Every run teaches you something.');
 
   // Consolation XP (core/recordLoss): one compact row, the bar nudging forward and a hopeful line; a level is celebrated only if one was gained.
   const dxp = params?.xp as XpSummary | null | undefined;
   const dTally = dxp && dxp.total > 0 ? createXpTally(dxp, { kind: 'defeat' }) : null;
-  // What's next after a loss: a goal that is close (never the mission you just lost; Retry stays primary).
-  const defeatNext = whatsNext((g) => g.id.startsWith('mission.') || g.kind === 'next' || g.kind === 'ready');
   const retryBtn = canRetry ? button('Retry', 'gold big wide glow', () => app.replace('combat', { retry: true })) : null;
-  const loadoutBtn = button('Change loadout', retryBtn ? 'plum wide' : 'gold wide glow', () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); });
+  // one stronger-now action: it applies the change, then opens the fight's loadout so the new power is seen before the next try
+  const up = strongerNow();
+  const toPreview = () => { abandon(); app.reset('campaign'); app.push('preview', { missionId }); };
+  const loadoutBtn = up
+    ? button(h('span', { class: 'ik-cta-t' }, h('b', null, up.label), h('small', null, up.sub)), `${retryBtn ? 'plum' : 'gold glow'} wide ik-chestcta df-up`, () => { if (up.apply()) { sfx('equip'); buzz(15); } toPreview(); })
+    : button('Change loadout', retryBtn ? 'plum wide' : 'gold wide glow', toPreview);
   el.append(st.el, h('div', { class: 'rw-veil dark' }), h('div', { class: 'df-vignette' }),
     h('div', { class: 'rw-top' }, h('div', { class: 'ribbon-wrap' }, h('h1', { class: 'ribbon defeat' }, 'Defeat')),
       m ? h('span', { class: 'df-where' }, `${m.chapter}-${m.index} ${m.name}${m.encounters.length > 1 && ae ? ` • Fight ${ae.encounterIndex + 1}/${m.encounters.length}` : ''}`) : null),
     h('div', { class: 'df-scene' }, rig, foe),
     h('div', { class: 'panel df-panel' },
       h('h2', null, title),
-      h('p', null, why),
+      h('p', { class: 'df-why' }, near && foeState ? `${enemy} had ${foeState.hp} HP left.` : why),
       mercy > 0 ? h('p', { class: 'df-mercy' }, h('b', null, 'Mercy:'), ` enemy -${Math.round(mercy)}% HP next try`) : null,
-      h('p', { class: 'df-tip' }, tip),
-      h('p', { class: 'df-cheer' + (records.length ? ' record' : '') }, cheer),
-      dTally?.el,
-      defeatNext),
+      h('p', { class: 'df-tip' }, h('b', null, 'Try this'), h('span', null, tip.replace(/^Tip: /, '').replace(/^./, (c) => c.toUpperCase()))),
+      records.length ? h('p', { class: 'df-cheer record' }, records[0]) : null,
+      dTally?.el),
     h('div', { class: 'df-actions' },
       retryBtn, loadoutBtn,
       h('div', { class: 'df-links' },

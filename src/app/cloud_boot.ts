@@ -77,7 +77,9 @@ function notes(): void {
   }
   const f = store.save.flags;
   const hasProgress = Object.values(store.save.progress ?? {}).some((p) => p?.cleared);
-  if (!f.saveNoteSeen && hasProgress && !store.save.pendingReveal) {
+  // the first session stays about the fights: this note waits until the opening missions are behind the player
+  const settled = Object.values(store.save.progress ?? {}).filter((x) => x?.cleared).length >= 5;
+  if (!f.saveNoteSeen && hasProgress && settled && !store.save.pendingReveal) {
     openSaveNote();
   }
 }

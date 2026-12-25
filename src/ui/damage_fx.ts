@@ -170,11 +170,11 @@ export function planDamage(spec: DmgSpec, reduced = false): DmgPlan {
   const tier = spec.kind === 'heal' ? (Math.min(2, tierFor(spec.amount, spec.max, 'miss')) as Tier)
     : spec.kind === 'guard' ? (Math.min(2, tierFor(spec.amount, spec.max)) as Tier)
       : tierFor(spec.amount, spec.max, spec.grade, spec.killed, spec.hpBefore);
-  const slow = spec.killed ? 1.3 : 1;
+  const slow = spec.killed ? 1.12 : 1;
   const chips = spec.hits && spec.hits.length > 1 ? Math.min(4, spec.hits.length - 1) : Math.min(3, spec.parts?.length ?? 0);
   if (reduced) return { tier, land: 0, hold: 700, chips, slow };
   const land = chips > 0 ? tallyTimes(chips, slow).land : 90 * slow;
-  const hold = Math.max(780, land + (tier >= 2 ? 640 : 520)) * (spec.killed ? 1.1 : 1);
+  const hold = Math.max(780, land + (spec.killed ? 560 : tier >= 2 ? 640 : 520)); // a killing number hands over to the K.O. stamp
   return { tier, land: Math.round(land), hold: Math.round(hold), chips, slow };
 }
 

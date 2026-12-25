@@ -1,42 +1,48 @@
 /**
- * Campaign: one chapter's map with eight path nodes, chapter switcher, star progress, the selected
- * collection goal, and a mission drawer (objectives, enemies, featured loot, Start).
- * The map scrolls; its scroll position and selection survive pushes (the screen DOM is kept).
+ * Campaign: the journey map. One chapter's painted land with eight stops on its road: fallen foes stand as trophies with
+ * their stars, the next foe waits in full colour with the hero token at its side, the ones after it are silhouettes under
+ * fog, and the boss looms over its lair at the end. After a win the token walks the road, the camera follows and the fog lifts.
+ *
+ * The dock shows one mission (foe, weakness, Power against what is asked, stars, reward, Start); tapping the title opens
+ * the gallery of the eleven lands. Looks: css/journey.css; region particles: css/map.css.
  */
-import { h, svg, anim } from '../dom';
-import { register, app } from '../../app/app';
+import { h, svg } from '../dom';
+import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { sfx, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
-import { button, iconBtn, itemArt, enemyArtKey, starRow, rarityTag } from '../components';
+import { button, iconBtn, itemArt, enemyArtKey, starRow } from '../components';
 import { mapKey } from './home';
 import {
-  CHAPTERS, chapterMissions, getMission, isMissionCleared, isMissionUnlocked, highestUnlockedChapter, frontierMission, prevMission, chapterArt, recommendedLevel,
+  CHAPTERS, chapterMissions, getMission, isMissionCleared, isMissionUnlocked, highestUnlockedChapter, frontierMission, prevMission, chapterArt, recommendedPower,
 } from '../../core/content/campaign';
-import { chapterStars, starFlags, selectMission, pursuitInfo, pursuitTiers, missionRewardPreview, chapterBrief, type BriefReward } from '../../core/progression';
-import { levelStatus } from '../../core/xp';
+import { chapterStars, selectMission, missionRewardPreview, chapterBrief, type BriefReward } from '../../core/progression';
+import { loadoutPower, missionPaysRune, POWER_SCALE } from '../../core/runes';
 import { enemyTint } from '../../core/content/enemies';
-import { goalIcon, missionHook } from '../goals';
-import { itemName, itemRarity } from '../../core/content/items';
-import type { MissionDef } from '../../core/types';
-import { openModal, closeModal } from '../../app/app';
+import { missionHook } from '../goals';
+import type { EnemyDef, MissionDef } from '../../core/types';
 import { CHALLENGE_LIST, challengeUnlocked, challengeLockText, challengeRecord, challengePanelOpen, type ChallengeDef, type Reward } from '../core_adapters';
-import { getHero, getSkin, getWeapon, itemKind } from '../../core/content/items';
+import { getHero, getSkin, getWeapon, itemKind, itemName } from '../../core/content/items';
 import { turnsText } from '../../core/challenges';
 import { crestArt, crestName } from './journal';
 import { bodyThumb } from './preview';
 import { climbChip } from './climb';
-import { MAP_DEFS, frameFor, laurel, legPath, SWORDS_GLYPH, REGION_FX, type Pt } from './map_art';
+import { legPath, REGION_FX, type Pt } from './map_art';
 import { motion } from '../motion';
 import { rewardIcon as kitIcon } from '../itemkit';
 import { chestEl } from '../chest_art';
+import { elementIcon, ELEMENT_NAME } from '../element_icons';
+import { foePortrait, heroPortrait } from '../portraits';
+import { runeSocketArt } from '../rune_art';
 
 /** Node positions along the painted path, in painting fractions (shared map composition). */
 export const NODE_POS: Array<[number, number]> = [
   [0.44, 0.895], [0.22, 0.715], [0.40, 0.605], [0.74, 0.525], [0.50, 0.455], [0.29, 0.395], [0.60, 0.305], [0.80, 0.232],
 ];
 const MAP_ASPECT = 1080 / 1910;
+/** The painting is drawn a little taller than its own shape, so the stops have air between them and the camera has a road to travel. */
+const STRETCH = 1.12;
 
 /** Map painting of a chapter (chapters without their own borrow one, see campaign.ts `art`) and its colour grade. */
 function chapterMap(c: number): { key: string; filter: string } {
@@ -48,235 +54,353 @@ function paintMap(bg: HTMLImageElement, c: number): void {
   bg.src = img(m.key);
   bg.style.filter = m.filter;
 }
+const fmt = (n: number) => n.toLocaleString('en-US');
+/** Power against what a mission asks: ready, a little under, or well under. */
+export function powerCheck(m: MissionDef): { have: number; need: number; tone: 'ok' | 'near' | 'low' } {
+  const have = loadoutPower(store.save).total, need = recommendedPower(m) * POWER_SCALE;
+  return { have, need, tone: have >= need ? 'ok' : have >= need * 0.9 ? 'near' : 'low' };
+}
+/** "Power 1,240 / 1,100" with its tone; shared by the dock and the briefing. */
+export function powerPill(m: MissionDef): HTMLElement {
+  const p = powerCheck(m);
+  return h('span', { class: `jd-power t-${p.tone}`, 'aria-label': `Your Power ${p.have}, recommended ${p.need}` },
+    h('small', null, 'Your Power'), h('span', null, h('b', { class: 'num' }, fmt(p.have)), h('em', { class: 'num' }, ` / ${fmt(p.need)}`)));
+}
+/** The foe a mission is about: its last fight. */
+export const leadFoe = (m: MissionDef): EnemyDef => m.encounters[m.encounters.length - 1].enemy;
 
-/** Level chip tone against the chapter's recommended level: ready, a little under, or well under. */
-function levelTone(level: number, rec: number): 'ok' | 'near' | 'low' {
-  return level >= rec ? 'ok' : level >= rec - 3 ? 'near' : 'low';
+const KIND_LABEL: Record<MissionDef['kind'], string> = { standard: 'Mission', challenge: 'Elite', boss: 'Boss' };
+
+/** What a stop still pays, as one small picture. */
+function rewardHint(m: MissionDef, size: number): HTMLElement {
+  const item = m.tutorialChest ?? m.firstClearReward?.find((r) => r.kind !== 'hero')?.id;
+  if (m.kind === 'boss') return chestEl('vault', size + 8);
+  if (item) return kitIcon({ kind: 'item', id: item }, size);
+  if (missionPaysRune(m.id)) return runeSocketArt(size);
+  return chestEl('victory', size);
 }
 
-/** Stars already shown per mission this session, so a newly earned star pops once (undefined = first sight, no pop). */
-const shownStars = new Map<string, number>();
-
-const KIND_LABEL: Record<MissionDef['kind'], string> = { standard: 'Mission', challenge: 'Challenge', boss: 'Boss' };
-
-/** Chapters whose "new region" title card already played in this app session. */
-const introShown = new Set<number>();
+// ---------------------------------------------------------------- the walk after a win
+/** The walk about to play or playing: the results flow asks to open the next briefing while it runs, so that waits for the end. */
+let walk: { id: string; after: (() => void) | null } | null = null;
+/** True when the token is walking to `missionId`: the briefing opens by itself when it arrives (ui/story_flow.ts). */
+export function walkClaims(missionId: string): boolean {
+  if (!walk || walk.id !== missionId) return false;
+  walk.after = () => { if (app.topName === 'campaign' && !app.modalLayer) app.push('preview', { missionId }); };
+  return true;
+}
 
 register('campaign', () => {
-  const el = h('div', { class: 'campaign-screen' });
+  const el = h('div', { class: 'campaign-screen jm' });
   let chapter = getMission(store.save.selectedMission)?.chapter ?? 1;
   let selected = store.save.selectedMission || frontierMission(store.save);
-  /** The dock's details (enemies, star objectives, next goal) are tap-to-expand; kept while the screen lives. */
-  let detailOpen = false;
 
-  const header = h('div', { class: 'cmp-head' });
-  const scroller = h('div', { class: 'cmp-map scroll-y' });
-  const map = h('div', { class: 'cmp-canvas' });
-  scroller.appendChild(map);
-  // Nodes live in a layer sized to the painting, so NODE_POS fractions land on the painted path.
-  const nodeLayer = h('div', { class: 'cmp-nodes' });
-  const goal = h('button', { class: 'dk-goal', type: 'button' });
-  const dock = h('div', { class: 'cmp-dock' });
-  const chalBtn = h('button', { class: 'bc-chip', type: 'button' });
-  /** Belfry (climb mode) entry, left of the dock; hidden until chapter 1 is cleared (screens/climb.ts). */
+  const header = h('div', { class: 'jm-head' });
+  const scroller = h('div', { class: 'jm-scroll scroll-y' });
+  const canvas = h('div', { class: 'jm-canvas' });
+  const bg = h('img', { class: 'map-bg', alt: '' }) as HTMLImageElement;
+  const fog = h('div', { class: 'jm-fog', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i'));
+  const fx = h('div', { class: 'cmp-fx', 'aria-hidden': 'true' });
+  const trailSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  trailSvg.setAttribute('class', 'jm-trail'); trailSvg.setAttribute('aria-hidden', 'true');
+  const nodes = h('div', { class: 'jm-nodes' });
+  const token = h('div', { class: 'jm-token', 'aria-hidden': 'true' });
   const climbBtn = climbChip() as HTMLButtonElement & { paint?: () => void };
-  el.append(scroller, header, dock);
+  const chalBtn = h('button', { class: 'bc-chip', type: 'button' });
+  const jump = h('button', { class: 'jm-jump', type: 'button' });
+  const modes = h('div', { class: 'jm-modes' }, climbBtn, jump, chalBtn);
+  const dock = h('div', { class: 'jm-dock' });
+  canvas.append(bg, h('div', { class: 'jm-fade' }), fog, fx, trailSvg, nodes, token);
+  scroller.append(canvas);
+  el.append(scroller, header, h('div', { class: 'jm-foot' }, modes, dock));
 
-  // ---- map fit: the whole path (nodes 1..8) sits between the header and the collapsed dock ----
-  // The dock (plus the Challenges chip above it) is the "occupied" bottom band. The map is fitted against the COLLAPSED band, and
-  // whenever the dock is taller (details open) the map gets scroll room for it, so any node can always be brought into the free area.
-  let fits = true;
-  let collapsedOcc = 0;
-  /** Pixels of the screen covered from the bottom by the dock and its chip, right now. */
-  const occupied = () => {
-    const er = el.getBoundingClientRect(), dr = dock.getBoundingClientRect();
-    const chip = chalBtn.hidden && climbBtn.hidden ? 0 : Math.max(chalBtn.hidden ? 0 : chalBtn.offsetHeight, climbBtn.hidden ? 0 : climbBtn.offsetHeight) + 8;
-    return Math.max(0, Math.round(er.bottom - dr.top + chip + 6));
-  };
-  const layoutMap = () => {
-    const W = el.clientWidth, Hs = el.clientHeight;
-    if (!W || !Hs) return;
-    const occNow = occupied();
-    if (!detailOpen || !collapsedOcc) collapsedOcc = occNow;
-    el.style.setProperty('--dock-h', `${occNow}px`);
-    const nat = W / MAP_ASPECT;
-    const winTop = header.offsetHeight + 4;
-    const winBot = Hs - collapsedOcc;
-    const span = NODE_POS[0][1] - NODE_POS[NODE_POS.length - 1][1];
-    const need = 88; // boss node radius above the top node, node radius + star row below the lowest
-    const q = Math.max(0.78, Math.min(1, (winBot - winTop - need) / (span * nat)));
-    const H = Math.round(nat * q);
-    fits = span * H + need <= winBot - winTop + 2;
-    const topNode = NODE_POS[NODE_POS.length - 1][1] * H;
-    map.style.setProperty('--map-h', `${H}px`);
-    // A compressed map gets tighter node decorations (smaller star rows and ticks) so neighbouring nodes never touch.
-    map.classList.toggle('compact', q < 0.9);
-    map.style.marginTop = `${Math.round(winTop + 6 - (topNode - 46))}px`;
-    // Scroll room: enough for the lowest node (and its stars) to clear the covered band, whichever way the dock is.
-    const belowNode = H * (1 - NODE_POS[0][1]);
-    const pad = Math.max(0, Math.round(occNow + 70 - belowNode));
-    map.style.setProperty('--map-pad', fits && !detailOpen ? '0px' : `${pad}px`);
-    scroller.style.paddingTop = '0px';
+  // ---------------------------------------------------------------- layout and camera
+  let W = 0, H = 0, marginTop = 0, winTop = 0, winBot = 0, maxScroll = 0;
+  const at = (i: number): Pt => [NODE_POS[i][0] * W, NODE_POS[i][1] * H];
+  const layout = () => {
+    const w = el.clientWidth, hs = el.clientHeight;
+    if (!w || !hs) return;
+    W = w; H = Math.round((W / MAP_ASPECT) * STRETCH);
+    const foot = dock.parentElement!;
+    winTop = header.offsetHeight;
+    winBot = Math.round(foot.getBoundingClientRect().top - el.getBoundingClientRect().top);
+    const bossTop = NODE_POS[7][1] * H - (W < 350 ? 104 : 124);
+    marginTop = Math.max(0, Math.round(winTop + 6 - bossTop));
+    const pad = Math.max(0, Math.round(hs - winBot + 58 - (1 - NODE_POS[0][1]) * H));
+    canvas.style.setProperty('--map-h', `${H}px`);
+    canvas.style.marginTop = `${marginTop}px`;
+    canvas.style.height = `${H + pad}px`;
+    maxScroll = Math.max(0, marginTop + H + pad - hs);
     drawTrail();
-    placeFlag();
+    if (!walking) { placeToken(); placeFog(); }
+  };
+  const camFor = (y: number) => Math.max(0, Math.min(maxScroll, marginTop + y - (winTop + winBot) / 2));
+  let glideRaf = 0;
+  const stopGlide = () => { cancelAnimationFrame(glideRaf); glideRaf = 0; };
+  /** Move the camera so that map height `y` sits in the middle of the free window. */
+  const glide = (y: number, ms: number) => {
+    stopGlide();
+    const from = scroller.scrollTop, to = camFor(y);
+    if (store.reduced || ms <= 0 || Math.abs(to - from) < 3) { scroller.scrollTop = to; return; }
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms), e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+      scroller.scrollTop = from + (to - from) * e;
+      glideRaf = k < 1 ? requestAnimationFrame(step) : 0;
+    };
+    glideRaf = requestAnimationFrame(step);
+  };
+  scroller.addEventListener('pointerdown', () => { stopGlide(); if (walking) finishWalk(); }, { passive: true });
+  scroller.addEventListener('wheel', stopGlide, { passive: true });
+  /** Bring a stop into the free window; leaves the camera alone when it is already comfortably in view. */
+  const focus = (id: string, ms: number, force = false) => {
+    const m = getMission(id);
+    if (!m || !H) return;
+    const y = NODE_POS[m.index - 1][1] * H - (m.kind === 'boss' ? 46 : 0);
+    const on = marginTop + y - scroller.scrollTop;
+    if (!force && on > winTop + 74 && on < winBot - 66) return;
+    glide(y, ms);
   };
   if ('ResizeObserver' in window) {
-    const ro = new ResizeObserver(() => requestAnimationFrame(() => { layoutMap(); }));
-    ro.observe(header); ro.observe(el); ro.observe(dock);
+    const ro = new ResizeObserver(() => requestAnimationFrame(layout));
+    ro.observe(el); ro.observe(dock); ro.observe(header);
   }
-  /** Which challenge card is expanded in the panel (kept while the screen lives). */
-  let chalOpen: string | null = null;
 
-  const select = (id: string, scrollTo = false) => {
+  // ---------------------------------------------------------------- trail, token, fog
+  /** Index (0..7) of the stop the hero stands at in this chapter, or -1 when the road goes on elsewhere. */
+  const heroAt = (): number => {
+    const f = getMission(frontierMission(store.save))!;
+    return f.chapter === chapter ? f.index - 1 : -1;
+  };
+  /** How far down the road from a stop's centre the token stands. */
+  const standOff = (i: number) => radius(i) + 24;
+  const radius = (i: number) => (i === 7 ? 44 : 30) * (W < 350 ? 0.86 : 1);
+  const leg = (i: number): string => legPath(at(Math.max(0, i - 1)), at(i), at(i + 1), at(Math.min(7, i + 2)));
+  const mkPath = (d: string, cls: string) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('pathLength', '100'); return p; };
+  /** Travelled legs glow; the leg into the next foe is lit and flowing; the rest is a faint row of stones. */
+  const drawTrail = () => {
+    if (!W) return;
+    trailSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const ms = chapterMissions(chapter), out: SVGElement[] = [], here = heroAt();
+    for (let i = 0; i < 7; i++) {
+      const d = leg(i), open = isMissionCleared(store.save, ms[i].id);
+      if (!open) { out.push(mkPath(d, 'jt-ahead')); continue; }
+      const fresh = i + 1 === here ? ' to' : '';
+      out.push(mkPath(d, 'jt-bed' + fresh), mkPath(d, 'jt-glow' + fresh), mkPath(d, 'jt-line' + fresh));
+      if (fresh) out.push(mkPath(d, 'jt-flow'));
+    }
+    trailSvg.replaceChildren(...out);
+  };
+  /** Where the token rests for a stop: on the road just before it. */
+  const restAt = (i: number): Pt => {
+    const [x, y] = at(i);
+    if (i === 0) return [x - radius(0) - 26, y + 14];
+    const p = mkPath(leg(i - 1), ''), len = p.getTotalLength(), q = p.getPointAtLength(Math.max(0, len - standOff(i)));
+    return [q.x, q.y];
+  };
+  const placeToken = () => {
+    const i = heroAt();
+    token.hidden = i < 0 || !W;
+    if (token.hidden) return;
+    const [x, y] = restAt(i);
+    token.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  };
+  /** The fog bank covers the road beyond the next stop; its lower edge follows the frontier. */
+  const fogY = (i: number): number => (i < 0 ? (isMissionCleared(store.save, `c${chapter}m8`) ? 0 : H * 0.8) : i >= 7 ? 0 : Math.max(0, at(i)[1] - (W < 350 ? 62 : 74)));
+  const placeFog = () => { const y = fogY(heroAt()); fog.style.transform = `translateY(${Math.round(y - H)}px)`; fog.classList.toggle('gone', y <= 0); };
+
+  const paintToken = () => {
+    const lo = store.save.loadout;
+    token.replaceChildren(h('span', { class: 'jm-pin' }, heroPortrait(lo.hero, lo.skin, 40)));
+  };
+
+  // ---------------------------------------------------------------- stops
+  const shownStars = new Map<string, number>();
+  const renderNodes = (enter: boolean) => {
+    const here = heroAt(), out: HTMLElement[] = [];
+    for (const m of chapterMissions(chapter)) {
+      const i = m.index - 1, [x, y] = NODE_POS[i];
+      const cleared = isMissionCleared(store.save, m.id), unlocked = isMissionUnlocked(store.save, m.id);
+      const stars = store.save.progress[m.id]?.stars ?? 0;
+      const foe = leadFoe(m), boss = m.kind === 'boss';
+      const state = cleared ? 'cleared' : unlocked ? 'cur' : 'locked';
+      const n = h('button', {
+        class: `jn k-${m.kind} ${state}${m.id === selected ? ' sel' : ''}`, type: 'button', 'data-id': m.id, style: `left:${x * 100}%;top:${y * 100}%;--i:${m.index}`,
+        'aria-label': `${m.chapter}-${m.index} ${m.name}, ${KIND_LABEL[m.kind]}: ${foe.name}${cleared ? `, cleared, ${stars} stars` : unlocked ? ', next' : ', locked'}`,
+      });
+      if (boss) {
+        const im = h('img', { class: 'jb-foe', src: img(enemyArtKey(foe.id)), alt: '', draggable: 'false' });
+        if (unlocked) im.style.filter = enemyTint(foe.id);
+        n.append(h('i', { class: 'jb-gate' }), h('i', { class: 'jb-ground' }), h('span', { class: 'jb-body' }, im));
+        if (cleared) n.append(h('i', { class: 'jb-flag' }));
+      } else {
+        n.append(h('i', { class: 'jn-shadow' }), ...(state === 'cur' ? [h('i', { class: 'jn-ping' })] : []),
+          h('span', { class: 'jn-body' }, h('i', { class: 'jn-rim' }), h('span', { class: 'jn-pic' }, foePortrait(foe.id, 56, cleared ? { cls: 'fallen' } : unlocked ? {} : { cls: 'sil', zoom: 0.6 }))));
+      }
+      n.append(h('b', { class: 'jn-no num', 'aria-hidden': 'true' }, String(m.index)));
+      if (cleared) {
+        const row = starRow(stars, 13), was = shownStars.get(m.id);
+        row.querySelectorAll('.star.on').forEach((s, k) => { if (was !== undefined && k >= was) s.classList.add('pop'); });
+        shownStars.set(m.id, stars);
+        n.append(row);
+      } else n.append(h('span', { class: 'jn-pay', 'aria-hidden': 'true' }, rewardHint(m, 22)));
+      n.addEventListener('click', () => {
+        if (walking) return;
+        if (m.id === selected && unlocked) { sfx('tap'); buzz(10); app.push('preview', { missionId: m.id }); return; }
+        sfx('tick'); buzz(6); select(m.id);
+      });
+      out.push(n);
+      // Stops arrive along the road, nearest the hero first.
+      if (enter) motion(n, [{ opacity: 0, scale: '.7' }, { opacity: 1, scale: '1' }], { duration: 300, delay: 40 + Math.abs(i - Math.max(0, here)) * 45, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards', skipReduced: true });
+    }
+    nodes.replaceChildren(...out);
+  };
+  const markSelected = () => nodes.querySelectorAll<HTMLElement>('.jn').forEach((n) => n.classList.toggle('sel', n.dataset.id === selected));
+
+  const select = (id: string) => {
     selected = id;
     if (isMissionUnlocked(store.save, id)) store.set(selectMission(store.save, id));
-    renderNodes(false);
-    renderDock();
-    if (scrollTo) centerOn(id);
-    else requestAnimationFrame(() => { layoutMap(); centerOn(id, true); });
+    markSelected();
+    renderDock(true);
+    requestAnimationFrame(() => { layout(); focus(id, 420); });
   };
 
-  /** Bring a node into the free area (between the header and the dock) when it is hidden or too close to either. */
-  const centerOn = (id: string, smooth = false) => {
-    const m = getMission(id);
-    if (!m) return;
-    const to = (top: number) => { const t = Math.max(0, Math.round(top)); if (Math.abs(scroller.scrollTop - t) < 2) return; scroller.scrollTo({ top: t, behavior: smooth && !store.reduced ? 'smooth' : 'auto' }); };
-    if (fits && !detailOpen) { to(0); return; }
-    const node = nodeLayer.querySelector<HTMLElement>(`.node[data-id="${id}"]`);
-    const sr = scroller.getBoundingClientRect(), er = el.getBoundingClientRect();
-    const viewTop = header.offsetHeight + 24;
-    const viewBottom = er.height - occupied() - 30; // keep the stars row under the node visible too
-    const nodeY = node ? node.getBoundingClientRect().top + node.offsetHeight / 2 - sr.top + scroller.scrollTop : map.offsetTop + NODE_POS[m.index - 1][1] * map.clientHeight;
-    const cur = nodeY - scroller.scrollTop + (sr.top - er.top);
-    if (cur >= viewTop && cur <= viewBottom) return;
-    to(nodeY - (viewTop + viewBottom) / 2 - (sr.top - er.top));
-  };
-
-  /** Chapter picker: every region as a big card (stars, state); locked regions stay dim. */
-  const openPicker = () => {
-    sfx('tap');
-    const maxCh = highestUnlockedChapter(store.save);
-    const cards = CHAPTERS.map((c) => {
-      const open = c.id <= maxCh;
-      const done = isMissionCleared(store.save, `c${c.id}m8`);
-      const st = chapterStars(store.save, c.id);
-      const rec = recommendedLevel(c.id);
-      const b = h('button', { class: 'cp-card' + (c.id === chapter ? ' cur' : '') + (open ? '' : ' locked') + (done ? ' done' : '') + (c.id === CHAPTERS.length ? ' new' : ''), type: 'button', disabled: !open,
-        style: `--p:${c.theme.primary};--a:${c.theme.accent}`, 'aria-label': `Chapter ${c.id} ${c.region}${open ? `, ${st} of 24 stars` : `, locked. Defeat the previous chapter boss to open it`}, recommended level ${rec}` },
-        h('i', { class: 'num' }, String(c.id)),
-        h('span', { class: 'cp-txt' }, h('b', { class: 'display' }, c.region),
-          h('small', null, open ? `${st}/24 stars · Lv ${rec}` : c.id === maxCh + 1 ? `Beat ${CHAPTERS[c.id - 2].boss}` : `Lv ${rec}`)),
-        done ? svg(ICONS.check, 'ico cp-ok') : !open ? svg(ICONS.lock, 'ico cp-lk') : null);
-      b.addEventListener('click', () => { closeModal(); if (c.id !== chapter) setChapter(c.id); });
-      return b;
-    });
-    openModal(h('div', { class: 'panel cp-panel' },
-      h('div', { class: 'bc-top' }, h('div', { class: 'ribbon-wrap' }, h('h2', { class: 'ribbon small' }, 'World map')), iconBtn('close', 'Close', () => closeModal(), 'sm')),
-      h('div', { class: 'cp-grid' }, ...cards)));
-  };
-
-  const renderHeader = () => {
-    const meta = CHAPTERS[chapter - 1];
-    const maxCh = highestUnlockedChapter(store.save);
-    const prev = iconBtn('back', 'Previous chapter', () => { if (chapter > 1) setChapter(chapter - 1); }, 'sm');
-    const next = iconBtn('back', 'Next chapter', () => { if (chapter < maxCh) setChapter(chapter + 1); }, 'sm flip');
-    if (chapter <= 1) prev.classList.add('off');
-    if (chapter >= maxCh) next.classList.add('off');
-    const stars = chapterStars(store.save, chapter);
-    const starIco = svg(ICONS.star, 'ico'); starIco.style.cssText = 'width:15px;height:15px;color:var(--gold-hi)';
-    const pips = h('span', { class: 'cmp-pips', 'aria-hidden': 'true' }, ...CHAPTERS.map((c) =>
-      h('i', { class: (c.id === chapter ? 'cur ' : '') + (isMissionCleared(store.save, `c${c.id}m8`) ? 'done' : c.id <= maxCh ? 'open' : '') })));
-    const region = h('button', { class: 'cmp-region', type: 'button', 'aria-label': `${meta.region}, chapter ${chapter} of ${CHAPTERS.length}. Open the world map` },
-      h('h1', { class: 'cmp-name display' }, meta.region),
-      h('span', { class: 'cmp-meta' }, `Chapter ${chapter}/${CHAPTERS.length}`, h('i', null, '•'), starIco, h('b', { class: 'num' }, `${stars}/24`), h('s', { class: 'cmp-caret' })),
-      pips);
-    region.addEventListener('click', openPicker);
-    header.replaceChildren(prev, region, next, briefStrip());
-  };
-
-  // ---- Frostforge progression spine: what this chapter asks, what it pays, and the way forward ----
-  /** One compact row under the region title: recommended level, the star track (12 / 24), the boss's loot, and a jump to the frontier. */
-  const briefStrip = (): HTMLElement => {
-    const b = chapterBrief(store.save, chapter);
-    const lv = levelStatus(store.save).level;
-    const tone = levelTone(lv, b.recommendedLevel);
-    const lvChip = h('span', { class: `chb-lv t-${tone}`, title: `Recommended level ${b.recommendedLevel}. You are level ${lv}.` },
-      h('small', null, 'Rec'), h('b', { class: 'num' }, `Lv ${b.recommendedLevel}`));
-    const pct = Math.min(100, (b.stars / 24) * 100);
-    const track = h('span', { class: 'chb-track', style: `--pct:${pct}%` },
-      h('i', { class: 'chb-bar' }, h('i')),
-      ...b.starTrack.map((r) => h('span', { class: 'chb-mark' + (r.got ? ' got' : '') + (r.stars === 24 ? ' end' : ''), style: `--at:${((r.stars ?? 0) / 24) * 100}` },
-        kitIcon(r.kind === 'skin' ? { kind: 'skin', id: r.id } : { kind: 'tokens', amount: r.amount }, 20), h('small', { class: 'num' }, `${r.stars}`))));
-    const loot = h('span', { class: 'chb-loot' + (b.state === 'cleared' ? ' got' : '') },
-      ...b.bossRewards.filter((r) => r.kind === 'weapon' || r.kind === 'hero').map((r) => kitIcon(r.kind === 'hero' ? { kind: 'hero', id: r.id } : { kind: 'item', id: r.id }, 26)),
-      chestEl('vault', 24, 'chb-vault'),
-      b.state === 'cleared' ? svg(ICONS.check, 'ico chb-ok') : null);
-    const strip = h('button', { class: `cmp-brief st-${b.state}`, type: 'button', 'aria-label': `Chapter ${chapter} brief: ${b.goal} Recommended level ${b.recommendedLevel}, you are ${lv}. ${b.stars} of 24 stars.` },
-      lvChip, track, loot, h('span', { class: 'chb-more', 'aria-hidden': 'true' }, 'i'));
-    strip.addEventListener('click', () => { sfx('tap'); buzz(6); openBrief(); });
-    // Away from the frontier: one tap back to the next mission to play.
-    const front = getMission(frontierMission(store.save))!;
-    const wrap = h('div', { class: 'cmp-brief-row' }, strip);
-    if (front.chapter !== chapter && !isMissionCleared(store.save, front.id)) {
-      const go = h('button', { class: 'chb-go', type: 'button', 'aria-label': `Go to the next mission, ${front.chapter}-${front.index} ${front.name}` }, h('small', null, 'Next'), h('b', { class: 'num' }, `${front.chapter}-${front.index}`));
-      go.addEventListener('click', () => { sfx('tap'); setChapter(front.chapter); select(front.id); });
-      wrap.append(go);
-    }
-    return wrap;
-  };
-
-  /** The chapter brief sheet: goal, recommended level, progress, star rewards, chapter-complete rewards, and the next mission. */
-  const openBrief = () => {
-    const b = chapterBrief(store.save, chapter);
-    const meta = CHAPTERS[chapter - 1];
-    const lv = levelStatus(store.save).level;
-    const tone = levelTone(lv, b.recommendedLevel);
-    const tile = (r: BriefReward, sub: string) => {
-      const ico = r.kind === 'mode' ? h('span', { class: 'chbr-mode' }, svg(ICONS.campaign, 'ico'))
-        : r.kind === 'vault' ? h('span', { class: 'chbr-vault' }, chestEl('vault', 40))
-        : kitIcon(r.kind === 'tokens' ? { kind: 'tokens', amount: r.amount } : r.kind === 'hero' ? { kind: 'hero', id: r.id } : r.kind === 'skin' ? { kind: 'skin', id: r.id } : { kind: 'item', id: r.id }, 40);
-      return h('div', { class: 'chbr-tile' + (r.got ? ' got' : '') + (r.kind === 'weapon' && r.id ? ` r-${itemRarity(r.id) ?? 'common'}` : '') },
-        h('span', { class: 'chbr-ico' }, ico, r.got ? svg(ICONS.check, 'ico chbr-ok') : null),
-        h('span', { class: 'chbr-txt' }, h('small', null, sub), h('b', null, r.label)));
+  // ---------------------------------------------------------------- the walk
+  let walking = false;
+  const walkTimers: number[] = [];
+  const later = (ms: number, f: () => void) => { walkTimers.push(window.setTimeout(f, ms)); };
+  let endWalk: (() => void) | null = null;
+  const finishWalk = () => { endWalk?.(); };
+  /** A stop just opened: the fallen foe takes its stars, the token walks on, the camera follows, the fog lifts, the next foe steps out of the dark. */
+  const playWalk = (to: number) => {
+    walking = true;
+    const node = nodes.children[to] as HTMLElement | undefined;
+    const from = to - 1, a = restAt(from);
+    const p = mkPath(leg(from), ''), len = p.getTotalLength(), stop = Math.max(1, len - standOff(to));
+    const pts: Pt[] = [a]; for (let k = 0; k <= 12; k++) { const q = p.getPointAtLength((stop * k) / 12); pts.push([q.x, q.y]); }
+    token.hidden = false;
+    token.style.transform = `translate(${a[0].toFixed(1)}px, ${a[1].toFixed(1)}px)`;
+    fog.classList.remove('gone');
+    fog.style.transform = `translateY(${Math.round(fogY(from) - H)}px)`;
+    node?.classList.add('hush');
+    el.classList.add('walking');
+    glide(at(from)[1], 0);
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true; walking = false; endWalk = null;
+      walkTimers.forEach(clearTimeout); walkTimers.length = 0;
+      token.getAnimations().forEach((x) => x.cancel()); fog.getAnimations().forEach((x) => x.cancel());
+      el.classList.remove('walking'); node?.classList.remove('hush');
+      placeToken(); placeFog(); focus(`c${chapter}m${to + 1}`, 0, true);
+      const after = walk?.after; walk = null;
+      if (after) window.setTimeout(after, 260);
     };
-    const next = b.nextMissionId ? getMission(b.nextMissionId)! : null;
-    const action = b.state === 'locked'
-      ? h('div', { class: 'dr-locked' }, svg(ICONS.lock, 'ico'), h('span', null, b.lockText ?? 'Locked'))
-      : next ? button(`Play ${next.chapter}-${next.index} ${next.name}`, 'wide glow', () => { closeModal(); select(next.id); app.push('preview', { missionId: next.id }); })
-        : h('p', { class: 'chb-done' }, svg(ICONS.check, 'ico'), `${meta.region} cleared. Replay missions for stars and chests.`);
-    openModal(h('div', { class: 'panel chb-panel', role: 'dialog', 'aria-label': `Chapter ${chapter} brief` },
-      h('div', { class: 'bc-top' }, h('div', { class: 'ribbon-wrap' }, h('h2', { class: 'ribbon small' }, `Chapter ${chapter}`)), iconBtn('close', 'Close', () => closeModal(), 'sm')),
-      h('div', { class: 'chb-hero', style: `--p:${meta.theme.primary};--a:${meta.theme.accent}` },
-        h('b', { class: 'display' }, meta.region),
-        h('p', null, b.goal),
-        h('div', { class: 'chb-stats' },
-          h('span', { class: `chb-lv t-${tone}` }, h('small', null, 'Recommended'), h('b', { class: 'num' }, `Lv ${b.recommendedLevel}`), h('em', null, `You: Lv ${lv}`)),
-          h('span', { class: 'chb-stat' }, h('small', null, 'Missions'), h('b', { class: 'num' }, `${b.missionsCleared}/8`)),
-          h('span', { class: 'chb-stat' }, h('small', null, 'Stars'), h('b', { class: 'num' }, `${b.stars}/24`)))),
-      h('section', { class: 'chb-sec' }, h('h3', null, 'Star rewards'), h('div', { class: 'chbr-row' }, ...b.starTrack.map((r) => tile(r, `${r.stars} stars${r.got ? ' · earned' : ` · ${Math.max(0, (r.stars ?? 0) - b.stars)} to go`}`)))),
-      h('section', { class: 'chb-sec' }, h('h3', null, `Chapter complete: defeat ${b.boss}`), h('div', { class: 'chbr-grid' }, ...b.bossRewards.map((r) => tile(r, r.kind === 'weapon' ? 'Signature weapon' : r.kind === 'hero' ? 'New hero' : r.kind === 'mode' ? 'Opens' : r.kind === 'vault' ? 'Premium chest' : 'Chapter bounty')))),
-      action));
+    endWalk = end;
+    later(420, () => {
+      const steps = 1150;
+      token.animate(pts.map(([x, y]) => ({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` })), { duration: steps, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'forwards' });
+      fog.animate([{ transform: `translateY(${Math.round(fogY(from) - H)}px)` }, { transform: `translateY(${Math.round(fogY(to) - H)}px)` }], { duration: steps + 300, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+      glide(at(to)[1] - (to === 7 ? 46 : 0), steps + 100);
+      sfx('whoosh');
+      for (let k = 0; k < 4; k++) later(120 + k * 250, () => buzz(5));
+    });
+    later(1560, () => {
+      node?.classList.remove('hush'); node?.classList.add('wake');
+      sfx(to === 7 ? 'phase' : 'latch'); buzz(to === 7 ? 40 : 18);
+      window.setTimeout(() => node?.classList.remove('wake'), 900);
+    });
+    later(to === 7 ? 2500 : 2150, end);
+  };
+  /** Newly opened stops are recorded once (`seenUnlock:<id>`); returns the stop index to walk to, or -1. */
+  const freshStop = (): number => {
+    const flags = store.save.flags, key = (id: string) => `seenUnlock:${id}`;
+    const ids = chapterMissions(chapter).filter((m) => isMissionUnlocked(store.save, m.id)).map((m) => m.id);
+    const fresh = ids.filter((id) => !flags[key(id)]);
+    if (!fresh.length) return -1;
+    const patch: Record<string, boolean> = { 'seenUnlock:init': true };
+    for (const id of ids) patch[key(id)] = true;
+    store.set({ ...store.save, flags: { ...flags, ...patch } });
+    // An older save (no marker yet) only records what is already open; a new land starts at its first stop, there is no road to walk.
+    if (!flags['seenUnlock:init'] || store.reduced) return -1;
+    const i = getMission(fresh[fresh.length - 1])!.index - 1;
+    return i > 0 && i === heroAt() ? i : -1;
   };
 
-  const renderGoal = () => {
-    const p = pursuitInfo(store.save);
-    goal.replaceChildren(
-      h('div', { class: 'goal-art' }, itemArt(p.itemId, 36)),
-      h('div', { class: 'goal-text' }, h('small', null, p.owned ? 'Goal reached' : 'Next goal'), h('b', null, itemName(p.itemId))));
-    goal.setAttribute('aria-label', `Collection goal: ${itemName(p.itemId)}. ${p.source}`);
-    goal.onclick = () => { sfx('tap'); buzz(8); app.reset('collection', { focus: p.itemId }); };
+  // ---------------------------------------------------------------- header
+  const renderHeader = () => {
+    const meta = CHAPTERS[chapter - 1], maxCh = highestUnlockedChapter(store.save), stars = chapterStars(store.save, chapter);
+    const prev = iconBtn('back', 'Previous chapter', () => { if (chapter > 1) setChapter(chapter - 1); }, 'sm' + (chapter <= 1 ? ' off' : ''));
+    const next = iconBtn('back', 'Next chapter', () => { if (chapter < maxCh) setChapter(chapter + 1); }, 'sm flip' + (chapter >= maxCh ? ' off' : ''));
+    const title = h('button', { class: 'jm-title', type: 'button', 'aria-label': `${meta.region}, chapter ${chapter} of ${CHAPTERS.length}, ${stars} of 24 stars. Open the lands` },
+      h('h1', { class: 'display' }, meta.region),
+      h('span', null, `Chapter ${chapter}`, h('i', { class: 'jm-dot' }), svg(ICONS.star, 'ico'), h('b', { class: 'num' }, `${stars}/24`), h('i', { class: 'jm-caret' })));
+    title.addEventListener('click', openLands);
+    header.replaceChildren(prev, title, next);
+  };
+  const renderJump = () => {
+    const f = getMission(frontierMission(store.save))!;
+    jump.hidden = f.chapter === chapter || isMissionCleared(store.save, f.id);
+    modes.classList.toggle('tight', !jump.hidden);
+    if (jump.hidden) return;
+    jump.replaceChildren(h('small', null, 'Next'), h('b', { class: 'num' }, `${f.chapter}-${f.index}`));
+    jump.setAttribute('aria-label', `Go to the next mission, ${f.chapter}-${f.index} ${f.name}`);
+    jump.onclick = () => { sfx('tap'); selected = f.id; store.set(selectMission(store.save, f.id)); setChapter(f.chapter); };
   };
 
-  // ---- map layers: shared defs, ambient region fx, the trail between nodes, then the nodes ----
-  const defs = h('div', { class: 'cmp-defs', html: MAP_DEFS });
-  const fx = h('div', { class: 'cmp-fx', 'aria-hidden': 'true' });
-  const trail = svg('', 'cmp-trail');
-  trail.setAttribute('aria-hidden', 'true');
-  const trailSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  trailSvg.setAttribute('preserveAspectRatio', 'none');
-  trail.replaceChildren(trailSvg);
-  let mapW = 0, mapH = 0;
+  // ---------------------------------------------------------------- the gallery of the lands
+  const openLands = () => {
+    sfx('tap'); buzz(6);
+    const save = store.save, maxCh = highestUnlockedChapter(save);
+    const freed = CHAPTERS.filter((c) => isMissionCleared(save, `c${c.id}m8`)).length;
+    const arts: HTMLElement[] = [];
+    const give = (r: BriefReward): HTMLElement => {
+      const ico = r.kind === 'vault' ? chestEl('vault', 38)
+        : kitIcon(r.kind === 'tokens' ? { kind: 'tokens', amount: r.amount } : r.kind === 'hero' ? { kind: 'hero', id: r.id } : { kind: 'item', id: r.id }, 38);
+      return h('span', { class: 'lnd-give' + (r.got ? ' got' : '') }, h('i', null, ico), h('small', null, r.kind === 'vault' ? 'Vault' : r.label.replace(/ joins$/, '')));
+    };
+    const cards = CHAPTERS.map((c) => {
+      const b = chapterBrief(save, c.id), open = c.id <= maxCh, done = b.state === 'cleared';
+      const art = h('span', { class: 'lnd-art', 'data-src': img(chapterMap(c.id).key), style: { filter: open ? chapterMap(c.id).filter : '' } });
+      arts.push(art);
+      const boss = h('img', { class: 'lnd-boss', src: img(enemyArtKey(c.bossEnemyId)), alt: '', loading: 'lazy', draggable: 'false', style: open ? { filter: enemyTint(c.bossEnemyId) } : {} });
+      const pct = Math.min(100, (b.stars / 24) * 100);
+      const mode = b.bossRewards.find((r) => r.kind === 'mode');
+      const go = open
+        ? button(c.id === chapter ? 'Stay here' : 'Travel', 'wide' + (c.id === chapter ? ' plum' : ' glow'), () => { closeModal(); if (c.id !== chapter) setChapter(c.id); })
+        : h('div', { class: 'lnd-lock' }, `Defeat ${CHAPTERS[c.id - 2].boss} first`);
+      return h('article', { class: `lnd-card ${open ? (done ? 'done' : 'open') : 'locked'}`, 'data-ch': c.id, style: `--p:${c.theme.primary};--a:${c.theme.accent}`, 'aria-label': `Chapter ${c.id} ${c.region}, ${done ? 'freed' : open ? 'open' : 'locked'}, ${b.stars} of 24 stars` },
+        h('div', { class: 'lnd-scene' }, art, h('i', { class: 'lnd-shade' }), boss,
+          h('span', { class: 'lnd-state' }, done ? 'Freed' : open ? 'Open road' : 'Under fog'),
+          h('div', { class: 'lnd-name' }, h('small', null, `Chapter ${c.id}`), h('b', { class: 'display' }, c.region), h('em', null, c.boss))),
+        h('div', { class: 'lnd-prog' }, h('span', { class: 'lnd-bar' }, h('i', { style: `transform:scaleX(${pct / 100})` })), svg(ICONS.star, 'ico'), h('b', { class: 'num' }, `${b.stars}/24`)),
+        h('div', { class: 'lnd-gives' }, ...b.bossRewards.filter((r) => r.kind !== 'mode').map(give)),
+        h('p', { class: 'lnd-note' }, mode ? h('b', null, `Opens ${mode.label}. `) : null, b.goal),
+        go);
+    });
+    const row = h('div', { class: 'lnd-row' }, ...cards);
+    const dots = h('div', { class: 'lnd-dots', 'aria-hidden': 'true' }, ...CHAPTERS.map((c) => h('i', { class: c.id <= freed ? 'done' : '' })));
+    const panel = h('div', { class: 'lnd', role: 'dialog', 'aria-label': 'The eleven lands' },
+      h('div', { class: 'lnd-top' }, h('span', null, h('h2', { class: 'display' }, 'The lands'), h('small', null, `${freed} of ${CHAPTERS.length} freed`)), iconBtn('close', 'Close', () => closeModal(), 'sm')),
+      row, dots);
+    let cur = -1;
+    const paint = () => {
+      const step = cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1;
+      const i = Math.max(0, Math.min(cards.length - 1, Math.round(row.scrollLeft / Math.max(1, step))));
+      if (i === cur) return;
+      if (cur >= 0) sfx('tick');
+      cur = i;
+      cards.forEach((c, k) => c.classList.toggle('on', k === i));
+      [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+      // paintings are large: only the neighbours are decoded
+      arts.forEach((a, k) => { a.style.backgroundImage = Math.abs(k - i) <= 1 ? `url("${a.dataset.src}")` : ''; });
+    };
+    row.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true });
+    openModal(panel);
+    requestAnimationFrame(() => { row.scrollLeft = cards[chapter - 1].offsetLeft - cards[0].offsetLeft; paint(); });
+  };
 
+  // ---------------------------------------------------------------- region particles
   /** Ambient particles for the region (CSS transform/opacity only; paused off-screen and with reduced motion). */
   const renderFx = () => {
     const f = REGION_FX[chapter - 1];
@@ -293,276 +417,51 @@ register('campaign', () => {
     fx.replaceChildren(...bits);
   };
 
-  /** The trail: dotted for legs already walked, a glowing dashed leg into the node to play, faded for the rest. */
-  const drawTrail = (revealIdx = 0) => {
-    const W = nodeLayer.clientWidth, H = nodeLayer.clientHeight;
-    if (!W || !H) return;
-    mapW = W; mapH = H;
-    trailSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const pts: Pt[] = NODE_POS.map(([x, y]) => [x * W, y * H]);
-    const ms = chapterMissions(chapter);
-    const front = frontierMission(store.save);
-    const paths: SVGElement[] = [];
-    const mk = (d: string, cls: string) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('pathLength', '100'); return p; };
-    for (let i = 0; i < pts.length - 1; i++) {
-      const d = legPath(pts[Math.max(0, i - 1)], pts[i], pts[i + 1], pts[Math.min(pts.length - 1, i + 2)]);
-      const from = ms[i], to = ms[i + 1];
-      const walked = isMissionCleared(store.save, from.id);
-      const active = walked && to.id === front && !isMissionCleared(store.save, to.id);
-      const st = active ? 'active' : walked ? 'done' : 'ahead';
-      if (st !== 'ahead') paths.push(mk(d, `tr-under ${st}`));
-      if (active) paths.push(mk(d, 'tr-glow'));
-      const line = mk(d, `tr-line ${st}`);
-      if (active && revealIdx === i + 2) line.classList.add('draw');
-      paths.push(line);
-    }
-    trailSvg.replaceChildren(...paths);
-  };
-
-  /** Where the name flag opens: beside the node or under it, whichever has the fewest neighbouring nodes and stays on screen. */
-  const flagSide = (idx: number): 'l' | 'r' | 'b' | 'a' | null => {
-    const W = mapW || el.clientWidth || 390, H = mapH || 600;
-    const [x, y] = [NODE_POS[idx][0] * W, NODE_POS[idx][1] * H];
-    // map-y range that stays between the header and the dock/chip band (collapsed layout)
-    const top = (map.style.marginTop ? -parseFloat(map.style.marginTop) : 0) + header.offsetHeight + 4;
-    const limitB = (el.clientHeight || 700) - collapsedOcc - (parseFloat(map.style.marginTop) || 0) - 8;
-    const cost = (dir: 'l' | 'r' | 'b' | 'a') => {
-      const w = dir === 'b' || dir === 'a' ? 200 : 150;
-      const [x0, x1, y0, y1] = dir === 'b' ? [x - w / 2, x + w / 2, y + 44, y + 92] : dir === 'a' ? [x - w / 2, x + w / 2, y - 112, y - 60] : dir === 'r' ? [x + 30, x + 30 + w, y - 24, y + 24] : [x - 30 - w, x - 30, y - 24, y + 24];
-      let c = (dir === 'l' || dir === 'r') ? (x0 < 4 || x1 > W - 4 ? 400 : y1 > limitB - 14 ? 150 : 0) : y1 > limitB || y0 < top ? 400 : 0;
-      NODE_POS.forEach(([nx, ny], j) => { if (j === idx) return; const px = nx * W, py = ny * H; if (px + 30 > x0 && px - 30 < x1 && py + 30 > y0 && py - 30 < y1) c += 100; });
-      return c + (dir === 'b' ? 0 : dir === 'a' ? 3 : 1);
-    };
-    const opts = (['b', 'r', 'l', 'a'] as const).map((d) => [d, cost(d)] as const).sort((p, q) => p[1] - q[1]);
-    return opts[0][1] >= 100 ? null : opts[0][0]; // no clean spot: skip the callout (the dock still has Start)
-  };
-
-  /** Horizontal nudge keeping a flag that opens under its node inside the map. */
-  const flagShift = (idx: number, side: string | null): number => {
-    if (side !== 'b' && side !== 'a') return 0;
-    const W = mapW || el.clientWidth || 390, x = NODE_POS[idx][0] * W, half = 100;
-    return Math.round(Math.max(6 - (x - half), Math.min(0, W - 6 - (x + half))));
-  };
-
-  /** Re-pick the flag's side once the real layout is known (dock height, map offset). */
-  const placeFlag = () => {
-    const f = nodeLayer.querySelector<HTMLElement>('.nd-flag');
-    const idx = Number(f?.dataset.idx);
-    if (!f || !idx) return;
-    const side = flagSide(idx - 1);
-    f.hidden = !side;
-    if (!side) return;
-    f.classList.remove('l', 'r', 'b', 'a');
-    f.classList.add(side);
-    f.style.setProperty('--sx', `${flagShift(idx - 1, side)}px`);
-  };
-
-  const startMission = (id: string) => { sfx('tap'); buzz(10); app.push('preview', { missionId: id }); };
-
-  const renderNodes = (animate: boolean) => {
-    nodeLayer.replaceChildren();
-    const front = frontierMission(store.save);
-    const lo = store.save.loadout;
-    let flag: HTMLElement | null = null;
-    for (const m of chapterMissions(chapter)) {
-      const [x, y] = NODE_POS[m.index - 1];
-      const cleared = isMissionCleared(store.save, m.id);
-      const unlocked = isMissionUnlocked(store.save, m.id);
-      const stars = store.save.progress[m.id]?.stars ?? 0;
-      const isCur = m.id === front && !cleared;
-      const n = h('button', {
-        class: `node k-${m.kind}` + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked') + (m.id === selected ? ' sel' : '') + (isCur ? ' cur' : ''),
-        type: 'button', 'data-id': m.id, style: `left:${x * 100}%;top:${y * 100}%;--i:${m.index}`,
-        'aria-label': `${m.chapter}-${m.index} ${m.name}, ${KIND_LABEL[m.kind]}${cleared ? `, cleared, ${stars} stars` : unlocked ? (isCur ? ', you are here (your hero stands on this node)' : '') : ', locked'}`,
-      });
-      n.appendChild(h('span', { class: 'nd-shadow' }));
-      if (m.kind === 'boss' && unlocked) n.appendChild(h('span', { class: 'nd-aura' }));
-      if (isCur) n.appendChild(h('span', { class: 'nd-ring' }));
-      const fl = h('span', { class: 'nd-float' });
-      fl.innerHTML = frameFor(m.kind, !unlocked);
-      const face = h('span', { class: 'nd-face' });
-      if (!unlocked) face.appendChild(svg(ICONS.lock, 'ico'));
-      else if (m.kind === 'boss') face.appendChild(svg(ICONS.skull, 'ico'));
-      else if (m.kind === 'challenge') face.innerHTML = SWORDS_GLYPH;
-      else face.appendChild(h('span', { class: 'num' }, String(m.index)));
-      fl.appendChild(face);
-      if (cleared) {
-        fl.insertAdjacentHTML('beforeend', laurel());
-        const c = h('span', { class: 'tick' }); c.innerHTML = ICONS.check; fl.appendChild(c);
-      }
-      if (isCur) {
-        const hero = h('span', { class: 'nd-hero' }, h('img', { src: img(bodyThumb(lo.hero, lo.skin)), alt: '' }));
-        fl.appendChild(hero);
-      }
-      n.appendChild(fl);
-      if (cleared || isCur) {
-        const row = starRow(stars, 12);
-        const prevShown = shownStars.get(m.id);
-        row.querySelectorAll('.star.on').forEach((s, i) => { if (prevShown !== undefined ? i >= prevShown : animate) (s as HTMLElement).classList.add('pop'); });
-        shownStars.set(m.id, stars);
-        n.appendChild(row);
-      }
-      n.addEventListener('click', () => {
-        if (m.id === selected && unlocked) { startMission(m.id); return; }
-        sfx('tick'); buzz(6); select(m.id);
-      });
-      nodeLayer.appendChild(n);
-      // Nodes light up along the path, lowest first (compositor-only transform + opacity).
-      if (animate && !store.reduced) anim(n, [{ opacity: 0, translate: '0 10px', scale: '.6' }, { opacity: 1, translate: '0 0', scale: '1' }],
-        { duration: 300, delay: 60 + (m.index - 1) * 55, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
-      // Anchored label (not a second Play button, critic P1-30: the dock's Start is the one CTA): the selected node shows its name,
-      // the node with the hero portrait says "You are here".
-      if (m.id === selected || isCur) {
-        const side = flagSide(m.index - 1) ?? 'r';
-        const big = m.kind === 'boss' ? ' boss' : '';
-        const open = m.id === selected;
-        const sub = !unlocked ? 'Locked' : isCur ? 'You are here' : KIND_LABEL[m.kind];
-        const body = [h('span', { class: 'nf-txt' }, h('small', null, sub), open ? h('b', null, m.name) : null),
-          open && !unlocked ? h('span', { class: 'nf-go', 'aria-hidden': 'true' }, svg(ICONS.lock, 'ico')) : null];
-        const f = h('span', { class: `nd-flag ${side}${big}${open ? ' open label' + (unlocked ? '' : ' locked') : ' tag'}`, 'aria-hidden': 'true', style: `left:${x * 100}%;top:${y * 100}%;--sx:${flagShift(m.index - 1, side)}px`, 'data-idx': m.index }, ...body);
-        if (open || !flag) flag = f;
-      }
-    }
-    if (flag) nodeLayer.appendChild(flag);
-    drawTrail();
-  };
-
-  /** One-time unlock moment: the seal on a newly reachable node breaks, its trail leg draws in and the node pops. */
-  const playUnlocks = () => {
-    const key = (id: string) => `seenUnlock:${id}`;
-    const flags = store.save.flags;
-    const ids = chapterMissions(chapter).filter((m) => isMissionUnlocked(store.save, m.id)).map((m) => m.id);
-    const fresh = ids.filter((id) => !flags[key(id)]);
-    if (!fresh.length) return;
-    const patch: Record<string, boolean> = {};
-    for (const id of ids) patch[key(id)] = true;
-    // Older saves (no marker yet) and a brand-new game just record what is already open; only later unlocks play.
-    const quiet = !flags['seenUnlock:init'] || fresh.every((id) => id === 'c1m1');
-    patch['seenUnlock:init'] = true;
-    store.set({ ...store.save, flags: { ...store.save.flags, ...patch } });
-    if (quiet || store.reduced) return;
-    const id = fresh[fresh.length - 1];
-    const m = getMission(id);
-    const node = m && nodeLayer.querySelector<HTMLElement>(`.node[data-id="${id}"]`);
-    if (!m || !node) return;
-    drawTrail(m.index);
-    const seal = h('span', { class: 'nd-seal', 'aria-hidden': 'true' });
-    seal.innerHTML = frameFor(m.kind, true);
-    for (let i = 0; i < 6; i++) seal.appendChild(h('i', { style: `--a:${i * 60 + 20}deg` }));
-    node.appendChild(seal);
-    node.classList.add('unlocking');
-    window.setTimeout(() => sfx('latch'), 380);
-    window.setTimeout(() => { seal.remove(); node.classList.remove('unlocking'); }, 1500);
-  };
-
-  /** The "new region" title card: shown once per session for a chapter the player has not started. */
-  const showIntro = () => {
-    if (store.reduced || introShown.has(chapter)) return;
-    const started = chapterMissions(chapter).some((m) => isMissionCleared(store.save, m.id));
-    introShown.add(chapter);
-    if (started) return;
-    const meta = CHAPTERS[chapter - 1];
-    const card = h('div', { class: 'cmp-intro', 'aria-hidden': 'true' },
-      h('small', null, `Chapter ${chapter}`), h('b', { class: 'display' }, meta.region), h('i', null));
-    el.append(card);
-    const a = anim(card, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)', offset: 0.18 }, { opacity: 1, transform: 'scale(1)', offset: 0.78 }, { opacity: 0, transform: 'scale(1.04)' }],
-      { duration: 1800, easing: 'ease-out' });
-    a.then(() => card.remove(), () => card.remove());
-  };
-
-  const renderDock = () => {
+  // ---------------------------------------------------------------- the dock: one mission, one button
+  const renderDock = (swap = false) => {
     const m = getMission(selected);
     if (!m) return;
-    const unlocked = isMissionUnlocked(store.save, m.id);
-    const cleared = isMissionCleared(store.save, m.id);
-    const flags = starFlags(store.save, m.id);
-    // honest reward line (F-12): guaranteed only when guaranteed, otherwise the real chance from the chest odds
-    const rp = missionRewardPreview(store.save, m.id);
-    const r = itemRarity(rp.itemId) ?? 'common';
-    const rewardText = m.tutorialChest && !cleared ? `Guaranteed: ${itemName(m.tutorialChest)}`
-      : m.firstClearReward && !cleared ? `First clear: ${itemName(m.firstClearReward[0].id)}${m.kind === 'boss' ? ' + trophy' : ''}`
-      : rp.kind === 'chest' ? (() => { const k = missionHook(m.id); return `${k.lead}: ${k.strong} • +${k.xp} XP`; })()
-      : `Guaranteed: ${itemName(rp.itemId)}`;
-    const nStars = flags.filter(Boolean).length;
-    const prev = prevMission(m.id);
-    const pm = prev ? getMission(prev)! : null;
-    const lockText = pm ? `Clear ${pm.chapter}-${pm.index} ${pm.name} to unlock` : 'Locked';
-
-    const head = h('button', { class: 'dk-head', type: 'button', 'aria-expanded': String(detailOpen), 'aria-label': `${m.name}, details` },
-      h('span', { class: `dk-loot ik-host r-${r}` }, kitIcon({ kind: 'item', id: rp.itemId }, 44)),
-      h('span', { class: 'dk-text' },
-        h('b', { class: 'display dk-name' }, m.name),
-        h('small', { class: 'dk-sub' }, h('i', { class: `kind k-${m.kind}` }, `${m.chapter}-${m.index} ${KIND_LABEL[m.kind]}`), unlocked ? h('span', null, rewardText) : h('span', null, 'Locked'))),
-      h('span', { class: 'dk-more' }, starRow(nStars, 13), svg(ICONS.back, 'ico chev')));
-    head.addEventListener('click', () => {
-      detailOpen = !detailOpen; sfx('tick');
-      dock.classList.toggle('open', detailOpen); head.setAttribute('aria-expanded', String(detailOpen));
-      // The dock changes height: re-measure the covered band, then keep the selected node in the free area above it.
-      requestAnimationFrame(() => { layoutMap(); centerOn(selected, true); });
-    });
-    dock.classList.toggle('open', detailOpen);
-
-    const foes = h('div', { class: 'dk-foes' }, h('small', null, 'Enemies'), h('div', null, ...m.encounters.map((e) =>
-      h('span', { class: 'dr-foe' + (unlocked ? '' : ' hidden'), title: unlocked ? e.enemy.name : '' }, h('img', { src: img(enemyArtKey(e.enemy.id)), alt: unlocked ? e.enemy.name : '', style: { filter: enemyTint(e.enemy.id) } })))));
-    const obj = (on: boolean, text: string) => {
-      const s = svg(ICONS.star, 'star' + (on ? ' on' : '')); s.style.cssText = 'width:16px;height:16px';
-      return h('li', { class: on ? 'done' : '' }, s, h('span', null, text));
-    };
-    const objectives = h('ul', { class: 'dk-obj' },
-      obj(flags[0], 'Complete the mission'),
-      obj(flags[1], `Finish above ${Math.round(m.hpStarThreshold * 100)}% HP`),
-      obj(flags[2], m.skill.text));
-    const action = unlocked
-      ? button(cleared ? 'Replay' : 'Start', 'wide' + (cleared ? '' : ' glow'), () => app.push('preview', { missionId: m.id }))
-      : h('div', { class: 'dr-locked' }, svg(ICONS.lock, 'ico'), h('span', null, lockText));
-    // What this mission pays, as a small icon row: the guaranteed weapon on a first clear, the chest, the chapter star reward, and the
-    // "Recommended next" mark on the mission Play opens.
-    const chips: HTMLElement[] = [];
-    const chip = (ic: HTMLElement, text: string, gold = false) => h('span', { class: 'mr-chip' + (gold ? ' gold' : '') }, ic, text);
-    if (unlocked && !cleared && m.id === frontierMission(store.save)) chips.push(h('span', { class: 'mr-rec' }, 'Recommended next'));
-    if (unlocked && rp.kind !== 'chest') chips.push(chip(goalIcon(`item:${rp.itemId}`, 24), `${itemName(rp.itemId)}, guaranteed`, true));
-    chips.push(chip(goalIcon('chest', 24), 'Victory Chest'));
-    if (m.kind === 'boss' && !cleared) chips.push(chip(chestEl('vault', 24), 'Aurora Vault, first clear', true));
-    try {
-      const sg = pursuitTiers(store.save).chapter;
-      if (unlocked && sg.unit === 'stars' && sg.reward && getMission(store.save.selectedMission)?.chapter === m.chapter) { const sc = chip(goalIcon('star', 24), `${sg.progress[0]}/${sg.progress[1]} stars: ${sg.reward}`); sc.classList.add('mr-star'); chips.push(sc); }
-    } catch { /* optional hint */ }
-    const rewards = h('div', { class: 'map-rewards', 'aria-label': 'Rewards' }, ...chips);
+    const unlocked = isMissionUnlocked(store.save, m.id), cleared = isMissionCleared(store.save, m.id);
+    const foe = leadFoe(m), fights = m.encounters.length, hook = missionHook(m.id), rp = missionRewardPreview(store.save, m.id);
+    const weak = [...new Set(m.encounters.map((e) => e.enemy.weak).filter((w): w is NonNullable<EnemyDef['weak']> => !!w))];
+    const prev = prevMission(m.id), pm = prev ? getMission(prev)! : null;
+    const resuming = store.save.activeEncounter?.missionId === m.id && !store.save.activeEncounter.practice;
+    const pay = rp.kind === 'chest' ? chestEl('victory', 38) : kitIcon({ kind: 'item', id: rp.itemId }, 38);
+    dock.classList.toggle('boss', m.kind === 'boss');
     dock.replaceChildren(
-      climbBtn,
-      chalBtn,
-      head,
-      rewards,
-      h('div', { class: 'dk-detail' }, foes, objectives, goal),
-      action,
-    );
+      h('div', { class: 'jd-main' },
+        h('span', { class: `jd-foe k-${m.kind}` }, foePortrait(foe.id, 68, { cls: unlocked ? '' : 'sil' })),
+        h('span', { class: 'jd-txt' },
+          h('small', { class: 'jd-kind' }, h('b', { class: 'num' }, `${m.chapter}-${m.index}`), ` ${KIND_LABEL[m.kind]}`, fights > 1 ? `, ${fights} fights` : ''),
+          h('b', { class: 'display jd-name' }, m.name),
+          h('span', { class: 'jd-weak' }, foe.name === m.name ? null : h('span', null, foe.name), ...(weak.length ? [h('em', { 'aria-label': `Weak to ${weak.map((w) => ELEMENT_NAME[w]).join(' and ')}` }, 'weak to', ...weak.map((w) => elementIcon(w, 18)))] : []))),
+        starRow(store.save.progress[m.id]?.stars ?? 0, 19)),
+      h('div', { class: 'jd-row' }, powerPill(m),
+        h('span', { class: 'jd-pay' }, h('i', null, pay), h('span', null, h('small', null, m.kind === 'boss' && !cleared ? 'Boss first clear' : hook.lead), h('b', null, m.kind === 'boss' && !cleared ? `${hook.strong} + Vault` : hook.strong)))),
+      unlocked
+        ? button(resuming ? 'Resume' : cleared ? 'Replay' : 'Start', 'wide big' + (cleared ? ' plum' : ' glow'), () => app.push('preview', { missionId: m.id }))
+        : h('div', { class: 'jd-lock' }, pm ? `Clear ${pm.chapter}-${pm.index} ${pm.name} first` : 'Locked'));
+    if (swap) motion(dock.querySelector('.jd-main'), [{ opacity: 0.2, transform: 'translateX(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
   };
 
   const setChapter = (c: number) => {
     const dir = c > chapter ? 1 : -1;
+    finishWalk();
     chapter = c;
     sfx('whoosh');
-    // Chapter change: the new region slides in from the side of the arrow that was pressed (transform/opacity only).
-    motion(map, [{ opacity: 0.15, transform: `translateX(${dir * 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 320 });
-    paintMap(map.querySelector('img.map-bg') as HTMLImageElement, c);
-    const inCh = chapterMissions(c);
-    const target = getMission(store.save.selectedMission)?.chapter === c ? store.save.selectedMission
-      : (inCh.find((m) => isMissionUnlocked(store.save, m.id) && !isMissionCleared(store.save, m.id)) ?? inCh[0]).id;
-    renderHeader();
-    motion(header.querySelector('.cmp-region'), [{ opacity: 0, transform: `translateX(${dir * 20}px)` }, { opacity: 1, transform: 'none' }], { duration: 260 });
-    selected = target;
-    if (isMissionUnlocked(store.save, target)) store.set(selectMission(store.save, target));
-    renderFx();
-    renderNodes(true);
-    renderDock();
-    requestAnimationFrame(() => { layoutMap(); centerOn(target); window.setTimeout(playUnlocks, 700); });
-    showIntro();
+    motion(canvas, [{ opacity: 0.1, transform: `translateX(${dir * 60}px)` }, { opacity: 1, transform: 'none' }], { duration: 340 });
+    paintMap(bg, c);
+    const inCh = chapterMissions(c), want = store.save.selectedMission;
+    selected = getMission(want)?.chapter === c ? want : (inCh.find((m) => isMissionUnlocked(store.save, m.id) && !isMissionCleared(store.save, m.id)) ?? inCh[0]).id;
+    if (isMissionUnlocked(store.save, selected)) store.set(selectMission(store.save, selected));
+    renderHeader(); renderJump(); renderFx(); renderNodes(true); renderDock();
+    freshStop();
+    requestAnimationFrame(() => { layout(); focus(selected, 0, true); });
   };
 
-  { const bg = h('img', { class: 'map-bg', alt: '' }) as HTMLImageElement; paintMap(bg, chapter); map.appendChild(bg); }
-  map.appendChild(h('div', { class: 'map-fade' }));
-  map.append(defs, fx, trail, nodeLayer);
-
+  // ---------------------------------------------------------------- boss challenges
+  /** Which challenge card is expanded in the panel (kept while the screen lives). */
+  let chalOpen: string | null = null;
   const renderChalBtn = () => {
     const s = store.save;
     const open = challengePanelOpen(s);
@@ -595,26 +494,28 @@ register('campaign', () => {
     tab: 'campaign',
     onShow: () => {
       playMusic('home');
-      // Another screen may have changed the selected mission (e.g. a win moved the frontier on).
+      // Another screen may have changed the selected mission (a win moved the frontier on).
       const want = store.save.selectedMission;
       if (want && want !== selected && getMission(want)) {
         selected = want;
         const c = getMission(want)!.chapter;
-        if (c !== chapter) { chapter = c; paintMap(map.querySelector('img.map-bg') as HTMLImageElement, c); firstShow = true; }
+        if (c !== chapter) { chapter = c; paintMap(bg, c); firstShow = true; }
       }
-      renderHeader();
-      renderGoal();
-      renderChalBtn();
+      if (firstShow) paintMap(bg, chapter);
+      renderHeader(); renderJump(); renderChalBtn();
       climbBtn.paint?.();
-      renderFx();
-      renderNodes(firstShow);
-      renderDock();
+      paintToken(); renderFx(); renderNodes(firstShow); renderDock();
+      const to = freshStop();
+      const enter = firstShow; firstShow = false;
+      if (to > 0) walk = { id: `c${chapter}m${to + 1}`, after: null };
       // Layout reads wait for the frame (before paint), so a switch does not force an early synchronous layout.
-      requestAnimationFrame(() => { layoutMap(); if (firstShow) centerOn(selected); });
-      if (firstShow) document.fonts?.ready.then(() => { layoutMap(); centerOn(selected); });
-      window.setTimeout(playUnlocks, firstShow ? 800 : 350);
-      if (firstShow) { firstShow = false; showIntro(); }
+      requestAnimationFrame(() => {
+        layout();
+        if (to > 0) playWalk(to); else focus(selected, enter ? 0 : 320, enter);
+      });
+      if (enter) document.fonts?.ready.then(() => { if (!walking) { layout(); focus(selected, 0, true); } });
     },
+    onHide: () => { stopGlide(); if (walking) { if (walk) walk.after = null; finishWalk(); } walk = null; },
   };
 });
 
