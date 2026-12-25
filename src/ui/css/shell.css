@@ -17,7 +17,7 @@
 .reduced .hub .ha-mote { display: none; }
 .hub .vl-hero > .rig { filter: drop-shadow(2px -1px 0 rgba(150,235,255,.5)) drop-shadow(0 10px 12px rgba(4,9,16,.45)); }
 .hub.home-screen::after { height: 46%; background: linear-gradient(rgba(9,14,23,0), rgba(9,14,23,.72) 34%, #0a101a 72%); }
-.hub-hero { position: absolute; left: 14%; right: 116px; z-index: 1; padding: 0; background: none; border: 0; }
+.hub-hero { position: absolute; left: 14%; right: 8.25rem; z-index: 1; padding: 0; background: none; border: 0; }
 .hub-hero:active ~ .hub-plate { transform: translate(-50%, 0) scale(.96); }
 .hub-plate { position: absolute; left: 50%; top: calc(var(--foot, 420px) - 14px); transform: translate(-50%, 0); z-index: 2; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 40px); padding: 4px 14px; pointer-events: none; white-space: nowrap;
   background: #101a28; border-radius: 3px; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 2px 8px rgba(3,7,13,.55); transition: transform 160ms var(--ease-out); }
@@ -261,4 +261,4 @@
 .vs-grouped .vs-card .mst-lines { display: none; }
 .txt-ico { display: grid; place-items: center; font: 900 1.25rem/1 var(--font-display); color: var(--teal-hi); }
 /* a goal row in the details sheet keeps its progress line under the text, never through it */
-.vs-sheet .whatsnext { padding-bottom: 14px; }
+.vs-sheet .vs-sec.whatsnext { padding-bottom: 16px !important; }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RUNE_SETS,
   CAST_PITY, CAST_PRICE, FIRST_RUNE, RUNES, RUNE_ELEMENTS, RUNE_MAX_LEVEL, RUNE_RARITIES, RUNE_WEIGHTS, TEMPER_STRIKES,
   autoSocket, bestSockets, castRune, chestRune, finishForgeIntro, forgeOpen, forgeWaiting, freshRunes, getRune, grantRune, grantRuneOnce, loadoutPower,
   markRuneSeen, mergeMods, modsOfRunes, needsForgeIntro, ownsRune, runeCopies, runeLevel, runeMissions, runeMods, runePowerPct, runeSets, runeText,
@@ -59,7 +60,7 @@ describe('stacking', () => {
     expect(runeSets(['cinder', 'pyre', 'brand'])[0]).toMatchObject({ element: 'ember', count: 3 });
     const one = modsOfRunes([{ id: 'cinder', lv: 1 }]), two = modsOfRunes([{ id: 'cinder', lv: 1 }, { id: 'pyre', lv: 1 }]);
     expect(one?.elementGain?.ember ?? 1).toBe(1);
-    expect(two!.elementGain!.ember!).toBeCloseTo(1.1);
+    expect(two!.elementGain!.ember!).toBeCloseTo(1 + RUNE_SETS.pair / 100);
   });
   it('three maxed top runes stay near +12% Power', () => {
     const top = RUNES.map((r) => runePowerPct(r, RUNE_MAX_LEVEL)).sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);

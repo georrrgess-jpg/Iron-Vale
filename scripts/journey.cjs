@@ -28,7 +28,7 @@ async function shot(page, name, clip) {
   console.log('shot', path.basename(file));
 }
 
-async function clickText(page, re, scope = 'button, [role=button], a, .node, .mission') {
+async function clickText(page, re, scope = 'button, [role=button], a, .node, .jn, .mission') {
   const ok = await page.evaluate(([src, flags, scope]) => {
     const re = new RegExp(src, flags);
     const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };

@@ -2819,14 +2819,14 @@ register('combat', (params) => {
     // a short arena has no room under the head: the stamp takes the gap between the two fighters instead
     const below = r.top + r.height * 0.38 + 10; // face bottom, plus the stamp's tilt
     const roomy = below + hh <= lane.bottom;
-    const x = roomy ? Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2)) : lane.bankMid;
+    const x = roomy && !row ? Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2)) : lane.bankMid;
     const y = row ? lane.bottom - hh / 2 : Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, below + hh / 2));
     Object.assign(e.style, { left: `${x}px`, top: `${y}px` });
     markFx(g === 'perfect' ? 760 : 520);
     // Perfect lands like a stamp (huge -> slightly small -> settled); Good pops; both hold, then lift away
     const tilt = row ? 0 : -3;
     const frames: Keyframe[] = g === 'perfect' && !reduced()
-      ? [{ opacity: 0, transform: row ? 'translate(-50%,-50%) scale(1.5)' : 'translate(-50%,-50%) scale(2.3) rotate(-7deg)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(.94) rotate(${tilt}deg)`, offset: 0.14 }, { transform: `translate(-50%,-50%) scale(1.1) rotate(${tilt}deg)`, offset: 0.24 }, { opacity: 1, transform: `translate(-50%,-50%) scale(1) rotate(${tilt}deg)`, offset: 0.34 }, { opacity: 1, transform: `translate(-50%,-50%) scale(1) rotate(${tilt}deg)`, offset: 0.74 }, { opacity: 0, transform: `translate(-50%,-75%) scale(1) rotate(${tilt}deg)` }]
+      ? [{ opacity: 0, transform: row ? 'translate(-50%,-50%) scale(1.3)' : 'translate(-50%,-50%) scale(2.3) rotate(-7deg)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(.94) rotate(${tilt}deg)`, offset: 0.14 }, { transform: `translate(-50%,-50%) scale(1.1) rotate(${tilt}deg)`, offset: 0.24 }, { opacity: 1, transform: `translate(-50%,-50%) scale(1) rotate(${tilt}deg)`, offset: 0.34 }, { opacity: 1, transform: `translate(-50%,-50%) scale(1) rotate(${tilt}deg)`, offset: 0.74 }, { opacity: 0, transform: `translate(-50%,-75%) scale(1) rotate(${tilt}deg)` }]
       : [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(${g === 'perfect' ? 1.1 : 1.05})`, offset: 0.18 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-70%) scale(1)' }];
     const a = e.animate(frames, { duration: g === 'perfect' ? 1000 : 700, easing: 'ease-out' });
     void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });

@@ -338,7 +338,7 @@ export class DamageFx {
     const cap = Math.min(laneH - 8, Math.max(geo.lane.bottom - 2 - faceBottom, laneH * 0.5));
     const fit = cap / (hh + reserve);
     if (fit < 1) {
-      const f = Math.max(0.62, fit);
+      const f = Math.max(laneH < 110 ? 0.52 : 0.62, fit);
       c.el.style.setProperty('--fs', `${Math.round(fs * f)}px`);
       c.el.style.setProperty('--sc', String(Math.max(0.66, Math.min(1.05, sc) * f).toFixed(2)));
       w = c.el.offsetWidth; hh = c.el.offsetHeight;

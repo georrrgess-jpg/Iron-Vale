@@ -251,7 +251,10 @@ register('victory', (params) => {
       const claims = parts.details.filter((n) => n.querySelector('.vs-claim')).length;
       card.append(h('button', { class: 'link-btn vs-more', type: 'button', onclick: () => {
         sfx('tap'); skip();
-        openSheet({ title: 'Fight details', sub: `${m.chapter}-${m.index} ${m.name}`, cls: 'vs-sheet', body: parts.details! });
+        // a level gained by this win has its moment first; the sheet follows it
+        void (tally?.finished ?? Promise.resolve()).then(() => {
+          if (here() && !app.modalLayer && !levelUpBusy()) openSheet({ title: 'Fight details', sub: `${m.chapter}-${m.index} ${m.name}`, cls: 'vs-sheet', body: parts.details! });
+        });
       } }, 'Details', claims ? h('i', { class: 'vs-more-n num', 'aria-label': `${claims} to claim` }, String(claims)) : null));
     }
     // A chest from THIS win that is still closed is the primary (gold) action; Next mission is the secondary then.

@@ -147,9 +147,9 @@ Measured with `npx tsx scripts/sim_runes.ts 0 250` (the campaign paths of `sim_e
 | --- | --- | --- |
 | First week (Cinder 2, Bolt 1) | +1.0% | +2.1 |
 | Late strike (Whetstone 5, Thunder 5, Brand 5) | +4.7% | +5.0 |
-| Late ward (Aegis 5, Bulwark 5, Mend 5) | +0.4% | +14.3 |
-| Late storm (Stormeye 5, Chain 5, Bolt 5) | +12.8% | +2.1 |
+| Late ward (Aegis 5, Bulwark 5, Mend 5) | +0.5% | +12.1 |
+| Late storm (Stormeye 5, Chain 5, Bolt 5) | +12.1% | +2.1 |
 | Ceiling (Prism 5, Wildfire 5, Kingmark 5) | +12.2% | +9.3 |
-| Ceiling (Phoenix 5, Wildfire 5, Pyre 5) | +14.1% | +9.3 |
+| Ceiling (Phoenix 5, Wildfire 5, Pyre 5) | +12.7% | +9.3 |
 
   The Ember ceiling needs a Mythic and a Legendary at level 5, which about one account in ten can even start on by the end of the campaign.
