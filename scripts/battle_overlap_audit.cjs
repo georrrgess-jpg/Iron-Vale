@@ -60,7 +60,8 @@ const SAMPLER = () => {
   // pairs that overlap by design (parent/child and containers are skipped separately)
   const ALLOW_PAIR = [
     ['board', 'badge'], ['board', 'callout'], ['board', 'jam'], ['board', 'tray'], // placement feedback sits on the board; the jam tag hangs on its lower rim
-    ['rail', 'sheet'], ['rail', 'callout'], ['phase', 'coach'], // the sheet lies over the lower meters as it does over the board; a clear's call-out may cross a meter for a moment; the phase banner replaces the title row and its lines
+    ['rail', 'sheet'], ['rail', 'callout'], ['phase', 'coach'], ['board', 'surge'], // surge and ultimate lines play on the board only while it rests between turns
+    // the sheet lies over the lower meters as it does over the board; a clear's call-out may cross a meter for a moment; the phase banner replaces the title row and its lines
     ['foot', 'tbtn'], ['tray', 'jam'], ['phase', 'title'], ['phase', 'note'], ['stamp', 'fnum'], ['stamp', 'ftext'], ['stamp', 'grade'], ['stamp', 'dtag'], ['stamp', 'dchip'], ['dtag', 'dchip'], ['dchip', 'dchip'], ['boss', 'herobar'], ['boss', 'foebar'], // the title ribbon is decoration; the boss card owns the arena
   ];
   const POPUP = new Set(['note', 'sheet', 'ftext', 'fnum', 'dtag', 'dchip', 'callout', 'grade', 'stamp', 'turn', 'tip', 'phase', 'toast', 'badge']);

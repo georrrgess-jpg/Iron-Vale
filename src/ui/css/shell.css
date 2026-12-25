@@ -261,4 +261,5 @@
 .vs-grouped .vs-card .mst-lines { display: none; }
 .txt-ico { display: grid; place-items: center; font: 900 1.25rem/1 var(--font-display); color: var(--teal-hi); }
 /* a goal row in the details sheet keeps its progress line under the text, never through it */
-.vs-sheet .vs-sec.whatsnext { padding-bottom: 16px !important; }
+.vs-sheet .vs-sec.whatsnext { padding-bottom: 18px !important; flex: none; height: auto; }
+.vs-sheet .whatsnext .wn-txt { align-content: start; } .vs-sheet .whatsnext .nu-bar { bottom: 6px; }
