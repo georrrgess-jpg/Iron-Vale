@@ -1,7 +1,7 @@
 import { h, svg, type Child } from './dom';
 import { ICONS, type IconName } from './icons';
 import { img, has } from '../game/assets';
-import { sfx, buzz, unlockAudio, voPreview } from '../game/audio';
+import { sfx, buzz, unlockAudio } from '../game/audio';
 import type { Rarity } from '../core/types';
 import { getWeapon, getSkin, itemKind, itemName, itemRarity } from '../core/content/items';
 import { baseEnemyId } from '../core/content/enemies';
@@ -165,7 +165,6 @@ const SET_ICONS = {
   glyphs: SI(`<g ${SG}><circle cx="9" cy="9" r="5"/><rect x="17" y="4" width="11" height="11" rx="1.5"/><path d="M9 18l5.5 9.5h-11z"/><path d="M22.5 17.5l5 5-5 5-5-5z"/></g>`),
   assist: SI(`<path ${SG} d="M5 5h22v3l-8 8 8 8v3H5v-3l8-8-8-8z"/>`),
   latency: SI(`<g stroke="currentColor" stroke-width="3"><path d="M3 16h26"/><path d="M8 11 3 16l5 5M24 11l5 5-5 5"/></g>`),
-  voice: SI(`<path ${SG} d="M4 5h24v16H15l-7 6v-6H4z"/><path d="M10 11v4M16 9.5v7M22 11v4" stroke="#0a1119" stroke-width="2.4"/>`),
   speaker: SI(`<path ${SG} d="M4 12h5l7-6v20l-7-6H4z"/><path d="M21 11a7 7 0 0 1 0 10M24 7a12 12 0 0 1 0 18" stroke="currentColor" stroke-width="2.6"/>`),
 };
 type SetIcon = IconName | keyof typeof SET_ICONS;
@@ -209,9 +208,7 @@ export function openSettings(onClose?: () => void): void {
     sec('Audio',
       toggle('Sound', 'speaker', !store.muted, (v) => store.toggleMute(!v)),
       slider('Music', 'music', s.music, (v) => store.setSettings({ music: v })),
-      slider('Effects', 'burst', s.sfx, (v) => store.setSettings({ sfx: v })),
-      slider('Voice', 'voice', s.voice ?? 0.9, (v) => { store.setSettings({ voice: v }); voPreview(); }),
-      toggle('Voice lines', 'voice', !s.voiceOff, (v) => { store.setSettings({ voiceOff: !v }); if (v) voPreview(); })),
+      slider('Effects', 'burst', s.sfx, (v) => store.setSettings({ sfx: v }))),
     sec('Comfort',
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })),
       toggle('Reduced motion', 'motion', s.reducedMotion, (v) => { store.setFlag('motionChosen'); store.setSettings({ reducedMotion: v }); }),

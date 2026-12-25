@@ -68,15 +68,6 @@ class App {
   nav!: NavBar;
   /** Count of completed route changes (diagnostics for scripts/route_stress.cjs). */
   switches = 0;
-  /**
-   * Story hook (ui/story_flow.ts): may swap a push, replace or reset for another screen first (a scene before a boss, the
-   * land-freed ceremony), or cancel it ('stay'). `tapMs` = time since the last touch: only a player's own tap opens a scene.
-   */
-  redirect: ((name: string, params: Record<string, unknown> | undefined, how: 'push' | 'replace' | 'reset', tapMs: number) => { name: string; params?: Record<string, unknown> } | 'stay' | null) | null = null;
-  private lastTouch = -1e9;
-  private detour(name: string, params: Record<string, unknown> | undefined, how: 'push' | 'replace' | 'reset') {
-    try { return this.redirect?.(name, params, how, performance.now() - this.lastTouch) ?? null; } catch { return null; }
-  }
 
   mount(root: HTMLElement): void {
     this.root = root;
@@ -89,7 +80,7 @@ class App {
     // iOS only applies :active (press compression) when a touch listener exists.
     document.addEventListener('touchstart', () => undefined, { passive: true });
     // Where the last tap landed: a push that follows within a moment grows out of that control (zoom-from-source).
-    root.addEventListener('pointerdown', (e) => { this.lastTap = { x: e.clientX, y: e.clientY, t: performance.now() }; this.lastTouch = performance.now(); }, { capture: true, passive: true });
+    root.addEventListener('pointerdown', (e) => { this.lastTap = { x: e.clientX, y: e.clientY, t: performance.now() }; }, { capture: true, passive: true });
     this.edgeSwipe(root);
   }
 
@@ -121,9 +112,6 @@ class App {
   /** Replace the whole stack with one screen (used for tabs and major transitions). */
   reset(name: string, params?: Record<string, unknown>): void {
     name = route(name);
-    const d = this.detour(name, params, 'reset');
-    if (d === 'stay') return;
-    if (d) { name = d.name; params = d.params; }
     if (this.stack.length === 1 && this.topName === name && this.cacheable(name, params)) {
       if (params) this.top!.onParams?.(params);
       this.top!.onShow?.();
@@ -147,9 +135,6 @@ class App {
 
   push(name: string, params?: Record<string, unknown>): void {
     name = route(name);
-    const d = this.detour(name, params, 'push');
-    if (d === 'stay') return;
-    if (d) { name = d.name; params = d.params; }
     const prev = this.top;
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });
@@ -169,9 +154,6 @@ class App {
   /** Replace the top screen. */
   replace(name: string, params?: Record<string, unknown>): void {
     name = route(name);
-    const d = this.detour(name, params, 'replace');
-    if (d === 'stay') return;
-    if (d) { name = d.name; params = d.params; }
     const old = this.stack.pop();
     const s = this.create(name, params);
     this.stack.push({ name, screen: s });

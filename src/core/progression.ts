@@ -22,7 +22,6 @@ import { awardDefeatXp, awardWinXp, summaryOf, type XpSummary } from './xp';
 import { awardItem, catalog, computeOdds, grantVault, makeChest, makeTutorialChest, masteryLevel, masteryMultiplier, MASTERY_MAX, MASTERY_THRESHOLDS } from './chest';
 import { CHAPTER_BOUNTY_TOKENS, CONTRACT_REWARDS, FAMILY_POWER, STAR_ARMOR_CHAPTERS, STAR_MILESTONE_TOKENS } from './balance';
 import { abandonProgressEvents, contractsForChapter, currentContractChapter, nextContract, recordProgressEvents, rewardLabel } from './contracts';
-import { syncRunes, type RuneGain } from './runes';
 import { CHALLENGES, IRONBOUND_SKIN, challengeLockText, challengeRecord, challengeRewardText, challengeUnlocked, setProfileCrest } from './challenges';
 
 export { setProfileCrest };
@@ -212,8 +211,6 @@ export interface CompletionSummary {
   masteryLevelUp: boolean;
   /** full Mastery breakdown of this win (XP lines, ranks, hero rank); optional for old callers */
   mastery?: MasteryAward;
-  /** runes this clear paid (first clears of x-6 and bosses, core/runes.ts) */
-  runes?: RuneGain[];
   /** player-level XP of this win: itemised rows, the bar before/after and the levels gained (see core/level.ts) */
   xp?: XpSummary;
 }
@@ -327,12 +324,6 @@ export function completeMission(save: SaveState, missionId: string, result: Miss
     const before = s;
     s = grantVault(s, vid, mission.chapter, missionId);
     if (s !== before) summary.vaultId = vid;
-  }
-  // Runes owed by the campaign (paid once per mission; the chapter 1 boss opens the Forge).
-  {
-    const rn = syncRunes(s);
-    s = rn.save;
-    if (rn.gains.length) summary.runes = rn.gains;
   }
 
   // Fixed milestones (v4 entitlements): records the unlocks above and grants the chapter bounty once.

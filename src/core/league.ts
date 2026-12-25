@@ -20,7 +20,6 @@
  */
 import type { CombatState, EncounterDef, EnemyDef, HeroId, SaveState } from './types';
 import type { CombatMods } from './mods';
-import { RUNE_WEIGHTS_HIGH, grantRuneOnce, mergeMods, runeMods, type RuneGain } from './runes';
 import { createCombat } from './combat';
 import { mixSeed } from './prng';
 import { nextFloat, nextInt, pick, seedState } from './rng';
@@ -248,8 +247,6 @@ export interface LeagueResult {
   xpCapped: boolean;
   chests: string[];
   xpSummary?: XpSummary;
-  /** runes for tiers reached for the first time */
-  runes?: RuneGain[];
   /** wins today after this bout (for the Daily Spoils meter) */
   dayWins?: number;
   /** this bout completed the Daily Spoils (its chest id is in `chests`) */
@@ -620,8 +617,7 @@ export function startLeagueFight(save: SaveState, slot: Slot, nowMs: number): { 
   const today = utcDay(nowMs);
   const day = l.day && l.day.day === today ? l.day : { day: today, ranked: 0, xp: 0 };
   const ranked = day.ranked < LEAGUE_RANKED_PER_DAY;
-  const { encounter, mods: pact } = challengerEncounter(opp);
-  const mods = mergeMods(pact, runeMods(save, lo)) ?? {};
+  const { encounter, mods } = challengerEncounter(opp);
   const seed = mixSeed(seedOf(synced, l), 0xc0de + (l.n ?? 0));
   const combat = createCombat(encounter, { hero: lo.hero, weapon, maxHp: hero.maxHp, seed, mods });
   const fight: LeagueFight = {
@@ -687,7 +683,6 @@ export function finishLeagueFight(save: SaveState, state: CombatState | null, no
   let s: SaveState = save;
   const chests: string[] = [];
   let tierReward: LeagueReward | null = null;
-  const runes: RuneGain[] = [];
   if (tierUp !== null) {
     // pay every tier crossed for the first time (a big jump never skips a reward)
     let tokens = 0, xp = 0;
@@ -695,9 +690,7 @@ export function finishLeagueFight(save: SaveState, state: CombatState | null, no
       const rw = TIER_REWARDS[t];
       if (!rw) continue;
       const p = payReward(s, { ...rw, xp: 0 }, `tier_${t}`, '');
-      const rn = grantRuneOnce(p.save, `lg:${t}`, 'league', { weights: RUNE_WEIGHTS_HIGH });
-      if (rn.gain) runes.push(rn.gain);
-      s = rn.save; chests.push(...p.chests); tokens += rw.tokens; xp += rw.xp;
+      s = p.save; chests.push(...p.chests); tokens += rw.tokens; xp += rw.xp;
       tierReward = { ...rw, tokens, xp };
     }
   }
@@ -719,7 +712,7 @@ export function finishLeagueFight(save: SaveState, state: CombatState | null, no
   const result: LeagueResult = {
     id: f.id, won, forfeit, ranked: f.ranked, opp: f.opp, before, after, delta: after - before, rows, rankBefore: rb.index, rankAfter: ra.index,
     promoted, demoted, tierUp, tierReward, shieldUsed, floorHeld, streak: newStreak, xp: xpTotal, xpCapped: fightXp < rawXp, chests, dayWins, spoils, hero: f.hero, weapon: f.weapon, skin: f.skin,
-    ...(xpSummary ? { xpSummary } : {}), ...(runes.length ? { runes } : {}),
+    ...(xpSummary ? { xpSummary } : {}),
   };
   const lNow = leagueOf(s);
   const next: LeagueSave = {
