@@ -33,6 +33,7 @@ import './ui/screens/preview';
 import './ui/screens/rewards';
 import './ui/screens/combat';
 import './ui/screens/mastery';
+import './ui/screens/forge';
 import './ui/screens/level';
 // the block board's overrides must come after every screen module (combat.css is injected with the combat screen)
 import './ui/css/board2.css';
@@ -68,10 +69,14 @@ import './ui/css/board_art.css';
 import './ui/css/sweep3.css';
 // the Frostforge shell layer (chamfered frames for menus, Home, rows and counters) comes after everything
 import './ui/css/frostforge.css';
+import './ui/css/forge.css';
 import './ui/css/elements.css'; // battle HUD: element meters, ultimate, foe status chips (after the combat themes)
+import { ensureUiArt } from './ui/uiart';
 import { maybeCelebratePending } from './ui/levelup';
+import { payRunes } from './ui/rune_flow';
 
 store.init();
+ensureUiArt();
 const bootStep = (n: string) => { try { (window as unknown as { __ivBoot?: { step?: (n: string) => void } }).__ivBoot?.step?.(n); } catch { /* the splash never matters to the game */ } };
 bootStep('code');
 
@@ -113,7 +118,7 @@ void fontsReady().then(() => {
   window.setTimeout(() => { boot?.done?.(); clearInterval(dismiss); }, 9000);
   // A level-up from an interrupted flow (the player left Victory before it played) replays on arrival at Home; a save flag per level stops repeats.
   let lastTop = '';
-  window.setInterval(() => { const n = app.topName ?? ''; if (n === lastTop) return; lastTop = n; if (n === 'home') window.setTimeout(() => { if (app.topName === 'home') maybeCelebratePending(app); }, 800); }, 250);
+  window.setInterval(() => { const n = app.topName ?? ''; if (n === lastTop) return; lastTop = n; if (n === 'home') window.setTimeout(() => { if (app.topName === 'home') { payRunes(); maybeCelebratePending(app); } }, 800); }, 250);
   // Debug hooks for automated checks (no gameplay effect); set once the shell is mounted.
   (window as unknown as { __iv: unknown }).__iv = { store, app, audioState, cloud: cloud() };
 });

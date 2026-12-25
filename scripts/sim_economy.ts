@@ -75,7 +75,7 @@ function unlockCount(a: ReturnType<typeof snapshot>, b: ReturnType<typeof snapsh
   return n;
 }
 
-export function runPath(i: number, v4: boolean): PathResult {
+export function runPath(i: number, v4: boolean, onEnd?: (s: SaveState) => void): PathResult {
   let s = createNewSave(0, mixSeed(MASTER, i));
   const rng = createPrng(mixSeed(MASTER ^ 0x9e37, i)); // same behaviour stream for v3 and v4
   const r: PathResult = { attempts: 0, minutes: 0, fails: 0, chests: 0, dupChests: 0, unlocks: [], visible: [], longestDeadChestStreak: 0, longestNoUnlock: 0, longestNoVisible: 0, minutesToFirstNewWeapon: NaN, tokensEnd: 0, bought: 0, contractsClaimed: 0, trialsDone: 0, ownedEnd: 0, chapterAttempts: new Array(10).fill(0) };
@@ -173,6 +173,7 @@ export function runPath(i: number, v4: boolean): PathResult {
   for (const v of r.visible) { r.longestNoVisible = Math.max(r.longestNoVisible, v - prev); prev = v; }
   r.longestNoVisible = Math.max(r.longestNoVisible, r.attempts - prev);
   r.tokensEnd = s.tokens;
+  onEnd?.(s);
   r.ownedEnd = s.ownedWeapons.length + s.ownedSkins.length;
   return r;
 }

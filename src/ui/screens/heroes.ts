@@ -14,7 +14,7 @@ import { h, svg, append } from '../dom';
 import { register, app } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
-import { sfx, buzz, playMusic } from '../../game/audio';
+import { sfx, buzz, playMusic, vo } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, rarityTag, openSettings, compactNum, tabStrip } from '../components';
 import { CHALLENGE_LIST, challengeRecord } from '../core_adapters';
@@ -345,7 +345,7 @@ register('heroes', (params) => {
   const heroChips = (): HTMLElement => h('div', { class: 'ar-filters he-chips scroll-x' }, ...HEROES.map((x) => {
     const open = unlocked(x.id);
     return h('button', { class: 'chip ar-chip' + (x.id === heroSel ? ' on' : '') + (open ? '' : ' dim'), type: 'button', 'aria-pressed': String(x.id === heroSel),
-      onclick: () => { if (heroSel === x.id) return; heroSel = x.id; skinSel = heroSkin(x.id); sfx('tick'); buzz(5); renderTabs(); renderBody(false); drawStage({ swing: true, pulse: true }); renderDock(); } },
+      onclick: () => { if (heroSel === x.id) return; heroSel = x.id; skinSel = heroSkin(x.id); sfx('tab'); buzz(5); if (open) vo(`${x.id}_select`, { interrupt: true }); renderTabs(); renderBody(false); drawStage({ swing: true, pulse: true }); renderDock(); } },
       x.name, open ? null : svg(ICONS.lock, 'ico lk'));
   }));
 

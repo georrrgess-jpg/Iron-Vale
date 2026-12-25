@@ -87,8 +87,10 @@ export interface WeaponArt {
   len: number;
   /** art is drawn facing LEFT (bows: belly on the left, string on the right): mirror it so it faces the hero's way */
   mirror?: boolean;
-  /** Frostforge colour grade (CSS filter) for weapons that reuse another weapon's sprite; drawn on every render of it */
+  /** CSS filter drawn on every render of it in the hand (the battle stage turns a drop-shadow into a breathing halo) */
   tint?: string;
+  /** a mythic: living light runs through it (ui/mythic.ts in the DOM, a hue drift and star motes on the battle stage) */
+  myth?: true;
 }
 export interface WeaponDef {
   family: WeaponFamily;
@@ -111,24 +113,30 @@ export const WEAPON_ART: Record<string, WeaponDef> = {
   wardens_edge: single('greatsword', art('wpn_wardens_edge', 151, 512, 0.493, 0.73, SWORD_LEN)),
   mirrorbrand: single('greatsword', art('wpn_mirrorbrand', 171, 512, 0.5, 0.805, GREAT_LEN)),
   crownfall: single('greatsword', art('wpn_crownfall', 188, 512, 0.5, 0.81, GREAT_LEN)),
+  frostbrand: single('greatsword', art('wpn_frostbrand', 187, 512, 0.5, 0.84, SWORD_LEN)),
+  auroracleave: single('greatsword', { ...art('wpn_auroracleave', 253, 512, 0.5, 0.841, GREAT_LEN), myth: true }),
 
   cindermaul: single('hammer', art('wpn_cindermaul', 188, 512, 0.5, 0.84, HAMMER_LEN)),
   anchorfall: single('hammer', art('wpn_anchorfall', 252, 512, 0.498, 0.8, HAMMER_LEN)),
   keystone_maul: single('hammer', art('wpn_keystone_maul', 193, 512, 0.497, 0.78, HAMMER_LEN)),
   kingsforge: single('hammer', art('wpn_kingsforge', 239, 512, 0.496, 0.78, HAMMER_LEN)),
   thunderpeal: single('hammer', art('wpn_thunderpeal', 153, 512, 0.503, 0.84, HAMMER_LEN)),
+  rimeforge: single('hammer', art('wpn_rimeforge', 284, 512, 0.5, 0.785, HAMMER_LEN)),
 
   dawnspike: single('spear', art('wpn_dawnspike', 92, 560, 0.495, 0.66, SPEAR_LEN)),
   rosethorn_pike: single('spear', art('wpn_rosethorn_pike', 90, 560, 0.461, 0.66, SPEAR_LEN)),
   bastion_lance: single('spear', art('wpn_bastion_lance', 77, 512, 0.494, 0.66, SPEAR_LEN)),
   lantern_lance: single('spear', art('wpn_lantern_lance', 82, 560, 0.494, 0.66, SPEAR_LEN)),
   tamers_pike: single('spear', art('wpn_tamers_pike', 104, 560, 0.351, 0.66, SPEAR_LEN)),
+  galeglaive: single('spear', art('wpn_galeglaive', 145, 560, 0.455, 0.663, SPEAR_LEN)),
 
   briarbow: single('bow', art('wpn_briarbow', 100, 512, 0.33, 0.5, BOW_LEN, true)),
   wisplight: single('bow', art('wpn_wisplight', 111, 512, 0.207, 0.5, BOW_LEN, true)),
   glasswing: single('bow', art('wpn_glasswing', 108, 512, 0.329, 0.5, BOW_LEN, true)),
   skylark: single('bow', art('wpn_skylark', 153, 512, 0.431, 0.5, BOW_LEN, true)),
   stormstring: single('bow', art('wpn_stormstring', 130, 512, 0.296, 0.5, BOW_LEN, true)),
+  emberwing: single('bow', art('wpn_emberwing', 232, 512, 0.524, 0.5, BOW_LEN, true)),
+  starfall: single('bow', { ...art('wpn_starfall', 258, 512, 0.457, 0.498, 0.65, true), myth: true }),
 
   twin_fangs: {
     family: 'twin',
@@ -137,29 +145,12 @@ export const WEAPON_ART: Record<string, WeaponDef> = {
   },
   harbor_hooks: pair('wpn_harbor_hooks', 115, 512, 0.504, 0.734),
   slagfangs: pair('wpn_slagfangs', 161, 512, 0.5, 0.789),
+  gloomhooks: pair('wpn_gloomhooks', 225, 512, 0.416, 0.807),
   crownmaw_fangs: pair('wpn_crownmaw_fangs', 189, 512, 0.492, 0.75),
   courtly_pair: pair('wpn_courtly_pair', 151, 512, 0.497, 0.79),
   queens_kiss: pair('wpn_queens_kiss', 157, 512, 0.494, 0.8),
+  hoarfrost_fangs: pair('wpn_hoarfrost_fangs', 209, 512, 0.498, 0.805),
 };
-
-/**
- * Frostforge weapons: no new bitmaps. Each reuses an existing sprite (same grip data) with a CSS filter colour grade, so
- * it reads as its own weapon in hand, in icons and on reveal (components.itemArt and rig.buildRig apply `tint`).
- */
-export const WEAPON_TINT: Readonly<Record<string, { from: string; tint: string }>> = {
-  gloomhooks: { from: 'slagfangs', tint: 'hue-rotate(105deg) saturate(1.2)' },
-  frostbrand: { from: 'gatekeeper', tint: 'hue-rotate(170deg) saturate(1.6) brightness(1.1) drop-shadow(0 0 3px #62D8FF)' },
-  emberwing: { from: 'glasswing', tint: 'hue-rotate(175deg) saturate(2.2) brightness(1.05) drop-shadow(0 0 3px #FF8A4C)' },
-  galeglaive: { from: 'lantern_lance', tint: 'hue-rotate(185deg) saturate(1.6) brightness(1.1)' },
-  hoarfrost_fangs: { from: 'queens_kiss', tint: 'hue-rotate(205deg) saturate(1.2) brightness(1.2) drop-shadow(0 0 4px #9FE8FF)' },
-  starfall: { from: 'skylark', tint: 'hue-rotate(-42deg) saturate(1.9) drop-shadow(0 0 5px #36E6FF)' },
-  auroracleave: { from: 'crownfall', tint: 'hue-rotate(-95deg) saturate(1.5) drop-shadow(0 0 6px #FF2F5F)' },
-  rimeforge: { from: 'kingsforge', tint: 'hue-rotate(175deg) saturate(1.3) brightness(1.08) drop-shadow(0 0 3px #62D8FF)' },
-};
-for (const [id, v] of Object.entries(WEAPON_TINT)) {
-  const d = WEAPON_ART[v.from];
-  WEAPON_ART[id] = { family: d.family, main: { ...d.main, tint: v.tint }, ...(d.off ? { off: { ...d.off, tint: v.tint } } : {}) };
-}
 
 export interface Stance {
   /** angle of the main weapon (when two-handed this is only the fallback if both fists do not fit on the shaft) */

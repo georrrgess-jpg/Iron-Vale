@@ -185,7 +185,7 @@ export function explainStrike(state: CombatState, weapon: WeaponDef, hero: HeroI
   if (c.boonFactor !== 1) {
     // run-only boons ride the 'mastery' row kind (a bonus multiplier), so popups and chips treat them alike
     run *= c.boonFactor;
-    push({ key: 'mastery', label: 'Boons', value: c.boonFactor, op: 'mult', note: `Your Belfry boons: ${pct(c.boonFactor)} damage.` }, run);
+    push({ key: 'mastery', label: c.boonFrom === 'runes' ? 'Runes' : 'Boons', value: c.boonFactor, op: 'mult', note: `Your ${c.boonFrom === 'runes' ? 'runes' : 'Belfry boons'}: ${pct(c.boonFactor)} damage.` }, run);
   }
   if (c.ultFactor !== 1) {
     run *= c.ultFactor;

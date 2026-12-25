@@ -66,7 +66,7 @@ const STATES = {
     'title', 'home', 'campaign-c1', 'campaign-locked', 'collection', 'collection-locked', 'collection-catalog', 'armory-top', 'armory-filtered', 'armory-detail', 'armory-skins', 'armory-crests', 'armory-sort', 'armory-detail-locked',
     'heroes', 'heroes-locked', 'heroes-ladder', 'heroes-pushed', 'skins', 'skins-tryon', 'preview', 'settings', 'settings-progress', 'save-code', 'save-import', 'save-reset', 'save-note', 'pause', 'armory', 'journal-tab', 'journal-crests', 'journal-guide', 'damage-sheet', 'damage-sheet-guard', 'damage-guide', 'mastery', 'mastery-ladder', 'level-top', 'level-guide',
     'title-intro', 'feats-top',
-    'league-locked',
+    'league-locked', 'armory-power', 'armory-collection', 'forge-intro',
   ],
   stress: [
     'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail', 'armory-top', 'armory-filtered', 'armory-detail', 'armory-skins', 'armory-crests', 'armory-sort', 'armory-detail-locked',
@@ -75,6 +75,7 @@ const STATES = {
     'title-resume', 'feats-top', 'feats-claimable', 'feats-detail', 'feat-toast',
     'victory-loot', 'reward-toast', 'chest-odds', 'buy-confirm',
     'climb-hub', 'climb-map', 'climb-draft', 'climb-end',
+    'armory-power', 'armory-collection', 'forge', 'forge-end', 'forge-cast',
     'league-hub', 'league-hub-end', 'league-standings', 'league-result', 'league-season',
   ],
 };
@@ -399,6 +400,12 @@ async function gotoState(page, name) {
     case 'collection-filter': case 'armory-filtered': await reset('collection', { tab: 'weapons', family: 'all' }); await settle(page, 500); await click('.col-filters .chip[data-fam="bow"]'); return settle(page, 500);
     case 'collection-detail': case 'armory-detail': await reset('collection', { tab: 'weapons', family: 'all' }); await settle(page, 500); await click('.ar-grid .ar-card:nth-of-type(5)'); await settle(page, 300); await click('.ar-info'); return settle(page, 600);
     case 'armory-detail-locked': await reset('collection', { tab: 'weapons', family: 'all' }); await settle(page, 500); await click('.ar-grid .ar-card.locked'); await settle(page, 300); await click('.ar-info'); return settle(page, 600);
+    case 'forge': await reset('collection'); await settle(page, 400); await ev(() => window.__iv.app.push('forge')); return settle(page, 900);
+    case 'forge-intro': await ev(() => { const st = window.__iv.store; st.set({ ...st.save, progress: { ...st.save.progress, c1m8: { cleared: true, stars: 1 } } }); }); await reset('collection'); await settle(page, 400); await ev(() => window.__iv.app.push('forge')); return settle(page, 900);
+    case 'forge-end': await reset('collection'); await settle(page, 400); await ev(() => window.__iv.app.push('forge')); await settle(page, 700); await ev(() => { const b = document.querySelector('.fg-scroll'); b.scrollTop = b.scrollHeight; }); return settle(page, 300);
+    case 'forge-cast': await reset('collection'); await settle(page, 400); await ev(() => window.__iv.app.push('forge')); await settle(page, 700); await click('.fg-castbtn'); return settle(page, 500);
+    case 'armory-power': await reset('collection', { tab: 'weapons', family: 'all' }); await settle(page, 500); await click('.ar-power'); return settle(page, 500);
+    case 'armory-collection': await reset('collection'); await settle(page, 500); await click('.ar-coll'); return settle(page, 500);
     case 'armory-skins': await reset('collection', { tab: 'skins' }); await settle(page, 700); await click('.ar-grid .ar-card:nth-of-type(3)'); return settle(page, 900);
     case 'armory-crests': await reset('collection', { tab: 'crests' }); return settle(page, 700);
     case 'armory-sort': await reset('collection', { tab: 'weapons', family: 'all' }); await settle(page, 500); await click('.ar-sortbtn'); return settle(page, 400);

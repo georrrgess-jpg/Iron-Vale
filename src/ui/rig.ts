@@ -6,6 +6,7 @@
 import { h } from './dom';
 import { img } from '../game/assets';
 import { DEFAULT_SKIN } from '../core/content/items';
+import { mythicLight } from './mythic';
 import { LAYOUT, WEAPON_ART, STANCE, STANCE_TWEAK, GRIP_SPAN, HEROES_WITH_RIG, type Pose, type Layout, type WeaponArt } from './rig_data';
 
 export type { Pose } from './rig_data';
@@ -174,10 +175,12 @@ export function buildRig(o: RigOpts): HTMLDivElement {
       transformOrigin: `${p.ox}px ${p.oy}px`, transform: `rotate(${p.rot}deg)${p.art.mirror ? ' scaleX(-1)' : ''}`,
     });
     el.dataset.part = p.part;
-    if (!p.art.tint) return el;
-    // Frostforge colour grade on a wrapper, so aura / state filters on the weapon image still compose with it
+    if (!p.art.tint && !p.art.myth) return el;
+    // a colour grade and the living light of a mythic sit on a wrapper, so aura / state filters on the weapon image still compose with it
     el.style.position = 'absolute';
-    return h('span', { class: 'wpn-tint', style: { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', filter: p.art.tint } }, el);
+    const live = p.art.myth ? mythicLight(p.art.key, p.height) : null;
+    if (live) Object.assign(live.style, { inset: 'auto', width: el.style.width, height: el.style.height, left: el.style.left, top: el.style.top, transformOrigin: el.style.transformOrigin, transform: el.style.transform });
+    return h('span', { class: 'wpn-tint', style: { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', filter: p.art.tint ?? '' } }, el, live);
   };
   for (const p of g.weapons) if (p.behind) root.appendChild(weaponEl(p));
   root.appendChild(bodyImg);

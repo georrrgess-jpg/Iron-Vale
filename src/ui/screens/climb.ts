@@ -5,6 +5,7 @@
  * Fights run on the normal combat screen (`combat` with { climb: true }), which saves into the run and routes back
  * here (see climbFight() below). All rules live in src/core/run.ts; this file only renders and calls them.
  */
+import { runeToast } from '../rune_flow';
 import { h, svg, anim, wait, toast } from '../dom';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
@@ -539,6 +540,7 @@ register('climbrun', (params) => {
     store.set(r.save);
     // run XP that crossed a Warden level: the usual celebration after the score tally (flagged pending for Home first)
     celebrateXp(r.summary?.xpSummary, 3200);
+    runeToast(r.summary?.runes, 'Belfry rune');
     if (r.summary) renderEnd(r.summary, true);
     else leave();
   };

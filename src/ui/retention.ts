@@ -170,7 +170,7 @@ export function openRewards(onChange?: () => void): void {
   };
 
   const d0 = dailyNow();
-  if (d0) row('daily', h('span', { class: 'rwh-ico', html: GIFT }), 'Daily gift', () => openDaily(onChange));
+  if (d0) row('daily', h('span', { class: 'rwh-ico gift', html: GIFT }), 'Daily gift', () => openDaily(onChange));
   const f0 = freeNow();
   let freeRow: ReturnType<typeof row> | null = null;
   if (f0 && !freeLocked(f0)) {

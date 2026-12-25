@@ -13,7 +13,7 @@
 .rail-btn .rb-ico svg { width: 100%; height: 100%; }
 .rail-btn .rb-flame { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; color: #ff8a3c; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); animation: rb-flicker 1.3s ease-in-out infinite; transform-origin: 50% 90%; }
 .rail-btn .rb-flame svg { width: 100%; height: 100%; display: block; }
-.rail-btn .rb-n { position: absolute; right: -5px; bottom: -3px; width: 22px; text-align: center; font: 900 .6875rem/22px var(--font-ui); color: #171f29; z-index: 1; text-shadow: 0 1px 0 rgba(225,235,244,.7); }
+.rail-btn .rb-n { position: absolute; right: -5px; bottom: -3px; width: 22px; text-align: center; font: 900 .75rem/22px var(--font-ui); color: #171f29; z-index: 1; text-shadow: 0 1px 0 rgba(225,235,244,.7); }
 .rb-dot { position: absolute; top: -1px; right: -1px; z-index: 2; width: 14px; height: 14px; border-radius: 50%; background: var(--new); border: 2px solid var(--ivory); box-shadow: 0 1px 2px rgba(0, 0, 0, .5); animation: rb-dot 1.4s ease-in-out infinite; }
 .rail-btn.ready { border-color: #dae6f1; background: linear-gradient(#405671, #273445); }
 .rb-count { position: absolute; top: -3px; right: -3px; z-index: 2; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 3px; display: grid; place-items: center; font: 900 13px/1 var(--font-ui); font-style: normal; color: #fff; background: var(--new); border: 2px solid var(--ivory); box-shadow: 0 1px 3px rgba(0, 0, 0, .55); animation: rb-dot 1.4s ease-in-out infinite; }
@@ -91,7 +91,7 @@
 .dl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .dl-tile { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; gap: 2px; min-height: 84px; padding: 6px 4px 7px; border-radius: 4px;
   background: radial-gradient(120% 90% at 50% 30%, #3f5570 0%, #273445 62%, #1e2935 100%); border: 2px solid var(--bronze); box-shadow: 0 3px 0 #11161d, inset 0 0 0 2px rgba(255,193,160,.08); }
-.dl-tile small { font: 800 .6875rem/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-dim); }
+.dl-tile small { font: 800 .75rem/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-dim); }
 .dl-tile b { font: 900 .875rem/1 var(--font-ui); color: var(--gold-hi); }
 .dl-tile .dl-ico { max-width: 70%; display: grid; place-items: center; }
 .dl-tile .dl-ico svg { width: 30px; height: 30px; color: var(--gold-hi); }

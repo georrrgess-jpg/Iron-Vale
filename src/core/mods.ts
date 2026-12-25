@@ -15,6 +15,8 @@ import type { TimingGrade, TurnBank } from './types';
 import type { ElementId } from './elements';
 
 export interface CombatMods {
+  /** where the bonuses come from, for labels only (absent = Belfry boons or a league pact) */
+  from?: 'runes';
   /** x on every strike (e.g. 1.1) */
   strikeMult?: number;
   /** x on a strike that breaks armor */
@@ -69,11 +71,12 @@ export interface ClearPerk { units: number; breakPts: number; label: string }
 export function clearPerks(mods: CombatMods | undefined, lines: number, firstOfTray: boolean, armored: boolean): ClearPerk[] {
   if (!mods || lines <= 0) return [];
   const out: ClearPerk[] = [];
+  const src = mods.from === 'runes' ? 'Rune' : 'Boon';
   const multi = n(mods.multiClearUnits), big = n(mods.bigClearUnits), first = n(mods.firstClearUnits), brk = n(mods.breakPerClear);
-  if (first > 0 && firstOfTray) out.push({ units: first, breakPts: 0, label: `Boon, first clear: +${first} Attack` });
-  if (multi > 0 && lines >= 2) out.push({ units: multi, breakPts: 0, label: `Boon, ${lines} lines: +${multi} Attack` });
-  if (big > 0 && lines >= 3) out.push({ units: big, breakPts: 0, label: `Boon, big clear: +${big} Attack` });
-  if (brk > 0 && armored) out.push({ units: 0, breakPts: brk, label: `Boon, sunder: +${brk} armor break` });
+  if (first > 0 && firstOfTray) out.push({ units: first, breakPts: 0, label: `${src}, first clear: +${first} Attack` });
+  if (multi > 0 && lines >= 2) out.push({ units: multi, breakPts: 0, label: `${src}, ${lines} lines: +${multi} Attack` });
+  if (big > 0 && lines >= 3) out.push({ units: big, breakPts: 0, label: `${src}, big clear: +${big} Attack` });
+  if (brk > 0 && armored) out.push({ units: 0, breakPts: brk, label: `${src}, sunder: +${brk} armor break` });
   return out;
 }
 

@@ -21,8 +21,10 @@
 import { MUSIC_META, SFX_FILES } from './audio_meta';
 import { VO_META } from './vo_meta';
 import { SINGLE, inlineBytes } from './assets';
+import { playAscend, keyNote, type AscendSfx, type ElementTone, type SfxKit } from './sfx_ascend';
 
 type Sfx =
+  | AscendSfx   // Ascendant update: elements, ultimates, bosses, forge and runes, soft chrome (sfx_ascend.ts)
   | 'tap' | 'back' | 'equip' | 'pick' | 'place' | 'invalid' | 'clear' | 'clear2' | 'cue' | 'strike' | 'good' | 'perfect'
   | 'guard' | 'guardPerfect' | 'hurt' | 'enemyHit' | 'armorBreak' | 'latch' | 'tick' | 'reveal' | 'fanfare'
   | 'whoosh' | 'chestOpen' | 'encounterClear' | 'victory' | 'defeat' | 'ability' | 'phase' | 'glint' | 'coin'
@@ -82,6 +84,15 @@ let impactBus: GainNode | null = null;  // trim + fast limiter so stacked impact
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Map<string, Promise<AudioBuffer | null>>();
 
+/** Seconds of encoder silence at the head of a decoded one-shot (some decoders keep it): skipped, so a hit lands on its frame. */
+const leads = new Map<string, number>();
+function leadIn(buf: AudioBuffer): number {
+  const d = buf.getChannelData(0), end = Math.min(d.length, Math.floor(buf.sampleRate * 0.08));
+  let i = 0;
+  while (i < end && Math.abs(d[i]) < 0.006) i++;
+  return i >= end ? 0 : Math.max(0, i / buf.sampleRate - 0.002);
+}
+
 /** Bytes of an audio file: read lazily from its inline data block in single-file builds, otherwise fetched. */
 async function audioBytes(name: string): Promise<ArrayBuffer | null> {
   if (SINGLE) {
@@ -102,6 +113,7 @@ function load(file: string, dir = ''): Promise<AudioBuffer | null> {
       if (!data) return null;
       const buf = await new Promise<AudioBuffer>((ok, bad) => ctx!.decodeAudioData(data, ok, bad));
       buffers.set(file, buf);
+      if (dir) leads.set(file, leadIn(buf));
       return buf;
     } catch { return null; }
   })();
@@ -112,7 +124,7 @@ function load(file: string, dir = ''): Promise<AudioBuffer | null> {
 // ---------------- setup ----------------
 /** Decode the SFX samples one per idle slice (the tap-critical ones first) so the first tap never pays for all of them. */
 function queueSfxDecode(): void {
-  const first = /sfx_(hit_|place|clear|combo|ui_back|invalid|equip)/;
+  const first = /sfx_(impact|hit_|block|clear|shatter|glass|ui_back|invalid|equip)/;
   const files = [...SFX_FILES].sort((a, b) => Number(first.test(b)) - Number(first.test(a)));
   const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o: { timeout: number }) => number }).requestIdleCallback;
   const next = () => {
@@ -123,12 +135,25 @@ function queueSfxDecode(): void {
   setTimeout(next, 0);
 }
 
+/** Last stage: straight through up to 0.8, then a smooth bend that never reaches full scale. Stacked hits cannot clip, and it adds no delay. */
+function softCeiling(c: AudioContext): AudioNode {
+  const n = 4097, curve = new Float32Array(n), range = 3;
+  for (let i = 0; i < n; i++) {
+    const x = ((i / (n - 1)) * 2 - 1) * range, a = Math.abs(x);
+    curve[i] = a <= 0.8 ? x : Math.sign(x) * (0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18));
+  }
+  const pre = c.createGain(); pre.gain.value = 1 / range;
+  const sh = c.createWaveShaper(); sh.curve = curve;
+  pre.connect(sh); sh.connect(c.destination);
+  return pre;
+}
+
 export function unlockAudio(): void {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => undefined); return; }
   try {
     const AC = (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = 0.92; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 0.92; master.connect(softCeiling(ctx));
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.18;
     comp.connect(master);
@@ -315,7 +340,7 @@ export function duck(hold = 0.35, db = DUCK_DB): void {
 }
 
 // ---------------- samples ----------------
-interface SampleOpt { rate?: number; vary?: number; gain?: number; bus?: 'sfx' | 'ui'; max?: number }
+interface SampleOpt { rate?: number; vary?: number; gain?: number; bus?: 'sfx' | 'ui'; max?: number; at?: number }
 const active = new Map<string, number>();
 const lastAt = new Map<string, number>();
 let voices = 0;
@@ -338,19 +363,21 @@ function sample(file: string, o: SampleOpt = {}): boolean {
   src.connect(g); g.connect(o.bus === 'ui' ? uiBus : sfxBus);
   active.set(file, (active.get(file) ?? 0) + 1); voices++;
   src.onended = () => { active.set(file, (active.get(file) ?? 1) - 1); voices--; g.disconnect(); };
-  src.start(t);
+  src.start(t + (o.at ?? 0), leads.get(file) ?? 0);
   return true;
 }
 
-const HIT: Record<Weapon, string> = {
-  greatsword: 'sfx_hit_greatsword', twin: 'sfx_hit_twin', hammer: 'sfx_hit_hammer', spear: 'sfx_hit_spear', bow: 'sfx_hit_bow',
+/** Recorded body per weapon: file and playback rate (a hammer is the same blow, far lower). */
+const HIT: Record<Weapon, [string, number]> = {
+  greatsword: ['sfx_impact_a', 0.92], twin: ['sfx_hit_twin', 1], hammer: ['sfx_impact_b', 0.66], spear: ['sfx_hit_spear', 1.1], bow: ['sfx_hit_bow', 1],
 };
 
 /** Weapon-specific impact: a recorded hit underneath, a layered synthesized impact on top. */
 export function sfxHit(weapon: Weapon | string, quality: 'miss' | 'good' | 'perfect' = 'good'): void {
   if (!ctx) return;
-  const f = HIT[weapon as Weapon] ?? HIT.greatsword;
-  sample(f, { vary: 0.05, gain: quality === 'miss' ? 0.5 : quality === 'perfect' ? 0.8 : 0.65, max: 2 });
+  const [f, rate] = HIT[weapon as Weapon] ?? HIT.greatsword;
+  sample(f, { rate, vary: 0.05, gain: quality === 'miss' ? 0.45 : quality === 'perfect' ? 0.8 : 0.65, max: 2 });
+  if (quality === 'perfect' && f !== 'sfx_impact_b') sample('sfx_impact_b', { rate: 0.85, vary: 0.04, gain: 0.5, max: 1 });   // a second, deeper crunch under a Perfect
   impactHit(weapon, quality);
 }
 
@@ -598,19 +625,23 @@ function pv(freq: number, dur: number, type: OscillatorType, vol: number, at = 0
 }
 const semis = (f: number, n: number) => f * Math.pow(2, n / 12);
 const MAJ = [0, 2, 4, 7, 9, 12, 14, 16];
+/** Step of the five-note scale of the music that is playing (D or B minor, see sfx_ascend.ts), so effects sit in its key. */
+const inKey = (step: number, base?: number) => keyNote(current?.file ?? wanted, step, base);
+const D4 = 293.66;   // the home, title and discovery cues are in D: chests and level-ups answer in it
 
 /** Lines cleared at once (1..4): a rising sweep and chime stack that gets brighter and heavier per line. */
 function clearTier(n: number, step = 0): void {
   const k = Math.min(4, Math.max(1, Math.round(n)));
-  // consecutive clears climb a major scale (step 0 = first clear, capped at 7 steps) so a streak audibly rises
-  const root = [523.25, 587.33, 659.25, 783.99][k - 1] * Math.pow(2, MAJ[Math.min(7, Math.max(0, Math.round(step)))] / 12);
+  // consecutive clears climb the scale of the track that is playing (step 0 = first clear, capped at 8 steps), so a streak
+  // audibly rises and never fights the score
+  const at = Math.min(8, Math.max(0, Math.round(step))) + k - 1, root = inKey(at);
   pv(root, 0.14 + 0.05 * k, k === 1 ? 'sine' : 'triangle', 0.09 + 0.02 * k, 0, root * 2, 0.15);
-  for (let i = 0; i <= k; i++) pv(root * [1, 1.5, 2, 3, 4][i], 0.28 + 0.09 * k, 'sine', 0.075 - i * 0.006, 0.03 + i * 0.045, undefined, 0.25);
+  for (let i = 0; i <= k; i++) pv(inKey(at + [0, 2, 3, 5, 7][i]), 0.28 + 0.09 * k, 'sine', 0.075 - i * 0.006, 0.03 + i * 0.045, undefined, 0.25);
   if (k >= 2) burst(0.02, 0.16 + 0.04 * k, 0.04 + 0.02 * k, 'highpass', 3000, 6500, 1, false, 0.25);
-  if (k >= 3) for (let i = 0; i < 5; i++) pv(semis(2093, MAJ[(i * 2) % 8]), 0.22, 'sine', 0.04, 0.12 + i * 0.05, undefined, 0.35);   // sparkle
+  if (k >= 3) for (let i = 0; i < 5; i++) pv(inKey(5 + ((i * 2) % 5), 1046.5), 0.22, 'sine', 0.04, 0.12 + i * 0.05, undefined, 0.35);   // sparkle
   if (k === 4) {
     burst(0.1, 0.6, 0.1, 'highpass', 4500, 9500, 1.2, false, 0.4);                                   // shimmer
-    pv(1046.5, 0.9, 'sine', 0.07, 0.1, undefined, 0.4); pv(1568, 0.9, 'sine', 0.05, 0.12, undefined, 0.4);
+    pv(inKey(5), 0.9, 'sine', 0.07, 0.1, undefined, 0.4); pv(inKey(8), 0.9, 'sine', 0.05, 0.12, undefined, 0.4);
     thump(0, 110, 0.4, 0.45, 0.4);                                                                   // low thump (carried by its upper harmonic on phones)
   }
   if (k >= 3) duck(0.3, -4);
@@ -619,6 +650,8 @@ function clearTier(n: number, step = 0): void {
 /** Frostforge clear: the crystal blocks shatter. A glassy tinkle of high partials (brighter and longer per line) over a short icy hiss. */
 function crystalShatter(n: number): void {
   const k = Math.min(4, Math.max(1, Math.round(n)));
+  // recorded crystal, two takes, lower and fuller per line; the drawn tinkle below stays as its sparkle
+  if (sample(Math.random() < 0.5 ? 'sfx_shatter_a' : 'sfx_shatter_b', { rate: 1.12 - 0.06 * k, vary: 0.05, gain: 0.3 + 0.12 * k, max: 2 }) && k < 3) return;
   burst(0, 0.09 + 0.03 * k, 0.05 + 0.015 * k, 'highpass', 5200, 8800, 0.9, false, 0.3);
   const base = [2637, 3136, 3520, 3951, 4699];
   for (let i = 0; i < 2 + k; i++) pv(jitter(base[(i * 3) % base.length]), 0.07 + 0.03 * k, 'sine', 0.028, 0.012 + i * 0.028, undefined, 0.35, 0.002);
@@ -635,7 +668,8 @@ function blockThud(cells: number): void {
 }
 /** Piece picked up from the tray: a short airy rise. */
 function blockLift(): void {
-  pv(jitter(420), 0.09, 'sine', 0.14, 0, 640, 0.1, 0.006);
+  const f = inKey(Math.floor(Math.random() * 3), 392);      // three pitches, so picking up pieces never machine-guns one note
+  pv(jitter(f, 0.01), 0.11, 'sine', 0.34, 0, f * 1.5, 0.1, 0.004); pv(f * 2, 0.07, 'triangle', 0.12, 0.012, undefined, 0.1, 0.003);
   burst(0, 0.05, 0.04, 'highpass', 3000, 5000, 1, false, 0.05);
 }
 /** Ghost snapped onto a spot that completes lines: a soft ascending sparkle (n = lines). */
@@ -645,17 +679,18 @@ function blockShimmer(n: number): void {
 }
 /** Perfect board clear: a bright rising arpeggio over a shimmer and a low swell. */
 function blockPerfect(): void {
-  [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => pv(f, 0.5, 'triangle', 0.1, i * 0.07, undefined, 0.4));
+  [0, 2, 3, 5, 7, 8].forEach((q, i) => pv(inKey(q), 0.5, 'triangle', 0.1, i * 0.07, undefined, 0.4));
+  sample('sfx_shatter_a', { rate: 0.8, gain: 0.6, max: 1 });
   burst(0.05, 0.8, 0.09, 'highpass', 4000, 9000, 1.2, false, 0.4);
   thump(0, 90, 0.5, 0.5, 0.4);
-  pv(2093, 1.0, 'sine', 0.06, 0.4, undefined, 0.45);
+  pv(inKey(10), 1.0, 'sine', 0.06, 0.4, undefined, 0.45);
   duck(0.5, -5);
 }
 
 /** Placement streak step: a short pluck that climbs a major pentatonic, capped at 8 steps. */
 function comboTick(n: number): void {
   const step = Math.min(8, Math.max(1, Math.round(n)));
-  const f = semis(587.33, MAJ[step - 1]);
+  const f = inKey(step - 1);
   pv(f, 0.14, 'triangle', 0.5, 0, f * 0.985, 0.12, 0.008);
   pv(f * 2, 0.09, 'sine', 0.2, 0, undefined, 0.12, 0.008);
   burst(0, 0.03, 0.08, 'highpass', 3500, 3500, 1, false, 0);
@@ -688,14 +723,20 @@ function rarityBurst(rarity: string): void {
   const r = ['common', 'rare', 'epic', 'legendary', 'mythic'].indexOf(rarity.toLowerCase());
   const tier = r < 0 ? 0 : Math.min(3, r);
   if (r === 4) ubMythic(1);
-  if (tier === 0) { pv(660, 0.22, 'sine', 0.08, 0, 760, 0.15); burst(0, 0.12, 0.05, 'bandpass', 900, 1800, 1, false, 0.1); return; }
-  const roots = [0, 659.25, 587.33, 523.25][tier];
+  if (tier === 0) { pv(587.33, 0.3, 'triangle', 0.2, 0, 660, 0.2); pv(880, 0.34, 'sine', 0.12, 0.05, undefined, 0.25); burst(0, 0.12, 0.05, 'bandpass', 900, 1800, 1, false, 0.1); return; }
+  const roots = [0, 440, D4 * 2, D4 * 2][tier];
   const notes = tier === 1 ? [0, 4, 7] : tier === 2 ? [0, 4, 7, 12] : [0, 4, 7, 12, 16];
   notes.forEach((s, i) => pv(semis(roots, s), 0.5 + tier * 0.15, i % 2 ? 'sine' : 'triangle', 0.1 - i * 0.008, i * 0.06, undefined, 0.3));
   ring(0, roots * 2, 0.06 + 0.03 * tier, 0.6 + tier * 0.3, [1, 2.76, 5.4]);
   burst(0.02, 0.3 + tier * 0.15, 0.06 + 0.02 * tier, 'highpass', 4000, 9500, 1.2, false, 0.4);
   if (tier >= 2) { thump(0, 120, 0.4, 0.4 + 0.1 * tier, 0.4); duck(0.5 + 0.3 * tier, -6); }
-  if (tier === 3) { thump(0.01, 70, 0.7, 0.5, 0.6); pv(semis(roots, 24), 1.1, 'sine', 0.05, 0.3, undefined, 0.45); ring(0.02, 261.6, 0.1, 1.4, [1, 2, 3, 4.2]); }
+  if (tier === 2) { sample('sfx_glass', { rate: 0.85, gain: 0.4, max: 1 }); padSwell(0.02, [D4, semis(D4, 7), semis(D4, 12), semis(D4, 16)], 0.2, 1.1, 0.05); }
+  if (tier === 3) {
+    sample('sfx_ult_boom', { rate: 1.12, gain: 0.6, max: 1 });
+    [0, 7, 12, 16].forEach((q) => brass(0.04, semis(D4 / 2, q), 1.7, 0.06)); padSwell(0.1, [D4, semis(D4, 7), semis(D4, 12), semis(D4, 16)], 0.4, 1.8, 0.05);
+    for (let i = 0; i < 9; i++) pv(semis(D4 * 8, MAJ[(i * 3) % 8]), 0.35, 'sine', 0.032 * (1 - i / 12), 0.45 + i * 0.13, undefined, 0.45);
+    thump(0.01, 70, 0.7, 0.5, 0.6); pv(semis(roots, 24), 1.1, 'sine', 0.05, 0.3, undefined, 0.45); ring(0.02, D4, 0.1, 1.4, [1, 2, 3, 4.2]);
+  }
 }
 
 // ---------------- polish pass voices ----------------
@@ -857,7 +898,7 @@ function hexSeal(): void { pv(659.25, 0.5, 'triangle', 0.07, 0, 392, 0.25, 0.02)
 /** Strike hits a barrier: a dull glassy thunk. */
 function barrierHit(): void { pv(330, 0.2, 'triangle', 0.1, 0, 247, 0.15); burst(0, 0.08, 0.08, 'bandpass', 2600, 1800, 2, false, 0.1); }
 /** Foe enrages: a low growl swell. */
-function enrageRoar(): void { pv(82.4, 0.6, 'sawtooth', 0.08, 0, 110, 0.2, 0.03); burst(0, 0.5, 0.12, 'lowpass', 500, 1400, 1, false, 0.3); duck(0.6, -6); }
+function enrageRoar(): void { sample('sfx_boss_roar', { rate: 1.18, gain: 0.55, max: 1 }); pv(82.4, 0.6, 'sawtooth', 0.08, 0, 110, 0.2, 0.03); burst(0, 0.5, 0.12, 'lowpass', 500, 1400, 1, false, 0.3); duck(0.6, -6); }
 /** Combo x3 payout: a quick rising triad. */
 function comboPay(): void { [783.99, 987.77, 1174.66].forEach((f, i) => pv(f, 0.16, 'triangle', 0.08, i * 0.05, undefined, 0.2)); }
 /** Near miss: a short soft falling blip. */
@@ -876,6 +917,7 @@ function coinTick(n: number): void {
 /** Reward claim: bright major arpeggio with a sparkle top. */
 function claimSfx(): void {
   [0, 4, 7, 12].forEach((s, i) => { pv(semis(783.99, s), 0.45, i % 2 ? 'sine' : 'triangle', 0.11 - i * 0.008, i * 0.055, undefined, 0.3, 0.004); });
+  sample('sfx_coins', { vary: 0.05, gain: 0.32, max: 1 });
   ring(0, 1568, 0.08, 0.6, [1, 2.76, 5.4]);
   burst(0.05, 0.35, 0.07, 'highpass', 5000, 9500, 1.2, false, 0.4);
   for (let i = 0; i < 4; i++) pv(semis(2093, MAJ[(i * 3) % 8]), 0.2, 'sine', 0.035, 0.18 + i * 0.05, undefined, 0.4);
@@ -1023,6 +1065,7 @@ function ubBeat(k: number, rarity: string): void {
  */
 function ubSnap(n: number, rarity: string): void {
   const tier = UB_TIER[rarity] ?? 0, last = n >= 4;
+  sample('sfx_chest_crack', { rate: 0.92 + Math.min(4, n) * 0.05, vary: 0.02, gain: 0.32 + 0.08 * Math.min(4, n), max: 2 });
   burst(0, 0.05, 0.2, 'highpass', 3600, 3600, 1, true, 0.1);
   ring(0.005, 1180 + n * 150, 0.07 + 0.02 * tier, 0.42, [1, 2.4, 3.9]);
   thump(0.01, 150 - n * 8, 0.1, 0.26 + 0.06 * n, 0.5);
@@ -1060,6 +1103,9 @@ function ubBurst(rarity: string, part = 0): void {
     riser(0.1, 1.2, 0.05, 4000, 11000, 1.2, 'highpass');
     return;
   }
+  sample('sfx_chest_lid', { rate: 1.06 - tier * 0.04, gain: tier >= 3 ? 0.5 : 0.55 + tier * 0.08, max: 1 });
+  if (tier >= 1) sample('sfx_coins', { rate: 0.96, gain: 0.3, max: 1, at: 0.16 });
+  if (tier >= 3) sample('sfx_ult_boom', { gain: 0.5, max: 1 });
   if (tier === 0) { pv(880, 0.4, 'sine', 0.17, 0, 1000, 0.25); pv(1318.5, 0.55, 'sine', 0.12, 0.07, undefined, 0.3); pv(1760, 0.5, 'sine', 0.05, 0.14, undefined, 0.35); burst(0, 0.2, 0.08, 'highpass', 5000, 9000, 1, false, 0.3); return; }
   if (tier === 1) {
     thump(0, 130, 0.25, 0.6, 0.4); ring(0.02, 1760, 0.14, 1.0, [1, 2.76, 5.4]);
@@ -1078,12 +1124,12 @@ function ubBurst(rarity: string, part = 0): void {
   thump(0, 72, 1.0, 1.0, 0.5); thump(0.01, 130, 0.5, 0.5, 0.4);
   burst(0, 0.5, 0.22, 'highpass', 2000, 9500, 1, true, 0.35);
   // brass motif: root, fifth, octave, then a held major triad
-  const root = 261.63;
+  const root = D4;
   [[0, 0, 0.32], [0.26, 7, 0.32], [0.52, 12, 0.5]].forEach(([d, n, l]) => brass(d, semis(root, n), l, 0.1));
   [0, 4, 7, 12].forEach((n) => brass(0.95, semis(root, n), 1.6, 0.07));
-  ring(0.02, 523.25, 0.12, 2.2, [1, 2, 3.01, 4.2]);
-  ring(0.6, 1046.5, 0.08, 1.8, [1, 2.76, 5.4]);
-  padSwell(0.1, [261.63, 329.63, 392, 523.25], 0.4, 2.2, 0.06);
+  ring(0.02, D4 * 2, 0.12, 2.2, [1, 2, 3.01, 4.2]);
+  ring(0.6, D4 * 4, 0.08, 1.8, [1, 2.76, 5.4]);
+  padSwell(0.1, [0, 4, 7, 12].map((q) => semis(D4, q)), 0.4, 2.2, 0.06);
   duck(2.6, -7);
 }
 /** Name-plate stamp: a short, weighty knock whose ring grows with the tier. */
@@ -1168,7 +1214,7 @@ function xpPop(): void {
 /** Level-up fanfare: a bright brass and bell arpeggio that lands on a held chord; `sig` (0..3) adds weight and sparkle. */
 function levelFanfare(sig: number): void {
   const k = Math.max(0, Math.min(3, Math.round(sig)));
-  const root = 523.25;
+  const root = D4 * 2;
   const arp = [0, 4, 7, 12, 16, 19];
   arp.forEach((st, i) => {
     const f = semis(root, st), at = i * 0.07;
@@ -1178,7 +1224,7 @@ function levelFanfare(sig: number): void {
   });
   const t = arp.length * 0.07 + 0.03;
   [0, 4, 7, 12].forEach((st) => { pv(semis(root, st), 1.1 + k * 0.2, 'triangle', 0.07, t, undefined, 0.3, 0.02); pv(semis(root, st + 12), 1.0, 'sawtooth', 0.02, t, undefined, 0.3, 0.03); });
-  ring(t, 1046.5, 0.12 + k * 0.02, 1.4, [1, 2, 3, 4.2]);
+  ring(t, D4 * 4, 0.12 + k * 0.02, 1.4, [1, 2, 3, 4.2]);
   thump(t, 135, 0.3, 0.38 + k * 0.05, 0.45);
   burst(t + 0.02, 0.8, 0.07, 'highpass', 4200, 9500, 1.1, false, 0.45);
   for (let i = 0; i < 3 + k * 2; i++) pv(semis(2093, MAJ[(i * 3) % 8]), 0.3, 'sine', 0.035, t + 0.08 + i * 0.06, undefined, 0.45);
@@ -1187,7 +1233,7 @@ function levelFanfare(sig: number): void {
 /** Band ceremony: a bigger two-chord brass rise with a choir pad (soft detuned voices), a deep boom and a long shimmer. */
 function levelBand(): void {
   levelFanfare(3);
-  const t = 0.62, root = 261.63;
+  const t = 0.62, root = D4;
   // choir pad: open C major (C3 G3 C4 E4 G4), slow swell, each voice a pair of slightly detuned sines + a soft triangle breath
   [0, 7, 12, 16, 19].forEach((st, i) => {
     const f = semis(root, st);
@@ -1203,17 +1249,24 @@ function levelBand(): void {
   duck(2.6, -9);
 }
 
+/** The helpers above, as the voices of sfx_ascend.ts see them. */
+const KIT: SfxKit = {
+  thump, burst, ring, pv, riser, riseTone, brass, padSwell, duck, sample, note: inKey,
+  ui: (f, dur, type, vol, at = 0, glide, attack = 0.005) => tone(f, dur, type, vol, at, glide, attack, uiBus),
+};
+
 let clearStep = 0;
-export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon | string; rarity?: string } = {}): void {
+export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon | string; rarity?: string; el?: ElementTone } = {}): void {
   if (!ctx) return;
   switch (name) {
     // UI bus
-    case 'tap': tone(jitter(880), 0.06, 'triangle', 0.12, 0, undefined, 0.005, uiBus); break;
+    // a soft wooden key: a falling body with a tiny click on top
+    case 'tap': tone(jitter(620), 0.07, 'triangle', 0.13, 0, 430, 0.003, uiBus); tone(jitter(1860), 0.028, 'sine', 0.045, 0, undefined, 0.002, uiBus); break;
     case 'back': if (!sample('sfx_ui_back', { bus: 'ui', vary: 0.03 })) tone(jitter(660), 0.07, 'triangle', 0.1, 0, 520, 0.005, uiBus); break;
     case 'equip': if (!sample('sfx_equip', { bus: 'ui' })) { tone(300, 0.15, 'triangle', 0.18, 0, 420); noise(0.06, 0.15, 2500, 2); } break;
     // board
     case 'pick': tone(jitter(520), 0.08, 'sine', 0.18, 0, 700); break;
-    case 'place': if (!sample('sfx_place', { vary: 0.05, gain: 0.9 })) { tone(jitter(196), 0.12, 'triangle', 0.3, 0, 150); noise(0.06, 0.12, 1800, 1.5); } break;
+    case 'place': if (!sample(Math.random() < 0.5 ? 'sfx_block_a' : 'sfx_block_b', { vary: 0.07, gain: 0.95, max: 2 })) { tone(jitter(196), 0.12, 'triangle', 0.3, 0, 150); noise(0.06, 0.12, 1800, 1.5); } break;
     case 'invalid': if (!sample('sfx_invalid', { max: 1 })) tone(220, 0.14, 'square', 0.06, 0, 160); break;
     case 'clear': case 'clear2': {
       // musical identity (rising pentatonic) stays procedural; the sample supplies the body
@@ -1221,7 +1274,7 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
       const n = Math.min(4, opt.n ?? 1);
       for (let i = 0; i < 2 + n; i++) tone(PENTA[(base + i * 2) % PENTA.length], 0.22, 'sine', 0.1, i * 0.045);
       const big = name === 'clear2' || n >= 2;
-      if (!sample(big ? 'sfx_combo' : 'sfx_clear', { vary: 0.03, gain: big ? 0.8 : 0.9, max: 2 })) noise(0.25, 0.08, 3000, 0.8, 0, 'highpass');
+      if (!sample(big ? 'sfx_shatter_b' : 'sfx_clear', { vary: 0.03, gain: big ? 0.8 : 0.9, max: 2 })) noise(0.25, 0.08, 3000, 0.8, 0, 'highpass');
       break;
     }
     case 'cue': tone(660, 0.08, 'sine', 0.15); tone(990, 0.12, 'sine', 0.12, 0.09); break;
@@ -1242,6 +1295,7 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'sweepGood': tone(1318.5, 0.16, 'sine', 0.09); tone(1760, 0.2, 'sine', 0.05, 0.045); if (opt.n !== 2) thump(0, 130, 0.1, 0.16, 0.5); break;
     // Perfect: a layered bell (fundamental + inharmonic partials) over a bright triad, with a low thump underneath
     case 'sweepPerfect':
+      sample('sfx_glass', { vary: 0.06, gain: 0.5, max: 1 });   // the pane gives way
       ring(0, 1568, 0.07, 0.9, [1, 2.76, 5.4]);
       tone(2093, 0.3, 'sine', 0.07, 0.02); tone(2637, 0.34, 'sine', 0.05, 0.06); tone(3136, 0.4, 'sine', 0.035, 0.1);
       if (opt.n !== 2) { thump(0, 105, 0.22, 0.34, 0.4); burst(0, 0.05, 0.1, 'highpass', 5000, 7000, 1, false, 0.1); }
@@ -1249,12 +1303,13 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'sweepMiss': tone(180, 0.07, 'square', 0.05, 0, 120); noise(0.05, 0.05, 700, 1.2); break;
     case 'guard': guardHit(false); break;
     case 'guardPerfect':
-      sample('sfx_guard_perfect', { max: 1, gain: 0.7 }); guardHit(true);
+      sample('sfx_el_ward', { rate: 1.3, max: 1, gain: 0.5 }); guardHit(true);
       duck(0.4); break;
     case 'hurt': hurtHit(opt.n ?? 0.6); break;
-    case 'enemyHit': sample('sfx_enemy_hurt', { vary: 0.06, gain: 0.7, max: 2 }); impactHit('greatsword', 'good'); break;
+    case 'enemyHit': sample('sfx_impact_b', { rate: 1.05, vary: 0.06, gain: 0.6, max: 2 }); impactHit('greatsword', 'good'); break;
     case 'armorBreak':
-      if (!sample('sfx_armor_break', { max: 1 })) { noise(0.35, 0.4, 2500, 0.6, 0, 'bandpass', 500); [880, 660, 440].forEach((f, i) => tone(f, 0.18, 'square', 0.06, i * 0.05)); }
+      thump(0, 96, 0.4, 0.6, 0.35);
+      if (!sample('sfx_plate_break', { vary: 0.03, max: 1 })) { noise(0.35, 0.4, 2500, 0.6, 0, 'bandpass', 500); [880, 660, 440].forEach((f, i) => tone(f, 0.18, 'square', 0.06, i * 0.05)); }
       duck(0.5); break;
     case 'ability': tone(330, 0.35, 'sine', 0.2, 0, 660); tone(990, 0.3, 'triangle', 0.08, 0.1); break;
     case 'phase': tone(110, 0.8, 'sawtooth', 0.12, 0, 55); noise(0.8, 0.12, 300, 0.7); duck(0.8, -10); bossPhase(); break;
@@ -1269,7 +1324,7 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'encounterClear': duck(0.9, -9); [523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, i * 0.09)); tone(1046.5, 0.6, 'triangle', 0.13, 0.27); break;
     case 'defeat': stinger('defeat'); break;
     case 'glint': tone(2093, 0.4, 'sine', 0.05); tone(3136, 0.3, 'sine', 0.03, 0.05); break;
-    case 'coin': tone(1318.5, 0.08, 'square', 0.06); tone(1760, 0.2, 'square', 0.06, 0.07); break;
+    case 'coin': sample('sfx_coins', { rate: 1.1, vary: 0.05, gain: 0.5, max: 1 }); tone(1318.5, 0.08, 'triangle', 0.07); tone(1760, 0.2, 'triangle', 0.07, 0.07); break;
     // a weapon perk firing (edge break, two-line bonus guard, carried strike): bright metal ping over a low thud
     case 'perk': tone(jitter(1568, 0.01), 0.18, 'triangle', 0.09); tone(2349, 0.14, 'sine', 0.05, 0.03); tone(196, 0.12, 'triangle', 0.14, 0, 150); break;
     // a skin reveal or equip: cloth swish then a soft shimmer
@@ -1334,11 +1389,12 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
     case 'ubMythic': ubMythic(opt.step ?? 0); break;
     case 'ubVault': ubVault(); break;
     // menu chrome (UI bus, soft)
-    case 'menuOpen': tone(440, 0.16, 'sine', 0.1, 0, 760, 0.01, uiBus); tone(1320, 0.1, 'sine', 0.035, 0.05, undefined, 0.01, uiBus); break;
+    case 'menuOpen': playAscend(KIT, 'sheet'); break;
     case 'menuClose': tone(700, 0.14, 'sine', 0.09, 0, 400, 0.005, uiBus); break;
     case 'toggleOn': tone(680, 0.08, 'triangle', 0.1, 0, 1020, 0.004, uiBus); tone(1360, 0.1, 'sine', 0.04, 0.04, undefined, 0.004, uiBus); break;
     case 'toggleOff': tone(720, 0.09, 'triangle', 0.09, 0, 440, 0.004, uiBus); break;
     case 'mastery': [392, 587.33, 783.99, 1174.66].forEach((f, i) => tone(f, 0.28, 'triangle', 0.12, i * 0.08)); setTimeout(() => stinger('discovery'), 340); break;
+    default: playAscend(KIT, name, opt);
   }
 }
 
@@ -1360,8 +1416,8 @@ const voRecent: string[] = [];                  // decoded lines, most recent la
 const VO_KEEP = 40;
 /** Announcer calls that would wear out: seconds before the same call (first number) and any call of the group may repeat. */
 const VO_REST: Record<string, [number, number]> = {
-  ann_perfect: [9, 3.5], ann_great: [20, 6], ann_double: [22, 5], ann_triple: [8, 3], ann_quad: [3, 1], ann_clear: [2, 0],
-  attack: [9, 9], hurt: [8, 8], low: [25, 25],
+  ann_perfect: [9, 3.5], ann_double: [22, 5], ann_triple: [8, 3], ann_quad: [3, 1], ann_clear: [2, 0],
+  attack: [11, 0], hurt: [8, 8], low: [25, 25], select: [5, 0], boss: [240, 0],
 };
 function voPrio(id: string): number {
   if (id.startsWith('story_')) return 5;
@@ -1417,9 +1473,10 @@ export function vo(id: string, opts: VoOpt = {}): number {
     if (opts.delay) { const { delay, ...rest } = opts; const tk = voToken; window.setTimeout(() => { if (tk === voToken) vo(id, rest); }, delay); return VO_META[takes[0]]; }
     const now = ctx.currentTime, prio = voPrio(id);
     const kind = /_attack\d?$/.test(id) ? 'attack' : id.endsWith('_hurt') ? 'hurt' : id.endsWith('_low') ? 'low' : id;
-    const rest = VO_REST[kind];
+    // a hero's greeting rests per hero; a boss line a story scene has just spoken is not said again when the fight opens
+    const rest = VO_REST[kind] ?? (id.endsWith('_select') ? VO_REST.select : id.startsWith('boss_') ? VO_REST.boss : undefined);
     if (rest && !opts.always) {
-      if (now - (voLast.get(kind) ?? -99) < rest[0] || (id.startsWith('ann_') && now - (voLast.get('ann') ?? -99) < rest[1])) return 0;
+      if (now - (voLast.get(kind) ?? -1e9) < rest[0] || (id.startsWith('ann_') && now - (voLast.get('ann') ?? -1e9) < rest[1])) return 0;
     }
     if (voNow && now < voNow.endsAt - 0.08) {
       if (!(opts.interrupt || prio > voNow.prio)) {
@@ -1450,7 +1507,7 @@ export function vo(id: string, opts: VoOpt = {}): number {
         const n = voNext; voNext = null;
         if (n && performance.now() - n.at < 3500) vo(n.id, { always: true });
       };
-      src.start(t);
+      src.start(t, leads.get(file) ?? 0);
       if (voDuck) {
         const g = voDuck.gain;
         g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0.5, t + 0.08);   // about -6 dB
@@ -1466,7 +1523,7 @@ let voPreviewTimer = 0;
 /** Settings: say one short line at the new level, once the slider rests. */
 export function voPreview(): void {
   clearTimeout(voPreviewTimer);
-  voPreviewTimer = window.setTimeout(() => vo('ann_great', { interrupt: true, always: true }), 220);
+  voPreviewTimer = window.setTimeout(() => vo('ann_perfect', { interrupt: true, always: true }), 220);
 }
 
 /** Test/debug view of engine state. */
@@ -1474,16 +1531,50 @@ export function audioState(): { cue: string; wanted: string; voices: number; ctx
   return { cue: current?.file ?? '', wanted, voices, ctx: ctx?.state ?? 'none', vo: voPlaying() };
 }
 
+// ---------------- haptics ----------------
+/** One pattern per class of event (ms on, off, on ...). Small things stay under 10 ms; weight and pulses mean importance. */
+const HAPTIC = {
+  tick: 4, tap: 8, lift: 8, place: 10, toggle: [6, 20, 10], error: [12, 30, 12],
+  clear1: 20, clear2: 35, clear3: [30, 25, 40], clear4: [30, 25, 40, 25, 60], meter: 12, surge: 18, reaction: [20, 30, 30],
+  good: 14, perfect: [12, 30, 12], hit: 18, hitHeavy: 26, hitPerfect: 40, guard: 14, guardPerfect: 22, hurt: 30, armorBreak: [36, 20, 24],
+  ultReady: [15, 30, 25], ult: [30, 30, 60], ultHit: [40, 30, 60], boss: [30, 40, 60], phase: [40, 30, 60], ko: [30, 40, 80],
+  win: 60, lose: 80, claim: [14, 24, 28], hammer: 24, forged: [30, 20, 60], socket: [10, 24, 22], heartbeat: [9, 110, 7],
+} as const;
+export type HapticKind = keyof typeof HAPTIC;
 let hapticsOn = true;
-export function setHaptics(on: boolean): void { hapticsOn = on; }
-export function buzz(ms: number | number[]): void {
+let buzzUntil = 0, buzzWeight = 0;
+export function setHaptics(on: boolean): void { hapticsOn = on; if (!on) buzzUntil = 0; }
+/** Vibrate. A lighter pulse never cuts off a heavier pattern that is still running (the browser would drop the rest of it). */
+export function buzz(ms: number | readonly number[]): void {
   if (!hapticsOn) return;
-  try { navigator.vibrate?.(ms); } catch { /* unsupported */ }
+  const list = typeof ms === 'number' ? [ms] : [...ms], weight = list.reduce((n, v, i) => (i % 2 ? n : n + v), 0), now = performance.now();
+  if (now < buzzUntil && weight < buzzWeight) return;
+  buzzUntil = now + list.reduce((n, v) => n + v, 0); buzzWeight = weight;
+  try { navigator.vibrate?.(list); } catch { /* unsupported */ }
+}
+/** Vibrate for a class of event: the one place its pattern is defined. */
+export function haptic(kind: HapticKind): void { buzz(HAPTIC[kind]); }
+
+// ---------------- low health ----------------
+let beatLevel = 0, beatTimer = 0;
+/** The hero's heartbeat while health is low: 0 = off, up to 1 = nearly dead (faster and harder). Safe to call on every render. */
+export function setHeartbeat(level: number): void {
+  const was = beatLevel;
+  beatLevel = Math.max(0, Math.min(1, level));
+  if (!beatLevel) { clearTimeout(beatTimer); beatTimer = 0; return; }
+  if (was || beatTimer) return;
+  const beat = () => {
+    if (!beatLevel) { beatTimer = 0; return; }
+    if (ctx?.state === 'running' && !document.hidden) sfx('heartbeat', { n: beatLevel });
+    beatTimer = window.setTimeout(beat, 1250 - 480 * beatLevel);
+  };
+  beatTimer = window.setTimeout(beat, 500);
 }
 
 // ---------------- dev: offline render (measures a sound without playing it) ----------------
 if (import.meta.env.DEV) {
-  (window as unknown as { __renderSfx: unknown }).__renderSfx = async (name: Sfx, opt: { n?: number; weapon?: string; rarity?: string } = {}, seconds = 1.2, raw = false) => {
+  (window as unknown as { __renderSfx: unknown }).__renderSfx = async (name: Sfx, opt: { n?: number; weapon?: string; rarity?: string; el?: ElementTone } = {}, seconds = 1.2, raw = false) => {
+    lastAt.clear(); active.clear();
     const sr = 44100;
     const off = new OfflineAudioContext(1, Math.floor(sr * seconds), sr);
     const keep = { ctx, sfxBus, uiBus, noiseBuf, verbSend, impactBus, musicDuck };

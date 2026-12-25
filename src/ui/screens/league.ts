@@ -8,6 +8,7 @@
  * Fights run on the normal combat screen (`combat` with { league: true }); see the combat hooks below.
  * All rules live in src/core/league.ts; this file only renders and calls them.
  */
+import { runeToast } from '../rune_flow';
 import { h, svg, anim, wait, toast } from '../dom';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
@@ -693,6 +694,7 @@ register('leagueresult', () => {
     nextBox.classList.add('in');
     teaser?.classList.add('in');
     celebrateXp(res.xpSummary ?? null, 400);
+    runeToast(res.runes, 'New tier rune');
   };
 
   /** Keep the whole hero (weapon included) inside the scene. */

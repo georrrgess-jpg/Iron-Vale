@@ -162,8 +162,8 @@ const WEAPON_DATA: readonly WeaponContent[] = [
     signatureBoss: 10,
     description: 'The Regent\'s shattered crown, forged into a blade. Multi-line placements double armor break.',
   },
-  // ---- Frostforge update: eight new weapons, one or two arriving in most chapters from 4 on (art: in-place colour
-  // grades of existing sprites, see ui/rig_data.ts WEAPON_ART). Attack follows the rarity step per family (balance.ts). ----
+  // ---- Frostforge update: eight new weapons, one or two arriving in most chapters from 4 on (art: scripts/blender/
+  // arsenal.py, held as ui/rig_data.ts WEAPON_ART says). Attack follows the rarity step per family (balance.ts). ----
   {
     id: 'gloomhooks', name: 'Gloomhooks', family: 'twin', rarity: 'rare', baseAttack: 10, region: 4,
     description: 'Marsh-green hooks that drink lantern light. Chain clears on back-to-back placements for +1 Attack each.',

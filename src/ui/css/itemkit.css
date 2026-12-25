@@ -1,7 +1,7 @@
 /* Item & reward kit (ui/itemkit.ts), Frostforge. Loaded last so every older coin, rarity tag and counter takes the same look.
-   Tier language (identical to the Armory cards): common = steel plate + circle gem; rare = blue rim + cut-corner hairline +
-   diamond gem; epic = forged corner brackets + hexagon gem + foil sheen; legendary = thick amber + sunburst + star gem +
-   twinkle; mythic = rotating prismatic rim + crimson/cyan aurora plate + four-point star gem.
+   Tier language (identical to the Armory cards): common = steel plate + circle gem; rare = cut-corner blue bevel +
+   diamond gem; epic = forged corner caps + hexagon gem + foil sheen; legendary = crowned molten gold + sunburst + star gem +
+   twinkle; mythic = platinum and cut stars round a turning prism + aurora plate + living foil + four-point star gem.
    Surfaces are midnight steel; violet and amber appear only under the epic / legendary selectors.
    Motion is transform/opacity only and runs only while on screen (.ik-on); none under reduced motion. */
 
@@ -49,39 +49,40 @@
   position: relative; display: inline-grid; place-items: center; flex: none; width: var(--ik); height: var(--ik); isolation: isolate; overflow: hidden;
   border-radius: max(5px, calc(var(--ik) * .12)); border: var(--bw) solid transparent;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--bd2) 40%, transparent), transparent) center / 84% 84% no-repeat padding-box,
-    linear-gradient(180deg, var(--cb1), var(--cb2)) padding-box, linear-gradient(150deg, var(--bd1), var(--bd2) 70%) border-box;
+    linear-gradient(180deg, var(--cb1), var(--cb2)) padding-box, linear-gradient(#0a1018, #0a1018) border-box;
   box-shadow: 0 2px 0 rgba(3, 6, 12, .6), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 10px var(--gl);
 }
-.ik-frame.r-common { background: radial-gradient(closest-side, rgba(200, 214, 230, .16), transparent) center / 82% 82% no-repeat padding-box, linear-gradient(180deg, var(--cb1), var(--cb2)) padding-box, linear-gradient(150deg, var(--bd1), var(--bd2)) border-box; box-shadow: 0 2px 0 rgba(3, 6, 12, .6), inset 0 1px 0 rgba(255, 255, 255, .1); }
+.ik-frame.r-common { background: radial-gradient(closest-side, rgba(200, 214, 230, .16), transparent) center / 82% 82% no-repeat padding-box, linear-gradient(180deg, var(--cb1), var(--cb2)) padding-box, linear-gradient(#0a1018, #0a1018) border-box; box-shadow: 0 2px 0 rgba(3, 6, 12, .6), inset 0 1px 0 rgba(255, 255, 255, .1); }
 .ik-frame.r-epic { box-shadow: 0 2px 0 rgba(3, 6, 12, .6), 0 0 12px rgba(179, 92, 255, .4), inset 0 0 0 1px rgba(230, 200, 255, .14); }
 .ik-frame.r-legendary { box-shadow: 0 2px 0 rgba(3, 6, 12, .6), 0 0 16px rgba(255, 164, 36, .5), inset 0 0 0 1px rgba(255, 226, 176, .3); }
 .ik-frame > .ik-art { position: relative; z-index: 1; display: grid; place-items: center; width: 100%; height: 100%; }
+/* a weapon or a full figure stands in front of its frame, so its pommel and point break over the metal */
+.ik-frame > .ik-art:has(> .item-art) { z-index: 2; }
 .ik-frame > .ik-art > * { max-width: 92%; max-height: 92%; }
 .ik-frame > .ik-art .item-art { width: calc(var(--ik) * .84) !important; height: calc(var(--ik) * .84) !important; }
 .ik-frame > .ik-art .ik-img { width: 86%; height: 86%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
 .ik-frame > .ik-art .ik-img.hero { width: auto; height: 100%; object-position: 50% 0; }
-.ik-frame > .ik-gem { position: absolute; z-index: 3; top: calc(var(--ik) * .07); left: calc(var(--ik) * .07); }
+/* the gem is set in the upper left corner of the metal, with its own ink so it reads on any plate */
+.ik-frame > .ik-gem { position: absolute; z-index: 3; top: calc(var(--ik) * .06); left: calc(var(--ik) * .06); width: max(11px, calc(var(--ik) * .1)); height: max(11px, calc(var(--ik) * .1)); box-shadow: none; filter: drop-shadow(0 0 1px #050a14) drop-shadow(0 0 1px #050a14) drop-shadow(0 1px 1px rgba(5, 10, 20, .8)); }
+.ik-frame > .ik-gem.g-epic { background: linear-gradient(135deg, #ffffff, #e6c4ff 38%, #7f30ea); }
+.ik-frame > .ik-gem.g-legendary, .ik-frame > .ik-gem.g-mythic { width: max(13px, calc(var(--ik) * .13)); height: max(13px, calc(var(--ik) * .13)); }
 .ik-frame.sm > .ik-gem { width: 8px; height: 8px; } .ik-frame.sm > .ik-gem.g-legendary, .ik-frame.sm > .ik-gem.g-mythic { width: 11px; height: 11px; }
 .ik-frame.locked > .ik-art > * { filter: grayscale(.6) brightness(.72); }
-/* rare: cut-corner hairline */
-.ik-frame.r-rare::before { content: ''; position: absolute; inset: 3px; z-index: 2; pointer-events: none; border-radius: max(3px, calc(var(--ik) * .08)); border: 1px solid rgba(191, 224, 255, .28);
-  clip-path: polygon(14% 0, 86% 0, 100% 14%, 100% 86%, 86% 100%, 14% 100%, 0 86%, 0 14%); }
-.ik-frame.r-rare.xs::before { display: none; }
-/* epic / legendary / mythic: forged corner brackets */
-.ik-frame.r-epic::before, .ik-frame.r-legendary::before, .ik-frame.r-mythic::before { content: ''; position: absolute; inset: 2px; z-index: 2; pointer-events: none; --bl: max(7px, calc(var(--ik) * .2)); --bc: #ffffff;
-  background:
-    linear-gradient(var(--bc), var(--bc)) left top / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) left top / 2px var(--bl) no-repeat,
-    linear-gradient(var(--bc), var(--bc)) right top / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) right top / 2px var(--bl) no-repeat,
-    linear-gradient(var(--bc), var(--bc)) left bottom / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) left bottom / 2px var(--bl) no-repeat,
-    linear-gradient(var(--bc), var(--bc)) right bottom / var(--bl) 2px no-repeat, linear-gradient(var(--bc), var(--bc)) right bottom / 2px var(--bl) no-repeat; }
-.ik-frame.r-epic::before { --bc: #e6c8ff; }
-.ik-frame.r-legendary::before { --bc: #ffe2b0; }
-.ik-frame.r-mythic::before { inset: 3px; --bl: max(7px, calc(var(--ik) * .22)); filter: drop-shadow(0 0 2px rgba(54, 230, 255, .9)); }
+/* the metal: one drawn plate per tier (--fr-*, rarity.css). They climb by build and light: riveted steel, cut-corner bevel,
+   forged corner caps, crowned molten gold, platinum with cut stars round a turning prism */
+.ik-frame::before { content: ''; position: absolute; inset: calc(var(--bw) * -1); z-index: 2; pointer-events: none; background: var(--fr, var(--fr-common)) center / 100% 100% no-repeat; }
+.ik-frame.r-rare::before { --fr: var(--fr-rare); }
+.ik-frame.r-epic::before { --fr: var(--fr-epic); }
+.ik-frame.r-legendary::before { --fr: var(--fr-legendary); }
+.ik-frame.r-mythic::before { --fr: var(--fr-mythic); inset: 0; }
 /* foil: a static glacier wash plus a sweeping sheen (transform only) */
 .ik-foil { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; border-radius: inherit;
   background: linear-gradient(118deg, transparent 22%, rgba(255, 255, 255, .1) 38%, rgba(150, 225, 255, .16) 50%, rgba(255, 255, 255, .1) 62%, transparent 78%); }
 .ik-foil::after { content: ''; position: absolute; top: -10%; bottom: -10%; left: 0; width: 45%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .42), transparent); transform: translateX(-170%) skewX(-18deg); }
-.ik-frame.r-mythic .ik-foil { background: linear-gradient(118deg, transparent 18%, rgba(255, 80, 130, .18) 36%, rgba(255, 255, 255, .14) 50%, rgba(54, 230, 255, .2) 64%, transparent 82%); }
+/* mythic: a living prismatic foil slides over plate and art like a tilted holo card (dodge keeps the inks black) */
+.ik-frame.r-mythic .ik-foil { inset: 8.5%; background: none; mix-blend-mode: color-dodge; }
+.ik-frame.r-mythic .ik-foil::before { content: ''; position: absolute; inset: 0 -110%; opacity: .34; transform: translateX(-12%);
+  background: repeating-linear-gradient(116deg, rgba(255, 47, 95, .9) 0, rgba(255, 200, 220, .5) 5%, rgba(54, 230, 255, .9) 10%, rgba(42, 91, 255, .7) 14%, rgba(70, 255, 190, .8) 18%, rgba(255, 255, 255, .5) 21%, rgba(255, 47, 95, .9) 26%); }
 /* legendary: sunburst behind the art, and a twinkle */
 .ik-burst { position: absolute; left: 50%; top: 50%; z-index: 0; width: calc(var(--ik) * 1.7); height: calc(var(--ik) * 1.7); margin: calc(var(--ik) * -.85) 0 0 calc(var(--ik) * -.85); pointer-events: none; border-radius: 50%; opacity: .55;
   background: repeating-conic-gradient(rgba(255, 196, 106, .55) 0 7deg, transparent 7deg 22deg); -webkit-mask-image: radial-gradient(closest-side, #000 12%, transparent 78%); mask-image: radial-gradient(closest-side, #000 12%, transparent 78%); }
@@ -95,7 +96,7 @@
 .ik-frame.r-mythic { border: 0; background: #070b14; box-shadow: 0 2px 0 rgba(3, 6, 12, .6), 0 0 14px rgba(255, 47, 95, .55), 0 0 22px rgba(54, 230, 255, .35); }
 .ik-rim { position: absolute; left: 50%; top: 50%; z-index: 0; width: 160%; aspect-ratio: 1; margin: -80% 0 0 -80%; pointer-events: none;
   background: conic-gradient(from 0deg, #ff2f5f, #ff8ab0 14%, #ffffff 20%, #36e6ff 32%, #2a5bff 44%, #ff2f5f 56%, #ffe4ec 66%, #36e6ff 80%, #ff2f5f); }
-.ik-aurora { position: absolute; inset: 3px; z-index: 0; overflow: hidden; pointer-events: none; border-radius: max(3px, calc(var(--ik) * .1));
+.ik-aurora { position: absolute; inset: 7.6%; z-index: 0; overflow: hidden; pointer-events: none; border-radius: max(3px, calc(var(--ik) * .1));
   background: radial-gradient(120% 90% at 50% 110%, rgba(255, 47, 95, .35), transparent 60%), linear-gradient(180deg, #0e151c, #06121c); }
 .ik-aurora::before, .ik-aurora::after { content: ''; position: absolute; width: 140%; height: 70%; left: -20%; border-radius: 50%; filter: blur(calc(var(--ik) * .08)); opacity: .75; }
 .ik-aurora::before { top: -18%; background: radial-gradient(closest-side, rgba(54, 230, 255, .85), rgba(54, 230, 255, 0)); }
@@ -110,12 +111,14 @@
   html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-rim { animation: ik-spin 5.5s linear infinite; }
   html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-aurora::before { animation: ik-aur-a 6s ease-in-out infinite alternate; }
   html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-aurora::after { animation: ik-aur-b 7.5s ease-in-out infinite alternate; }
+  html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-foil::before { animation: ik-prism 6.5s ease-in-out infinite alternate; }
   html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-foil::after { animation: ik-sheen 4.2s ease-in-out infinite; }
   html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-twinkle { animation: ik-twinkle 2.6s ease-in-out infinite; }
   html:not(.reduced) .ik-frame.r-mythic.ik-on .ik-twinkle.b { animation-delay: -1.3s; }
 }
 @keyframes ik-sheen { 0%, 64% { transform: translateX(-170%) skewX(-18deg); } 100% { transform: translateX(330%) skewX(-18deg); } }
 @keyframes ik-sheen-now { from { transform: translateX(-170%) skewX(-18deg); } to { transform: translateX(330%) skewX(-18deg); } }
+@keyframes ik-prism { from { transform: translateX(-24%); } to { transform: translateX(24%); } }
 @keyframes ik-spin { to { transform: rotate(360deg); } }
 @keyframes ik-twinkle { 0%, 62%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 74% { opacity: 1; transform: scale(1) rotate(45deg); } 86% { opacity: 0; transform: scale(.4) rotate(90deg); } }
 @keyframes ik-aur-a { from { transform: translateX(-14%) scaleX(.9); } to { transform: translateX(14%) scaleX(1.1); } }

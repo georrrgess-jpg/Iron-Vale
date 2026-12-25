@@ -795,6 +795,8 @@ class Stage implements LivingStage {
     } else if (a.dead < 0.85) for (let i = 0; i < 3; i++) { const p = this.spot(this.F); P.add({ kind: i ? K.dot : K.glow, x: p[0], y: p[1], vy: -rnd(40, 130), vx: rnd(-14, 34), w: i ? rnd(1, 2.6) : rnd(3, 6), w1: 0.4, life: rnd(0.6, 1.2), col: Math.random() < 0.5 ? this.foeT.glow : [1, 0.6, 0.28], sway: 26 }); }
     if (s.barrier && roll(3)) { const p = this.spot(this.H); P.add({ kind: K.glint, x: p[0], y: p[1], vy: -20, w: 2, w1: 6, life: 0.6, col: ELEM.ward }); }
     if (this.auraC && this.H.look?.weapons[0] && roll(5)) { const w = this.H.a.weapon(this.H.look.weapons[0]), f = this.H.a.foot(), k = Math.random(); P.add({ kind: K.dot, x: f[0] + w.mid[0] + (w.tip[0] - w.mid[0]) * k, y: f[1] + w.mid[1] + (w.tip[1] - w.mid[1]) * k, vy: -rnd(12, 34), w: rnd(0.9, 1.7), w1: 0.3, life: 0.8, col: [this.auraC[0], this.auraC[1], this.auraC[2]], sway: 8 }); }
+    // star motes of a mythic weapon: one crimson, one aurora
+    if (this.H.look?.weapons[0]?.art.myth && roll(6)) { const w = this.H.a.weapon(this.H.look.weapons[0]), f = this.H.a.foot(), k = rnd(-0.1, 1.05), c = Math.random() < 0.45; P.add({ kind: K.glint, x: f[0] + w.mid[0] + (w.tip[0] - w.mid[0]) * k + rnd(-9, 9), y: f[1] + w.mid[1] + (w.tip[1] - w.mid[1]) * k + rnd(-9, 9), vy: -rnd(8, 26), w: 1.6, w1: rnd(4, 7.5), life: rnd(0.5, 0.9), col: c ? [1, 0.5, 0.68] : [0.5, 0.95, 1], a: 0.95 }); }
   }
 
   // ---------------------------------------------------------------- drawing
@@ -826,7 +828,9 @@ class Stage implements LivingStage {
       const f = parseTint(w.art.tint), halo = this.auraC ?? f.glow;
       this.tex(0, t.tex);
       gl.bindVertexArray(k.quadVao); gl.bindBuffer(gl.ARRAY_BUFFER, k.quadBuf);
-      m.a4('uCm', f.m).i('uFn', 0).v4('uCrack', 0, 0, 0, 0).v4('uCore', 0, 0, 1, 0);
+      // a mythic breathes: its colours drift like the northern lights
+      const cm = w.art.myth ? parseTint(`hue-rotate(${Math.round(15 * Math.sin(this.t * 1.3))}deg) brightness(${(1.07 + 0.07 * Math.sin(this.t * 2.2)).toFixed(2)})`).m : f.m;
+      m.a4('uCm', cm).i('uFn', 0).v4('uCrack', 0, 0, 0, 0).v4('uCore', 0, 0, 1, 0);
       if (halo) {
         const r = l.tall * 0.055 * (1 + 0.16 * Math.sin(this.t * 2.6));
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, a.weapon(w, r * 1.1).quad);

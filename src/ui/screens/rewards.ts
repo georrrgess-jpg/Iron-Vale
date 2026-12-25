@@ -20,14 +20,15 @@ import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIM
 import { createUnbox, artDecor, rarityBanner, type UnboxCtl, type UnboxExtra, type ResultParts } from '../unbox';
 import { chestEl, chestTierOf, warmChest, CHEST_NAME, type ChestTier } from '../chest_art';
 import { runeArt } from '../rune_art';
-import { getRune } from '../../core/runes';
+import { getRune, shownWeaponPower } from '../../core/runes';
+import { runeRow } from '../rune_flow';
 import { setVaultOddsOpener } from '../vault_card';
 import { victoryMasteryBlock, rankUpMoment, rewardChips as rankChips } from '../mastery';
 import { createXpTally, type XpTally } from '../xp_tally';
 import { celebrateXp, levelUpBusy } from '../levelup';
 import { masteryStatus, rewardForRank, rankName, claimWeaponReward } from '../../core/mastery';
 import { currentChestChapter } from '../../core/progression';
-import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, weaponPower, homeMission, type CompletionSummary } from '../../core/progression';
+import { equip, equipAndPlay, failMission, masteryInfo, pursuitInfo, weaponAttack, homeMission, type CompletionSummary } from '../../core/progression';
 import { contractsForChapter, claimContract, rewardLabel } from '../../core/contracts';
 import { pursuitTiers } from '../core_adapters';
 import { orderLoot, contractRows } from '../battle_fx';
@@ -587,6 +588,9 @@ function victoryCard(m: NonNullable<ReturnType<typeof getMission>>, summary: Com
       h('span', { class: 'vs-vault-t' }, h('small', null, 'Boss bounty'), h('b', null, 'Aurora Vault'), h('em', null, 'Never Common • the only Mythic source'))));
   }
 
+  const runes = runeRow(summary.runes);
+  if (runes) card.append(runes);
+
   // Weapon mastery of the weapon that won (+ any duplicate mastery from this clear)
   const wid = String(params.weapon ?? s.loadout.weapon);
   const w = getWeapon(wid);
@@ -756,8 +760,8 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   const top = out.rarity === 'legendary' || out.rarity === 'mythic';
   // The verdict compares weaponPower (ATK x family factor), not raw ATK: a bow's 9 hits like a greatsword's 14, and the
   // rarity bands never overlap on power, so a higher tier always reads as an upgrade over a lower one (C2/C8).
-  const p0 = w && cur ? weaponPower(s, cur.id) : 0;
-  const p1 = w ? weaponPower(s, w.id) : 0;
+  const p0 = w && cur ? shownWeaponPower(s, cur.id) : 0;
+  const p1 = w ? shownWeaponPower(s, w.id) : 0;
   const up = p1 > p0 + 1e-6;
   const gainPct = p0 > 0 ? Math.round((p1 / p0 - 1) * 100) : 0;
   // A lower-power weapon is a sidegrade (a different trade-off), shown neutrally with its trait, never as a loss.

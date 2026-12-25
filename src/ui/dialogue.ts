@@ -154,9 +154,11 @@ function playScene(scene: StoryScene, opts: { replay: boolean; onDone: () => voi
     typing = true;
     said.textContent = ''; rest.textContent = l.text;
     const per = secs > 0 ? Math.max(16, Math.min(60, (secs * 1000 * 0.88) / chars.length)) : 26;
-    const t0 = performance.now();
+    const t0 = performance.now(), tone = [...l.speaker].reduce((n, c) => n + c.charCodeAt(0), 0);
+    let blipAt = 0;
     typeTimer = window.setInterval(() => {
       const n = Math.min(chars.length, Math.floor((performance.now() - t0) / per));
+      if (secs <= 0 && n >= blipAt && n < chars.length && chars[n] !== ' ') { blipAt = n + 3; sfx('dialogueBlip', { n: tone }); }   // no recording: the letters talk
       said.textContent = chars.slice(0, n).join(''); rest.textContent = chars.slice(n).join('');
       if (n >= chars.length) { clearInterval(typeTimer); settle(l, Math.max(650, read - chars.length * per + 650)); }
     }, 32);

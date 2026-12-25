@@ -32,10 +32,10 @@ KEEP = 'M20 47V26l-3-2V15h7v4h4.5v-4h7v4H40v-4h7v9l-3 2v21z'
 
 @icon
 def token(s):
-    s.shape([circle(32, 32, 29)], copper(s), .20, .06, ink=.05)
-    s.shape([circle(32, 32, 28.5), circle(32, 32, 22.5)], s.mat('#ffd9bd', '#d2642c', metal=.55, rough=.28), .12, .05, z=.14, ink=0)
-    s.shape([circle(32, 32, 22.5)], s.mat('#b5481c', '#7d2a0c', metal=.4, rough=.45), .05, .01, z=.17, ink=0)
-    s.shape(KEEP, s.mat('#fff0e2', '#ffa26a', metal=.4, rough=.3), .13, .05, z=.2, ink=.03, xf=rot2(0))
+    s.shape([circle(32, 32, 29)], s.mat('#ffa15f', '#a63c10', metal=.35, rough=.34), .20, .06, ink=.055)
+    s.shape([circle(32, 32, 28.5), circle(32, 32, 22.5)], s.mat('#ffbd8a', '#e8642a', metal=.35, rough=.3, glow=.08), .12, .05, z=.14, ink=0)
+    s.shape([circle(32, 32, 22.5)], s.mat('#a83a10', '#6a1f06', metal=.25, rough=.5), .05, .01, z=.17, ink=0)
+    s.shape(KEEP, s.mat('#fff1e0', '#ffb27c', metal=.2, rough=.32, glow=.1), .13, .05, z=.2, ink=.03, xf=rot2(0))
     s.shape('M28 47v-7c0-5.4 8-5.4 8 0v7z', s.mat('#6a220a'), .02, .005, z=.33, ink=0)
 
 
@@ -55,13 +55,13 @@ def five(s, colors, ink=.05, glow=.3, tilt=0):
     s.gem(scale(o, .9, (32, 34)), 0.0, colors, z=.16, rise=.34, wall=.03, center=u(32, 34), ink=0, mat=s.facet_mat(glow=glow))
 
 @icon
-def star_on(s): five(s, EMBER, glow=.42)
+def star_on(s): five(s, ['#c2410c', '#ea5a1a', '#ff8a45', '#ffb784', '#fff0e2', '#ff8a4c'], glow=.62)
 
 @icon
 def star_off(s):
     o = star(32, 34, 30, 14.6)
-    s.shape([o, scale(o, .74, (32, 34))[::-1]], s.mat('#5b7698', '#2a3d57', metal=.35, rough=.45), .22, .05, ink=.05)
-    s.shape([scale(o, .8, (32, 34))], s.mat('#0f1a2a', '#16243a', metal=0, rough=.8), .04, .01, ink=0)
+    s.shape([o, scale(o, .74, (32, 34))[::-1]], s.mat('#86a4c6', '#456284', metal=.3, rough=.45), .22, .05, ink=.05)
+    s.shape([scale(o, .8, (32, 34))], s.mat('#16263c', '#1f3350', metal=0, rough=.8), .04, .01, ink=0)
 
 
 LAUREL = ['M20 57c-6-1-10-4-12-9 6 0 10 3 12 9z', 'M12 47c-6-3-9-8-9-14 6 2 9 7 9 14z', 'M8 34c-4-5-5-11-3-17 5 4 6 10 3 17z', 'M10 20C8 14 10 8 14 4c3 6 2 12-4 16z']
@@ -74,7 +74,7 @@ def glory(s):
         s.shape(mirror(path(d)), m, .14, .05, ink=.045)
     o = star(32, 33, 22, 10.4)
     s.shape([o], s.mat('#ffb27c', '#a8401a'), .2, .03, z=.1, ink=.05)
-    s.gem(scale(o, .88, (32, 33)), 0.0, EMBER, z=.27, rise=.28, wall=.03, center=u(32, 33), ink=0, mat=s.facet_mat(glow=.42))
+    s.gem(scale(o, .88, (32, 33)), 0.0, ['#c2410c', '#ea5a1a', '#ff8a45', '#ffb784', '#fff0e2', '#ff8a4c'], z=.27, rise=.28, wall=.03, center=u(32, 33), ink=0, mat=s.facet_mat(glow=.58))
 
 
 @icon
@@ -109,7 +109,8 @@ SHIELD = 'M32 2C24 7 15 9.500 6 10v20c0 15 10 26 26 32 16-6 26-17 26-32V10C49 9.
 def level(s):
     o = path(SHIELD)[0]
     s.shape([o], steel(s), .24, .07, ink=.05)
-    s.shape([scale(o, .80, (32, 31))], s.mat('#2c6fa8', '#0f2b4c', metal=.2, rough=.38), .06, .02, z=.2, ink=.02)
+    s.shape([scale(o, .82, (32, 31))], s.mat('#a9e6ff', '#2b8fc4', metal=.3, rough=.3), .05, .02, z=.21, ink=0)
+    s.shape([scale(o, .74, (32, 31))], s.mat('#2a78b4', '#0b2745', metal=.1, rough=.45), .03, .01, z=.25, ink=0)
     s.gem('M32 1l5 5-5 6-5-6z', .45, EMBER, z=.24, rise=.08, center=u(32, 6.5), ink=.035)
 
 
@@ -256,8 +257,8 @@ def contract(s):
         s.shape(f'M3 {y + 2}h6v8H3z M55 {y + 2}h6v8h-6z', ember(s), .2, .06, z=.01, ink=.045)
     for y, w in ((21, 24), (28, 24), (35, 14)):
         s.shape([u_rect(20, y, 20 + w, y + 3.2)], s.mat('#5b7fa3'), .02, .005, z=.12, ink=0)
-    s.shape([ngon(41, 41, 9.5, 10)], ember(s), .14, .06, z=.12, ink=.045)
-    s.shape([star(41, 41, 5.4, 2.4, 4)], s.mat('#ffe3cf', '#ffb68a'), .04, .015, z=.25, ink=0)
+    s.shape([ngon(41, 40, 9.5, 12)], s.mat('#ff8f52', '#c8430f', metal=0, rough=.4, glow=.1), .14, .06, z=.24, ink=.045)
+    s.shape([star(41, 40, 5.4, 2.4, 4)], s.mat('#ffe3cf', '#ffb68a'), .04, .015, z=.38, ink=0)
 
 @icon
 def feats(s):
@@ -266,7 +267,7 @@ def feats(s):
     s.shape([ngon(32, 41, 21, 12)], copper(s), .2, .07, z=.12, ink=.055)
     s.shape([circle(32, 41, 15)], s.mat('#a53f16', '#7a290b', metal=.3, rough=.5), .03, .01, z=.31, ink=0)
     o = star(32, 42, 13.5, 6.2)
-    s.gem(o, 0.0, ['#c4541f', '#ff9a5c', '#ffc79c', '#ffe6d2', '#ffffff', '#fff'], z=.32, rise=.16, wall=.04, center=u(32, 42), ink=.025, mat=s.facet_mat(glow=.4))
+    s.gem(o, 0.0, ['#c4541f', '#ff9a5c', '#ffc79c', '#ffe6d2', '#ffffff', '#ffffff'], z=.32, rise=.16, wall=.04, center=u(32, 42), ink=.025, mat=s.facet_mat(glow=.4))
 
 def cog(n, R, r, w=.52):
     pts = []

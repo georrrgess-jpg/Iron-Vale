@@ -279,6 +279,8 @@ function readySurge(s: CombatState, ctx: CombatContext, id: ElementId, events: C
   list.push(e);
   if (e.units > 0) addPerk(s, events, 'trait', e.units, `${ELEMENTS.storm.name} surge: +${e.units} Attack`);
   if (e.guard > 0) s.bank.surgeGuard = (s.bank.surgeGuard ?? 0) + e.guard;
+  const extra = Math.round(ctx.mods?.surgeUnits?.[id] ?? 0); // runes: every surge of this element also banks Attack
+  if (extra > 0) addPerk(s, events, 'trait', extra, `${ELEMENTS[id].name} rune: +${extra} Attack`);
   if (list.length >= 2 && !s.bank.reaction) {
     const r = reactionOf(list[0].element, id);
     if (r) {
@@ -1112,6 +1114,8 @@ export interface StrikeCalc {
   shieldFactor: number;
   /** run-only boon multiplier (mods.ts), 1 in campaign fights */
   boonFactor: number;
+  /** who the boonFactor comes from, for its label (runes, else Belfry boons) */
+  boonFrom?: 'runes';
   /** Nyx's Night Pounce on this strike, else 1 */
   ultFactor: number;
   /** the grade the strike lands with (Kite's Gale Dance makes it Perfect) */
@@ -1153,7 +1157,7 @@ export function strikeCalc(s: CombatState, ctx: Pick<CombatContext, 'weapon' | '
   const raw = before - absorbed;
   const damage = Math.max(0, Math.round(raw + 1e-9));
   return {
-    bankUnits, units, bell, weaponAttack: ctx.weapon.baseAttack, masteryMult, base, gradeMult, armorFactor, shieldFactor, boonFactor, ultFactor, grade, barrier, absorbed, raw, damage,
+    bankUnits, units, bell, weaponAttack: ctx.weapon.baseAttack, masteryMult, base, gradeMult, armorFactor, shieldFactor, boonFactor, boonFrom: ctx.mods?.from, ultFactor, grade, barrier, absorbed, raw, damage,
     armored, breakPts, breaks, interrupts: breaks && !!e.intent.interruptible,
   };
 }

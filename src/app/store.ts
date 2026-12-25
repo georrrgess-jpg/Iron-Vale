@@ -132,7 +132,7 @@ class Store {
   setSettings(patch: Partial<Settings>): void {
     const next = { ...this.save.settings, ...patch };
     // Raising a volume slider while muted means the player wants sound back.
-    if (next.muted && patch.muted === undefined && ((patch.music ?? 0) > 0 || (patch.sfx ?? 0) > 0)) next.muted = false;
+    if (next.muted && patch.muted === undefined && ((patch.music ?? 0) > 0 || (patch.sfx ?? 0) > 0 || (patch.voice ?? 0) > 0)) next.muted = false;
     this.set({ ...this.save, settings: next });
     this.applySettings();
   }

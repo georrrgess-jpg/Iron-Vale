@@ -225,10 +225,10 @@ export function mergeMods(a: CombatMods | undefined, b: CombatMods | undefined):
   const MULT = new Set(['strikeMult', 'breakMult', 'perfectMult', 'ultGain', 'ultPower']);
   for (const [k, v] of Object.entries(b) as Array<[keyof CombatMods, unknown]>) {
     if (v === undefined || v === null) continue;
-    if (k === 'elementGain' || k === 'surgePower' || k === 'startCharge') {
+    if (k === 'elementGain' || k === 'surgePower' || k === 'startCharge' || k === 'surgeUnits') {
       const cur = { ...((a[k] ?? {}) as Partial<Record<ElementId, number>>) };
       for (const [e, x] of Object.entries(v as Partial<Record<ElementId, number>>) as Array<[ElementId, number]>) {
-        cur[e] = k === 'startCharge' ? Math.min(1, (cur[e] ?? 0) + x) : (cur[e] ?? 1) * x;
+        cur[e] = k === 'startCharge' ? Math.min(1, (cur[e] ?? 0) + x) : k === 'surgeUnits' ? (cur[e] ?? 0) + x : (cur[e] ?? 1) * x;
       }
       out[k] = cur;
     } else if (typeof v === 'number') {

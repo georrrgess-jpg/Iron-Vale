@@ -308,17 +308,17 @@ html.reduced .bf-node.live .bf-node-disc::after { display: none; }
 .bf-wpn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 0; }
 .bf-wpn-grid .bf-wpn-chip { min-width: 0; max-width: none; }
 .bf-toll { gap: 1px; padding: 4px 0 3px; min-width: 0; }
-.bf-toll-name { font: 700 .625rem/1.1 var(--font-ui); letter-spacing: .02em; color: inherit; opacity: .9; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-toll-name { font: 700 .6875rem/1.1 var(--font-ui); letter-spacing: .02em; color: inherit; opacity: .9; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bf-toll.locked .bf-toll-name { color: var(--ivory-dim); }
 .bf-hp-pill-txt { display: grid; line-height: 1; }
 .bf-hp-pill-txt small { font: 800 .5625rem/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: #ffb3bd; }
 .bf-hp-pill-txt b { font: 800 .9375rem/1.1 var(--font-ui); }
 .bf-tray-lbl { display: grid; margin-left: auto; text-align: right; line-height: 1.15; flex: none; }
 .bf-tray-lbl b { font: 800 .8125rem/1.15 var(--font-ui); color: var(--ivory); }
-.bf-tray-lbl small { font: 600 .6875rem/1.15 var(--font-ui); color: var(--ivory-dim); }
+.bf-tray-lbl small { font: 600 .75rem/1.15 var(--font-ui); color: var(--ivory-dim); }
 .bf-set-note { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 8px; border-radius: 4px; background: rgba(245,177,140,.14); border: 1px solid rgba(245,177,140,.45); font: 700 .8125rem/1.3 var(--font-ui); color: var(--gold-hi); }
 .bf-set-note .ico { width: 16px; height: 16px; flex: none; }
-.bf-danger { position: relative; z-index: 1; margin-top: 1px; padding: 0 6px; border-radius: 3px; font: 800 .625rem/1.5 var(--font-ui); white-space: nowrap; background: rgba(12,17,22,.85); border: 1px solid currentColor; }
+.bf-danger { position: relative; z-index: 1; margin-top: 1px; padding: 0 6px; border-radius: 3px; font: 800 .6875rem/1.5 var(--font-ui); white-space: nowrap; background: rgba(12,17,22,.85); border: 1px solid currentColor; }
 .bf-danger.d-fair { color: #9fe3a8; }
 .bf-danger.d-high { color: #ff9f6b; }
 .bf-danger.d-deadly { color: #ff8a8a; }

@@ -9,6 +9,7 @@
  */
 import { h, svg } from './dom';
 import { ICONS } from './icons';
+import { artTag } from './uiart';
 import { sfx, buzz } from '../game/audio';
 import { store } from '../app/store';
 import { app, closeModal } from '../app/app';
@@ -84,6 +85,14 @@ export function emblemSvg(rank: number, tier: Tier, progress: number, o: { orn?:
   if (orn >= 3) orns.push(`<g fill="url(#${id}b)" stroke="${m.lo}" stroke-width="1"><path d="${BLADE}"/><path d="${BLADE}" transform="scale(-1,1)"/></g>`);
   if (orn >= 5) orns.push(`<g fill="url(#${id}b)" stroke="${m.lo}" stroke-width="1"><path d="M-7,-33 L0,-49 L7,-33 Z"/><path d="M-19,-29 L-16,-41 L-10,-32 Z"/><path d="M19,-29 L16,-41 L10,-32 Z"/><path d="M-6,33 L0,45 L6,33 Z"/></g>`);
   const r = 40, C = 2 * Math.PI * r;
+  // the rendered medallion (one silhouette per tier) under a drawn progress ring and number
+  const art = artTag(`ms_${tier}`, -50, -50, 100);
+  if (art) {
+    return `<svg viewBox="-50 -50 100 100" aria-hidden="true" focusable="false" class="mce-art"><defs>${ring}</defs>
+<circle r="${r}" fill="none" stroke="#060b13" stroke-opacity=".8" stroke-width="6.500"/>
+<circle class="mce-prog" r="${r}" fill="none" stroke="url(#${id}r)" stroke-width="4.500" stroke-linecap="round" stroke-dasharray="${(C * p).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90)"/>
+${art}<text x="0" y="1" text-anchor="middle" dominant-baseline="central" class="mce-num" fill="${prism ? '#ffffff' : m.hi}">${o.label ?? rank}</text></svg>`;
+  }
   return `<svg viewBox="-50 -50 100 100" aria-hidden="true" focusable="false"><defs>${body}${ring}${core}</defs>
 ${orns.join('')}
 <circle r="${r}" fill="none" stroke="#060b13" stroke-opacity=".85" stroke-width="7"/>

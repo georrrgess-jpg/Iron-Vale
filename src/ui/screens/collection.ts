@@ -1,22 +1,24 @@
 /**
  * Armory (route `armory`; `collection` is an alias that keeps filters and focus).
  *
- * Hero-forward layout: the hero stands on a lit pedestal with the previewed weapon or skin (live try-on, rarity aura),
- * a Weapons | Skins | Crests tab row (plus a Mastery shortcut), a sortable and filterable card grid, a docked action bar
- * (one primary action: Equip / Equipped / Buy / goal / how to get it) and a detail sheet with stats compared to the
- * equipped weapon, the plain-words perk, the mastery ladder and where to find it.
+ * The loadout on top: the hero on the hall's stone round holding the previewed weapon (live try-on, rarity aura), the total Power
+ * (tap it for where it comes from) and a rail with the rune sockets and the way into the Forge. Below: Weapons | Skins | Crests
+ * (plus a Mastery shortcut), one row of sort and family filters, the collection track with its next reward, and big cards
+ * (art, name, Power and its gap, element, mastery rank; nothing is drawn over the art). A docked bar holds the one action for the
+ * selected card; the detail sheet compares it with the equipped weapon and shows its perk, mastery ladder and source.
  * Opened from another screen (pushed), Equip returns there. Params: { pushed?, tab?, family?, focus? }.
  */
 import { h, svg, toast, append } from '../dom';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { sfx, buzz, playMusic } from '../../game/audio';
+import { img } from '../../game/assets';
 import { ICONS } from '../icons';
 import { button, itemArt, rarityTag, familyLabel, FAMILY_PERK, FAMILY_SHORT, ribbon, compactNum } from '../components';
 import { buildRig } from '../rig';
 import { WEAPONS, SKINS, HEROES, CRESTS, getWeapon, getHero, getSkin, getCrest, itemName, itemRarity } from '../../core/content/items';
 import { CHAPTERS, highestUnlockedChapter, MISSIONS } from '../../core/content/campaign';
-import { equip, markSeen, weaponAttack, weaponPower, setPursuit, pursuitInfo, canPursue, setProfileCrest } from '../../core/progression';
+import { equip, markSeen, weaponAttack, setPursuit, pursuitInfo, canPursue, setProfileCrest } from '../../core/progression';
 import { catalog, buy, TOKEN_RATE_TEXT } from '../../core/chest';
 import { guideCards } from '../../core/damage_explain';
 import { MASTERY_RANK_XP } from '../../core/balance';
@@ -25,7 +27,15 @@ import { masteryStatus, rewardText, rankName, rewardForRank, claimableCount } fr
 import { rankCrest, openMastery } from '../mastery';
 import { CHALLENGE_LIST, challengeRecord } from '../core_adapters';
 import { skinProgress, heroThumb } from './heroes';
-import { rarityGem, rarityFrame, itemTile, coinIcon, fmtNum, fmtAtk, rewardIcon as kitIcon } from '../itemkit';
+import { rarityGem, itemTile, coinIcon, fmtNum, rewardIcon as kitIcon, rewardToast, flyToCounter } from '../itemkit';
+import { countUp } from '../juice';
+import { elementIcon } from '../element_icons';
+import { runeArt, runeSocketArt } from '../rune_art';
+import { payRunes, runeToast } from '../rune_flow';
+import { affinityText, ELEMENTS } from '../../core/elements';
+import { claimCollection, collectionClaimable, collectionTracks, type CollectionReward, type CollectionTrack } from '../../core/collection';
+import { RUNE_THIRD_SOCKET_LEVEL, forgeOpen, forgeWaiting, getRune, loadoutPower, needsForgeIntro, runeLevel, shownWeaponPower, socketed, type RuneGain } from '../../core/runes';
+import type { SaveState } from '../../core/types';
 
 type Tab = 'weapons' | 'skins' | 'crests';
 type Sort = 'rarity' | 'attack' | 'mastery' | 'newest';
@@ -35,8 +45,10 @@ const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3
 const SORTS: Array<{ id: Sort; label: string }> = [
   { id: 'rarity', label: 'Rarity' }, { id: 'attack', label: 'Power' }, { id: 'mastery', label: 'Mastery' }, { id: 'newest', label: 'Newest' },
 ];
-/** Attack, Power and their gaps show as whole numbers, like every other screen (itemkit fmtAtk). */
-const fmt = fmtAtk;
+/** Power, Attack and their gaps show as whole numbers. */
+const fmt = fmtNum;
+/** Power on the shown scale (core/runes.ts): a starter weapon is about 1,000. */
+const weaponPower = (s: SaveState, id: string): number => shownWeaponPower(s, id);
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** Small family glyphs (24 px box, currentColor) so a card says what kind of weapon it is without words. */
@@ -123,8 +135,8 @@ function statCompare(id: string, pow: number, eqId: string, eqPow: number, d: nu
       : h('span', { class: `ar-cmp-chip ${d > 0 ? 'up' : 'down'}` }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))} Power`);
   return h('div', { class: 'ar-cmp', role: 'group', 'aria-label': `Power ${fmt(pow)}${isEq ? '' : `, equipped ${eq.name} ${fmt(eqPow)}`}` },
     h('div', { class: 'ar-cmp-h' }, h('small', null, 'Power'), verdict),
-    bar(have ? 'This weapon' : 'Its Power', pow, 'me', `${familyLabel(w.family)} · ATK ${fmt(weaponAttack(s, w.id))}`),
-    isEq ? null : bar('Equipped', eqPow, 'eq', `${eq.name} · ATK ${fmt(weaponAttack(s, eq.id))}`),
+    bar(have ? 'This weapon' : 'Its Power', pow, 'me', `${familyLabel(w.family)} · Attack ${fmt(weaponAttack(s, w.id))}`),
+    isEq ? null : bar('Equipped', eqPow, 'eq', `${eq.name} · Attack ${fmt(weaponAttack(s, eq.id))}`),
     h('div', { class: 'ar-cmp-perk' }, h('small', null, 'Ability'), h('b', null, FAMILY_SHORT[w.family])));
 }
 
@@ -133,6 +145,7 @@ register('armory', (params) => {
   const el = h('div', { class: 'armory-screen' + (pushed ? ' pushed' : '') });
   const head = h('div', { class: 'ar-head page-head' });
   const stageEl = h('div', { class: 'ar-stage' });
+  const runesEl = h('div', { class: 'ar-runes' });
   const tabsEl = h('div', { class: 'ar-tabs', role: 'tablist', 'aria-label': 'Armory sections' });
   const filters = h('div', { class: 'ar-filters col-filters scroll-x' });
   const summary = h('div', { class: 'ar-sum' });
@@ -141,7 +154,7 @@ register('armory', (params) => {
   const dock = h('div', { class: 'ar-dock' });
   const scrim = h('div', { class: 'ar-scrim' });
   const sheet = h('div', { class: 'ar-sheet', role: 'dialog', 'aria-modal': 'true' });
-  el.append(head, stageEl, tabsEl, scroller, dock, scrim, sheet);
+  el.append(head, stageEl, runesEl, tabsEl, scroller, dock, scrim, sheet);
 
   let tab: Tab = params?.tab === 'skins' || params?.tab === 'crests' ? params.tab : 'weapons';
   let fam: WeaponFamily | 'all' = 'all';
@@ -214,27 +227,27 @@ register('armory', (params) => {
     }
     const w = getWeapon(sel) ?? WEAPONS[0];
     const hidden = isHidden(w.id);
-    const pow = weaponPower(s, w.id);
-    const d = hidden ? null : atkDelta(w.id);
-    const stat = h('span', { class: 'ar-atk', 'aria-label': hidden ? 'Power unknown' : `Power ${fmt(pow)}, Attack ${fmt(weaponAttack(s, w.id))}` },
-      h('small', null, 'POWER'), h('b', { class: 'num' }, hidden ? '?' : fmt(pow)),
-      d !== null ? h('em', { class: d > 0 ? 'up' : 'down' }, `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}`) : null,
-      hidden ? null : h('i', { class: 'ar-atk-sub num' }, `ATK ${fmt(weaponAttack(s, w.id))}`));
+    const total = loadoutPower(s).total, now = hidden ? null : loadoutPower(s, { weapon: w.id }).total;
+    const d = now === null ? 0 : now - total;
+    const stat = h('button', { class: 'ar-power', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': now === null ? 'Power unknown' : `Total Power ${fmt(now)}${d ? `, ${d > 0 ? 'up' : 'down'} ${fmt(Math.abs(d))}` : ''}. Where it comes from`, onclick: () => { if (now !== null) powerSheet(w.id); } },
+      h('small', null, 'Power', svg(ICONS.info, 'ico')), h('b', { class: 'num' }, now === null ? '?' : fmt(now)),
+      d ? h('em', { class: 'num ' + (d > 0 ? 'up' : 'down') }, `${d > 0 ? '▲' : '▼'} ${fmt(Math.abs(d))}`) : null);
     // An unowned weapon is never put in the hero's hands (critic G3): the hero keeps the equipped weapon and the relic shows a ghost.
     const owned = s.ownedWeapons.includes(w.id);
     return { hero: s.loadout.hero, skin: s.loadout.skin, weapon: owned ? w.id : s.loadout.weapon, rarity: hidden ? 'common' : w.rarity, title: hidden ? '???' : w.name, hidden, kind: 'weapons', id: w.id, stat, owned,
-      meta: h('span', { class: 'ar-pm' }, hidden ? h('span', { class: 'ar-fl' }, 'Undiscovered') : rarityTag(w.rarity), hidden ? null : h('span', { class: 'ar-fl' }, famIcon(w.family, 'ar-fam sm'), familyLabel(w.family))) };
+      meta: h('span', { class: 'ar-pm' }, hidden ? h('span', { class: 'ar-fl' }, 'Undiscovered') : rarityTag(w.rarity), hidden || !w.affinity ? null : elementIcon(w.affinity.element, 20, affinityText(w))) };
   };
 
   // ------------------------------------------------------------------ stage (hero on a lit pedestal)
   const aura = h('div', { class: 'ar-aura', 'aria-hidden': 'true' });
   const rays = h('div', { class: 'ar-rays', 'aria-hidden': 'true' });
   const motes = h('div', { class: 'ar-motes', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i'));
-  const ped = h('div', { class: 'ar-ped', 'aria-hidden': 'true' }, h('i', { class: 'pg' }), h('i', { class: 'pb' }), h('i', { class: 'pt' }), h('i', { class: 'pr' }));
+  const hall = h('div', { class: 'ar-hall', 'aria-hidden': 'true' }, h('img', { src: img('forge_hall'), alt: '', draggable: 'false' }));
+  const ped = h('div', { class: 'ar-ped', 'aria-hidden': 'true' }, h('i', { class: 'pg' }), h('i', { class: 'pr' }));
   const fig = h('div', { class: 'ar-fig', 'aria-hidden': 'true' });
   const flash = h('div', { class: 'ar-flash', 'aria-hidden': 'true' });
   const plate = h('div', { class: 'ar-plate' });
-  stageEl.append(aura, rays, motes, ped, fig, flash, plate);
+  stageEl.append(hall, aura, rays, motes, ped, fig, flash, plate);
   let rigKey = '';
   let swingTimer = 0;
 
@@ -246,13 +259,13 @@ register('armory', (params) => {
     const first = rigKey === '';
     rigKey = key;
     const colW = Math.min(W * 0.46, 190);
-    let hh = Math.max(96, H - 28);
+    let hh = Math.max(96, H - 38);
     let rig = buildRig({ hero: sub.hero, skin: sub.skin, weapon: sub.weapon, family: getWeapon(sub.weapon)?.family, pose, height: hh, breathe: pose === 'idle' });
     const rw0 = parseFloat(rig.style.width);
     if (rw0 > colW * 1.15) { hh = Math.floor(hh * (colW * 1.15) / rw0); rig = buildRig({ hero: sub.hero, skin: sub.skin, weapon: sub.weapon, family: getWeapon(sub.weapon)?.family, pose, height: hh, breathe: pose === 'idle' }); }
     const rw = parseFloat(rig.style.width), rh = parseFloat(rig.style.height);
-    const foot = H - 16;
-    const cx = Math.max(rw / 2 + 4, W * 0.27);
+    const foot = H - 24;
+    const cx = Math.max(rw / 2 + 4, W * 0.29);
     Object.assign(rig.style, { left: `${cx - rw / 2 + (pose === 'attack' ? rw * 0.06 : 0)}px`, top: `${foot - rh}px` });
     fig.replaceChildren(rig);
     el.style.setProperty('--ar-cx', `${cx}px`);
@@ -263,10 +276,9 @@ register('armory', (params) => {
     const sub = subject();
     stageEl.className = `ar-stage r-${sub.rarity}${tab === 'crests' ? ' crest-mode' : ''}${sub.owned ? '' : ' unowned'}`;
     const who = getHero(sub.hero)!;
-    let relic: HTMLElement;
+    let relic: HTMLElement | null = null;
     if (tab === 'crests') relic = crestMark(sub.id, 62, !s0().crests.includes(sub.id));
-    else if (tab === 'skins') relic = h('span', { class: 'ar-relic-sk' });
-    else relic = sub.hidden ? h('span', { class: 'ar-q display' }, '?') : sub.owned ? itemArt(sub.id, 52) : h('span', { class: 'ar-ghost' }, itemArt(sub.id, 52), svg(ICONS.lock, 'ico ar-ghost-lk'));
+    else if (tab === 'weapons' && !sub.owned) relic = sub.hidden ? h('span', { class: 'ar-q display' }, '?') : null;
     const isEq = tab === 'weapons' && s0().loadout.weapon === sub.id;
     // "Equipped on" only for the weapon really equipped; an owned spare is a try-on; an unowned one says how to get it
     const whoBtn = tab === 'weapons' && !sub.owned
@@ -276,9 +288,9 @@ register('armory', (params) => {
       : h('button', { class: 'ar-who', type: 'button', 'aria-label': `Hero: ${who.name}. Change hero`, onclick: () => { sfx('tap'); buzz(8); app.push('heroes', { pushed: true }); } },
         h('span', { class: 'ar-who-t' }, h('small', null, tab === 'weapons' ? (isEq ? 'Equipped on' : 'Trying on') : tab === 'skins' ? 'Skin for' : 'Hero'), h('b', null, who.name)),
         svg(ICONS.back, 'ico chev'));
-    plate.replaceChildren(
-      h('span', { class: 'ar-relic' }, relic),
-      h('b', { class: 'ar-pname display' }, sub.title), sub.meta, sub.stat, whoBtn);
+    plate.replaceChildren(...[
+      tab === 'weapons' ? sub.stat : null, relic ? h('span', { class: 'ar-relic' }, relic) : null,
+      h('b', { class: 'ar-pname display' }, sub.title), sub.meta, tab === 'weapons' ? null : sub.stat, whoBtn].filter((n): n is HTMLElement => !!n));
     if (swingTimer) { clearTimeout(swingTimer); swingTimer = 0; }
     drawRig(sub, o.swing ? 'attack' : 'idle');
     if (o.swing) swingTimer = window.setTimeout(() => { swingTimer = 0; drawRig(subject(), 'idle'); }, 700);
@@ -286,6 +298,80 @@ register('armory', (params) => {
       play(aura, [{ opacity: 0.35, transform: 'scale(.8)' }, { opacity: 1, transform: 'scale(1.08)', offset: 0.5 }, { opacity: 1, transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
       play(plate.querySelector('.ar-relic'), [{ transform: 'scale(.82) rotate(-6deg)', opacity: 0.3 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
     }
+  };
+
+  // ------------------------------------------------------------------ rune rail
+  const openForge = (slot?: number) => { sfx('tap'); buzz(8); app.push('forge', slot === undefined ? {} : { slot }); };
+  const renderRunes = () => {
+    const s = s0();
+    if (!forgeOpen(s)) {
+      runesEl.className = 'ar-runes shut';
+      runesEl.replaceChildren(runeSocketArt(36, true), h('span', null, h('b', null, 'Runes'), h('small', null, 'Beat the Chapter 1 boss to light the Forge')));
+      return;
+    }
+    const cur = socketed(s), wait = forgeWaiting(s);
+    runesEl.className = 'ar-runes';
+    runesEl.replaceChildren(
+      ...Array.from({ length: 3 }, (_, i) => {
+        const r = getRune(cur[i]), lock = i >= cur.length;
+        return h('button', { class: 'ar-sock' + (lock ? ' lock' : ''), type: 'button', onclick: () => openForge(lock ? undefined : i),
+          'aria-label': lock ? `Third rune socket, opens at Warden level ${RUNE_THIRD_SOCKET_LEVEL}` : r ? `Rune: ${r.name}, level ${runeLevel(s, r.id)}. Open the Forge` : `Empty rune socket ${i + 1}. Open the Forge` },
+        r ? runeArt(r.id, r.rarity, 46) : runeSocketArt(46, lock));
+      }),
+      h('button', { class: 'ar-forge' + (wait ? ' wait' : '') + (needsForgeIntro(s) ? ' first' : ''), type: 'button', 'aria-label': `The Forge${wait ? `, ${wait} waiting` : ''}`, onclick: () => openForge() },
+        h('img', { src: img('forge_hammer'), alt: '', draggable: 'false' }), h('b', null, 'Forge'), wait ? h('i', { class: 'ar-dot', 'aria-hidden': 'true' }) : null));
+  };
+
+  /** Where the Power comes from: weapon, mastery, runes and the set bonus, as plain rows that add up. */
+  const powerSheet = (weapon: string) => {
+    const p = loadoutPower(s0(), { weapon });
+    openModal(h('div', { class: 'panel ar-psheet' }, h('small', null, 'Total Power'), h('b', { class: 'ar-ptotal num' }, fmt(p.total)),
+      h('ul', null, ...p.rows.map((r) => h('li', { class: r.key }, h('span', { class: 'ic' }, r.key === 'weapon' ? itemArt(r.id!, 38) : r.key === 'rune' ? runeArt(r.id!, getRune(r.id)!.rarity, 36) : r.key === 'mastery' ? rankCrest(masteryStatus(s0(), weapon).rank, { size: 34 }) : svg(ICONS.star, 'ico')),
+        h('span', null, r.label), h('b', { class: 'num' }, `${r.key === 'weapon' ? '' : '+'}${fmt(r.value)}`)))),
+      h('p', null, forgeOpen(s0()) ? 'Raise it with stronger weapons, mastery ranks and runes.' : 'Raise it with stronger weapons and mastery ranks.')));
+  };
+
+  // ------------------------------------------------------------------ collection track
+  const rewardArt = (r: CollectionReward, size: number) => r.kind === 'tokens' ? coinIcon(size - 8) : r.kind === 'epicChest' ? kitIcon({ kind: 'epicChest' }, size) : runeArt('focus', r.high ? 'epic' : 'rare', size);
+  const rewardName = (r: CollectionReward) => r.kind === 'tokens' ? `${r.amount} tokens` : r.kind === 'epicChest' ? 'Epic chest' : r.high ? 'Rune, Rare or better' : 'Rune';
+  const claimStep = (id: string, from: Element) => claimMany([id], from);
+  const claimAll = (from: Element) => claimMany(collectionTracks(s0()).flatMap((t) => t.steps.filter((x) => x.reached && !x.claimed).map((x) => x.id)), from);
+  const claimMany = (ids: string[], from: Element) => {
+    const before = s0().tokens;
+    let save = s0(), tokens = 0, chests = 0;
+    const got: RuneGain[] = [];
+    for (const id of ids) {
+      const c = claimCollection(save, id);
+      if (!c) continue;
+      save = c.save; tokens += c.claim.tokens ?? 0;
+      if (c.claim.chestId) chests++;
+      if (c.claim.rune) got.push(c.claim.rune);
+    }
+    if (save === s0()) return;
+    store.set(save); sfx('claim'); buzz([15, 30, 25]);
+    if (tokens) { const pill = head.querySelector('.token-pill b') as HTMLElement | null; flyToCounter(from, 'tokens', tokens); if (pill) countUp(pill, before, save.tokens, 700, { format: (v) => compactNum(Math.round(v)) }); }
+    if (chests) rewardToast({ kind: 'epicChest' }, { title: 'Collection reward', text: chests > 1 ? `${chests} Epic chests added` : 'Epic chest added' });
+    if (got.length) runeToast(got, 'Collection rune');
+  };
+  const trackRow = (t: CollectionTrack, redraw: () => void) => {
+    const ready = t.steps.find((x) => x.reached && !x.claimed), show = ready ?? t.next;
+    return h('li', { class: 'ar-track' + (ready ? ' ready' : '') + (!show ? ' done' : '') },
+      h('span', { class: 'ar-tk-l' }, h('b', null, t.label), h('small', { class: 'num' }, `${t.have} of ${t.all}`)),
+      h('span', { class: 'ar-tk-bar', 'aria-hidden': 'true' }, h('i', { style: { transform: `scaleX(${Math.min(1, t.have / t.all)})` } }), ...t.steps.filter((x) => x.at < t.all).map((x) => h('u', { class: x.reached ? 'on' : '', style: { left: `${(x.at / t.all) * 100}%` } }))),
+      show ? h('span', { class: 'ar-tk-r' }, rewardArt(show.reward, 34), h('small', null, ready ? rewardName(show.reward) : `at ${show.at}`)) : h('span', { class: 'ar-tk-r' }, svg(ICONS.check, 'ico'), h('small', null, 'Complete')),
+      ready ? button('Claim', 'gold sm', (e) => { claimStep(ready.id, e.currentTarget as Element); redraw(); }) : null);
+  };
+  const collectionSheet = () => {
+    const box = h('div', { class: 'panel ar-colbox' });
+    const draw = () => {
+      const s = s0();
+      box.querySelectorAll(':scope > :not(.modal-x)').forEach((n) => n.remove());
+      box.append(h('h2', { class: 'display' }, 'Collection'),
+        h('div', { class: 'ar-sum-r' }, ...RARITIES.map((r) => { const all = WEAPONS.filter((w) => w.rarity === r); const have = all.filter((w) => s.ownedWeapons.includes(w.id)).length; return h('span', { class: `r-${r}`, 'aria-label': `${cap(r)} weapons ${have} of ${all.length}` }, gem(r), h('b', { class: 'num' }, `${have}/${all.length}`)); })),
+        ...(collectionClaimable(s) > 1 ? [button(`Claim all ${collectionClaimable(s)}`, 'gold', (e) => { claimAll(e.currentTarget as Element); draw(); renderAll(); })] : []),
+        h('ul', { class: 'ar-tracks scroll-y' }, ...collectionTracks(s).sort((a, b) => Number(b.claimable > 0) - Number(a.claimable > 0)).map((t) => trackRow(t, () => { draw(); renderAll(); }))));
+    };
+    openModal(box); draw();
   };
 
   /** Equip moment: white-gold flash over the hero, a lift of the figure and a ring burst; transform/opacity only. */
@@ -329,12 +415,9 @@ register('armory', (params) => {
     if (tab === 'weapons') {
       const sortLabel = SORTS.find((o) => o.id === sort)!.label;
       filters.replaceChildren(
-        h('button', { class: 'ar-sortbtn', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `Sort by ${sortLabel}. Change sort`, onclick: sortMenu },
-          h('small', null, 'Sort'), h('b', null, sortLabel), svg(ICONS.back, 'ico chev')),
-        h('button', { class: 'chip ar-chip own' + (ownedOnly ? ' on' : ''), type: 'button', 'aria-pressed': String(ownedOnly), 'data-own': '1',
-          onclick: () => { ownedOnly = !ownedOnly; sfx('tick'); buzz(5); gridY = 0; scroller.scrollTop = 0; renderFilters(); renderList(); } },
-          svg(ICONS.check, 'ico ck'), 'Owned'),
-        ...FAMILIES.map((f) => h('button', { class: 'chip ar-chip' + (f === fam ? ' on' : ''), type: 'button', 'aria-pressed': String(f === fam), 'data-fam': f,
+        h('button', { class: 'ar-sortbtn' + (ownedOnly ? ' on' : ''), type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `Sorted by ${sortLabel}${ownedOnly ? ', owned only' : ''}. Change`, onclick: sortMenu },
+          h('b', null, sortLabel), svg(ICONS.back, 'ico chev')),
+        ...FAMILIES.map((f) => h('button', { class: 'chip ar-chip' + (f === fam ? ' on' : ''), type: 'button', 'aria-pressed': String(f === fam), 'data-fam': f, 'aria-label': f === 'all' ? 'All weapons' : familyLabel(f),
         onclick: () => {
           if (fam === f) return;
           fam = f; sfx('tick'); buzz(5); gridY = 0; scroller.scrollTop = 0;
@@ -345,7 +428,7 @@ register('armory', (params) => {
             sel = (inFam(s0().loadout.weapon) ? s0().loadout.weapon : list.find((w) => s0().ownedWeapons.includes(w.id))?.id ?? list.find((w) => !isHidden(w.id))?.id ?? list[0]?.id) ?? sel;
           }
           renderFilters(); renderList(); drawStage(); renderDock();
-        } }, f !== 'all' ? famIcon(f, 'ar-fam sm') : null, f !== 'all' ? familyLabel(f) : 'All')));
+        } }, f !== 'all' ? famIcon(f) : 'All')));
     } else if (tab === 'skins') {
       filters.replaceChildren(...(['all', ...HEROES.map((x) => x.id)] as Array<HeroId | 'all'>).map((x) => {
         const locked = x !== 'all' && !s0().unlockedHeroes.includes(x);
@@ -367,52 +450,31 @@ register('armory', (params) => {
       h('h2', { class: 'display ar-sort-h' }, 'Sort weapons'),
       ...SORTS.map((o) => h('button', { class: 'ar-sort-opt' + (o.id === sort ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(o.id === sort),
         onclick: () => { sort = o.id; closeModal(); sfx('tick'); buzz(5); renderFilters(); renderList(); } },
-        h('span', null, o.label), h('small', null, ({ rarity: 'Legendary first', attack: 'Highest Power first', mastery: 'Highest rank first', newest: 'New items, then latest regions' } as Record<Sort, string>)[o.id]), o.id === sort ? svg(ICONS.check, 'ico') : null)));
+        h('span', null, o.label), h('small', null, ({ rarity: 'Legendary first', attack: 'Highest Power first', mastery: 'Highest rank first', newest: 'New items, then latest regions' } as Record<Sort, string>)[o.id]), o.id === sort ? svg(ICONS.check, 'ico') : null)),
+      h('button', { class: 'ar-sort-opt own' + (ownedOnly ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': String(ownedOnly), 'data-own': '1',
+        onclick: () => { ownedOnly = !ownedOnly; closeModal(); sfx('tick'); buzz(5); gridY = 0; scroller.scrollTop = 0; renderFilters(); renderList(); } }, h('span', null, 'Owned only'), h('small', null, 'Hide weapons you have not found'), ownedOnly ? svg(ICONS.check, 'ico') : null));
     openModal(box);
   };
 
   const renderSummary = () => {
     const s = s0();
-    if (tab === 'weapons') {
-      const owned = WEAPONS.filter((w) => s.ownedWeapons.includes(w.id));
-      const by = (r: Rarity) => ({ have: owned.filter((w) => w.rarity === r).length, all: WEAPONS.filter((w) => w.rarity === r).length });
-      const tiers = RARITIES.filter((r) => by(r).all > 0);
-      summary.replaceChildren(
-        h('div', { class: 'ar-sum-top' }, h('b', { class: 'num' }, `${owned.length} / ${WEAPONS.length}`), h('span', null, 'weapons collected')),
-        h('div', { class: 'ar-sum-bar', role: 'progressbar', 'aria-label': 'Weapons collected', 'aria-valuemin': '0', 'aria-valuemax': String(WEAPONS.length), 'aria-valuenow': String(owned.length) },
-          ...tiers.map((r) => { const c = by(r); return h('i', { class: `r-${r}`, style: `flex:${c.all};--f:${c.all ? c.have / c.all : 0}` }); })),
-        h('div', { class: 'ar-sum-r' }, ...tiers.map((r) => { const c = by(r); return h('span', { class: `r-${r}${c.have === c.all ? ' full' : ''}`, 'aria-label': `${cap(r)} ${c.have} of ${c.all}` }, gem(r), h('b', { class: 'num' }, `${c.have}/${c.all}`)); })));
-    } else if (tab === 'skins') {
-      const ownedN = SKINS.filter((k) => s.ownedSkins.includes(k.id)).length;
-      summary.replaceChildren(h('div', { class: 'ar-sum-top' }, h('b', { class: 'num' }, `${ownedN} / ${SKINS.length}`), h('span', null, 'skins collected')),
-        h('div', { class: 'ar-sum-bar one', role: 'progressbar', 'aria-label': 'Skins collected', 'aria-valuemin': '0', 'aria-valuemax': String(SKINS.length), 'aria-valuenow': String(ownedN) }, h('i', { class: 'r-epic', style: `flex:1;--f:${ownedN / SKINS.length}` })));
-    } else {
-      const n = (s.crests ?? []).filter((c) => !!getCrest(c)).length;
-      summary.replaceChildren(h('div', { class: 'ar-sum-top' }, h('b', { class: 'num' }, `${n} / ${CRESTS.length}`), h('span', null, 'boss crests earned')),
-        h('div', { class: 'ar-sum-bar one', role: 'progressbar', 'aria-label': 'Crests earned', 'aria-valuemin': '0', 'aria-valuemax': String(CRESTS.length), 'aria-valuenow': String(n) }, h('i', { class: 'r-legendary', style: `flex:1;--f:${n / CRESTS.length}` })));
-    }
+    if (tab === 'crests') { summary.replaceChildren(h('p', { class: 'ar-note' }, 'Boss Challenge crests. Decoration for your profile.')); return; }
+    const all = collectionTracks(s), t = all.find((x) => x.id === tab)!, ready = collectionClaimable(s), next = t.next;
+    summary.replaceChildren(h('button', { class: 'ar-coll' + (ready ? ' ready' : ''), type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `Collection: ${t.have} of ${t.all} ${tab}. ${ready ? `${ready} rewards to claim` : next ? `Next reward at ${next.at}: ${rewardName(next.reward)}` : 'Complete'}`, onclick: () => collectionSheet() },
+      h('span', { class: 'ar-coll-t' }, h('b', null, 'Collection'), h('small', { class: 'num' }, `${t.have} of ${t.all}`)),
+      h('span', { class: 'ar-tk-bar', 'aria-hidden': 'true' }, h('i', { style: { transform: `scaleX(${t.have / t.all})` } }), ...t.steps.filter((x) => x.at < t.all).map((x) => h('u', { class: x.reached ? 'on' : '', style: { left: `${(x.at / t.all) * 100}%` } }))),
+      ready ? h('span', { class: 'ar-coll-c' }, ready === 1 ? 'Claim' : `Claim ${ready}`) : next ? h('span', { class: 'ar-coll-n' }, rewardArt(next.reward, 30), h('small', { class: 'num' }, `at ${next.at}`)) : svg(ICONS.check, 'ico')));
   };
 
   // ------------------------------------------------------------------ cards
   const select = (id: string, kind: Tab) => {
     const prev = kind === 'weapons' ? sel : kind === 'skins' ? skinSel : crestSel;
     if (kind === 'weapons') sel = id; else if (kind === 'skins') skinSel = id; else crestSel = id;
-    if (s0().newItems.includes(id)) { store.set(markSeen(s0(), id)); renderTabs(); cards.get(id)?.querySelector('.ar-new')?.remove(); }
+    if (s0().newItems.includes(id)) { store.set(markSeen(s0(), id)); renderTabs(); const nw = cards.get(id)?.querySelector('.ar-new'); const rr = itemRarity(id); if (nw && rr && kind === 'weapons') nw.replaceWith(gem(rr)); else nw?.remove(); }
     cards.get(prev)?.classList.remove('sel'); cards.get(prev)?.setAttribute('aria-pressed', 'false');
     cards.get(id)?.classList.add('sel'); cards.get(id)?.setAttribute('aria-pressed', 'true');
-    refreshTapHint();
     drawStage({ swing: kind !== 'crests', pulse: true }); renderDock();
   };
-  /** The selected owned card tells you one more tap equips it. */
-  const refreshTapHint = () => {
-    for (const [id, c] of cards) {
-      const hint = c.querySelector('.ar-hint');
-      const want = id === (tab === 'weapons' ? sel : tab === 'skins' ? skinSel : crestSel) && c.dataset.canEquip === '1';
-      if (want && !hint) c.querySelector('.ar-foot')?.appendChild(h('span', { class: 'ar-hint' }, 'Tap to equip'));
-      else if (!want) hint?.remove();
-    }
-  };
-
   const weaponCard = (w: typeof WEAPONS[number]) => {
     const s = s0();
     const have = s.ownedWeapons.includes(w.id);
@@ -423,19 +485,16 @@ register('armory', (params) => {
     const st = masteryStatus(s, w.id);
     const card = h('button', { class: `ar-card r-${w.rarity}` + (w.id === sel ? ' sel' : '') + (have ? '' : ' locked') + (hidden ? ' hid' : '') + (isEq ? ' eq' : ''), type: 'button', 'aria-pressed': String(w.id === sel),
       'aria-label': `${hidden ? 'Undiscovered weapon' : `${w.name}, ${w.rarity} ${familyLabel(w.family)}`}${have && !hidden ? `, power ${fmt(weaponPower(s, w.id))}, attack ${fmt(weaponAttack(s, w.id))}` : ''}${isEq ? ', equipped' : ''}${have ? `, rank ${st.rank}` : ', not owned'}${isNew ? ', new' : ''}` });
-    card.dataset.canEquip = have && !isEq ? '1' : '0';
     append(card, [
-      gem(w.rarity), hidden ? null : famIcon(w.family),
-      h('span', { class: 'ar-art' }, rarityFrame(hidden ? 'common' : w.rarity, hidden ? h('span', { class: 'ar-q display' }, '?') : itemArt(w.id, 56), { size: 74, gem: false, locked: !have && !hidden, cls: 'ar-frame' })),
-      h('b', { class: 'ar-name display' }, hidden ? '???' : w.name),
-      have
-        ? h('span', { class: 'ar-stats' }, h('span', { class: 'ar-atkc' }, 'PWR ', h('b', { class: 'num' }, fmt(weaponPower(s, w.id))), gain !== null && gain > 0 ? h('em', { class: 'up' }, `▲${fmt(gain)}`) : gain !== null ? h('em', { class: 'down' }, `▼${fmt(Math.abs(gain))}`) : null),
-          h('span', { class: 'ar-rk num' }, `R${st.rank}`), rankBar(w.id))
-        : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, hidden ? 'Undiscovered' : shortSource(w.id))),
-      h('span', { class: 'ar-foot' }),
-      isEq ? h('span', { class: 'ar-eqb' }, svg(ICONS.check, 'ico'), 'Equipped') : null,
-      isNew ? h('span', { class: 'ar-new' }, 'NEW') : null,
-      have && st.claimable.length ? h('i', { class: 'ar-dot claim', 'aria-hidden': 'true' }) : null]);
+      h('span', { class: 'ar-art' }, hidden ? h('span', { class: 'ar-q display' }, '?') : itemArt(w.id, 92)),
+      isNew ? h('span', { class: 'ar-new' }, 'New') : gem(w.rarity),
+      hidden || !w.affinity ? null : h('span', { class: 'ar-elc' }, elementIcon(w.affinity.element, 20)),
+      h('span', { class: 'ar-cb' },
+        h('b', { class: 'ar-name display' }, hidden ? '???' : w.name),
+        have
+          ? h('span', { class: 'ar-r1' }, h('b', { class: 'num' }, fmt(weaponPower(s, w.id))), isEq ? h('span', { class: 'ar-eqb' }, svg(ICONS.check, 'ico'), 'Equipped') : gain !== null ? h('em', { class: 'num ' + (gain > 0 ? 'up' : 'down') }, `${gain > 0 ? '▲' : '▼'} ${fmt(Math.abs(gain))}`) : null)
+          : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, hidden ? 'Undiscovered' : shortSource(w.id))),
+        have ? h('span', { class: 'ar-r2' }, h('span', { class: 'ar-rk num' }, `Rank ${st.rank}`), rankBar(w.id), st.claimable.length ? h('i', { class: 'ar-dot claim', 'aria-hidden': 'true' }) : null) : null)]);
     card.addEventListener('click', () => {
       if (sel === w.id && have && !isEq) { equipWeapon(w.id); return; }
       if (sel === w.id && isEq) { openSheet(); return; }
@@ -453,15 +512,14 @@ register('armory', (params) => {
     const isNew = s.newItems.includes(k.id) && own;
     const card = h('button', { class: `ar-card sk r-${k.rarity}` + (k.id === skinSel ? ' sel' : '') + (own ? '' : ' locked') + (inUse ? ' eq' : ''), type: 'button', 'aria-pressed': String(k.id === skinSel),
       'aria-label': `${k.name}, ${getHero(k.hero as HeroId)?.name ?? ''} skin, ${k.rarity}${inUse ? ', in use' : ''}${own ? '' : ', not owned'}${isNew ? ', new' : ''}` });
-    card.dataset.canEquip = own && !inUse && heroOpen ? '1' : '0';
-    append(card, [gem(k.rarity),
-      h('span', { class: 'ar-art body' }, heroThumb(k.hero, k.id, 82)),
-      h('b', { class: 'ar-name display' }, k.name),
-      h('span', { class: 'ar-stats one' }, h('span', { class: 'ar-atkc' }, getHero(k.hero as HeroId)?.name ?? '')),
-      own ? null : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, heroOpen ? shortSkinSource(k.source, k.unlockText) : `Unlock ${getHero(k.hero as HeroId)?.name ?? 'hero'}`)),
-      h('span', { class: 'ar-foot' }),
-      inUse ? h('span', { class: 'ar-eqb' }, svg(ICONS.check, 'ico'), 'In use') : null,
-      isNew ? h('span', { class: 'ar-new' }, 'NEW') : null]);
+    append(card, [
+      h('span', { class: 'ar-art body' }, heroThumb(k.hero, k.id, 96)),
+      gem(k.rarity),
+      h('span', { class: 'ar-cb' }, h('b', { class: 'ar-name display' }, k.name),
+        inUse ? h('span', { class: 'ar-eqb' }, svg(ICONS.check, 'ico'), 'In use')
+          : isNew ? h('span', { class: 'ar-new in' }, 'New')
+            : own ? h('span', { class: 'ar-who2' }, getHero(k.hero as HeroId)?.name ?? '')
+              : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, heroOpen ? shortSkinSource(k.source, k.unlockText) : `Unlock ${getHero(k.hero as HeroId)?.name ?? 'hero'}`)))]);
     card.addEventListener('click', () => {
       if (skinSel === k.id && own && !inUse && heroOpen) { equipSkin(k.id); return; }
       if (skinSel === k.id && inUse) { openSheet(); return; }
@@ -477,12 +535,9 @@ register('armory', (params) => {
     const shown = s.profileCrest === c.id;
     const card = h('button', { class: 'ar-card cr r-legendary' + (c.id === crestSel ? ' sel' : '') + (have ? '' : ' locked') + (shown ? ' eq' : ''), type: 'button', 'aria-pressed': String(c.id === crestSel),
       'aria-label': `${c.name} crest, ${c.boss}${have ? ', earned' : ', not earned'}${shown ? ', shown on profile' : ''}` });
-    card.dataset.canEquip = have && !shown ? '1' : '0';
     append(card, [h('span', { class: 'ar-art cr' }, crestMark(c.id, 52, !have)),
-      h('span', { class: 'ar-cr-t' }, h('b', { class: 'ar-name display' }, c.name), h('span', { class: 'ar-atkc' }, c.boss)),
-      have ? null : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, 'Boss Challenge')),
-      h('span', { class: 'ar-foot' }),
-      shown ? h('span', { class: 'ar-eqb' }, svg(ICONS.check, 'ico'), 'On profile') : null]);
+      h('span', { class: 'ar-cb' }, h('b', { class: 'ar-name display' }, c.name), h('span', { class: 'ar-who2' }, c.boss),
+        shown ? h('span', { class: 'ar-eqb' }, svg(ICONS.check, 'ico'), 'On profile') : have ? null : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, 'Boss Challenge')))]);
     card.addEventListener('click', () => {
       if (crestSel === c.id && have && !shown) { showCrest(c.id); return; }
       sfx('tap'); buzz(8); select(c.id, 'crests');
@@ -535,7 +590,6 @@ register('armory', (params) => {
     } else nodes = CRESTS.map(crestCard);
     grid.className = 'ar-grid' + (tab === 'crests' ? ' one' : '') + (tab === 'skins' ? ' skins' : '');
     grid.replaceChildren(...(empty ? [empty] : nodes));
-    refreshTapHint();
     renderSummary();
     const keep = gridY;
     scroller.scrollTop = keep;
@@ -668,6 +722,7 @@ register('armory', (params) => {
     }
     if (!hidden) {
       out.push(statCompare(w.id, atk, eq.id, eqAtk, d, isEq, have));
+      if (w.affinity) out.push(h('div', { class: 'ar-s-perk el' }, elementIcon(w.affinity.element, 24), h('div', null, h('b', null, `${ELEMENTS[w.affinity.element].name} weapon`), h('p', null, affinityText(w)))));
       out.push(h('div', { class: 'ar-s-perk' }, svg(ICONS.bolt, 'ico'), h('div', null, h('b', null, 'What it does'), h('p', null, w.description), h('p', { class: 'sm' }, `${familyLabel(w.family)} ability: ${FAMILY_PERK[w.family]}`),
         guide ? h('p', { class: 'sm' }, guide.text) : null)));
     }
@@ -739,7 +794,7 @@ register('armory', (params) => {
       h('div', { class: 'ar-sheet-body scroll-y' }, ...body),
       h('div', { class: 'ar-sheet-foot' + (tryBtn ? ' two' : '') }, tryBtn, main));
   };
-  const setInert = (on: boolean) => { for (const n of [head, stageEl, tabsEl, scroller, dock]) { if (on) n.setAttribute('inert', ''); else n.removeAttribute('inert'); } };
+  const setInert = (on: boolean) => { for (const n of [head, stageEl, runesEl, tabsEl, scroller, dock]) { if (on) n.setAttribute('inert', ''); else n.removeAttribute('inert'); } };
   const openSheet = () => {
     if (sheetOpen) return;
     sheetOpen = true; sfx('menuOpen'); buzz(6);
@@ -766,7 +821,7 @@ register('armory', (params) => {
   // ------------------------------------------------------------------ whole screen
   const renderAll = (swing = false) => {
     shownSave = store.save;
-    renderHead(); renderTabs(); renderFilters(); renderList(); drawStage({ swing: swing && tab !== 'crests', pulse: swing }); renderDock();
+    renderHead(); renderRunes(); renderTabs(); renderFilters(); renderList(); drawStage({ swing: swing && tab !== 'crests', pulse: swing }); renderDock();
     if (sheetOpen) renderSheet();
   };
 
@@ -790,6 +845,7 @@ register('armory', (params) => {
     },
     onShow: () => {
       playMusic('home');
+      payRunes(false);
       // A warm return with an unchanged save keeps the existing cards.
       if (shownSave === store.save && !scrollToSel) { requestAnimationFrame(() => drawStage()); return; }
       shownSave = store.save;

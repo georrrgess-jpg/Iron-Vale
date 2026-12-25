@@ -2,6 +2,7 @@
  * Proving Grounds art: code-drawn tier emblems (Frostforge style: chamfered crest, metal gradient, glacier edge light,
  * a motif per tier, division chevrons) and a few small glyphs. Pure SVG strings; no raster.
  */
+import { artTag } from '../uiart';
 import { TIERS, rankOf, RANK_MAX, DIV_GLORY, type TierId } from '../../core/league';
 
 let uid = 0;
@@ -67,6 +68,10 @@ export function emblemSvg(rank: number, o: { divs?: boolean; locked?: boolean } 
   const dark = '#0B1320';
   const lockedF = o.locked ? ' filter="url(#gs' + id + ')"' : '';
   const divs = o.divs === false ? '' : chevrons(4 - r.div, t.hi);
+  const art = artTag(`lg_${r.tierIndex}`, -14, -8, 148);
+  if (art) {
+    return `<svg viewBox="-14 -8 148 156" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="lg-emblem-svg art t-${t.id}"><g${o.locked ? ' class="lg-off"' : ''}>${art}${divs}</g></svg>`;
+  }
   return `<svg viewBox="-14 -8 148 156" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="lg-emblem-svg t-${t.id}">
   <defs>
     <linearGradient id="m${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.hi}"/><stop offset=".45" stop-color="${t.color}"/><stop offset="1" stop-color="${t.lo}"/></linearGradient>

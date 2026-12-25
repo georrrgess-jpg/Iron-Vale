@@ -1,11 +1,11 @@
 import { h, svg, type Child } from './dom';
 import { ICONS, type IconName } from './icons';
-import { img, has } from '../game/assets';
-import { sfx, buzz, unlockAudio } from '../game/audio';
+import { img, has, dims } from '../game/assets';
+import { sfx, buzz, unlockAudio, voPreview } from '../game/audio';
 import type { Rarity } from '../core/types';
 import { getWeapon, getSkin, itemKind, itemName, itemRarity } from '../core/content/items';
 import { baseEnemyId } from '../core/content/enemies';
-import { WEAPON_TINT } from './rig_data';
+import { isMythicArt, mythicLight } from './mythic';
 import { store } from '../app/store';
 import { HAMMER_MAX_CHARGES } from '../core/combat';
 import { createStrikeSession, frame, tap, timingView, eventTime, isFinished } from '../core/timing';
@@ -30,7 +30,7 @@ export function button(label: Child, cls: string, onClick: (e: MouseEvent) => vo
 }
 
 export function iconBtn(name: IconName, label: string, onClick: () => void, cls = ''): HTMLButtonElement {
-  const b = h('button', { class: 'icon-btn ' + cls, 'aria-label': label, type: 'button' });
+  const b = h('button', { class: `icon-btn ib-${name} ${cls}`, 'aria-label': label, type: 'button' });
   b.innerHTML = ICONS[name];
   b.style.color = 'var(--gold-hi)';
   b.addEventListener('click', () => { unlockAudio(); sfx(name === 'back' ? 'back' : 'tap'); buzz(8); onClick(); });
@@ -71,8 +71,6 @@ export function itemArtKey(id: string): string {
   if (id === 'twin_fangs') return 'wpn_twin_fangs_pair';
   if (itemKind(id) === 'weapon') {
     if (has('wpn_' + id)) return 'wpn_' + id;
-    const tinted = WEAPON_TINT[id];
-    if (tinted) return itemArtKey(tinted.from);
     const fam = getWeapon(id)?.family;
     return ({ greatsword: 'wpn_gatekeeper', twin: 'wpn_twin_fangs_pair', hammer: 'wpn_cindermaul', spear: 'wpn_dawnspike', bow: 'wpn_gatekeeper' } as Record<string, string>)[fam ?? ''] ?? 'wpn_gatekeeper';
   }
@@ -93,16 +91,23 @@ export function itemArt(id: string, box: number, opts: { diagonal?: boolean; loc
   const wrap = h('div', { class: 'item-art', style: { position: 'relative', width: `${box}px`, height: `${box}px`, display: 'grid', placeItems: 'center' } });
   const im = h('img', { src: img(key), alt: '', draggable: 'false' });
   const isWeapon = itemKind(id) === 'weapon';
+  // a wide bow fills all four corners of its box, so it is drawn a little smaller to stay inside the frame
+  const sz = isWeapon ? dims(key) : null;
+  const tall = box * (sz && getWeapon(id)?.family === 'bow' ? Math.min(1.18, 1.5 / (1 + sz.w / sz.h)) : 1.18);
   if (isWeapon && key !== 'wpn_twin_fangs_pair' && opts.diagonal !== false) {
-    Object.assign(im.style, { height: `${box * 1.18}px`, width: 'auto', transform: 'rotate(45deg)', filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.45))' });
+    Object.assign(im.style, { height: `${tall}px`, width: 'auto', transform: 'rotate(45deg)', filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.45))' });
   } else if (isWeapon) {
     Object.assign(im.style, { maxHeight: `${box * 0.92}px`, maxWidth: `${box * 0.92}px`, filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.45))' });
   } else {
     Object.assign(im.style, { height: `${box * 0.98}px`, width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.45))' });
   }
-  // Frostforge weapons reuse a sprite with a colour grade (rig_data WEAPON_TINT), on an inner layer so card / aura filters still apply
-  const tint = isWeapon ? WEAPON_TINT[id]?.tint : undefined;
-  wrap.appendChild(tint ? h('span', { class: 'item-tint', style: { display: 'grid', placeItems: 'center', filter: tint } }, im) : im);
+  if (sz && isMythicArt(id)) {
+    // a mythic is alive: its light layer shares the sprite's box, so the box takes the size and the turn
+    const side = opts.diagonal !== false ? tall : box * 0.92;
+    const turn = im.style.transform;
+    Object.assign(im.style, { height: '100%', width: '100%', maxHeight: '', maxWidth: '', transform: '' });
+    wrap.appendChild(h('span', { class: 'myth-box', style: { height: `${side}px`, width: `${(side * sz.w) / sz.h}px`, transform: turn } }, im, mythicLight(key, side)));
+  } else wrap.appendChild(im);
   return wrap;
 }
 
@@ -165,6 +170,7 @@ const SET_ICONS = {
   glyphs: SI(`<g ${SG}><circle cx="9" cy="9" r="5"/><rect x="17" y="4" width="11" height="11" rx="1.5"/><path d="M9 18l5.5 9.5h-11z"/><path d="M22.5 17.5l5 5-5 5-5-5z"/></g>`),
   assist: SI(`<path ${SG} d="M5 5h22v3l-8 8 8 8v3H5v-3l8-8-8-8z"/>`),
   latency: SI(`<g stroke="currentColor" stroke-width="3"><path d="M3 16h26"/><path d="M8 11 3 16l5 5M24 11l5 5-5 5"/></g>`),
+  voice: SI(`<path ${SG} d="M16 4.5c7 0 12 4.2 12 9.6s-5 9.6-12 9.6c-1.1 0-2.2-.1-3.2-.3L6.4 27.5l1.2-6.2C5.4 19.6 4 17 4 14.1 4 8.7 9 4.5 16 4.5z"/><path d="M9.5 14.4c1.1-3.2 2.7-3.2 3.8 0s2.7 3.2 3.8 0 2.7-3.2 3.8 0" stroke="#0a1119" stroke-width="2.4"/>`),
   speaker: SI(`<path ${SG} d="M4 12h5l7-6v20l-7-6H4z"/><path d="M21 11a7 7 0 0 1 0 10M24 7a12 12 0 0 1 0 18" stroke="currentColor" stroke-width="2.6"/>`),
 };
 type SetIcon = IconName | keyof typeof SET_ICONS;
@@ -206,9 +212,10 @@ export function openSettings(onClose?: () => void): void {
   const body = h('div', { class: 'set-body scroll-y' },
     sec('Warden level', levelPlate(() => closeModal()), featsPlate(() => closeModal())),
     sec('Audio',
-      toggle('Sound', 'speaker', !store.muted, (v) => store.toggleMute(!v)),
+      toggle('All audio', 'speaker', !store.muted, (v) => store.toggleMute(!v)),
       slider('Music', 'music', s.music, (v) => store.setSettings({ music: v })),
-      slider('Effects', 'burst', s.sfx, (v) => store.setSettings({ sfx: v }))),
+      slider('Sound', 'burst', s.sfx, (v) => store.setSettings({ sfx: v })),
+      slider('Voice', 'voice', s.voiceOff ? 0 : s.voice ?? 0.9, (v) => { store.setSettings({ voice: v, voiceOff: v <= 0 }); voPreview(); })),
     sec('Comfort',
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })),
       toggle('Reduced motion', 'motion', s.reducedMotion, (v) => { store.setFlag('motionChosen'); store.setSettings({ reducedMotion: v }); }),

@@ -71,4 +71,4 @@ export const MUSIC_META: Record<string, { loop: boolean; loopStart: number; loop
   "duration": 4.063
  }
 };
-export const SFX_FILES: string[] = ["sfx_armor_break", "sfx_chest_open", "sfx_clear", "sfx_combo", "sfx_enemy_hurt", "sfx_equip", "sfx_guard_perfect", "sfx_hit_bow", "sfx_hit_greatsword", "sfx_hit_hammer", "sfx_hit_spear", "sfx_hit_twin", "sfx_invalid", "sfx_latch", "sfx_place", "sfx_reveal_rare", "sfx_ui_back"];
+export const SFX_FILES: string[] = ["sfx_block_a", "sfx_block_b", "sfx_boss_roar", "sfx_chest_crack", "sfx_chest_lid", "sfx_chest_open", "sfx_clear", "sfx_coins", "sfx_el_ember", "sfx_el_frost", "sfx_el_storm", "sfx_el_ward", "sfx_equip", "sfx_glass", "sfx_hammer", "sfx_hit_bow", "sfx_hit_spear", "sfx_hit_twin", "sfx_impact_a", "sfx_impact_b", "sfx_invalid", "sfx_latch", "sfx_plate_break", "sfx_reveal_rare", "sfx_rune_socket", "sfx_shatter_a", "sfx_shatter_b", "sfx_ui_back", "sfx_ult_boom"];

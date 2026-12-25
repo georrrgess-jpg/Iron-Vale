@@ -98,7 +98,7 @@
 .nd-flag.tag { padding: 2px 9px; min-height: 0; border-radius: 9px; pointer-events: none; background: linear-gradient(#bff1ff, #1fb4e8); color: #06202c; box-shadow: none; }
 .nd-flag.locked { cursor: default; background: linear-gradient(#1c293c, #0f1724); color: var(--ivory-dim); }
 .nf-txt { display: grid; min-width: 0; line-height: 1.12; }
-.nf-txt small { font: 800 .625rem/1.1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--teal-hi); white-space: nowrap; }
+.nf-txt small { font: 800 .6875rem/1.1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--teal-hi); white-space: nowrap; }
 .nd-flag.tag small { color: #06202c; }
 .nd-flag.locked small { color: var(--ivory-dim); }
 .nf-txt b { font: 700 .8125rem/1.15 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
@@ -160,7 +160,7 @@
 .cp-card > i { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 900 .9375rem/1 var(--font-display); font-style: normal; color: #06202c; background: linear-gradient(#e9f7ff, #86a8cc); border: 0; clip-path: var(--chamfer-s); border-radius: 0; }
 .cp-txt { display: grid; min-width: 0; flex: 1; }
 .cp-txt b { font-size: .75rem; line-height: 1.1; letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
-.cp-txt small { font-size: .6875rem; color: var(--ivory-dim); }
+.cp-txt small { font-size: .75rem; color: var(--ivory-dim); }
 .cp-ok, .cp-lk { width: 16px; height: 16px; flex: none; }
 .cp-ok { color: var(--teal-hi); } .cp-lk { color: var(--ivory-dim); }
 
@@ -211,10 +211,10 @@
 .chb-hero > p { margin: 4px 0 10px; font: var(--t-secondary); color: var(--ivory-dim); }
 .chb-stats { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
 .chb-stats > span { display: grid; gap: 1px; padding: 6px 8px; justify-items: start; clip-path: var(--chamfer-s); background: rgba(9, 14, 23, .6); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .18); }
-.chb-stats small { font: 800 .625rem/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ivory-dim); }
+.chb-stats small { font: 800 .6875rem/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ivory-dim); }
 .chb-stats b { font: 800 1.0625rem/1.1 var(--font-ui); color: var(--ivory); }
 .chb-stats .chb-lv b { color: var(--teal-hi); } .chb-stats .chb-lv.t-near b { color: var(--gold-hi); } .chb-stats .chb-lv.t-low b { color: #ff8f8f; }
-.chb-stats em { font: 700 .6875rem/1 var(--font-ui); font-style: normal; color: var(--ivory-dim); }
+.chb-stats em { font: 700 .75rem/1 var(--font-ui); font-style: normal; color: var(--ivory-dim); }
 .chb-sec h3 { margin: 0 0 6px; font: 800 .75rem/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-hi); }
 .chbr-row, .chbr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .chbr-tile { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; clip-path: var(--chamfer-s); background: linear-gradient(#1c293c, #141e2d); box-shadow: var(--edge-glacier); }
@@ -223,7 +223,7 @@
 .chbr-ok { position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; padding: 1px; color: #06202c; background: #62d8ff; clip-path: var(--chamfer-s); }
 .chbr-mode .ico { width: 30px; height: 30px; color: var(--teal-hi); }
 .chbr-txt { display: grid; min-width: 0; line-height: 1.15; }
-.chbr-txt small { font: 700 .6875rem/1.2 var(--font-ui); color: var(--ivory-dim); }
+.chbr-txt small { font: 700 .75rem/1.2 var(--font-ui); color: var(--ivory-dim); }
 .chbr-txt b { font: 800 .875rem/1.15 var(--font-ui); color: var(--ivory); overflow-wrap: anywhere; }
 .chb-done { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; font: var(--t-secondary); color: var(--teal-hi); clip-path: var(--chamfer-s); background: rgba(31, 180, 232, .12); }
 .chb-done .ico { width: 18px; height: 18px; flex: none; }
@@ -238,13 +238,13 @@
 
 /* ---------------------------------------------------------------- Frostforge: mission preview additions */
 .pv-threats { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
-.pv-threats i { font: 800 .625rem/1 var(--font-ui); font-style: normal; letter-spacing: .06em; text-transform: uppercase; padding: 3px 5px; color: var(--teal-hi);
+.pv-threats i { font: 800 .6875rem/1 var(--font-ui); font-style: normal; letter-spacing: .06em; text-transform: uppercase; padding: 3px 5px; color: var(--teal-hi);
   clip-path: var(--chamfer-s); background: rgba(31, 180, 232, .12); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .3); }
 .pv-rec { flex: none; align-self: center; font: 800 .8125rem/1 var(--font-ui); padding: 5px 7px; color: var(--teal-hi); clip-path: var(--chamfer-s);
   background: rgba(31, 180, 232, .12); box-shadow: inset 0 0 0 1px rgba(98, 216, 255, .4); }
 .pv-rec.t-near { color: var(--gold-hi); background: rgba(255, 138, 76, .12); box-shadow: inset 0 0 0 1px rgba(255, 138, 76, .5); }
 .pv-rec.t-low { color: #ff8f8f; background: rgba(226, 74, 74, .14); box-shadow: inset 0 0 0 1px rgba(255, 90, 90, .5); }
-.pv-rec::before { content: 'Rec '; font-size: .625rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ivory-dim); }
+.pv-rec::before { content: 'Rec '; font-size: .6875rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ivory-dim); }
 /* Long mission / boss names (D4): the name takes the full row (two lines, a step smaller), and the Rec and Boss chips drop
    below it instead of squeezing it into an ellipsis. */
 .pv-titlebar.fit-long { flex-wrap: wrap; row-gap: 4px; justify-content: flex-start; }
@@ -257,7 +257,7 @@
 .preview-screen .pv-hero-plate b.fit-xlong { font-size: .8125rem; }
 @media (max-width: 360px) { .preview-screen .pv-hero-plate b.fit-long { font-size: .8125rem; } .preview-screen .pv-hero-plate b.fit-xlong { font-size: .75rem; } }
 .preview-screen .pv-relic b.fit-long { white-space: normal; overflow-wrap: normal; word-break: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .75rem; }
-.preview-screen .pv-relic b.fit-xlong { font-size: .6875rem; }
+.preview-screen .pv-relic b.fit-xlong { font-size: .75rem; }
 
 /* ---------------------------------------------------------------- Frostforge: chapter 11 ambience and the ice-forged king */
 /* Battle arena (combat, mission preview, result scenes): drifting snow and rising forge embers over the chapter 11 backdrop.

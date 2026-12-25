@@ -21,7 +21,7 @@ import { h } from './dom';
 import { CHEST_BOX, chestKey, type ChestTier } from './chest_art';
 import { UnboxFx, aurora, beam, easeInOut, easeOut, clamp01, env, glow, rnd, rayFan, sunRays } from './unbox_fx';
 import { img } from '../game/assets';
-import { sfx, buzz, unlockAudio } from '../game/audio';
+import { sfx, buzz, unlockAudio, vo } from '../game/audio';
 import { store } from '../app/store';
 import { itemArt } from './components';
 import { shakeNode, watchFrameBudget, flyTo } from './juice';
@@ -523,6 +523,7 @@ export function createUnbox(out: ChestOutcome, o: UnboxOpts): UnboxCtl {
       : [{ transform: 'rotateY(180deg)' }, { transform: `rotateY(-14deg) scale(${1.06 + tier * 0.03})`, offset: 0.72 }, { transform: 'rotateY(0deg)' }];
     E(hero.flip, turn, { duration: flipMs, delay: tR + wind, easing: high ? 'cubic-bezier(.45,0,.25,1)' : 'cubic-bezier(.4,0,.3,1)' });
     later(() => {
+      if (rar === 'legendary' || rar === 'mythic') vo(`ann_${rar}`, { delay: 420 });
       sfx(tier >= 2 ? 'rarityBurst' : tier === 1 ? 'reveal' : 'pick', { rarity: rar }); buzz(high ? [40, 25, 80] : tier === 2 ? [25, 20, 45] : 14);
       const big = cw * (1.2 + tier * 0.35);
       if (tier >= 1) fx.ring(hx, hy, cw * 0.4, big * 1.1, 480 + tier * 80, cc[0], 14 + tier * 4);

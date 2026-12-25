@@ -50,6 +50,7 @@ MATS = {
     'platinum': dict(ramp=['3c4468', '7c88ac', 'bccae2', 'eef4fc', 'ffffff'], sheen=.6, edge='ffffff', ink='161430'),
     'star':    dict(ramp=['ff9cb0', 'ffe0d8', 'ffffff', 'ffffff', 'ffffff'], sheen=.2, edge='ffffff', ink='4a1440', glow='ffffff'),
     'prism':   dict(ramp=['30204e', '5c4a8c', '9cb4e0', 'e0f4ff', 'ffffff'], sheen=.7, edge='ffffff', ink='180c30', glass=1),
+    'ribbon':  dict(ramp=['06343c', '0c6e74', '1fb4ae', '78ecdc', 'e6fffa'], sheen=.12, edge='d8fff6', ink='062028'),
     'stone':   dict(ramp=['23293a', '434d63', '6b7890', '9aa8bd', 'd5deea'], sheen=.1, edge='e6eef8'),
 }
 
@@ -236,25 +237,94 @@ class Art:
         g = g / (g.max() + 1e-6)
         self.glow += g[..., None] * hx(col) * amt
 
-    def spark(self, x, z, r, col='ffffff', amt=1.0, rot=0, over=True):
+    def spark(self, x, z, r, col='ffffff', amt=1.0, rot=0, fine=False):
         """A four-point star glint."""
         dx, dz = self.X - x, self.Z - z
         c, s = np.cos(rot), np.sin(rot)
         u, v = np.abs(dx * c + dz * s) / r, np.abs(-dx * s + dz * c) / r
         star = np.clip(1 - (np.sqrt(u + 1e-9) + np.sqrt(v + 1e-9)), 0, 1)
-        star = np.clip(star * 3.2, 0, 1)
-        hal = np.exp(-(dx ** 2 + dz ** 2) / (r * .42) ** 2) * .55
+        star = np.clip(star * (1.9 if fine else 3.2), 0, 1)
+        hal = np.exp(-(dx ** 2 + dz ** 2) / (r * (.24 if fine else .42)) ** 2) * (.8 if fine else .55)
         f = np.clip(star + hal, 0, 1) * amt
         self.free = getattr(self, 'free', [])
         self.free.append((f, col))
 
+    def aurora(self, on, cols, z0, z1, amt=.85, wave=.09, lean=0.0, seed=4, streak=.22):
+        """Northern lights inside glass: a colour ramp along z that hangs in wavy curtains, lit by the facets under it."""
+        n1 = noise((self.H, self.W), 34 * self.k, seed)
+        t = (self.Z - z0) / (z1 - z0) + wave * np.sin(self.X / 8.5 + self.Z / 31) + wave * .8 * n1 + lean * self.X / 40
+        C = ramp(cols, np.clip(t, 0, 1))
+        lum = self.rgb @ np.array([.3, .59, .11])
+        r = np.random.RandomState(seed)
+        col = nd.gaussian_filter1d(r.rand(self.W), 1.5 * self.k) - .5
+        col /= np.abs(col).max()
+        shift = (6 * self.k * np.sin(self.Z / 26 + 1.3) + 3 * self.k * np.sin(self.Z / 11)).astype(int)
+        xx = np.arange(self.W)[None, :]
+        cur = col[np.clip(xx + shift, 0, self.W - 1)]
+        C = np.clip(C * (.42 + .78 * lum)[..., None] + (streak * cur)[..., None] + .16 * np.clip(lum - .72, 0, 1)[..., None], 0, 1)
+        self._lay(self.mask(*on) * amt, C)
+
+    def stars(self, on, n, seed=1, r=(.7, 1.7), col='ffffff', amt=.95):
+        M = self.mask(*on)
+        ys, xs = np.where(nd.binary_erosion(M > 0, iterations=int(2.5 * self.k)))
+        R = np.random.RandomState(seed)
+        f = np.zeros_like(M)
+        for i in R.choice(len(ys), n, replace=False):
+            q = R.uniform(*r) * self.k
+            y0, y1, x0, x1 = max(0, ys[i] - 20), ys[i] + 20, max(0, xs[i] - 20), xs[i] + 20
+            d = np.hypot(np.arange(y0, min(y1, self.H))[:, None] - ys[i], np.arange(x0, min(x1, self.W))[None] - xs[i])
+            f[y0:y1, x0:x1] = np.maximum(f[y0:y1, x0:x1], 1 - sm(q * .6, q, d))
+        self._lay(f * M * amt, col, 'screen')
+
+    def cord(self, path, width, col, core='ffffff', ink='1a1020', halo=6, amt=.6):
+        """A bow string of light behind the figure, with its own ink; `col` may be a list of colours from the first point to the last."""
+        cols = [col] if isinstance(col, str) else col
+        z0, z1 = path[0][1], path[-1][1]
+        C = ramp(cols * (2 if len(cols) == 1 else 1), np.clip((self.Z - z0) / (z1 - z0 + 1e-6), 0, 1))
+        lo, l1, l2 = self.lines([path], width + 3.4), self.lines([path], width), self.lines([path], width * .45)
+        c = hx(ink) * np.ones_like(C)
+        c = c * (1 - l1[..., None]) + C * l1[..., None]
+        c = c * (1 - l2[..., None]) + hx(core) * l2[..., None]
+        out = (1 - self.a) * lo
+        na = self.a + out
+        self.rgb = (self.rgb * self.a[..., None] + c * out[..., None]) / (na[..., None] + 1e-6)
+        self.a = na
+        g = nd.gaussian_filter(l1, halo * self.k * .5)
+        self.glow += (g / g.max())[..., None] * C * amt
+
+    def arc(self, f, width, cols, amt=.9, halo=4, n=120, front=lambda t: True):
+        """A band of light along f(t) -> (x, z), thin at both ends. Where front(t) is false it passes behind the figure.
+        `cols` runs from the lowest point of the sprite to the highest."""
+        im = [Image.new('L', (self.W, self.H), 0) for _ in (0, 1)]
+        dr = [ImageDraw.Draw(i) for i in im]
+        pts = [f(i / (n - 1)) for i in range(n)]
+        P = [((x + self.w / 2) * self.k, (self.h - z) * self.k) for x, z in pts]
+        for i in range(n - 1):
+            t = (i + .5) / (n - 1)
+            r = width * self.k * (.15 + .85 * np.sin(np.pi * t)) / 2
+            d = dr[0 if front(t) else 1]
+            d.line([P[i], P[i + 1]], fill=255, width=max(1, int(round(2 * r))))
+            d.ellipse([P[i + 1][0] - r, P[i + 1][1] - r, P[i + 1][0] + r, P[i + 1][1] + r], fill=255)
+        F, B = [nd.gaussian_filter(np.asarray(i, float) / 255, .5) for i in im]
+        l = np.maximum(F, B * (1 - self.a) * .8)
+        g = nd.gaussian_filter(l, halo * self.k * .5)
+        zs = [z for _, z in pts]
+        C = ramp(cols, np.clip((self.Z - min(zs)) / (max(zs) - min(zs)), 0, 1)) if len(cols) > 1 else hx(cols[0]) * np.ones((self.H, self.W, 3))
+        self.free = getattr(self, 'free', [])
+        self.free.append((np.clip(l * amt + g * amt, 0, 1), C))
+
     # ---- finish
-    def ink(self, inner=1.5, outer=3.4, soft=.5, keep=()):
+    def ink(self, inner=1.5, outer=3.4, soft=.5, merge=()):
+        """Ink between parts and round the figure; parts of one `merge` group (name prefixes) share a line-free fill."""
         k = self.k
         I = self.idx
         E = np.zeros((self.H, self.W), bool)
+        J = I
+        for grp in merge:
+            ids = [i + 1 for i, (n, _) in enumerate(self.parts) if n in grp]
+            J = np.where(np.isin(J, ids), ids[0], J)
         for ax in (0, 1):
-            d = (np.roll(I, 1, ax) != I)
+            d = (np.roll(J, 1, ax) != J)
             E |= d
         dist = nd.distance_transform_edt(~E) / k
         kk = np.ones(len(self.parts) + 1)
@@ -276,7 +346,7 @@ class Art:
         self.rgb = np.where(sil[..., None], self.rgb, oc)
         self.a = np.where(sil, 1, oa)
 
-    def save(self, name, height, pad=2, q=82, crop=True, glow=True, grip=(0, 100), sat=1.0, alpha_q=90):
+    def save(self, name, height, pad=2, q=72, crop=True, glow=True, grip=(0, 100), sat=1.0, alpha_q=74):
         rgb, a = np.clip(self.rgb, 0, 1), self.a
         if sat != 1:
             g = rgb @ np.array([.3, .59, .11])
@@ -284,7 +354,7 @@ class Art:
         if glow:
             G = np.clip(self.glow, 0, 1)
             for f, col in getattr(self, 'free', []):
-                G = 1 - (1 - G) * (1 - f[..., None] * hx(col))
+                G = 1 - (1 - G) * (1 - f[..., None] * (hx(col) if isinstance(col, str) else col))
             ga = G.max(-1)
             inside = 1 - (1 - rgb) * (1 - G * .9)
             # over transparency the light keeps its own colour with its own alpha
@@ -292,11 +362,11 @@ class Art:
             gc = G / (ga[..., None] + 1e-6)
             rgb = (inside * a[..., None] + gc * ((1 - a) * ga)[..., None]) / (na[..., None] + 1e-6)
             a = na
-        a = np.where(a < .02, 0, a)
+        a = np.where(a < .3, a * sm(.03, .3, a), a)       # glows fade out softly instead of ending in a ring
         im = Image.fromarray((np.dstack([rgb * a[..., None], a]) * 255 + .5).astype(np.uint8), 'RGBA')   # premultiplied for clean resampling
         im = im.resize((self.w * height // self.h, height), Image.LANCZOS) if False else im
         # crop to content
-        ys, xs = np.where(a > .06)
+        ys, xs = np.where(a > .05)
         x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
         im = im.crop((x0, y0, x1, y1))
         W2 = round(im.width * height / im.height)

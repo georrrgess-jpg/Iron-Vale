@@ -1,0 +1,24 @@
+/* Mythic weapons: aurora light through the sprite plus star motes (ui/mythic.ts). Transform and opacity only. */
+.myth-box { position: relative; display: block; flex: none; }
+.myth-box > img { display: block; width: 100%; height: 100%; }
+.myth-fx { position: absolute; inset: 0; display: block; pointer-events: none; z-index: 1; }
+.myth-band { position: absolute; inset: 0; overflow: hidden; mix-blend-mode: color-dodge; opacity: .5;
+  -webkit-mask: center / 100% 100% no-repeat; mask: center / 100% 100% no-repeat; }
+/* two identical halves, so moving up by one half loops without a seam */
+.myth-band b { position: absolute; left: -40%; right: -40%; top: 0; height: 300%; transform: translateY(-16%);
+  background: linear-gradient(170deg, transparent 6%, rgba(255, 70, 120, .75) 14%, rgba(255, 215, 235, .95) 19%, rgba(60, 235, 255, .8) 25%, rgba(50, 245, 175, .5) 32%, transparent 42%) 0 0 / 100% 50% repeat-y; }
+.myth-star { position: absolute; width: var(--ms); height: var(--ms); margin: calc(var(--ms) / -2); opacity: 0; transform: scale(.2);
+  background: radial-gradient(circle, #fff 18%, var(--sc, #9af4ff) 60%); clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+.myth-star.a { left: 24%; top: 17%; --sc: #ff9ab8; }
+.myth-star.b { left: 80%; top: 36%; --sc: #8af4ff; width: calc(var(--ms) * .8); height: calc(var(--ms) * .8); }
+.myth-star.c { left: 30%; top: 68%; --sc: #a8ffe4; width: calc(var(--ms) * .9); height: calc(var(--ms) * .9); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced):not(.reduced-anim) .myth-fx.on .myth-band b { animation: myth-rise 5.6s linear infinite; }
+  html:not(.reduced):not(.reduced-anim) .myth-fx.on .myth-star { animation: myth-twinkle 3s ease-in-out infinite; }
+  html:not(.reduced):not(.reduced-anim) .myth-fx.on .myth-star.b { animation-delay: -1.1s; animation-duration: 3.7s; }
+  html:not(.reduced):not(.reduced-anim) .myth-fx.on .myth-star.c { animation-delay: -2.2s; animation-duration: 4.3s; }
+}
+/* the battle stage draws the fighter itself, so the hidden copy rests */
+.cb-arena.gfx-on .rig .myth-band b, .cb-arena.gfx-on .rig .myth-star { animation: none !important; }
+@keyframes myth-rise { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes myth-twinkle { 0%, 55%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 72% { opacity: 1; transform: scale(1.15) rotate(30deg); } 86% { opacity: .5; transform: scale(.7) rotate(45deg); } }

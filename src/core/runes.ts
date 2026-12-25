@@ -152,7 +152,8 @@ export function mergeMods(a: CombatMods | undefined, b: CombatMods | undefined):
   if (!ka && !kb) return undefined;
   if (!ka) return b;
   if (!kb) return a;
-  return combine(a, b, (x, y) => x * y);
+  const { from: _runes, ...m } = combine(a, b, (x, y) => x * y);
+  return m;
 }
 
 /** Mods of a set of (rune, level) pairs, set bonuses included. */
@@ -170,7 +171,7 @@ export function modsOfRunes(list: ReadonlyArray<{ id: string; lv: number }>): Ru
 export function runeMods(save: SaveState, loadout: Pick<Loadout, 'hero'> = save.loadout): CombatMods | undefined {
   const list = socketed(save, loadout.hero).filter((x): x is string => !!x).map((id) => ({ id, lv: runeLevel(save, id) }));
   if (!list.length) return undefined;
-  return modsOfRunes(list);
+  return { ...modsOfRunes(list), from: 'runes' };
 }
 
 // ---------------------------------------------------------------- save
@@ -261,6 +262,9 @@ export function shownWeaponPower(save: Pick<SaveState, 'mastery'>, weaponId: str
 export interface PowerRow { key: 'weapon' | 'mastery' | 'rune' | 'set'; id?: string; label: string; value: number }
 export interface LoadoutPower { total: number; weapon: number; runes: number; rows: PowerRow[] }
 /** Total Power of a loadout and where it comes from. `runes` overrides the sockets (for "what if" previews). */
+/** Runes add their share of a starter weapon's Power, so their number never moves when the weapon changes. */
+const RUNE_POWER_BASE = 1000;
+
 export function loadoutPower(save: SaveState, o: { hero?: HeroId; weapon?: string; runes?: ReadonlyArray<string | null> } = {}): LoadoutPower {
   const wid = o.weapon ?? save.loadout.weapon;
   const w = getWeapon(wid);
@@ -273,12 +277,12 @@ export function loadoutPower(save: SaveState, o: { hero?: HeroId; weapon?: strin
   for (const id of ids) {
     const r = getRune(id);
     if (!r) continue;
-    const v = Math.round((full * runePowerPct(r, runeLevel(save, r.id) || 1)) / 100);
+    const v = Math.round((RUNE_POWER_BASE * runePowerPct(r, runeLevel(save, r.id) || 1)) / 100);
     runes += v;
     rows.push({ key: 'rune', id: r.id, label: r.name, value: v });
   }
   for (const s of runeSets(ids)) {
-    const v = Math.round((full * (s.count >= 3 ? RUNE_SET_POWER.trio : RUNE_SET_POWER.pair)) / 100);
+    const v = Math.round((RUNE_POWER_BASE * (s.count >= 3 ? RUNE_SET_POWER.trio : RUNE_SET_POWER.pair)) / 100);
     runes += v;
     rows.push({ key: 'set', label: `${RUNE_ELEMENT_NAME[s.element]} set`, value: v });
   }

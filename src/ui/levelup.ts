@@ -11,7 +11,7 @@
 import { h, svg } from './dom';
 import { app, closeModal } from '../app/app';
 import { store } from '../app/store';
-import { sfx, buzz } from '../game/audio';
+import { sfx, buzz, vo } from '../game/audio';
 import { ICONS } from './icons';
 import { button } from './components';
 import { createEmitter, watchFrameBudget, shakeNode, countUp, gainTokens, squash, confetti, bump } from './juice';
@@ -358,6 +358,7 @@ export function celebrateLevelUp(o: LevelUpOpts): LevelUpCtl {
     banner.style.opacity = '1';
     an(banner, [{ transform: 'scale(2.3)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.55 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.3,.9,.4,1)' });
     an(sweep, [{ transform: 'translateX(-130%) skewX(-20deg)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'translateX(330%) skewX(-20deg)', opacity: 0 }], { duration: 700, delay: 260, easing: 'ease-in-out' });
+    vo('ann_level', { delay: 260 });
     sfx(newBand ? 'levelBand' : 'levelFanfare', { n: sig });   // always heard, even when the player fast-forwarded to it
     buzz(sig >= 3 ? [20, 30, 50, 40, 80] : sig >= 2 ? [16, 24, 40] : [14, 20, 28]);
     shockwave(ringEl, newBand ? 4 : 3, 700);

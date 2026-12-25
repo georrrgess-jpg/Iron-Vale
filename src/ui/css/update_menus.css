@@ -48,7 +48,7 @@
 .col-detail .cm-txt { display: grid; gap: 4px; min-width: 0; }
 .col-detail .cm-txt b { font-size: 1.0625rem; line-height: 1.1; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-detail .cm-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; font: 700 .75rem/1.2 var(--font-ui); color: var(--ivory-dim); white-space: nowrap; }
-.col-detail .cm-meta .rarity { font-size: .6875rem; padding: 1px 8px 1px 6px; flex: none; }
+.col-detail .cm-meta .rarity { font-size: .75rem; padding: 1px 8px 1px 6px; flex: none; }
 .col-detail .cm-act { display: flex; gap: 8px; align-items: center; }
 .col-detail .cm-act .btn { min-height: 48px; padding: 0 14px; }
 .col-detail .cm-act .btn.try { width: 48px; min-width: 48px; padding: 0; }
@@ -66,7 +66,7 @@
   background: linear-gradient(#304156, #171f29); border: 1.5px solid var(--gold); box-shadow: 0 2px 0 #0d1218; }
 .card .lock-corner .ico { width: 14px; height: 14px; display: grid; place-items: center; }
 .card .lock-corner svg { width: 100%; height: 100%; }
-.card .cap { max-width: 100%; padding: 2px 9px; border-radius: 7px; font: 700 .6875rem/1.25 var(--font-ui); color: var(--ivory); background: rgba(9,15,21,.78); border: 1px solid rgba(218,230,241,.2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .cap { max-width: 100%; padding: 2px 9px; border-radius: 7px; font: 700 .75rem/1.25 var(--font-ui); color: var(--ivory); background: rgba(9,15,21,.78); border: 1px solid rgba(218,230,241,.2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card.locked .check { display: none; }
 /* check badges sit inside the card (epic and legendary cards clip their shine) */
 .card .check { top: 4px; right: 4px; }
@@ -85,7 +85,7 @@
 .btn.danger { font-family: var(--font-ui); font-weight: 800; text-transform: none; letter-spacing: .01em; color: #ffd9d2; text-shadow: 0 1px 0 rgba(40, 0, 0, .6); border-image-source: var(--ff-btn-danger); }
 
 /* one rarity pill size everywhere */
-.rarity { font-size: .6875rem; line-height: 1.3; letter-spacing: .14em; font-weight: 800; text-transform: uppercase; padding: 3px 10px 3px 8px; white-space: nowrap; }
+.rarity { font-size: .75rem; line-height: 1.3; letter-spacing: .14em; font-weight: 800; text-transform: uppercase; padding: 3px 10px 3px 8px; white-space: nowrap; }
 .rarity::before { content: ''; flex: none; }
 
 /* nav: label never touches the pill */
@@ -183,7 +183,7 @@
 .set-panel .tap-offset .set-adj { margin-left: auto; }
 /* collapsed armory bar: rarity as one quiet line that ellipsizes */
 .col-detail .cm-meta { color: var(--rc, var(--ivory-dim)); }
-.col-detail .cm-rar { overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: .14em; font-weight: 800; font-size: .6875rem; }
+.col-detail .cm-rar { overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: .14em; font-weight: 800; font-size: .75rem; }
 .col-detail .cm-rar::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; transform: rotate(45deg); background: linear-gradient(135deg, #fff, var(--rc, #ccc) 55%, var(--rcl, #555)); }
 /* journal goals: the action drops under the text when the panel is narrow for its text size (narrow phones, large text) */
 .jr-tiers { container-type: inline-size; }
@@ -202,16 +202,16 @@
 
 /* 320px polish: locked-hero captions and identity line stay readable */
 @media (max-width: 340px) {
-  .heroes-screen .hs-card .cap { font-size: 0.6875rem; letter-spacing: 0; padding-inline: 3px; }
+  .heroes-screen .hs-card .cap { font-size: .75rem; letter-spacing: 0; padding-inline: 3px; }
 }
 
 /* ---- compare chip on Armory cards ---- */
-.col-grid .card .cmp-chip { position: absolute; top: 6px; right: 6px; z-index: 2; padding: 2px 7px; border-radius: 6px; font: 800 .6875rem/1.2 var(--font-ui); letter-spacing: .02em; color: #0f3a26; background: linear-gradient(#9af0b4, #4fd16a); border: 1.5px solid #e8ffe9; box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+.col-grid .card .cmp-chip { position: absolute; top: 6px; right: 6px; z-index: 2; padding: 2px 7px; border-radius: 6px; font: 800 .75rem/1.2 var(--font-ui); letter-spacing: .02em; color: #0f3a26; background: linear-gradient(#9af0b4, #4fd16a); border: 1.5px solid #e8ffe9; box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
 
 /* ============================================================ FIXMENUS: armory footer names, short-screen sheet, badge size */
 .col-detail .cm-txt b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; text-overflow: clip;
   overflow-wrap: normal; word-break: normal; hyphens: none; text-wrap: balance; }
-.col-detail .cm-rar, .col-detail .cm-meta .rarity, .card .rlabel, .card .cap { font-size: max(11px, .6875rem); }
+.col-detail .cm-rar, .col-detail .cm-meta .rarity, .card .rlabel, .card .cap { font-size: max(11px, .75rem); }
 @media (max-height: 700px) {
   .collection-screen .col-detail.expanded { grid-template-columns: 64px 1fr; padding: 8px 10px 10px; gap: 4px 10px; }
   .collection-screen .col-detail.expanded .col-art { width: 64px; height: 64px; }

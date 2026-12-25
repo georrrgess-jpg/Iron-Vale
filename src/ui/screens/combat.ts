@@ -13,12 +13,14 @@
  * or trials; ids are `${txId}:${encounterIndex}:${seq}` so a re-emit after reload is a no-op.
  */
 import '../css/combat.css';
+import type { CombatMods } from '../../core/mods';
+import { runeMods } from '../../core/runes';
 import { h, svg, anim, wait, toast } from '../dom';
 import { FxLanes, type LaneName } from './combat_lanes';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
-import { sfx, sfxHit, buzz, playMusic, vo } from '../../game/audio';
+import { sfx, sfxHit, buzz, haptic, playMusic, setHeartbeat, vo, voWarm } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, stage, openSettings, ribbon, enemyArtKey } from '../components';
 import { buildSweepScale, type SweepScale } from '../sweep_scale';
@@ -180,6 +182,10 @@ register('combat', (params) => {
   const weaponId = resumeAe ? resumeAe.combat.weapon : lo.weapon;
   const weapon = getWeapon(weaponId)!;
   const heroId: HeroId = resumeAe ? resumeAe.combat.hero : lo.hero;
+  /** Chapter number of the boss on stage (0 = not a chapter boss): its roar and its opening line. */
+  const bossNo = () => (encounter.enemy.boss ? Number(/^c(\d+)_/.exec(encounter.enemy.id)?.[1] ?? 0) : 0);
+  // decode this fight's lines ahead of time, so a call lands with its moment
+  window.setTimeout(() => { if (!exiting) voWarm(['ann_perfect', 'ann_double', 'ann_triple', 'ann_quad', 'ann_clear', `${heroId}_attack1`, `${heroId}_ult`, `${heroId}_victory`, 'ann_victory', ...(bossNo() ? [`boss_c${bossNo()}_intro`] : [])]); }, 900);
   const heroDef = getHero(heroId)!;
   const skin = climb ? climb.loadout.skin : league ? league.loadout.skin : challenge ? challenge.sess.loadout.skin : heroId === store.save.loadout.hero ? (practice ? practice.loadout.skin : store.save.loadout.skin) : (store.save.heroLoadouts[heroId]?.skin ?? lo.skin);
   /** Mastery opening perks (campaign fights only; never practice, trials or Boss Challenges) */
@@ -189,7 +195,9 @@ register('combat', (params) => {
     const losses = mission ? store.save.mercy?.[mission.id] ?? 0 : 0;
     return { openingGuard: p.guard, openingUnits: p.units, dealHelp: Math.min(1, losses / 3) };
   };
-  const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier, ...(climb ? { mods: climb.mods } : league ? { mods: league.mods } : {}) });
+  /** What the hero's runes do in this campaign fight: read when the mission starts and kept with the fight, so a resume never changes the rules. */
+  const runeFx: CombatMods | undefined = sandbox || climb || league ? undefined : resumeAe && !params?.retry ? resumeAe.mods : runeMods(store.save, { hero: heroId });
+  const ctxFor = (enc: EncounterDef): CombatContext => ({ encounter: enc, weapon, attackMultiplier: sandbox ? 1 : masteryInfo(store.save, weapon.id).multiplier, ...(climb ? { mods: climb.mods } : league ? { mods: league.mods } : runeFx ? { mods: runeFx } : {}) });
 
   if (practice) {
     encounter = PRACTICE_ENCOUNTER;
@@ -212,7 +220,7 @@ register('combat', (params) => {
     encounter = withMercy(mission.encounters[encIndex], mercyPct(store.save, mission.id));
     const saved = ae.progressTally && ae.progressTally.enc === encIndex ? ae.progressTally : null;
     if (params?.retry) {
-      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: ae.combat.seed, ...mpOpening(), ult: ae.combat.ultIn });
+      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: ae.combat.seed, ...mpOpening(), mods: runeFx, ult: ae.combat.ultIn });
       tally = freshTally(encIndex, (saved?.attempt ?? 0) + 1);
     } else {
       state = ae.combat;
@@ -226,7 +234,7 @@ register('combat', (params) => {
     store.set(a.save);
     hpCarry = heroDef.maxHp;
     encounter = withMercy(mission.encounters[0], mercyPct(store.save, mission.id));
-    state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, seed: seedFor(store.save.rngSeed, txId, 0), ...mpOpening() });
+    state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, seed: seedFor(store.save.rngSeed, txId, 0), ...mpOpening(), mods: runeFx });
   }
   let ctx = ctxFor(encounter);
   /** Contract progress when this fight screen opened, so the victory summary can show what this mission added. */
@@ -239,6 +247,7 @@ register('combat', (params) => {
     if (sandbox || !mission) return;
     const ae: ActiveEnc = { missionId: mission.id, encounterIndex: encIndex, combat: state, hpCarry, txId, prior, progressTally: tally };
     if (pendingTiming) ae.pendingTiming = pendingTiming;
+    if (runeFx) ae.mods = runeFx;
     store.set({ ...store.save, activeEncounter: ae });
   };
   persist();
@@ -596,6 +605,7 @@ register('combat', (params) => {
       foe: { name: encounter.enemy.name, art: img(foeKey), tint: enemyTint(state.enemy.id), hp: e.hp, maxHp: e.maxHp, boss: !!boss, elite: e.id.endsWith('_elite'), thresholds: boss?.thresholds ?? [], phase: e.phase, phases: boss?.phases.length ?? 1, armor: e.armor, maxArmor: e.maxArmor, armorBroken: e.armorBroken, weak: elementsOn(encounter) ? weaknessOf(encounter, e.phase) : null },
       statuses: [...state.statuses.map((x) => ({ id: x.id, label: STATUS_LABEL[x.id], turns: x.turns, text: STATUS_TEXT[x.id] })), ...ultBuffs()],
     });
+    setHeartbeat(state.hp > 0 && state.hp < state.maxHp * 0.3 && state.enemy.hp > 0 ? 1 - state.hp / (state.maxHp * 0.3) * 0.9 : 0);
     const extras: Node[] = [];
     if (e.shielded) extras.push(h('span', { class: 'tag shield' }, svg(ICONS.shield, 'ico'), 'Shielded −50%'));
     for (const x of e.statuses ?? []) if (x.id === 'burn' || x.id === 'chill') extras.push(foeChip(x, (t) => { sfx('tap'); chipTip(t); }));
@@ -1222,7 +1232,7 @@ register('combat', (params) => {
       }
       if (e.type === 'combo' && e.units > 0) window.setTimeout(() => sfx('comboPay'), 200);
       if (e.type === 'charge') chargeFx(e.gains, e.filled, geo?.board ?? null);
-      if (e.type === 'ultReady') { window.setTimeout(() => sfx('sweepPerfect', { n: 1 }), 260); buzz([15, 30, 25]); }
+      if (e.type === 'ultReady') { window.setTimeout(() => sfx('ultReady'), 260); haptic('ultReady'); }
       if (e.type === 'combo' && e.n === 2 && !encounter.tutorial) coachOnce('combo', COACH.combo);
       if (e.type === 'boardClear') coachOnce('boardClear', COACH.boardClear);
     }
@@ -1252,7 +1262,11 @@ register('combat', (params) => {
       const at = localRects(ids.map((id) => rails.socket(id)));
       ids.forEach((id, k) => sparkTo(lastClearOf(id), at[k], bd, filled.includes(id) ? 3 : 1, `el-${id}`));
     }
-    if (filled.length) window.setTimeout(() => { sfx('glint'); if (filled.length > 1 || state.bank.reaction) sfx('comboPay'); buzz(filled.length > 1 ? [12, 20, 12] : 12); }, reduced() ? 0 : 240);
+    // the clear speaks in the element it fed most (two when they are close)
+    const fed = ELEMENT_IDS.filter((id) => (gains[id] ?? 0) > 0).sort((a, b) => (gains[b] ?? 0) - (gains[a] ?? 0));
+    const lines = Math.max(1, Math.round(fed.reduce((n, id) => n + (gains[id] ?? 0), 0) / 8));
+    fed.slice(0, fed[1] && (gains[fed[1]] ?? 0) >= (gains[fed[0]] ?? 0) * 0.8 ? 2 : 1).forEach((id, k) => window.setTimeout(() => sfx('elementClear', { el: id, n: k ? 1 : lines }), 40 + k * 90));
+    if (filled.length) window.setTimeout(() => { sfx('meterFull'); if (filled.length > 1 || state.bank.reaction) sfx('comboPay'); haptic('meter'); }, reduced() ? 0 : 240);
   };
   /** Cells of the last clear that held an element's colour (where its sparks start). */
   let clearedBy: Partial<Record<ElementId, number[]>> = {};
@@ -1292,7 +1306,8 @@ register('combat', (params) => {
       }
     }
     watchFrames(red ? 500 : 1100);
-    sfx('clearTier', { n: tier, step: Math.max(0, streak - 1) }); if (!red) window.setTimeout(() => sfx('crystalShatter', { n: tier }), 60); buzz(total >= 3 ? [30, 25, 40] : total >= 2 ? 35 : 20);
+    sfx('clearTier', { n: tier, step: Math.max(0, streak - 1) }); if (!red) window.setTimeout(() => sfx('crystalShatter', { n: tier }), 60); haptic(total >= 4 ? 'clear4' : total === 3 ? 'clear3' : total === 2 ? 'clear2' : 'clear1');
+    vo(isBoardEmpty(state.board) ? 'ann_clear' : total >= 4 ? 'ann_quad' : total === 3 ? 'ann_triple' : total === 2 ? 'ann_double' : '');
     if (streak >= 2) window.setTimeout(() => sfx('comboTick', { n: streak }), 120);
     board.tierFx(clears.flatMap((c) => c.cells), total, { reduced: red, lowFx: fxLow, flash: store.save.settings.flash });
     if (isBoardEmpty(state.board)) {
@@ -1516,6 +1531,7 @@ register('combat', (params) => {
     if (g === 'good') return kind === 'strike' ? '+10% damage' : 'blocks 25%';
     return hint === 'early' ? 'too early' : hint === 'late' ? 'too late' : kind === 'strike' ? 'no bonus' : 'no block';
   };
+  let sweepAt = 0;
   const drawTiming = (now: number) => {
     if (!timing || !timingEls) return;
     // One view, one clock: the lead only applies while the prompt is unresolved; a resolved prompt draws tapT exactly.
@@ -1523,6 +1539,9 @@ register('combat', (params) => {
     const els = timingEls;
     // per frame: one cursor + trail transform write, and only when the position changed (no layout reads, no text or class churn)
     els.sw.place(v.cursor);
+    // a soft tick as the marker crosses the middle: the rhythm can be heard, not only seen
+    if (v.stage === 'sweep' && v.hold === null && (sweepAt - 0.5) * (v.cursor - 0.5) < 0 && Math.abs(v.cursor - sweepAt) < 0.3) sfx('sweepTick', { n: 1 });
+    sweepAt = v.cursor;
     if (import.meta.env.DEV) (window as unknown as { __cbDraw?: (t: number, frac: number, lead: number, stage: string) => void }).__cbDraw?.(now, v.cursor, timing.lead, v.stage);
     els.sw.setStage(v.stage);
     els.sw.setPass(v.leg);
@@ -1717,7 +1736,8 @@ register('combat', (params) => {
     renderFoot();
     const [grade] = await runTiming('strike', (_i, g) => {
       noteGrade(g);
-      buzz(g === 'perfect' ? [12, 30, 12] : g === 'good' ? 14 : 8);
+      haptic(g === 'perfect' ? 'perfect' : g === 'good' ? 'good' : 'tap');
+    if (g === 'perfect') vo('ann_perfect');
     });
     if (exiting) return;
     hideTiming();
@@ -1775,7 +1795,8 @@ register('combat', (params) => {
       const dmgFrac = s.damage / Math.max(1, before.enemy.maxHp);
       const killed = state.enemy.hp <= 0;
       sfxHit(weapon.family, grade);
-      buzz(grade === 'perfect' ? 40 : m.heavy ? 26 : 18);
+      haptic(grade === 'perfect' ? 'hitPerfect' : m.heavy ? 'hitHeavy' : 'hit');
+      if (grade !== 'miss' && !killed && (m.heavy || Math.random() < 0.45)) vo(`${heroId}_attack1`);
       hitFlash(foeImg);
       gfx.emit('hit', { grade, family: weapon.family, amount: s.damage, heavy: !!m.heavy, power: dmgFrac });
       if (s.armorBroken && !before.enemy.armorBroken) gfx.emit('break', {});
@@ -1848,7 +1869,9 @@ register('combat', (params) => {
       window.setTimeout(() => { if (!exiting) gfx.emit('surge', { element: e.element, target: e.element === 'ward' ? 'hero' : 'foe', power: e.weak ? 1.5 : 1 }); }, i * 140);
     });
     for (const e of events) if (e.type === 'foeStatus') gfx.emit('status', { id: e.id, on: e.on, target: 'foe' });
-    sfx(rx ? 'crystalShatter' : 'perk', { n: 3 }); buzz(rx ? [20, 30, 30] : 18);
+    list.forEach((e, i) => window.setTimeout(() => { if (!exiting) sfx('surge', { el: e.element, n: e.weak ? 1 : 0 }); }, i * 140));
+    if (rx) window.setTimeout(() => { if (!exiting) sfx('reaction'); }, list.length * 140);
+    haptic(rx ? 'reaction' : 'surge');
     renderBank();
     lanes.push('centre', { pri: 50, hold: rx ? 1500 : 1200, maxWait: 2600, key: 'surge', ...(arenaH < 190 ? { waitFor: ['foe' as const] } : {}), run: () => showSurgeLine(list, rx) });
   };
@@ -1882,7 +1905,7 @@ register('combat', (params) => {
     ultBtn.update(0, false);
     ultBtn.el.classList.add('off');
     lanes.clear();
-    sfx('phase'); window.setTimeout(() => sfx('introSting', { n: 1.1 }), 60); buzz([30, 30, 60]);
+    sfx('ultUnleash', { n: cut / 1000 }); haptic('ult');
     gfx.emit('ult', { hero: heroId, ms });
     vo(`${heroId}_ult`, { interrupt: true });
     drawHero('attack');
@@ -1909,7 +1932,7 @@ register('combat', (params) => {
     if (u.damage > 0) {
       gl?.cue('swing', 130);
       if (!red) await anim(heroBox, [{ transform: `translateX(${-W * 0.04}px) rotate(-6deg)` }, { transform: `translateX(${W * 0.22}px) rotate(4deg)` }], { duration: 130, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
-      sfxHit(weapon.family, 'perfect'); sfx('koHit'); buzz([40, 30, 60]);
+      sfxHit(weapon.family, 'perfect'); sfx('ultImpact'); haptic('ultHit');
       hitFlash(foeImg); vignette('gold', 1.3); impactRing('perfect'); goldBurst(16); cameraPunch(0.08); shake(foeBox, 2); recoil(u.damage / Math.max(1, before.enemy.maxHp));
       if (!red && store.save.settings.flash) screenFlash('perf');
       gfx.emit('hit', { grade: 'perfect', family: weapon.family, amount: u.damage, heavy: true });
@@ -2150,7 +2173,7 @@ register('combat', (params) => {
 
   /** Short phase-change beat; skippable (tap) once this phase has been seen before. A brief hit-stop and flash lead into the banner. */
   const phaseBeat = async (phase: number, notice: string, armorRestored: boolean) => {
-    sfx('phase'); buzz([40, 30, 60]);
+    sfx('phase'); sfx('bossRoar', { n: bossNo() }); haptic('phase');
     gfx.emit('phase', { index: phase });
     const flag = `seen:phase:${encounter.enemy.id}:${phase}`;
     const skippable = !!store.save.flags[flag];
@@ -2194,7 +2217,8 @@ register('combat', (params) => {
   /** Boss entrance: letterbox bars close in, the foe rises, and its name slams down over a dark arena (tap to skip). */
   const bossIntro = async () => {
     busy = true;
-    sfx('phase'); sfx('introSting', { n: 1.2 }); buzz([30, 40, 60]);
+    sfx('introSting', { n: 0.5 }); window.setTimeout(() => { if (!exiting) sfx('bossRoar', { n: bossNo() }); }, 480); haptic('boss');
+    if (bossNo()) window.setTimeout(() => { if (!exiting) vo(`boss_c${bossNo()}_intro`); }, 1500);
     const red = reduced();
     const e = encounter.enemy;
     const weakAt = elementsOn(encounter) ? weaknessOf(encounter, state.enemy.phase) : null;
@@ -2375,7 +2399,9 @@ register('combat', (params) => {
     // between fights of one mission: a short accent that ducks (not stops) the battle loop; the
     // full victory stinger is kept for the end of the mission (and of practice or a trial)
     const missionContinues = !sandbox && !!mission && encIndex < mission.encounters.length - 1;
-    sfx(missionContinues ? 'encounterClear' : 'victory'); buzz(60);
+    setHeartbeat(0);
+    sfx(missionContinues ? 'encounterClear' : 'victory'); haptic('win');
+    if (!missionContinues) { vo('ann_victory', { delay: 380 }); window.setTimeout(() => vo(`${heroId}_victory`), 2100); }
     await anim(foeBox, [{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'translateY(20px) scale(.9)', filter: 'brightness(3)' }], { duration: 450, easing: 'ease-in', fill: 'forwards' });
     foeImg.getAnimations().forEach((a) => a.cancel());
     drawHero('victory');
@@ -2402,7 +2428,7 @@ register('combat', (params) => {
       encIndex += 1;
       encounter = withMercy(mission.encounters[encIndex], mercyPct(store.save, mission.id));
       ctx = ctxFor(encounter);
-      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex), ...mpOpening(), ult: ultCarry });
+      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex), ...mpOpening(), mods: runeFx, ult: ultCarry });
       tally = freshTally(encIndex);
       pendingTiming = null;
       perfectChain = 0; paintChain(); // the chain lives within one fight
@@ -2524,7 +2550,8 @@ register('combat', (params) => {
 
   const onDefeat = async () => {
     busy = true;
-    sfx('defeat'); buzz(80);
+    setHeartbeat(0);
+    sfx('defeat'); haptic('lose'); vo('ann_defeat', { delay: 500 });
     await anim(heroBox, [{ opacity: 1, transform: 'none' }, { opacity: 0.35, transform: 'translateY(10px) rotate(-8deg)' }], { duration: 500, fill: 'forwards' });
     if (practice) { toast('Practice ended'); exiting = true; app.replace('combat', { practice: weapon.id }); return; }
     if (trial) { finishTrial(false); return; }
@@ -2568,7 +2595,7 @@ register('combat', (params) => {
       button('Damage guide', 'plum wide', () => { keepPaused = true; closeModal(); openDamageGuide(() => openPause(true)); }),
       button(sandbox && !climb && !league ? (trial ? 'Exit trial' : challenge ? 'Exit challenge' : 'Exit practice') : 'Save and exit', 'plum wide', () => { closeModal(); exitCombat(); }),
       h('div', { class: 'pause-sep' }),
-      toggle('Sound', 'sound', !store.muted, (v) => store.toggleMute(!v)),
+      toggle('Audio', 'sound', !store.muted, (v) => store.toggleMute(!v)),
       toggle('Haptics', 'haptics', s.haptics, (v) => store.setSettings({ haptics: v })));
     openModal(box, { onClose: () => { if (keepPaused) { keepPaused = false; return; } onUnpause(); } });
   };
@@ -3192,7 +3219,7 @@ register('combat', (params) => {
       });
     },
     onHide: () => { cancelDrag(); downPointers.clear(); window.removeEventListener('pointerup', onPointerUp, true); window.removeEventListener('pointercancel', onPointerUp, true); window.removeEventListener('iv:background', onBackground); window.removeEventListener('blur', onBlur); window.removeEventListener('resize', onResize); landscapeMq.removeEventListener('change', onLandscape); },
-    onDestroy: () => { exiting = true; gl?.destroy(); stopDirector(); lanes.clear(); cancelAnimationFrame(mon.raf); if (timing) cancelAnimationFrame(timing.raf); timing = null; },
+    onDestroy: () => { exiting = true; setHeartbeat(0); gl?.destroy(); stopDirector(); lanes.clear(); cancelAnimationFrame(mon.raf); if (timing) cancelAnimationFrame(timing.raf); timing = null; },
     onBack: () => { if (exiting) return false; if (!paused) openPause(); return true; },
   };
 });
