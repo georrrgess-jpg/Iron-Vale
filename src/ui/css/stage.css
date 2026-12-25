@@ -6,3 +6,5 @@
 .cb-arena.gfx-on .stage > img, .cb-arena.gfx-on .cb-hero .rig, .cb-arena.gfx-on .foe-img, .cb-arena.gfx-on .core-glow, .cb-arena.gfx-on .cb-motes i { animation: none !important; }
 /* the brightness step of a killing blow is done by the stage's own light */
 .combat-screen .cb-arena.gfx-on.ko-dim .cb-hero, .combat-screen .cb-arena.gfx-on.ko-dim .stage { filter: none !important; }
+/* a grade stamp in a lane barely taller than itself (small phone, large text) */
+.combat-screen .grade-pop.tight { font-size: 1rem; padding: 0 9px 1px; } .combat-screen .grade-pop.tight small { margin-top: 0; }

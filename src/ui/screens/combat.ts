@@ -2725,6 +2725,8 @@ register('combat', (params) => {
     e.replaceChildren(text, ...(sub ? [h('small', null, sub)] : []));
     Object.assign(e.style, { display: 'block', width: '', height: '', left: '0px', top: '0px' });
     const r = localRect(anchor), lane = arenaLane();
+    // small phone, large text: a tighter stamp, so its tilt still clears the intent strip
+    if (sub && e.offsetHeight * 1.25 > lane.bottom - lane.top) e.classList.add('tight');
     const w = e.offsetWidth, hh = e.offsetHeight;
     // on its own fighter (the foe for a strike, the hero for a guard) but below the face: the stamp's top edge starts under
     // the head (critic P1-19), clamped inside the arena lane

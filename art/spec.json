@@ -49,12 +49,6 @@
   "max": 600,
   "out": "enemy_c1_iron_sentry"
  },
- "chest_closed": {
-  "max": 560
- },
- "chest_open": {
-  "max": 560
- },
  "logo": {
   "max": 820
  },

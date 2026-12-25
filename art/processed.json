@@ -202,6 +202,125 @@
   "kind": "bg",
   "w": 1080
  },
+ "bk_1": {
+  "alpha": true,
+  "bytes": 5752,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_1h": {
+  "alpha": true,
+  "bytes": 4710,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_2": {
+  "alpha": true,
+  "bytes": 5440,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_2h": {
+  "alpha": true,
+  "bytes": 4574,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_3": {
+  "alpha": true,
+  "bytes": 4776,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_3h": {
+  "alpha": true,
+  "bytes": 4064,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_4": {
+  "alpha": true,
+  "bytes": 4492,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_4h": {
+  "alpha": true,
+  "bytes": 3750,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_crack": {
+  "alpha": true,
+  "bytes": 4474,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_frame": {
+  "alpha": true,
+  "bytes": 15684,
+  "h": 800,
+  "kind": "sprite",
+  "w": 800
+ },
+ "bk_gem": {
+  "alpha": true,
+  "bytes": 3916,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_heart": {
+  "alpha": true,
+  "bytes": 3446,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_hex": {
+  "alpha": true,
+  "bytes": 3022,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_shards": {
+  "alpha": true,
+  "bytes": 57976,
+  "h": 672,
+  "kind": "sprite",
+  "w": 448
+ },
+ "bk_stone": {
+  "alpha": true,
+  "bytes": 2518,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_thorn": {
+  "alpha": true,
+  "bytes": 5416,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
+ "bk_well": {
+  "alpha": true,
+  "bytes": 1432,
+  "h": 120,
+  "kind": "sprite",
+  "w": 120
+ },
  "brann_attack": {
   "alpha": true,
   "bytes": 71082,
@@ -230,19 +349,89 @@
   "kind": "sprite",
   "w": 514
  },
- "chest_closed": {
+ "chest_epic": {
   "alpha": true,
-  "bytes": 54092,
-  "h": 453,
+  "bytes": 31912,
+  "h": 482,
   "kind": "sprite",
-  "w": 560
+  "w": 540
  },
- "chest_open": {
+ "chest_epic_seq": {
   "alpha": true,
-  "bytes": 61430,
-  "h": 560,
+  "bytes": 168878,
+  "h": 1560,
   "kind": "sprite",
-  "w": 514
+  "w": 2080
+ },
+ "chest_epic_sm": {
+  "alpha": true,
+  "bytes": 7604,
+  "h": 129,
+  "kind": "sprite",
+  "w": 144
+ },
+ "chest_free": {
+  "alpha": true,
+  "bytes": 26946,
+  "h": 405,
+  "kind": "sprite",
+  "w": 454
+ },
+ "chest_free_seq": {
+  "alpha": true,
+  "bytes": 177948,
+  "h": 1560,
+  "kind": "sprite",
+  "w": 2080
+ },
+ "chest_free_sm": {
+  "alpha": true,
+  "bytes": 7748,
+  "h": 129,
+  "kind": "sprite",
+  "w": 144
+ },
+ "chest_vault": {
+  "alpha": true,
+  "bytes": 38988,
+  "h": 548,
+  "kind": "sprite",
+  "w": 548
+ },
+ "chest_vault_seq": {
+  "alpha": true,
+  "bytes": 228446,
+  "h": 1560,
+  "kind": "sprite",
+  "w": 2080
+ },
+ "chest_vault_sm": {
+  "alpha": true,
+  "bytes": 7806,
+  "h": 144,
+  "kind": "sprite",
+  "w": 144
+ },
+ "chest_victory": {
+  "alpha": true,
+  "bytes": 27094,
+  "h": 443,
+  "kind": "sprite",
+  "w": 496
+ },
+ "chest_victory_seq": {
+  "alpha": true,
+  "bytes": 172942,
+  "h": 1560,
+  "kind": "sprite",
+  "w": 2080
+ },
+ "chest_victory_sm": {
+  "alpha": true,
+  "bytes": 7484,
+  "h": 129,
+  "kind": "sprite",
+  "w": 144
  },
  "crest_anchor": {
   "alpha": true,
@@ -824,6 +1013,20 @@
   "h": 900,
   "kind": "sprite",
   "w": 442
+ },
+ "sw_car": {
+  "alpha": true,
+  "bytes": 1916,
+  "h": 84,
+  "kind": "sprite",
+  "w": 84
+ },
+ "sw_house": {
+  "alpha": true,
+  "bytes": 10122,
+  "h": 162,
+  "kind": "sprite",
+  "w": 972
  },
  "title_fore": {
   "alpha": true,
