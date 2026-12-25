@@ -1,57 +1,68 @@
 /**
  * Chest unboxing choreography (presentation only: the outcome is committed before any of this runs).
  *
- * Stage: the chest drops in sealed (banded steel straps + a glowing clasp seal; frost bindings on the Aurora Vault), idles,
- * and on tap charges: a heartbeat that speeds up (pulse ring, pips, rumble haptics), the strap halves and the clasp seal
- * bursting off one by one, a slow camera push, light leaking from the seams. Near the end the light shifts to the item's rarity (the "tell"); legendary stops the heart for a beat first.
- * Blast: freeze-frame, lid opens, flash, speed-lines, lens streak, debris, tiered burst. The item lifts out on an arc with
- * a trail, hangs in the light (a hit-stop stamp on epic and legendary), then settles into the result card whose parts
- * (pedestal, rune ring, name plate, rarity banner, NEW stamp, stats, actions) land one by one.
+ * 1. Drop    the chest falls in with weight: shadow, squash, dust, a camera knock.
+ * 2. Charge  five steps, one per tap (left alone it charges by itself after the first tap). Every step turns the seal a
+ *            notch and opens another crack of light in the chest. The light hints at the best rarity inside and may upgrade
+ *            on the way: white, blue, then violet, gold or crimson. It never promises more than the chest holds.
+ * 3. Break   a hit-stop, the seal bursts, the rendered lid sequence plays and a pillar of light erupts.
+ * 4. Launch  every item leaves the chest as a comet in its rarity colour and lands face down.
+ * 5. Reveal  the cards turn one by one. Common: a quick flip. Rare: a crisp flip and a blue ring. Epic: the card shakes, a
+ *            violet shockwave. Legendary: slow motion under sun rays. Mythic: a crimson and cyan aurora storm and its own
+ *            title card.
+ * 6. Summary the best item flies to its place on the result card and the parts stamp in (NEW tag, stats, one next action).
  *
- * Tiers escalate in length and identity: common = clean pop, rare = light shafts + hit-stop, epic = vortex + lightning +
- * shockwaves, legendary = staged fake-out, god-rays, flash, particle fountain, ember rain, fanfare.
- * Pacing: the frequent tiers are quick (common ~2 s, rare <= 3 s, epic <= 4.5 s from the tap to the actions); legendary and
- * mythic keep the long build-up. A tap anywhere fast-forwards the current stage (`advance`): charge -> blast -> result.
- * Everything animates transform/opacity only; particles come from one pooled emitter (<= 40 live, 14 on a slow device).
- * Reduced motion: no drop, shake, flash or particles; a short fade keeps the rarity colour and banner.
- *
- * Frostforge pass: the chest is code-drawn (ui/chest_art.ts, tier art incl. the Aurora Vault) and its lid is torn off
- * on the blast; the seal is frost-steel; light leaks glacier-cyan until the tell. The item leaves the chest as a face-down
- * card that flips to its face mid-flight. Mythic (tier 4) is staged as a legendary fake-out that TEARS: the amber light
- * cracks into crimson + cyan, an aurora floods the screen, a prismatic ring bursts screen-wide and the word MYTHIC slams in.
+ * A tap speeds the scene up, a second tap (or Skip, always on screen) goes straight to the result.
+ * One clock drives everything (UnboxFx.onTick): timers, WAAPI animations and the particle canvas share `rate`, and a
+ * hit-stop pauses all three together. Transforms and opacity only; the chest and the light are two canvases.
+ * Reduced motion: no drop, shake, flash or particles; a tap opens the chest with a short fade in the rarity colour.
  */
 import { h } from './dom';
-import { chestSvg, type ChestTier } from './chest_art';
+import { CHEST_BOX, chestKey, type ChestTier } from './chest_art';
+import { UnboxFx, aurora, beam, easeInOut, easeOut, clamp01, env, glow, rnd, sunRays } from './unbox_fx';
+import { img } from '../game/assets';
 import { sfx, buzz, unlockAudio } from '../game/audio';
 import { store } from '../app/store';
 import { itemArt } from './components';
-import { createEmitter, shakeNode, watchFrameBudget, flyTo } from './juice';
+import { shakeNode, watchFrameBudget, flyTo } from './juice';
 import type { ChestOutcome, Rarity } from '../core/types';
 
 const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
-/** Per-tier pacing (ms) and intensity. */
+/** Per-tier pacing (ms). `gap`: the self-charge interval; `lid`: the lid sequence; `wind` / `flip` / `hold`: the card reveal. */
 const TIER = {
-  common:    { charge: 560,  hit: 0,   rise: 420,  hold: 0,   freeze: 0,   stamp: 40,  banner: 90,  chip: 60,  acts: 60,  flash: 0.22, shake: 0,  rings: 0, hero: 1.2 },
-  rare:      { charge: 640,  hit: 50,  rise: 440,  hold: 80,  freeze: 50,  stamp: 60,  banner: 120, chip: 80,  acts: 70,  flash: 0.4,  shake: 3,  rings: 1, hero: 1.45 },
-  epic:      { charge: 950,  hit: 70,  rise: 540,  hold: 180, freeze: 80,  stamp: 80,  banner: 160, chip: 110, acts: 100, flash: 0.6,  shake: 8,  rings: 2, hero: 1.7 },
-  legendary: { charge: 2700, hit: 200, rise: 960,  hold: 640, freeze: 190, stamp: 230, banner: 520, chip: 400, acts: 480, flash: 1,    shake: 13, rings: 3, hero: 1.9 },
-  mythic:    { charge: 3600, hit: 280, rise: 1100, hold: 900, freeze: 260, stamp: 260, banner: 600, chip: 440, acts: 560, flash: 1,    shake: 16, rings: 3, hero: 2.0 },
+  common:    { gap: 190, stop: 60,  lid: 380, fly: 420, wind: 60,   flip: 240, hold: 90,   settle: 300, stamp: 40,  banner: 90,  chip: 60,  acts: 60,  flash: 0.25, shake: 3 },
+  rare:      { gap: 220, stop: 80,  lid: 400, fly: 460, wind: 120,  flip: 280, hold: 200,  settle: 320, stamp: 50,  banner: 110, chip: 80,  acts: 70,  flash: 0.4,  shake: 5 },
+  epic:      { gap: 270, stop: 110, lid: 440, fly: 500, wind: 420,  flip: 320, hold: 380,  settle: 360, stamp: 70,  banner: 140, chip: 100, acts: 90,  flash: 0.55, shake: 8 },
+  legendary: { gap: 380, stop: 180, lid: 760, fly: 640, wind: 900,  flip: 980, hold: 1050, settle: 440, stamp: 140, banner: 300, chip: 220, acts: 240, flash: 0.9,  shake: 11 },
+  mythic:    { gap: 430, stop: 240, lid: 860, fly: 700, wind: 1150, flip: 900, hold: 1900, settle: 480, stamp: 150, banner: 320, chip: 240, acts: 260, flash: 1,    shake: 14 },
 } as const;
-const COL: Record<Rarity, string[]> = {
-  common: ['#eef5fc', '#c9d6e4', '#ffffff'],
-  rare: ['#5fb0ff', '#cfe6ff', '#3b9dff'],
-  epic: ['#c58bff', '#f0e0ff', '#9a45ff', '#ffffff'],
-  legendary: ['#ffb43c', '#ffe2b0', '#ff9a1a', '#fff0d6'],
-  mythic: ['#ff2f5f', '#36e6ff', '#ffffff', '#ff8ab0', '#9ff3ff'],
+const COL: Record<Rarity, readonly string[]> = {
+  common: ['#dff2ff', '#a9cbe6', '#ffffff'],
+  rare: ['#3b9dff', '#9fd0ff', '#ffffff'],
+  epic: ['#a83cff', '#d79bff', '#ffffff'],
+  legendary: ['#ff9a1f', '#ffcf80', '#fff3dc'],
+  mythic: ['#ff2f5f', '#36e6ff', '#ffffff'],
 };
-/** Frost-steel shards from the seal; the chest's ember-trimmed debris. */
-const STEEL = ['#bcd7ee', '#6f8aa8', '#ffffff', '#9fe8ff'];
-const GOLD = ['#ff8a4c', '#62d8ff', '#ffe0c8'];
-/** Per-tier lookups that index arrays by tier (0..4). */
-const T5 = (a: readonly number[], t: number) => a[Math.min(a.length - 1, t)];
-const AUTO_OPEN_MS = 5000;
-const PIPS = 20;
+const W = '#dff2ff', B = '#3b9dff', V = '#a83cff', G = '#ff9a1f', C = '#ff2f5f';
+/** The colour of the light after each charge step. Honest: a step never hints above the real rarity. */
+const HINT: Record<Rarity, readonly string[]> = { common: [W, W, W, W, W], rare: [W, W, B, B, B], epic: [W, B, B, V, V], legendary: [W, B, B, G, G], mythic: [W, B, G, G, C] };
+const HINT_RANK: Record<string, number> = { [W]: 0, [B]: 1, [V]: 2, [G]: 3, [C]: 4 };
+const HINT_RARITY: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+const STEPS = 5, AUTO_OPEN_MS = 5000;
 
+/** The opening sheet (scripts/blender/chests_pack.py): 4 columns, cells 0..9 the opening, then the turning seal. */
+const CELL = 520, COLS = 4, LOCK_PX = 160, OPEN_CELLS = 10, SZ = 640;
+interface Geo { lock: [number, number]; mouth: [number, number, number]; seam: [number, number][]; spread: number }
+/** Landmarks in the square frame: the seal, the open mouth (x, y, half width) and the line between lid and body. */
+const GEO: Record<ChestTier, Geo> = {
+  victory: { lock: [0.42, 0.632], mouth: [0.49, 0.575, 0.25], seam: [[0.185, 0.575], [0.41, 0.612], [0.665, 0.655], [0.8, 0.59]], spread: 1 },
+  epic: { lock: [0.42, 0.635], mouth: [0.49, 0.575, 0.25], seam: [[0.185, 0.575], [0.41, 0.612], [0.665, 0.655], [0.8, 0.59]], spread: 1 },
+  free: { lock: [0.413, 0.645], mouth: [0.49, 0.6, 0.22], seam: [[0.21, 0.592], [0.41, 0.628], [0.645, 0.665], [0.76, 0.605]], spread: 0.9 },
+  vault: { lock: [0.5, 0.56], mouth: [0.5, 0.56, 0.2], seam: [[0.34, 0.69], [0.5, 0.715], [0.66, 0.69]], spread: 0.85 },
+};
+
+/** A small extra that came out of the same chest (a rune, XP): it lands and turns before the item. */
+export interface UnboxExtra { rarity: Rarity; art: HTMLElement; label: string; sub?: string }
 export interface ResultParts { view: HTMLElement; tags: HTMLElement; art: HTMLElement; name: HTMLElement; chip: HTMLElement; extra: HTMLElement[]; actions: HTMLElement; more: HTMLElement; skin: boolean; artSize: number; dup?: boolean; tokens?: number; onChip?: () => void }
 export interface UnboxCtl {
   el: HTMLElement;
@@ -64,520 +75,527 @@ export interface UnboxCtl {
   enter(parts: ResultParts): void;
   /** Finish every running entrance animation (tap to advance). */
   fast(): void;
-  /** Tap anywhere: open, cut the charge to the blast, or finish the entrance (whichever stage is running). */
+  /** Tap anywhere: charge a step, speed the scene up, or finish the entrance (whichever stage is running). */
   advance(): void;
   readonly entering: boolean;
   stats(): { frames: number; slow: number; max: number };
 }
-
-const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-const BOLTS = ['M100 8 L88 48 L108 62 L84 104 L104 118 L90 160', 'M100 8 L112 44 L94 66 L116 98 L98 122 L112 168', 'M100 8 L70 40 L86 58 L58 92 L76 108'];
-/**
- * The seal over the chest front (viewBox matches the chest art, 224 x 180): two banded steel straps, each in two halves
- * that meet at a glowing clasp plate over the core. No chains and no padlock: the seal reads as "sealed reward", and on
- * the Aurora Vault the same pieces are frost bindings (styled by `.t-vault`). Pieces burst off in order a1, b1, a2, b2, lock.
- */
-const SEAL_PIECES = ['a1', 'b1', 'a2', 'b2', 'lock'] as const;
-function sealSvg(tier: ChestTier): string {
-  // strap extents follow each silhouette's front face
-  const [x0, x1] = tier === 'free' ? [36, 188] : tier === 'vault' ? [30, 194] : tier === 'epic' ? [20, 204] : [18, 206];
-  const [y1, y2] = tier === 'vault' ? [104, 150] : [108, 150];
-  const half = (cls: string, a: number, b: number, y: number) => {
-    const l = Math.min(a, b), w = Math.abs(b - a);
-    return `<g class="sl ${cls}"><rect x="${l}" y="${y - 7}" width="${w}" height="14" rx="2" class="bo"/><rect x="${l + 1.5}" y="${y - 5}" width="${w - 3}" height="10" rx="1.5" class="bf"/>` +
-      `<rect x="${l + 1.5}" y="${y - 5}" width="${w - 3}" height="3" class="bh"/><circle cx="${a < b ? l + 6 : l + w - 6}" cy="${y}" r="2.4" class="br"/><circle cx="${a < b ? l + w - 8 : l + 8}" cy="${y}" r="2.4" class="br"/></g>`;
-  };
-  return `<svg viewBox="0 0 224 180" focusable="false">${half('a1', x0, 96, y1)}${half('b1', x1, 128, y1)}${half('a2', x1, 128, y2)}${half('b2', x0, 96, y2)}` +
-    '<g class="sl lock"><path d="M112 98 L138 113 V143 L112 158 L86 143 V113 Z" class="lb"/><path d="M112 104 L132 116 V140 L112 152 L92 140 V116 Z" class="lr"/>' +
-    '<path d="M112 114 L121 128 L112 142 L103 128 Z" class="lg"/><path d="M92 128 H103 M121 128 H132" class="lt"/></g></svg>';
+export interface UnboxOpts {
+  /** a shorter show (repeated duplicates in one sitting) */
+  quick: boolean;
+  chain?: number; chest?: ChestTier;
+  /** item name for the legendary and mythic title card */
+  title?: string;
+  extras?: UnboxExtra[];
+  onBlast: (c: UnboxCtl) => void;
+  /** the summary starts to stamp in (the owner removes its Skip button) */
+  onSettled?: () => void;
 }
 
-/** Heartbeat schedule for a charge of `k` ms: the gaps shrink so the pulse speeds up (legendary: the heart stops mid-way). */
-function beatTimes(k: number, tier: number): number[] {
-  const out: number[] = [];
-  let t = k * 0.07, gap = Math.max(130, k * 0.21);
-  while (t < k - 90) {
-    const f = t / k;
-    if (!(tier >= 3 && f > 0.5 && f < 0.64) && !(tier >= 4 && f > 0.8 && f < 0.88)) out.push(t);
-    gap = Math.max(105, gap * 0.83); t += gap;
+interface Crack { pts: [number, number][]; w: number }
+/** One branching crack from near the seal outwards, in frame units. */
+function crack(o: [number, number], ang: number, len: number, w: number): Crack[] {
+  const out: Crack[] = [], pts: [number, number][] = [[o[0] + Math.cos(ang) * 0.07, o[1] + Math.sin(ang) * 0.055]];
+  let a = ang; const n = 7;
+  for (let i = 0; i < n; i++) {
+    a = ang + rnd(-0.62, 0.62);
+    const [x, y] = pts[pts.length - 1], d = (len / n) * rnd(0.75, 1.25);
+    pts.push([x + Math.cos(a) * d, y + Math.sin(a) * d * 0.85]);
+    if (i > 1 && i < 6 && Math.random() < 0.45) {
+      const b = a + (Math.random() < 0.5 ? -1 : 1) * rnd(0.6, 1.1), q: [number, number][] = [pts[pts.length - 1]];
+      for (let j = 0; j < 3; j++) q.push([q[j][0] + Math.cos(b + rnd(-0.4, 0.4)) * len * 0.085, q[j][1] + Math.sin(b + rnd(-0.4, 0.4)) * len * 0.075]);
+      out.push({ pts: q, w: w * 0.55 });
+    }
   }
+  out.unshift({ pts, w });
   return out;
 }
 
-function shakeFrames(charge: number, tier: number, still?: [number, number]): Keyframe[] {
-  const n = Math.max(8, Math.round(charge / 50));
-  const f: Keyframe[] = [];
-  let sign = 1;
-  for (let i = 0; i <= n; i++) {
-    const k = i / n;
-    const calm = !!still && k > still[0] && k < still[1];
-    if (calm) { f.push({ transform: 'translate(0, -3px) scale(1.02, 1.045)' }); continue; }
-    const a = 0.6 + (3 + tier * 1.6) * Math.pow(k, 1.5), r = 0.3 + (1.4 + tier * 0.7) * Math.pow(k, 1.4);
-    sign = -sign;
-    f.push({ transform: `translate(${(sign * a).toFixed(1)}px, ${(i % 3 === 0 ? -a * 0.4 : 0).toFixed(1)}px) rotate(${(sign * r).toFixed(2)}deg) scale(${(1 + 0.06 * k).toFixed(3)})` });
-  }
-  return f;
-}
-
-export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: number; chest?: ChestTier; onBlast: (c: UnboxCtl) => void }): UnboxCtl {
+export function createUnbox(out: ChestOutcome, o: UnboxOpts): UnboxCtl {
   const rar: Rarity = RANK[out.rarity] === undefined ? 'common' : out.rarity, tier = RANK[rar], T = TIER[rar];
-  const mythic = tier >= 4;
-  const chestTier: ChestTier = o.chest ?? (out.chest === 'vault' ? 'vault' : 'victory');
+  const mythic = tier >= 4, high = tier >= 3, cols = COL[rar], hints = HINT[rar];
+  const chestTier: ChestTier = o.chest ?? (out.chest === 'vault' ? 'vault' : 'victory'), geo = GEO[chestTier];
   const reduced = () => store.reduced;
   const flashOn = () => store.save.settings.flash;
   const budget = watchFrameBudget();
-  const outer = h('div', { class: `rvl-stage ub r-${rar} t-${chestTier}${mythic ? ' ub-fake' : ''}` });
+  const fx = new UnboxFx(budget.low, reduced);
+  const lay = (cls: string) => h('i', { class: cls, 'aria-hidden': 'true' });
+
+  // ------------------------------------------------------------ the stage
+  const outer = h('div', { class: `rvl-stage ub r-${rar} t-${chestTier}` });
   /** The camera: everything lives in here, oversized by 16px so a shake or push never shows an edge. */
   const root = h('div', { class: 'ub-cam' });
   outer.append(root);
-
-  // ---- chest + its light layers (all centred on the chest)
-  const lay = (cls: string) => h('i', { class: cls, 'aria-hidden': 'true' });
-  const bolts = h('i', { class: 'ub-bolts', 'aria-hidden': 'true' });
-  bolts.innerHTML = `<svg viewBox="0 0 200 200">${BOLTS.map((d) => `<path d="${d}" class="g"/><path d="${d}" class="c"/>`).join('')}</svg>`;
-  const shafts = Array.from({ length: 5 }, (_, i) => h('i', { class: 'ub-shaft', style: `--a:${(i - 2) * 24}deg;--l:${0.78 + (i % 2) * 0.22}` }));
-  const pips = h('i', { class: 'ub-pips', 'aria-hidden': 'true' },
-    ...Array.from({ length: PIPS }, (_, i) => { const a = (i / PIPS) * Math.PI * 2 - Math.PI / 2; return h('b', { class: 'ub-pip', style: `left:${(50 + 50 * Math.cos(a)).toFixed(2)}%;top:${(50 + 50 * Math.sin(a)).toFixed(2)}%` }); }));
-  const fx = h('div', { class: 'ub-fx', 'aria-hidden': 'true' },
-    lay('ub-aura n'), lay('ub-aura t'), lay('ub-rays n'), lay('ub-rays t'), lay('ub-vortex'), ...shafts, lay('ub-dust'),
-    pips, lay('ub-pulse'), lay('ub-burst'), lay('ub-hold'),
-    lay('ub-bloom'), lay('ub-ring a'), lay('ub-ring b'), lay('ub-ring c'), lay('ub-streak'), bolts);
-  // the code-drawn chest: one SVG whose lid is torn off on the blast
-  const closed = h('div', { class: 'ub-art', html: chestSvg(chestTier) });
-  const lid = closed.querySelector<SVGGElement>('.ca-lid');
-  const inner = closed.querySelector<SVGPathElement>('.ca-inner');
-  const opened = lay('ub-crack');
-  const seal = h('i', { class: 'ub-seal', 'aria-hidden': 'true' });
-  seal.innerHTML = sealSvg(chestTier) + '<i class="ub-star"></i>';
-  const body = h('div', { class: 'ub-body' }, closed, opened, lay('ub-seam n'), lay('ub-seam t'), seal, lay('ub-key n'), lay('ub-key t'), lay('ub-leak n'), lay('ub-leak t'));
-  const chestBtn = h('button', { class: 'rvl-chest', type: 'button', 'aria-label': 'Open the chest' }, fx, h('i', { class: 'ub-shadow' }), body);
-  const fill = lay('ub-fill');
-  const promptTxt = h('b', null, 'Tap to open');
+  const sprite = h('canvas', { class: 'ub-sprite', width: SZ, height: SZ, 'aria-hidden': 'true' });
+  const jit = h('div', { class: 'ub-jit' }, sprite);
+  const body = h('div', { class: 'ub-body' }, jit);
+  const floor = lay('ub-floor'), pool = lay('ub-pool');
+  const chestBtn = h('button', { class: 'rvl-chest', type: 'button', 'aria-label': 'Open the chest' }, pool, floor, body);
+  const fill = lay('ub-fill'), promptTxt = h('b', null, 'Tap to open');
   const prompt = h('div', { class: 'rvl-prompt', 'aria-hidden': 'true' }, h('span', { class: 'ub-pill' }, fill, promptTxt));
-  const dim = lay('ub-dim'), vig = lay('ub-vig'), flash = lay('ub-flash'), room = lay('ub-room'), parts = h('div', { class: 'ub-parts', 'aria-hidden': 'true' });
-  // mythic only: a full-screen aurora, a prismatic ring that bursts past the screen edges, and the MYTHIC word slam
-  const aurora = mythic ? h('div', { class: 'ub-aurora', 'aria-hidden': 'true' }, h('i', { class: 'a1' }), h('i', { class: 'a2' }), h('i', { class: 'a3' })) : null;
-  const prism = mythic ? lay('ub-prism') : null;
-  const mword = mythic ? h('div', { class: 'ub-mword', 'aria-hidden': 'true' }, h('b', null, 'Mythic')) : null;
-  const motes = h('div', { class: 'rvl-motes', 'aria-hidden': 'true' },
-    ...Array.from({ length: 10 }, (_, i) => h('i', { style: `left:${(i * 37 + 11) % 96}%;--dur:${(5 + (i * 7) % 5).toFixed(1)}s;--del:${(-((i * 13) % 9)).toFixed(1)}s;--sz:${3 + (i * 5) % 5}px;--dx:${((i % 5) - 2) * 9}px` })));
+  const dim = lay('ub-dim'), flash = lay('ub-flash'), cards = h('div', { class: 'ub-cards', 'aria-hidden': 'true' });
+  const title = high ? h('div', { class: 'ub-title', 'aria-hidden': 'true' }, h('small', null, rar), h('b', null, o.title ?? ''), h('i')) : null;
+  const bars = mythic ? [lay('ub-bar t'), lay('ub-bar b')] : [];
   const chain = o.chain ?? 0;
-  const streakPill = chain >= 1 ? h('div', { class: 'ub-chainpill', 'aria-hidden': 'true' }, h('b', null, `Chest ${chain + 1}`), h('span', null, 'in a row')) : null;
-  root.append(h('div', { class: 'rvl-glow' }), room, dim, ...(aurora ? [aurora] : []), motes, vig, chestBtn, prompt, parts, ...(prism ? [prism] : []), flash, ...(mword ? [mword] : []));
-  if (streakPill) outer.append(streakPill);
-  const em = createEmitter(parts, { max: 40, low: budget.low });
-  const q = <E extends Element>(sel: string, from: ParentNode = chestBtn) => Array.from(from.querySelectorAll<E>(sel));
-  const sealPiece = (i: number) => seal.querySelector<SVGGElement>(`.sl.${SEAL_PIECES[i]}`)!;
+  root.append(dim, chestBtn, fx.el, cards, ...bars, ...(title ? [title] : []), flash, prompt);
+  if (chain >= 1) outer.append(h('div', { class: 'ub-chainpill', 'aria-hidden': 'true' }, h('b', null, `Chest ${chain + 1}`), h('span', null, 'in a row')));
 
-  let timers: number[] = [];
-  let waiting: HTMLElement | null = null;
-  let opened_ = false, done = false, entering = false, gone = false, skipped = false, held = false;
-  let openedAt = 0;
-  let lastNudge = 0;
-  const later = (fn: () => void, ms: number, keep = false) => { const id = window.setTimeout(() => { if (!gone || keep) fn(); }, ms); timers.push(id); };
-  let enterAnims: Animation[] = [];
-  const A = (el: Element, frames: Keyframe[], opts: KeyframeAnimationOptions): Animation => { const a = el.animate(frames, { fill: 'both', ...opts }); return a; };
-  /** Camera scale right now (the push-in): rect measurements are divided by it so effects land on the right spot. */
+  // ------------------------------------------------------------ one clock for timers, animations and particles
+  let rate = 1, clock = 0, queue: { at: number; fn: () => void }[] = [];
+  const anims = new Set<Animation>();
+  const later = (fn: () => void, ms: number) => { queue.push({ at: clock + ms, fn }); };
+  const A = (el: Element, frames: Keyframe[], opts: KeyframeAnimationOptions): Animation => {
+    const a = el.animate(frames, { fill: 'both', ...opts });
+    if (rate !== 1) a.updatePlaybackRate(rate);
+    anims.add(a);
+    const drop = () => anims.delete(a);
+    a.addEventListener('finish', drop); a.addEventListener('cancel', drop);
+    return a;
+  };
+  const setRate = (r: number) => { rate = r; fx.rate = r; anims.forEach((a) => a.updatePlaybackRate(r)); };
+  /** Hit-stop: the clock, the particles and every animation (but `keep`) hold their breath. */
+  const freeze = (ms: number, keep?: Element) => {
+    if (ms <= 0 || reduced() || rate > 1) return;
+    const held = [...anims].filter((a) => { const t = (a.effect as KeyframeEffect | null)?.target; return a.playState === 'running' && !(keep && t && keep.contains(t)); });
+    held.forEach((a) => a.pause());
+    fx.hold(ms);
+    window.setTimeout(() => held.forEach((a) => { if (a.playState === 'paused') a.play(); }), ms);
+  };
+
+  // ------------------------------------------------------------ the chest sprite
+  const load = (key: string): HTMLImageElement => { const im = new Image(); im.decoding = 'async'; im.src = img(key); void im.decode?.().catch(() => undefined).then(() => { spriteDirty = true; }); return im; };
+  let spriteDirty = true;
+  const still = load(chestKey(chestTier)), sheet = load(`${chestKey(chestTier)}_seq`);
+  const ready = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
+  const sg = sprite.getContext('2d')!;
+  /** charge steps taken (seal and cracks follow it smoothly), and the lid: -1 closed, else a cell position 0..9 */
+  let steps = 0, seal = 0, lid = -1;
+  let hintFrom = W, hintTo = W, hintK = 1;
+  const groups: { c: Crack[]; k: number }[] = Array.from({ length: STEPS }, (_, i) => {
+    const base = [-0.35, 2.75, 0.5, -2.5, 1.9][i] + rnd(-0.25, 0.25), len = (0.2 + i * 0.045) * geo.spread;
+    return { c: [...crack(geo.lock, base, len * 1.25, 1 + i * 0.12), ...(i > 1 ? crack(geo.lock, base + Math.PI + rnd(-0.5, 0.5), len, 0.8) : [])], k: 0 };
+  });
+  const line = (g: CanvasRenderingContext2D, pts: [number, number][], k: number, s: number) => {
+    const n = (pts.length - 1) * k; g.beginPath(); g.moveTo(pts[0][0] * s, pts[0][1] * s);
+    for (let i = 1; i < pts.length; i++) { const f = clamp01(n - i + 1); if (f <= 0) break; const [ax, ay] = pts[i - 1], [bx, by] = pts[i]; g.lineTo((ax + (bx - ax) * f) * s, (ay + (by - ay) * f) * s); }
+  };
+  const cell = (i: number, a = 1) => { sg.globalAlpha = a; sg.drawImage(sheet, (i % COLS) * CELL, Math.floor(i / COLS) * CELL, CELL, CELL, 0, 0, SZ, SZ); };
+  const paint = () => {
+    sg.globalCompositeOperation = 'source-over'; sg.globalAlpha = 1;
+    sg.clearRect(0, 0, SZ, SZ);
+    const seq = ready(sheet);
+    if (lid >= 0 && seq) {
+      const i = Math.min(OPEN_CELLS - 1, Math.floor(lid)), f = lid - i;
+      cell(i); if (f > 0.08 && i < OPEN_CELLS - 1) cell(i + 1, f);
+    } else if (ready(still)) {
+      const [x, y, w, hh] = CHEST_BOX[chestTier];
+      sg.drawImage(still, x * SZ, y * SZ, w * SZ, hh * SZ);
+      if (seq && seal > 0.02) {
+        if (chestTier === 'vault') { const i = seal < 2.5 ? 10 : 11, k = seal < 2.5 ? seal / 2 : 1; if (i === 11) { sg.clearRect(0, 0, SZ, SZ); } cell(i, clamp01(k)); }
+        else {
+          const i = Math.min(4, Math.max(0, Math.ceil(seal) - 1)), r = 0.15 * SZ, sx = 2 * CELL + (i % 3) * LOCK_PX, sy = 2 * CELL + Math.floor(i / 3) * LOCK_PX;
+          sg.globalAlpha = 1; sg.drawImage(sheet, sx, sy, LOCK_PX, LOCK_PX, geo.lock[0] * SZ - r, geo.lock[1] * SZ - r, r * 2, r * 2);
+        }
+      }
+    }
+    if (steps <= 0 || lid > 3) { sg.globalAlpha = 1; return; }
+    // light through the cracks and the seam, clipped to the chest itself
+    const fade = lid < 0 ? 1 : 1 - lid / 3, c = hintK > 0.5 ? hintTo : hintFrom, hot = 1 + (hintK < 1 ? 1 - hintK : 0) * 1.4;
+    sg.globalCompositeOperation = 'source-atop'; sg.lineJoin = 'round'; sg.lineCap = 'round';
+    for (const gr of groups) {
+      if (gr.k <= 0) continue;
+      for (const [lw, col, al] of [[26, c, 0.24], [11, c, 0.8], [3.6, '#ffffff', 1]] as const) for (const q of gr.c) { line(sg, q.pts, gr.k, SZ); sg.strokeStyle = col; sg.globalAlpha = al * fade; sg.lineWidth = lw * q.w * hot; sg.stroke(); }
+    }
+    const sk = clamp01((steps - 1) / 4);
+    if (sk > 0) for (const [lw, col, al] of [[34, c, 0.3], [13, c, 0.75], [4, '#ffffff', 0.95]] as const) { line(sg, geo.seam, 1, SZ); sg.strokeStyle = col; sg.globalAlpha = al * sk * fade; sg.lineWidth = lw * (0.5 + sk * 0.5); sg.stroke(); }
+    sg.globalAlpha = 1; sg.globalCompositeOperation = 'source-over';
+  };
+
+  // ------------------------------------------------------------ measuring
+  /** Camera scale right now: rect measurements are divided by it so effects land on the right spot. */
   const sc = () => { const w = root.offsetWidth; return w ? root.getBoundingClientRect().width / w : 1; };
   const loc = (r: DOMRect) => { const rr = root.getBoundingClientRect(), s = sc(); return { x: (r.left + r.width / 2 - rr.left) / s, y: (r.top + r.height / 2 - rr.top) / s, w: r.width / s, h: r.height / s, l: (r.left - rr.left) / s, t: (r.top - rr.top) / s }; };
-  const centre = () => loc(chestBtn.getBoundingClientRect());
-  /** Freeze the whole scene except `keep` for `ms`: the hit-stop that stamps a big moment. */
-  const freeze = (ms: number, keep?: Element) => {
-    if (ms <= 0 || reduced()) return;
-    const held = root.getAnimations({ subtree: true }).filter((a) => { const t = (a.effect as KeyframeEffect | null)?.target; return a.playState === 'running' && !(keep && t && (keep === t || keep.contains(t))); });
-    held.forEach((a) => a.pause());
-    window.setTimeout(() => held.forEach((a) => { try { a.play(); } catch { /* cancelled */ } }), ms);
+  /** A point of the chest frame in stage px (the resting place, ignoring the running drop or punch). */
+  const at = (u: number, v: number) => ({ x: chestBtn.offsetLeft - chestBtn.offsetWidth / 2 + u * chestBtn.offsetWidth, y: chestBtn.offsetTop - chestBtn.offsetHeight / 2 + v * chestBtn.offsetHeight });
+  const size = () => chestBtn.offsetWidth;
+
+  // ------------------------------------------------------------ state
+  type Phase = 'idle' | 'charge' | 'break' | 'open' | 'done';
+  let phase: Phase = 'idle', blasted = false, entering = false, gone = false, skipped = false;
+  let lidAt = -1, lastTap = 0, openAt = 0, amp = 0, waiting: HTMLElement | null = null, gather = 0;
+  let glowLight: ReturnType<UnboxFx['shape']> | null = null;
+  let enterAnims: Animation[] = [];
+
+  fx.onTick = (ms) => {
+    clock += ms;
+    if (queue.length) { const due = queue.filter((q) => q.at <= clock).sort((a, b) => a.at - b.at); if (due.length) { queue = queue.filter((q) => q.at > clock); for (const d of due) d.fn(); } }
+    if (gone) return;
+    // the seal and the cracks ease towards the current step
+    if (phase === 'charge' || phase === 'break') {
+      if (seal < steps) { seal = Math.min(steps, seal + ms / 90); spriteDirty = true; }
+      groups.forEach((g, i) => { if (i < steps && g.k < 1) { g.k = Math.min(1, g.k + ms / 170); spriteDirty = true; } });
+      if (hintK < 1) { hintK = Math.min(1, hintK + ms / 260); spriteDirty = true; }
+      const a = amp * (phase === 'break' ? 1.6 : 1);
+      jit.style.transform = a > 0.2 ? `translate(${(Math.sin(clock / 13) * a).toFixed(1)}px, ${(Math.cos(clock / 9) * a * 0.5).toFixed(1)}px) rotate(${(Math.sin(clock / 17) * a * 0.16).toFixed(2)}deg)` : '';
+      amp = Math.max(steps * 0.32, amp - ms * 0.03);
+    }
+    if (lidAt >= 0) {
+      const k = clamp01((clock - lidAt) / T.lid), slow = high ? 0.42 : 0.2;
+      // the lid strains first, then flies open and rocks back
+      const e = k < slow ? (k / slow) * 1.6 : 1.6 + (OPEN_CELLS - 1 - 1.6) * easeOut((k - slow) / (1 - slow));
+      if (e !== lid) { lid = e; spriteDirty = true; }
+      if (k >= 1) lidAt = -1;
+    }
+    if (spriteDirty && (ready(still) || ready(sheet))) { spriteDirty = false; paint(); }
   };
 
-  // ------------------------------------------------------------ phase 1: drop + idle
+  // ------------------------------------------------------------ 1. drop
   const start = () => {
+    requestAnimationFrame(() => fx.fit());
     sfx('whoosh');
-    if (!reduced()) {
-      const fast = chain >= 1;
-      const a = chestBtn.animate([
-        { transform: 'translateY(-62vh) scale(.92, 1.1)', opacity: 0 },
-        { transform: 'translateY(0) scale(1.12, .86)', opacity: 1, offset: 0.5, easing: 'cubic-bezier(.2,.9,.3,1)' },
-        { transform: 'translateY(-24px) scale(.97, 1.05)', offset: 0.72, easing: 'cubic-bezier(.5,0,.8,.5)' },
-        { transform: 'translateY(0) scale(1.05, .95)', offset: 0.9 },
-        { transform: 'none' },
-      ], { duration: fast ? 600 : 820, easing: 'cubic-bezier(.5,0,.9,.6)' });
-      a.onfinish = () => chestBtn.classList.add('ready');
-      later(() => {
-        sfx('ubDrop'); buzz(18);
-        if (chestTier === 'vault') sfx('ubVault');
-        const c = centre();
-        A(q('.ub-dust')[0], [{ transform: 'translate(-50%, 0) scale(.3, .12)', opacity: 0.8 }, { transform: 'translate(-50%, 0) scale(1.7, .5)', opacity: 0 }], { duration: 620, easing: 'ease-out' });
-        em.emit({ x: c.x, y: c.y + c.h * 0.36, n: 8, kind: 'spark', dist: [30, 90], angle: [-200, 20], g: 10, life: [500, 800], size: [5, 9], colors: ['#9fb6cc', '#6f8aa8'] });
-        // the chain seal rattles on landing
-        A(seal, [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)', offset: 0.25 }, { transform: 'translateY(2px)', offset: 0.55 }, { transform: 'none' }], { duration: 420, easing: 'ease-out', fill: 'none' });
-        shakeNode(root, 3, 220);
-      }, fast ? 300 : 410);
-    } else chestBtn.classList.add('ready');
-    later(open, AUTO_OPEN_MS);
-  };
-
-  /** A tap while the chest charges: a spark and a flinch (the timing never changes, so no reward is ever at stake). */
-  const nudge = () => {
-    const now = performance.now();
-    if (reduced() || now - lastNudge < 160) return;
-    lastNudge = now;
-    const c = centre();
-    sfx('tick'); buzz(7);
-    A(chestBtn, [{ transform: 'scale(1)' }, { transform: 'scale(1.03)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out', fill: 'none' });
-    em.emit({ x: c.x + rnd(-c.w * 0.25, c.w * 0.25), y: c.y, n: 2, kind: 'spark', dist: [30, 70], angle: [-160, -20], g: 20, life: [350, 600], size: [4, 7], colors: ['#9fe8ff', '#fff'] });
-  };
-
-  // ------------------------------------------------------------ phase 2: charge (heartbeat, chains, tell)
-  const open = () => {
-    if (opened_ || done) return;
-    opened_ = true;
-    openedAt = performance.now();
-    chestBtn.classList.add('go');
-    const charge = o.quick ? Math.round(T.charge * 0.55) : T.charge;
-    sfx('latch'); sfx('ubCharge', { n: charge, rarity: rar, step: 0 });
-    later(() => sfx('ubCharge', { n: charge, rarity: rar, step: 1 }), charge * 0.4 - 40);
-    outer.classList.add('charging');
-    promptTxt.textContent = 'Opening';
-    const k = charge;
-    const beats = beatTimes(k, tier);
-    // heartbeat: sound, haptics and pulse ring ride the same schedule (they speed up together)
-    const pulse = q('.ub-pulse')[0], pipEls = q('.ub-pip');
-    const breakAt = [0.3, 0.45, 0.6, 0.74, 0.9].map((f) => Math.round((beats.length - 1) * f));
-    for (let i = 1; i < breakAt.length; i++) breakAt[i] = Math.max(breakAt[i], breakAt[i - 1] + 1);
-    const nb = beats.length;
-    beats.forEach((t, i) => later(() => {
-      const f = t / k;
-      sfx('ubBeat', { n: Math.round(f * 100), rarity: rar });
-      buzz(5 + Math.round(f * 26));
-      const lit = Math.round(((i + 1) / nb) * PIPS), from = Math.round((i / nb) * PIPS);
-      pipEls.slice(from, lit).forEach((p) => p.classList.add('on'));
-      if (reduced()) return;
-      A(pulse, [{ opacity: 0.55 + 0.3 * f, transform: 'translate(-50%,-50%) scale(.7)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${1.25 + 0.2 * f})` }], { duration: 380, easing: 'ease-out', fill: 'none' });
-      A(chestBtn, [{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.014 + 0.026 * f})`, offset: 0.28 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out', fill: 'none' });
-      const si = breakAt.indexOf(i);
-      if (si >= 0) snap(si, f);
-    }, t));
-    if (reduced()) { outer.classList.add('tell'); pipEls.forEach((p) => p.classList.add('on')); later(blast, 260); return; }
-    const still: [number, number] | undefined = tier >= 3 ? [0.5, 0.64] : undefined;
-    A(body, shakeFrames(k, tier, still), { duration: k, easing: 'linear' });
-    A(fill, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: k, easing: 'cubic-bezier(.4,0,.9,.7)' });
-    A(dim, [{ opacity: 0 }, { opacity: 0.7 }], { duration: k });
-    // camera push-in creeps closer as the pressure builds
-    A(root, [{ transform: 'scale(1)' }, { transform: `scale(${(1.03 + 0.016 * tier).toFixed(3)})` }], { duration: k, easing: 'ease-in' });
-    const neutral = q('.n', fx).concat(q('.n', body));
-    const lvl = (e: Element) => (e.classList.contains('ub-aura') ? [0.3, 0.75] : e.classList.contains('ub-rays') ? [0, 0.4] : [0.25, 1]);
-    neutral.forEach((e) => { const [lo, hi] = lvl(e); A(e, [{ opacity: lo }, { opacity: hi }], { duration: k * 0.62, easing: 'ease-in' }); });
-    const tellAt = k * 0.64;
+    if (reduced()) { chestBtn.classList.add('ready'); window.setTimeout(() => begin(), AUTO_OPEN_MS); return; }
+    const quick = chain >= 1, ms = quick ? 560 : 760, hit = ms * 0.46;
+    A(body, [
+      { transform: 'translateY(-96svh) scale(.94, 1.1) rotate(-5deg)', easing: 'cubic-bezier(.55,.05,.9,.55)' },
+      { transform: 'translateY(0) scale(1.13, .84) rotate(0deg)', offset: 0.46, easing: 'cubic-bezier(.2,.8,.4,1)' },
+      { transform: 'translateY(-5%) scale(.965, 1.05) rotate(1.4deg)', offset: 0.66, easing: 'cubic-bezier(.6,0,.9,.6)' },
+      { transform: 'translateY(0) scale(1.045, .955)', offset: 0.85 }, { transform: 'none' },
+    ], { duration: ms, fill: 'backwards' });
+    A(floor, [{ opacity: 0, transform: 'scale(1.7, 1.2)' }, { opacity: 1, transform: 'scale(1)', offset: 0.46 }, { opacity: 0.7, transform: 'scale(1.08)', offset: 0.66 }, { opacity: 1, transform: 'none' }], { duration: ms, fill: 'backwards' });
     later(() => {
-      outer.classList.add('tell');
-      q('.t', root).forEach((e) => A(e, [{ opacity: 0 }, { opacity: e.classList.contains('ub-rays') ? T5([0, 0.35, 0.5, 0.9, 0.95], tier) : 1 }], { duration: 320, easing: 'ease-out' }));
-      neutral.forEach((e) => A(e, [{ opacity: lvl(e)[1] }, { opacity: 0 }], { duration: 320 }));
-      // the room takes on the item's colour: light pools from the floor and leaks out of the seams
-      A(room, [{ opacity: 0 }, { opacity: T5([0.25, 0.45, 0.65, 0.9, 0.95], tier) }], { duration: k - tellAt, easing: 'ease-in' });
-      if (tier >= 1) shafts.forEach((s, i) => A(s, [{ opacity: 0, transform: `rotate(var(--a)) scaleY(0)` }, { opacity: 0.55, transform: `rotate(var(--a)) scaleY(var(--l))` }], { duration: 420 + i * 40, easing: 'ease-out' }));
-      if (tier === 2) A(q('.ub-vortex')[0], [{ opacity: 0, transform: 'translate(-50%,-50%) rotate(0) scale(1.3)' }, { opacity: 0.45, transform: 'translate(-50%,-50%) rotate(-240deg) scale(.9)' }], { duration: k - tellAt });
-      if (tier >= 3) A(q('.ub-rays.t')[0], [{ opacity: 0, transform: 'rotate(0) scale(.7)' }, { opacity: 0.9, transform: 'rotate(30deg) scale(1.2)' }], { duration: k - tellAt });
-      shakeNode(root, 1.5 + tier, 200);
-    }, tellAt);
-    if (mythic) later(() => tear(k), k * 0.84);
-    if (tier >= 3) {
-      later(() => { sfx('ubCreak'); buzz([20, 40, 20]); A(dim, [{ opacity: 0.5 }, { opacity: 0.9 }, { opacity: 0.5 }], { duration: k * 0.14 }); }, k * 0.5);
-      // the heart stops, then one huge beat as it restarts
-      later(() => { sfx('ubBeat', { n: 100, rarity: rar }); buzz([40, 30, 40]); A(pulse, [{ opacity: 1, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.9)' }], { duration: 520, easing: 'ease-out', fill: 'none' }); }, k * 0.64);
+      sfx('ubDrop'); buzz(26);
+      if (chestTier === 'vault') sfx('ubVault');
+      const p = at(0.49, 0.9), s = size();
+      fx.fit();
+      fx.ring(p.x, p.y, s * 0.2, s * 0.72, 520, '#bfe6ff', 14, 0.26);
+      for (const side of [180, 0]) fx.burst({ x: p.x + (side ? -1 : 1) * s * 0.26, y: p.y, n: 9, kind: 'smoke', v: [90, 300], a: [side - 16, side + 16], drag: 3.4, g: -26, life: [500, 950], size: [16, 34], spread: 20 });
+      fx.burst({ x: p.x, y: p.y, n: 16, kind: 'streak', v: [180, 520], a: [-165, -15], g: 900, drag: 1.2, life: [320, 620], size: [4, 7], colors: ['#9fe8ff', '#dff2ff', '#ff8a4c'], spread: s * 0.24 });
+      shakeNode(root, 7, 260);
+    }, hit);
+    later(() => { if (phase === 'idle') chestBtn.classList.add('ready'); }, ms);
+    later(() => begin(), AUTO_OPEN_MS);
+  };
+
+  // ------------------------------------------------------------ 2. charge
+  /** The light that leaks out of the chest while it charges (follows the step count and the hint colour). */
+  const leak = () => fx.shape(60000, (g, _k, t) => {
+    const L = at(...geo.lock), s = size(), p = steps / STEPS, c = hintK > 0.5 ? hintTo : hintFrom, b = 0.8 + 0.2 * Math.sin(t / 90);
+    const r = s * (0.16 + 0.26 * p) * b;
+    g.globalAlpha = 0.22 + 0.4 * p; g.drawImage(glow(c), L.x - r, L.y - r, r * 2, r * 2);
+    if (steps < 2) return;
+    // blades of light from the seam
+    const seam = geo.seam, n = 7;
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n * (seam.length - 1), j = Math.min(seam.length - 2, Math.floor(u)), f = u - j;
+      const q = at(seam[j][0] + (seam[j + 1][0] - seam[j][0]) * f, seam[j][1] + (seam[j + 1][1] - seam[j][1]) * f);
+      const an = -Math.PI / 2 + ((i - (n - 1) / 2) / n) * 1.5 + Math.sin(t / 380 + i) * 0.06, l = s * (0.18 + 0.5 * p) * (0.65 + 0.35 * Math.sin(t / 130 + i * 2.3)), hw = 0.05 + 0.03 * p;
+      const gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, l);
+      gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalAlpha = 0.16 + 0.34 * p; g.fillStyle = gr; g.beginPath(); g.moveTo(q.x - 3, q.y); g.lineTo(q.x + Math.cos(an - hw) * l, q.y + Math.sin(an - hw) * l); g.lineTo(q.x + Math.cos(an + hw) * l, q.y + Math.sin(an + hw) * l); g.lineTo(q.x + 3, q.y); g.fill();
     }
-    later(() => hold(), k);
-  };
-
-  /** Mythic only: the legendary light cracks. Crimson + cyan break through the seams, the aurora floods in. */
-  const tear = (k: number) => {
-    if (done || !mythic) return;
-    outer.classList.remove('ub-fake');
-    outer.classList.add('ub-tear');
-    sfx('ubMythic', { step: 0 }); buzz([60, 40, 90, 40, 120]);
-    if (reduced()) return;
-    const c = centre();
-    A(opened, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.2 }, { opacity: 0.9, transform: 'translate(-50%,-50%) scale(1.05)' }], { duration: k * 0.16 + 260, easing: 'ease-out' });
-    if (aurora) A(aurora, [{ opacity: 0 }, { opacity: 0.85 }], { duration: k * 0.16, easing: 'ease-in' });
-    if (flashOn()) A(flash, [{ opacity: 0 }, { opacity: 0.7, offset: 0.1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
-    A(root, [{ transform: 'scale(1.06)' }, { transform: 'scale(1.11)' }], { duration: k * 0.16, easing: 'ease-in' });
-    shakeNode(root, 9, 360);
-    em.emit({ x: c.x, y: c.y - c.h * 0.1, n: 12, kind: 'shard', dist: [80, 220], colors: COL.mythic, size: [6, 12], g: 80, spin: 520, life: [700, 1200] });
-  };
-
-  /** A chain half or the padlock gives way: it whips off along its own direction while link chips scatter. */
-  const snap = (i: number, f: number) => {
-    const g = sealPiece(i);
-    if (!g || g.dataset.gone) return;
-    g.dataset.gone = '1';
-    if (!done) { sfx('ubSnap', { n: i, rarity: rar }); buzz(i === 4 ? [28, 20, 40] : 14); }
-    const V: Record<string, [number, number]> = { a1: [-1, -0.45], b1: [1, -0.45], a2: [1, 0.4], b2: [-1, 0.4], lock: [0.2, 1] };
-    const [vx, vy] = V[SEAL_PIECES[i]];
-    const lock = i === 4;
-    A(g, [
-      { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
-      { transform: `translate(${vx * -6}px, ${vy * -6}px) rotate(${-vx * 3}deg)`, opacity: 1, offset: 0.14 },
-      { transform: `translate(${vx * 170}px, ${vy * 90 + 190}px) rotate(${vx * (lock ? 40 : 70)}deg)`, opacity: 0 },
-    ], { duration: lock ? 700 : 520, easing: 'cubic-bezier(.35,0,.9,.55)' });
-    if (done) return;
-    const c = loc(g.getBoundingClientRect());
-    em.emit({ x: c.x, y: c.y, n: lock ? 6 : 3, kind: 'shard', dist: [40, 110], angle: [-170, -10], g: 120, size: [5, 9], life: [500, 800], colors: STEEL, spin: 520 });
-    // a flinch through the whole chest
-    A(chestBtn, [{ transform: 'translateY(0)' }, { transform: `translateY(${-3 - f * 5}px) scale(${1.02 + 0.02 * f})`, offset: 0.3 }, { transform: 'none' }], { duration: 240, easing: 'ease-out', fill: 'none' });
-  };
-
-  /** The breath before the blast: all motion stops for a hit-stop, then the lid goes. */
-  const hold = () => {
-    if (done || held) return;
-    held = true;
-    const t = T.freeze;
-    if (t <= 0) { blast(); return; }
-    outer.classList.add('held');
-    if (mword && !reduced()) {
-      A(mword, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(2.6)', letterSpacing: '.6em' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.96)', offset: 0.4 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.25)' }],
-        { duration: t + 760, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  });
+  const begin = () => {
+    if (phase !== 'idle' || gone) return;
+    phase = 'charge';
+    chestBtn.classList.remove('ready'); chestBtn.classList.add('go');
+    outer.classList.add('charging');
+    promptTxt.textContent = 'Keep tapping';
+    if (reduced()) {
+      outer.style.setProperty('--ubl', hints[4]); outer.classList.add('tell'); steps = 5;
+      sfx('latch'); A(pool, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+      window.setTimeout(() => { if (!gone) { lid = OPEN_CELLS - 1; paint(); sfx('ubBurst', { rarity: rar }); blast(); } }, 260);
+      return;
     }
-    A(q('.ub-hold')[0], [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.9)' }], { duration: Math.max(60, t * 0.6), easing: 'ease-out' });
-    sfx('ubBeat', { n: 100, rarity: rar });
-    freeze(t, mword ?? undefined);
-    later(blast, t);
+    A(dim, [{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+    sfx('ubCharge', { n: Math.round(T.gap * 5), rarity: 'common', step: 0 });
+    glowLight = leak();
+    step();
+  };
+  let autoId = 0;
+  const step = () => {
+    if (phase !== 'charge' || steps >= STEPS || gone) return;
+    const prev = steps ? hints[steps - 1] : W, c = hints[steps];
+    steps++;
+    const f = steps / STEPS, up = HINT_RANK[c] > HINT_RANK[prev], L = at(...geo.lock), s = size();
+    hintFrom = prev; hintTo = c; hintK = up ? 0 : 1; spriteDirty = true;
+    outer.style.setProperty('--ubl', c);
+    amp = 3 + steps * 1.1;
+    fill.style.transform = `scaleX(${f})`;
+    sfx('ubBeat', { n: Math.round(f * 100), rarity: HINT_RARITY[HINT_RANK[c]] }); sfx('ubSnap', { n: steps - 1, rarity: HINT_RARITY[HINT_RANK[c]] });
+    buzz(8 + steps * 5);
+    A(body, [{ transform: 'scale(1)' }, { transform: `scale(${1.05 + f * 0.035}, ${0.94 - f * 0.02}) rotate(${steps % 2 ? -1.6 : 1.6}deg)`, offset: 0.25 }, { transform: `scale(${0.985}, ${1.03}) translateY(-${1 + f * 1.5}%)`, offset: 0.6 }, { transform: 'none' }], { duration: 260, easing: 'ease-out', fill: 'none' });
+    A(pool, [{ opacity: 0.25 + 0.5 * f }, { opacity: 1, offset: 0.2 }, { opacity: 0.35 + 0.5 * f }], { duration: 420, easing: 'ease-out' });
+    A(root, [{ transform: `scale(${1 + 0.012 * steps})` }], { duration: 260, easing: 'ease-out' });
+    fx.flare(L.x, L.y, s * 0.3, 260, c, 0.9);
+    fx.burst({ x: L.x, y: L.y, n: 10 + steps * 4, kind: 'streak', v: [180, 380 + steps * 70], g: 700, drag: 1.6, life: [260, 560], size: [4, 8], colors: [c, c, '#ffffff'] });
+    if (steps > 2) fx.burst({ x: L.x, y: L.y, n: steps * 2, kind: 'shard', v: [160, 420], a: [-170, -10], g: 1100, drag: 0.8, life: [500, 800], size: [4, 8], colors: chestTier === 'victory' ? ['#8a4b2a', '#6c93c4', '#ff8a4c'] : chestTier === 'epic' ? ['#4a3190', '#c070ff'] : ['#9fd4f4', '#dff2ff'] });
+    if (up) upgrade(c, L, s);
+    const id = ++autoId;
+    if (steps >= STEPS) { promptTxt.textContent = 'Open!'; later(() => seize(), high ? 460 : 170); }
+    // the heart stops for a moment before the last step of a great chest
+    else later(() => { if (id === autoId) step(); }, (o.quick ? 0.55 : 1) * T.gap * (up ? 1.5 : 1) * (high && steps === STEPS - 1 ? 1.6 : 1));
+  };
+  /** The light changes for the better: the moment that makes a chest worth tapping. */
+  const upgrade = (c: string, L: { x: number; y: number }, s: number) => {
+    const r = HINT_RANK[c];
+    outer.classList.add('tell');
+    sfx('glint'); if (r >= 2) sfx('ubStamp', { rarity: HINT_RARITY[r] });
+    buzz([14, 20, 20 + r * 14]);
+    fx.ring(L.x, L.y, s * 0.12, s * (0.55 + r * 0.14), 480 + r * 60, c, 14 + r * 4);
+    fx.flare(L.x, L.y, s * (0.5 + r * 0.12), 420, c);
+    fx.burst({ x: L.x, y: L.y, n: 14 + r * 10, kind: r >= 3 ? 'star' : 'spark', v: [160, 420 + r * 60], drag: 2.2, g: 120, life: [500, 1000], size: [5, 10 + r], colors: [c, '#ffffff'] });
+    if (r >= 2) { shakeNode(root, 3 + r * 1.6, 260); A(prompt, [{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: 0.3 }, { transform: 'none' }], { duration: 360, fill: 'none' }); }
+    if (r >= 3 && flashOn()) A(flash, [{ opacity: 0 }, { opacity: 0.35, offset: 0.15 }, { opacity: 0 }], { duration: 360 });
+    if (r === 4) {
+      sfx('ubMythic', { step: 0 });
+      for (let i = 0; i < 6; i++) fx.bolt(L.x, L.y, rnd(0, 6.28), s * rnd(0.5, 0.9), 420, i % 2 ? '#36e6ff' : '#ff2f5f', 2.6);
+    }
   };
 
-  // ------------------------------------------------------------ phase 3: blast
+  // ------------------------------------------------------------ 3. the seal breaks, the lid goes
+  const seize = () => {
+    if (phase !== 'charge' || gone) return;
+    phase = 'break';
+    const c = hints[4], L = at(...geo.lock), s = size();
+    if (high) { sfx('ubCreak'); buzz([20, 40, 20]); }
+    // everything is drawn in for one breath ..
+    const t0 = high ? 300 : 90;
+    fx.shape(t0 + 40, (g, k) => { const r = s * 0.9 * (1 - easeInOut(k)) + 8; g.strokeStyle = c; g.globalAlpha = k * 0.8; g.lineWidth = 3 + 6 * k; g.beginPath(); g.arc(L.x, L.y, r, 0, 7); g.stroke(); });
+    later(() => {
+      if (gone) return;
+      // .. and the seal bursts
+      sfx('ubSnap', { n: 4, rarity: rar }); sfx('latch'); buzz([30, 20, 45]);
+      lid = 0; spriteDirty = true; jit.style.transform = ''; amp = 0;
+      phase = 'open';
+      if (glowLight) fx.end(glowLight, 160);
+      fx.flare(L.x, L.y, s * 0.55, 380, c);
+      fx.burst({ x: L.x, y: L.y, n: 16, kind: 'shard', v: [260, 760], g: 1500, drag: 0.7, life: [600, 1000], size: [6, 13], colors: chestTier === 'epic' ? ['#7c7ec4', '#c070ff', '#ffffff'] : chestTier === 'vault' ? ['#ff5a80', '#36e6ff', '#ffffff'] : ['#7fa6d2', '#36c8ff', chestTier === 'victory' ? '#ff8a4c' : '#dff2ff'] });
+      fx.burst({ x: L.x, y: L.y, n: 22, kind: 'streak', v: [320, 900], drag: 2.6, life: [240, 460], size: [5, 9], colors: [c, '#ffffff'] });
+      freeze(T.stop);
+      lidAt = clock;
+      A(body, [{ transform: 'scale(1.05, .93)' }, { transform: 'scale(1.09, .88)', offset: high ? 0.4 : 0.2 }, { transform: 'scale(.95, 1.09) translateY(-3%)', offset: high ? 0.56 : 0.45 }, { transform: 'scale(1.03, .97)', offset: 0.78 }, { transform: 'none' }], { duration: T.lid, easing: 'ease-out', fill: 'none' });
+      later(blast, T.lid * (high ? 0.46 : 0.28));
+    }, t0);
+  };
+
+  /** The eruption: the outcome is acknowledged and the result view is built (hidden) from here on. */
   const blast = () => {
-    if (done) return;
-    done = true;
-    outer.classList.remove('held');
-    outer.classList.add('blasted');
+    if (blasted || gone) return;
+    blasted = true; phase = 'done'; openAt = performance.now();
+    outer.classList.remove('charging'); outer.classList.add('blasted');
     chestBtn.classList.add('opened');
-    const low = budget.low();
-    outer.classList.toggle('ub-low', low);
-    sfx('ubBurst', { rarity: rar });
-    if (tier >= 3) later(() => sfx('ubBurst', { rarity: rar, step: 1 }), 220);
-    if (mythic) later(() => sfx('ubMythic', { step: 1 }), 380);
-    buzz(mythic ? [40, 30, 80, 30, 120, 30, 160] : tier === 3 ? [30, 30, 60, 30, 90] : tier === 2 ? [25, 25, 50] : tier === 1 ? [20, 20, 30] : 20);
-    const colors = COL[rar];
     if (reduced()) { o.onBlast(ctl); return; }
-    body.getAnimations().forEach((a) => a.cancel());
-    // any chain still on the chest flies off with the lid
-    SEAL_PIECES.forEach((_, i) => snap(i, 1));
-    const c = centre();
-    // the lid is torn off: up, back and away; the chest's inside lights up in the item's colour
-    if (lid) A(lid, [{ transform: 'none', opacity: 1 }, { transform: `translate(${tier >= 3 ? -6 : -3}%, -70%) rotate(-14deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(-18%, ${tier >= 2 ? -240 : -150}%) rotate(-38deg) scale(.86)`, opacity: 0 }],
-      { duration: 640 + tier * 90, easing: 'cubic-bezier(.2,.7,.4,1)' });
-    if (inner) A(inner, [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0.85 }], { duration: 900, easing: 'ease-out' });
-    if (mythic && !budget.low()) {
-      // a prismatic ring that bursts past the screen edges, then the aurora holds behind the reveal
-      if (prism) A(prism, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.1) rotate(0deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.1) rotate(40deg)', offset: 0.35 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(2.6) rotate(90deg)' }], { duration: 1300, easing: 'cubic-bezier(.15,.7,.3,1)' });
-      if (aurora) A(aurora, [{ opacity: 0.85 }, { opacity: 1, offset: 0.2 }, { opacity: 0.75 }], { duration: 1800, easing: 'ease-out' });
-    }
-    const topY = c.y - c.h * 0.12;
-    // light bloom + flash (flash respects the Screen flash setting)
-    A(q('.ub-bloom')[0], [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.3)', offset: 0.3 }, { opacity: 0, transform: `translate(-50%,-50%) scale(${2 + tier * 0.7})` }], { duration: 650 + tier * 220, easing: 'ease-out' });
-    A(q('.ub-hold')[0], [{ opacity: 1, transform: 'translate(-50%,-50%) scale(.9)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.6)' }], { duration: 260, easing: 'ease-out' });
-    if (flashOn()) {
-      const f = T.flash;
-      A(flash, tier >= 3
-        ? [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.95, offset: 0.3 }, { opacity: 0 }]
-        : [{ opacity: 0 }, { opacity: f, offset: 0.15 }, { opacity: 0 }], { duration: tier >= 3 ? 800 + (mythic ? 300 : 0) : 420 + tier * 120, easing: 'ease-out' });
-      // screen-space radial burst + lens streaks (rare and up)
-      if (tier >= 1) {
-        A(q('.ub-burst')[0], [{ opacity: 0.95, transform: 'translate(-50%,-50%) scale(.25) rotate(0deg)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${1.7 + tier * 0.4}) rotate(${8 + tier * 6}deg)` }], { duration: 560 + tier * 140, easing: 'cubic-bezier(.1,.7,.3,1)' });
-        A(q('.ub-streak')[0], [{ opacity: 0, transform: 'translate(-50%,-50%) scaleX(.1)' }, { opacity: 1, transform: 'translate(-50%,-50%) scaleX(1)', offset: 0.22 }, { opacity: 0, transform: `translate(-50%,-50%) scaleX(${1.25 + tier * 0.15})` }], { duration: 520 + tier * 150, easing: 'cubic-bezier(.2,.7,.3,1)' });
-      }
-    }
-    A(vig, [{ opacity: 0 }, { opacity: tier >= 2 ? 0.95 : 0.4 + tier * 0.15, offset: 0.2 }, { opacity: 0 }], { duration: 700 + tier * 350 });
-    A(room, [{ opacity: T5([0.25, 0.45, 0.65, 0.9, 0.95], tier) }, { opacity: Math.min(1, 0.6 + tier * 0.1), offset: 0.2 }, { opacity: 0 }], { duration: 900 + tier * 300 });
-    // chest pop: squash then the lid is open
-    A(body, [{ transform: 'scale(.94, 1.08)' }, { transform: 'scale(1.1, .92)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' });
-    // shockwaves
-    q('.ub-ring', fx).slice(0, T.rings).forEach((r, i) => A(r, [{ opacity: 0.95, transform: 'translate(-50%,-50%) scale(.15)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${2.4 + tier * 0.5})` }], { duration: 620 + tier * 120, delay: i * 130, easing: 'cubic-bezier(.15,.7,.3,1)' }));
-    if (!low) {
-      if (tier >= 1) shafts.forEach((s, i) => A(s, [{ opacity: 0.2, transform: 'rotate(var(--a)) scaleY(.2)' }, { opacity: 1, transform: `rotate(var(--a)) scaleY(${1.15 + tier * 0.15})`, offset: 0.3 }, { opacity: 0, transform: `rotate(calc(var(--a) * 1.25)) scaleY(${1.3 + tier * 0.2})` }], { duration: 700 + tier * 160, delay: i * 25, easing: 'ease-out' }));
-      if (tier === 2) {
-        A(q('.ub-vortex')[0], [{ opacity: 0.6, transform: 'translate(-50%,-50%) rotate(0) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-50%) rotate(-200deg) scale(1.3)', offset: 0.35 }, { opacity: 0, transform: 'translate(-50%,-50%) rotate(-540deg) scale(2.4)' }], { duration: 1100, easing: 'cubic-bezier(.3,.6,.4,1)' });
-        q('.ub-bolts', fx).forEach((b) => { A(b, [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.2, offset: 0.2 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0.8, offset: 0.7 }, { opacity: 0 }], { duration: 900 }); });
-      }
-    }
-    if (tier >= 3) {
-      A(q('.ub-rays.t')[0], [{ opacity: 0.9, transform: 'rotate(30deg) scale(1.2)' }, { opacity: 1, transform: 'rotate(70deg) scale(2)', offset: 0.35 }, { opacity: 0.45, transform: 'rotate(160deg) scale(2.2)' }], { duration: 2400, easing: 'linear' });
-    }
-    // camera: releases the push-in (common/epic), a light punch (rare), a slow push + big shake (legendary)
-    if (tier === 1) A(root, [{ transform: 'scale(1.045)' }], { duration: 650, easing: 'ease-out' });
-    else if (tier >= 3) A(root, [{ transform: `scale(${mythic ? 1.09 : 1.07})` }], { duration: 1500, easing: 'cubic-bezier(.2,.6,.3,1)' });
-    else A(root, [{ transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
-    shakeNode(root, T.shake, 340 + tier * 110);
-    // particles: gold debris from the lid, then the tier's own burst
-    const mk = (n: number, kind: 'spark' | 'shard' | 'star' | 'ember', dist: [number, number], extra: Partial<Parameters<typeof em.emit>[0]> = {}) => em.emit({ x: c.x, y: topY, n, kind, dist, colors, life: [650, 1100], ...extra });
-    mk(3 + tier * 2, 'shard', [70, 190 + tier * 40], { colors: GOLD, size: [6, 11], g: 190, spin: 560, angle: [-150, -30], life: [800, 1300] });
-    if (tier === 0) mk(6, 'spark', [50, 110], { size: [4, 8] });
-    if (tier === 1) { mk(10, 'spark', [80, 190], { size: [4, 9] }); mk(3, 'star', [70, 150], { size: [10, 14] }); }
-    if (tier === 2) {
-      mk(12, 'shard', [110, 270], { size: [7, 13], g: 130, spin: 480, life: [900, 1500] }); mk(6, 'spark', [70, 180]);
-      em.emit({ x: c.x, y: topY, n: 4, kind: 'coin', dist: [90, 200], angle: [-125, -55], g: 330, size: [13, 18], colors: ['#ffb07a'], spin: 600, life: [1000, 1500] });
-    }
-    if (tier >= 3) {
-      mk(10, 'spark', [120, 300], { size: [5, 11], g: 60, life: [900, 1500] });
-      mk(8, 'shard', [120, 320], { size: [8, 14], g: 120, spin: 520, life: [1000, 1700] });
-      mk(5, 'star', [90, 200], { size: [12, 18], life: [1100, 1700] });
-      const W = root.clientWidth;
-      for (let i = 0; i < 12; i++) later(() => {
-        // legendary: ember coin rain; mythic: a rain of crimson + cyan crystal shards
-        if (mythic) em.emit({ x: rnd(10, W - 10), y: -24, n: 1, kind: i % 2 ? 'shard' : 'star', dist: [60, 100], angle: [78, 102], g: root.clientHeight * 0.8, life: [1300, 1900], size: i % 2 ? [8, 14] : [10, 16], colors: [COL.mythic[i % 2], '#ffffff'], spin: 700 });
-        else em.emit({ x: rnd(10, W - 10), y: -24, n: 1, kind: i % 3 ? 'coin' : 'ember', dist: [60, 100], angle: [78, 102], g: root.clientHeight * 0.8, life: [1300, 1900], size: i % 3 ? [14, 20] : [5, 9], colors: i % 3 ? ['#ffb07a'] : ['#ff8a4c', '#ffd2b4'], spin: 700 });
-      }, 300 + i * 150);
-    }
-    // the impact frame holds for a beat before the item comes out
-    later(() => o.onBlast(ctl), T.hit);
-    if (tier >= 2) later(() => sfx('ubStamp', { rarity: rar }), 120);
+    outer.classList.toggle('ub-low', budget.low());
+    const M = at(geo.mouth[0], geo.mouth[1]), s = size(), hw = geo.mouth[2] * s;
+    sfx('ubBurst', { rarity: rar });
+    if (high) later(() => sfx('ubBurst', { rarity: rar, step: 1 }), 220);
+    buzz(mythic ? [40, 30, 80, 30, 120] : tier === 3 ? [30, 30, 60, 30, 90] : tier === 2 ? [25, 25, 50] : 24);
+    A(prompt, [{ opacity: 1 }, { opacity: 0 }], { duration: 140 });
+    fx.shape(1150 + tier * 330, beam(M.x, M.y, hw * (1 + tier * 0.07), -40, cols, mythic));
+    fx.flare(M.x, M.y, s * (0.8 + tier * 0.12), 520 + tier * 80, cols[0]);
+    fx.ring(M.x, M.y, s * 0.15, s * (0.9 + tier * 0.2), 620 + tier * 60, cols[0], 18 + tier * 3, 0.5);
+    if (flashOn()) A(flash, [{ opacity: 0 }, { opacity: T.flash, offset: 0.12 }, { opacity: 0 }], { duration: 380 + tier * 110, easing: 'ease-out' });
+    shakeNode(root, T.shake, 300 + tier * 90);
+    A(root, [{ transform: `scale(${1.05 + tier * 0.012})`, offset: 0.2 }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out' });
+    fx.burst({ x: M.x, y: M.y, n: 26 + tier * 16, kind: 'streak', v: [420, 1100 + tier * 90], a: [-128, -52], g: 900, drag: 1.4, life: [420, 900], size: [5, 10], colors: cols, spread: hw * 0.7 });
+    fx.burst({ x: M.x, y: M.y, n: 14 + tier * 8, kind: 'spark', v: [140, 520], a: [-150, -30], g: 160, drag: 1.6, life: [700, 1500], size: [5, 12], colors: cols, spread: hw });
+    fx.burst({ x: M.x, y: M.y, n: 10, kind: 'smoke', v: [60, 240], a: [-170, -10], drag: 2.4, g: -30, life: [700, 1200], size: [18, 40], spread: hw });
+    o.onBlast(ctl);
   };
 
-  // ------------------------------------------------------------ phase 4: the item arcs out, hangs in the light, lands on the card
+  // ------------------------------------------------------------ 4. launch + 5. reveal + 6. summary
+  const card = (r: Rarity, w: number, hh: number, x: number, y: number, art: HTMLElement, cls: string, text?: [string, string | undefined]) => {
+    const frame = h('i', { class: 'ub-cfr' });
+    const front = h('div', { class: 'ub-cf f' }, frame, h('i', { class: 'ub-csheen' }), h('div', { class: 'ub-cart' }, art), text ? h('div', { class: 'ub-ctx' }, h('b', null, text[0]), text[1] ? h('small', null, text[1]) : null) : null);
+    const flip = h('div', { class: 'ub-cflip' }, front, h('div', { class: 'ub-cf b' }, h('i', { class: 'ub-sig' })));
+    const el = h('div', { class: `ub-card3 r-${r} ${cls}`, style: `left:${x - w / 2}px;top:${y - hh / 2}px;width:${w}px;height:${hh}px` }, flip);
+    cards.append(el);
+    return { el, flip, frame, front };
+  };
+  /** A comet from the chest mouth over an arc into a slot. */
+  const comet = (x1: number, y1: number, ms: number, delay: number, r: Rarity, big: number) => {
+    const M = at(geo.mouth[0], geo.mouth[1]), c = COL[r], cx = M.x + (x1 - M.x) * 0.2 + (x1 - M.x) * 0.2, cy = Math.min(M.y, y1) - root.clientHeight * 0.2;
+    later(() => {
+      sfx('whoosh'); let px = M.x, py = M.y;
+      fx.shape(ms, (g, k) => {
+        const t = 0.25 * k + 0.75 * k * k * (1.6 - 0.6 * k), q = 1 - t, x = q * q * M.x + 2 * q * t * cx + t * t * x1, y = q * q * M.y + 2 * q * t * cy + t * t * y1;
+        const s = big * (1.1 + 0.25 * Math.sin(k * 40));
+        g.lineCap = 'round'; g.strokeStyle = c[0]; g.globalAlpha = 0.5; g.lineWidth = big * 0.7; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
+        g.globalAlpha = 1; g.drawImage(glow(c[0]), x - s, y - s, s * 2, s * 2); g.drawImage(glow(c[1]), x - s * 0.6, y - s * 0.6, s * 1.2, s * 1.2);
+        fx.burst({ x, y, n: 3, kind: 'spark', v: [10, 80], drag: 2, g: 60, life: [260, 620], size: [big * 0.2, big * 0.42], colors: c, spread: 6 });
+        px = x; py = y;
+      });
+    }, delay);
+  };
+
   const enter = (p: ResultParts) => {
     const E = (el: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) => { const a = A(el, frames, opts); enterAnims.push(a); return a; };
     const view = p.view;
     waiting = view;
-    if (skipped) { waiting?.classList.remove('ub-wait'); outer.remove(); p.onChip?.(); A(view, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 }); return; }
+    if (skipped) { finish(); p.onChip?.(); view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: store.reduced ? 120 : 220 }); return; }
     entering = true;
     view.classList.add('ub-wait');
     if (reduced()) {
       p.onChip?.();
-      [view].forEach((e) => E(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }));
-      A(outer, [{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out' });
-      later(() => { gone = true; outer.remove(); entering = false; view.classList.remove('ub-wait'); }, 300, true);
+      E(view, [{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 200, easing: 'ease-out' });
+      A(outer, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 160, easing: 'ease-out' });
+      window.setTimeout(() => { if (entering) { entering = false; finish(); } }, 540);
       return;
     }
-    const rise = o.quick ? T.rise * 0.7 : T.rise;
-    const hold_ = o.quick ? 0 : T.hold;
-    const artEl = (p.art.querySelector('.item-art, .rsl-hero') ?? p.art).getBoundingClientRect();
-    const a0 = loc(artEl), c = centre();
-    const tx = a0.x, ty = a0.y, W = root.clientWidth;
-    // hero point: above the chest, big, clear of the ribbon
-    const heroPx = Math.min(W * 0.9, p.skin ? p.artSize * 1.15 : p.artSize * T.hero, 360);
-    const hs = Math.max(1, heroPx / p.artSize);
-    const hx = W / 2, hy = Math.max(90 + heroPx / 2, Math.min(c.y - c.h * 0.3, root.clientHeight * 0.44));
-    const hdx = hx - tx, hdy = hy - ty;
-    const dx = c.x - tx, dy = c.y - c.h * 0.1 - ty;
-    const D0 = 120; // chest recedes while the item lifts
-    const outMs = rise * 0.46, settle = rise * 0.54;
-    const tHold = D0 + outMs, tLand = tHold + hold_ + settle, tArr = tLand;
-    // chest steps back and dims
-    A(chestBtn, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6%) scale(.78)' }], { duration: 420, delay: 30, easing: 'ease-in' });
-    A(prompt, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 });
-    A(room, [{ opacity: 0.3 + tier * 0.1 }, { opacity: 0 }], { duration: tLand + 400, easing: 'ease-out' });
-    // the item is lit by its own light: the charge-time darkness lifts while it hovers
-    A(dim, [{ opacity: 0.7 }, { opacity: 0.28 + (3 - tier) * 0.06, offset: 0.3 }, { opacity: 0.2 + (3 - tier) * 0.05 }], { duration: tHold + hold_ + 400, easing: 'ease-out' });
-    // the clone: out of the chest on an arc, a hover in the light, then a settle onto the card spot
-    // the item leaves the chest as a face-down card (Frostforge sigil, edged in the tier colour) and flips mid-flight
-    const face = h('div', { class: 'ub-face f' }, itemArt(out.itemId, p.artSize, { diagonal: !p.skin && out.itemKind === 'weapon' }));
-    const back = h('div', { class: 'ub-face b', 'aria-hidden': 'true' }, h('i', { class: 'ub-sig' }));
-    const flip = h('div', { class: 'ub-flip' }, face, back);
-    const clone = h('div', { class: 'ub-clone', style: `left:${tx - p.artSize / 2}px;top:${ty - p.artSize / 2}px;width:${p.artSize}px;height:${p.artSize}px` }, flip);
-    root.append(clone);
-    const beam = h('i', { class: 'ub-beam', style: `left:${c.x}px;top:${c.y}px;height:${Math.max(40, c.y - hy + 40)}px` });
-    root.insertBefore(beam, chestBtn.nextSibling);
-    A(beam, [{ opacity: 0, transform: 'translate(-50%,-100%) scaleY(.1)' }, { opacity: 0.9, transform: 'translate(-50%,-100%) scaleY(1)', offset: 0.35 }, { opacity: 0, transform: 'translate(-50%,-100%) scaleY(1)' }], { duration: tHold + hold_ * 0.6 + 200, delay: 40, easing: 'ease-out' });
-    // halo behind the hovering item
-    if (tier >= 1) {
-      const hp = heroPx * 1.8, hd = tHold + hold_ + 260 - D0;
-      const halo = h('i', { class: 'ub-halo', style: `left:${hx}px;top:${hy}px;width:${hp}px;height:${hp}px` });
-      root.insertBefore(halo, clone);
-      A(halo, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.3)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: outMs / hd }, { opacity: 0.9, transform: 'translate(-50%,-50%) scale(1.08)', offset: (outMs + hold_) / hd }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }], { duration: hd, delay: D0, easing: 'ease-out' });
-    }
-    const dur = outMs + hold_ + settle + 130;
-    const o1 = outMs / dur, o2 = (outMs + hold_) / dur, o3 = (outMs + hold_ + settle) / dur, o4 = (outMs + hold_ + settle + 40) / dur;
-    E(clone, [
-      { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(.22) rotate(-14deg)` },
-      { opacity: 1, transform: `translate(${hdx}px, ${hdy}px) scale(${hs.toFixed(3)}) rotate(5deg)`, offset: o1, easing: 'ease-in-out' },
-      ...(hold_ > 0 ? [
-        { opacity: 1, transform: `translate(${hdx}px, ${hdy - 7}px) scale(${(hs * 1.1).toFixed(3)}) rotate(-2deg)`, offset: o1 + (o2 - o1) * 0.2, easing: 'ease-out' },
-        { opacity: 1, transform: `translate(${hdx}px, ${hdy - 3}px) scale(${(hs * 1.03).toFixed(3)}) rotate(-1deg)`, offset: o1 + (o2 - o1) * 0.6, easing: 'ease-in-out' },
-        { opacity: 1, transform: `translate(${hdx}px, ${hdy}px) scale(${hs.toFixed(3)}) rotate(0deg)`, offset: o2, easing: 'cubic-bezier(.5,0,.2,1)' },
-      ] : []),
-      { opacity: 1, transform: 'translate(0,0) scale(1.06) rotate(0deg)', offset: o3 - (o3 - o2) * 0.12 },
-      { opacity: 1, transform: 'translate(0,0) scale(1) rotate(0deg)', offset: o3 },
-      { opacity: 1, transform: 'translate(0,0) scale(1)', offset: o4 },
-      { opacity: 0, transform: 'translate(0,0) scale(1)' },
-    ], { duration: dur, delay: D0 - 40, easing: 'cubic-bezier(.12,.8,.3,1)' });
-    clone.style.setProperty('--ubd', `${tArr}`);
-    sfx('ubHero', { rarity: rar });
-    // the flip: face-down through the lift, turns as it reaches the light (later and slower for the higher tiers)
-    const flipAt = outMs * (0.55 + tier * 0.06) + hold_ * 0.25, flipMs = 260 + tier * 60;
-    const fd = flipAt + flipMs;
-    E(flip, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: flipAt / fd }, { transform: 'rotateY(-12deg) scale(1.08)', offset: (flipAt + flipMs * 0.75) / fd }, { transform: 'rotateY(0deg)' }],
-      { duration: fd, delay: D0 - 40, easing: 'cubic-bezier(.5,0,.3,1)' });
+    // ---- where everything goes
+    const RW = root.clientWidth, RH = root.clientHeight, q = o.quick ? 0.7 : 1;
+    const artEl = (p.art.querySelector('.item-art, .rsl-hero') ?? p.art).getBoundingClientRect(), a0 = loc(artEl);
+    const ch = Math.min(RH * 0.36, 306), cw = ch / 1.34, hx = RW / 2, hy = Math.max(ch / 2 + 92, RH * 0.37);
+    const S = cw * (p.skin ? 0.86 : 1.02), extras = o.extras ?? [], ne = extras.length;
+    const eh = Math.min(112, RH * 0.15), ew = eh * 0.84;
+    // ---- the timeline (ms from now, on the shared clock)
+    const lap = 120, tHero = ne * lap, fly = T.fly * q, tLand = tHero + fly;
+    const tX = tLand + 60, exStep = 170, tR = Math.max(tLand + 130, ne ? tX + ne * exStep + 110 : 0);
+    const wind = T.wind * q, flipMs = T.flip * q, hold = T.hold * q, settle = T.settle;
+    const tFace = tR + wind + flipMs * 0.5, tHold = tR + wind + flipMs, tOut = tHold + hold, tArr = tOut + settle;
+
+    // the chest recoils down and back while its light still burns
+    const drop = Math.max(0, hy + ch * 0.62 - at(0.5, 0.42).y);
+    A(chestBtn, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(2%) scale(1.03, .95)', opacity: 1, offset: 0.16 }, { transform: `translateY(${drop.toFixed(0)}px) scale(.8)`, opacity: 0.75 }], { duration: Math.max(420, tLand), easing: 'cubic-bezier(.4,0,.2,1)' });
+    A(chestBtn, [{ opacity: 0.75 }, { opacity: high ? 0.12 : 0.3 }], { duration: Math.max(80, wind), delay: tR });
+    later(() => A(chestBtn, [{ opacity: 0 }], { duration: settle, easing: 'ease-in' }), tOut);
+
+    // ---- extras: small cards in a row under the item
+    extras.forEach((x, i) => {
+      const ex = hx + (i - (ne - 1) / 2) * (ew + 14), ey = hy + ch / 2 + eh / 2 + 20, c = card(x.rarity, ew, eh, ex, ey, x.art, 'mini', [x.label, x.sub]);
+      comet(ex, ey, fly, i * lap, x.rarity, 14);
+      E(c.el, [{ opacity: 0, transform: 'translateY(-34px) scale(.3) rotate(-24deg)' }, { opacity: 1, transform: 'translateY(0) scale(1.1, .92)', offset: 0.55 }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * lap + fly - 60, easing: 'cubic-bezier(.3,.7,.3,1)' });
+      E(c.flip, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(-10deg) scale(1.1)', offset: 0.75 }, { transform: 'none' }], { duration: 260, delay: tX + i * exStep, easing: 'cubic-bezier(.4,0,.3,1)' });
+      later(() => { sfx('pick'); buzz(10); const cc = COL[x.rarity]; fx.ring(ex, ey, ew * 0.3, ew * 1.1, 360, cc[0], 8); fx.burst({ x: ex, y: ey, n: 10 + RANK[x.rarity] * 5, kind: 'spark', v: [80, 260], drag: 3, life: [320, 640], size: [4, 8], colors: cc }); }, tX + i * exStep + 130);
+      E(c.el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(18px) scale(.8)' }], { duration: 240, delay: high ? tR + wind * 0.3 : tOut, easing: 'ease-in', fill: 'forwards' });
+    });
+
+    // ---- the item: comet, landing, face down
+    const face = itemArt(out.itemId, Math.round(S), { diagonal: !p.skin && out.itemKind === 'weapon' });
+    const hero = card(rar, cw, ch, hx, hy, face, 'hero'), cc = cols;
+    comet(hx, hy, fly, tHero, rar, 24 + tier * 3);
+    const lift = high ? -RH * 0.012 : 0, k1 = tier >= 2 ? 1.06 : 1.02;
+    E(hero.el, [{ opacity: 0, transform: 'translateY(-60px) scale(.25) rotate(-30deg)' }, { opacity: 1, transform: 'translateY(4px) scale(1.1, .92) rotate(2deg)', offset: 0.5 }, { opacity: 1, transform: 'translateY(-3px) scale(.98, 1.03)', offset: 0.75 }, { opacity: 1, transform: 'none' }], { duration: 300, delay: tLand - 70, easing: 'cubic-bezier(.3,.7,.3,1)' });
     later(() => {
-      sfx(tier >= 2 ? 'rarityBurst' : tier === 1 ? 'reveal' : 'pick', { rarity: rar }); buzz(tier >= 3 ? [24, 20, 36] : 12);
-      if (tier >= 1) em.emit({ x: hx, y: hy, n: 4 + tier * 3, kind: tier >= 3 ? 'star' : 'spark', dist: [50, 120 + tier * 30], colors: COL[rar], size: [6, 12], life: [600, 1000] });
-    }, D0 - 40 + flipAt + flipMs * 0.5);
-    // sparkle trail along the lift (positions follow the straight path from chest to hero point)
-    const nTrail = 4 + tier * 2;
-    if (tier >= 1) for (let i = 0; i < nTrail; i++) later(() => {
-      const f = (i + 1) / nTrail, y0 = c.y - c.h * 0.1;
-      em.emit({ x: c.x + (hx - c.x) * f + rnd(-14, 14), y: y0 + (hy - y0) * f + rnd(-6, 14), n: tier >= 2 ? 2 : 1, kind: 'spark', dist: [10, 40], angle: [60, 120], g: 28, colors: COL[rar], size: [4, 8], life: [450, 750] });
-    }, D0 + (outMs * i) / nTrail);
-    // freeze-frame stamp when the item reaches the hover point (epic, legendary): the scene stops, the item keeps its hit
-    if (hold_ > 0 && T.freeze > 0 && tier >= 2) later(() => {
-      sfx('ubStamp', { rarity: rar }); buzz(tier >= 3 ? [50, 20, 70] : 40);
-      freeze(T.freeze, clone);
-      A(clone.firstElementChild ?? clone, [{ transform: 'scale(1)' }, { transform: 'scale(1.1)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: T.freeze + 160, easing: 'ease-out', fill: 'none' });
-      em.emit({ x: hx, y: hy, n: 6 + tier * 3, kind: 'star', dist: [70, 170], colors: COL[rar], size: [10, 16], life: [800, 1300] });
-    }, tHold);
+      sfx('place'); sfx('ubHero', { rarity: rar }); buzz(tier >= 2 ? [20, 20, 30] : 16);
+      fx.ring(hx, hy, cw * 0.35, cw * (1 + tier * 0.12), 460, cc[0], 12 + tier * 2);
+      fx.burst({ x: hx, y: hy + ch * 0.42, n: 14 + tier * 5, kind: 'streak', v: [120, 420], a: [-175, -5], g: 700, drag: 2, life: [300, 620], size: [4, 8], colors: cc, spread: cw * 0.4 });
+      shakeNode(root, 2 + tier, 180);
+    }, tLand);
+
+    // ---- the wait before the turn: longer and stranger the better the item
+    if (tier === 2) {
+      const sh: Keyframe[] = Array.from({ length: 13 }, (_, i) => ({ transform: `translate(${(i % 2 ? 1 : -1) * i * 0.42}px, 0) rotate(${(i % 2 ? 1 : -1) * i * 0.13}deg) scale(${1 + i * 0.004})` }));
+      E(hero.el, sh, { duration: wind, delay: tR, fill: 'forwards' });
+      later(() => { sfx('ubCreak'); gather = 1; fx.shape(wind, (g, k) => { const s = cw * (1.1 - 0.35 * k); g.globalAlpha = 0.25 + 0.55 * k; g.drawImage(glow(cc[0]), hx - s, hy - s, s * 2, s * 2); }); }, tR);
+      for (let i = 0; i < 4; i++) later(() => fx.bolt(hx + rnd(-0.4, 0.4) * cw, hy + rnd(-0.4, 0.4) * ch, rnd(0, 6.28), cw * 0.7, 200, cc[0], 2.4), tR + wind * (0.35 + i * 0.17));
+    }
+    if (high) {
+      later(() => {
+        sfx('ubCharge', { n: wind + flipMs * 0.4, rarity: rar, step: 0 });
+        fx.shape(wind + flipMs + hold + settle * 0.7, sunRays(hx, hy, Math.max(RW, RH) * 0.62, mythic ? ['#ff2f5f', '#36e6ff'] : ['#ffb347', '#ff7a1a'], mythic ? 9 : 12));
+        if (mythic) { fx.shape(wind + flipMs + hold + settle + 500, aurora(RW, RH, ['#ff2f5f', '#36e6ff', '#ff5a80', '#2a7bff'])); sfx('ubMythic', { step: 1 }); }
+        // light streams into the card
+        gather = 1;
+      }, tR);
+      for (let i = 0; i < 9; i++) later(() => { const an = rnd(0, 6.28), d = cw * rnd(1, 1.7); fx.shape(300, (g, k) => { const r = d * (1 - easeInOut(k)), x = hx + Math.cos(an) * r, y = hy + Math.sin(an) * r, s = 5 + 8 * k; g.globalAlpha = env(k, 0.2, 0.1); g.drawImage(glow(cc[i % 2]), x - s, y - s, s * 2, s * 2); }); }, tR + (wind * i) / 9);
+      if (mythic) for (let i = 0; i < 7; i++) later(() => { const x = rnd(0.05, 0.95) * RW; fx.bolt(x, -10, Math.PI / 2 + rnd(-0.35, 0.35), RH * rnd(0.4, 0.75), 300, i % 2 ? '#36e6ff' : '#ff2f5f', 3.2); shakeNode(root, 4, 120); if (i % 2) sfx('ubSnap', { n: 3, rarity: rar }); }, tR + wind * (0.15 + i * 0.13));
+      E(hero.el, [{ transform: 'none' }, { transform: `translateY(${lift}px) scale(1.05) rotate(-1.5deg)`, offset: 0.7 }, { transform: `translateY(${lift}px) scale(.97)` }], { duration: wind, delay: tR, easing: 'ease-in-out', fill: 'forwards' });
+      bars.forEach((b, i) => E(b, [{ transform: `translateY(${i ? 100 : -100}%)` }, { transform: 'none' }], { duration: 420, delay: tR + wind * 0.5, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+    }
+
+    // ---- the turn
+    const turn: Keyframe[] = high
+      ? [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(150deg) scale(1.05)', offset: 0.2 }, { transform: 'rotateY(-196deg) scale(1.16)', offset: 0.72 }, { transform: 'rotateY(-360deg)' }]
+      : [{ transform: 'rotateY(180deg)' }, { transform: `rotateY(-14deg) scale(${1.06 + tier * 0.03})`, offset: 0.72 }, { transform: 'rotateY(0deg)' }];
+    E(hero.flip, turn, { duration: flipMs, delay: tR + wind, easing: high ? 'cubic-bezier(.45,0,.25,1)' : 'cubic-bezier(.4,0,.3,1)' });
+    later(() => {
+      sfx(tier >= 2 ? 'rarityBurst' : tier === 1 ? 'reveal' : 'pick', { rarity: rar }); buzz(high ? [40, 25, 80] : tier === 2 ? [25, 20, 45] : 14);
+      const big = cw * (1.2 + tier * 0.35);
+      if (tier >= 1) fx.ring(hx, hy, cw * 0.4, big * 1.1, 480 + tier * 80, cc[0], 14 + tier * 4);
+      fx.flare(hx, hy, cw * (0.7 + tier * 0.22), 380 + tier * 90, cc[0], tier ? 1 : 0.6);
+      if (tier === 0) fx.burst({ x: hx, y: hy, n: 14, kind: 'spark', v: [120, 320], drag: 3, life: [300, 600], size: [5, 9], colors: cc });
+      if (tier === 1) { fx.burst({ x: hx, y: hy, n: 26, kind: 'streak', v: [260, 620], drag: 2.8, life: [300, 620], size: [5, 9], colors: cc }); fx.burst({ x: hx, y: hy, n: 7, kind: 'star', v: [90, 240], drag: 2.4, life: [500, 900], size: [6, 11], colors: cc }); }
+      if (tier === 2) {
+        later(() => fx.ring(hx, hy, cw * 0.4, RW * 0.95, 620, cc[1], 26), 90);
+        fx.burst({ x: hx, y: hy, n: 30, kind: 'shard', v: [260, 760], g: 700, drag: 1.4, life: [600, 1100], size: [6, 13], colors: ['#a83cff', '#d79bff', '#5a22b0'] });
+        fx.burst({ x: hx, y: hy, n: 30, kind: 'streak', v: [320, 860], drag: 2.4, life: [320, 700], size: [5, 10], colors: cc });
+        for (let i = 0; i < 6; i++) fx.bolt(hx, hy, (i / 6) * 6.28 + rnd(-0.3, 0.3), cw * 1.15, 320, cc[0], 3);
+        if (flashOn()) A(flash, [{ opacity: 0 }, { opacity: 0.5, offset: 0.15 }, { opacity: 0 }], { duration: 380 });
+        shakeNode(root, 9, 320); freeze(90, hero.el);
+      }
+      if (high) {
+        for (let i = 0; i < 3; i++) later(() => fx.ring(hx, hy, cw * 0.4, RH * (0.5 + i * 0.12), 900, cc[i % 2], 24), i * 130);
+        fx.burst({ x: hx, y: hy, n: 54, kind: 'streak', v: [360, 1150], drag: 2.1, life: [420, 1000], size: [6, 12], colors: cc });
+        fx.burst({ x: hx, y: hy, n: 26, kind: 'star', v: [120, 460], drag: 1.7, life: [900, 1700], size: [7, 14], colors: cc });
+        fx.burst({ x: hx, y: hy, n: 26, kind: 'shard', v: [240, 700], g: 520, drag: 1.2, life: [900, 1500], size: [7, 15], colors: mythic ? ['#ff2f5f', '#36e6ff', '#ff9ab4'] : ['#ffb347', '#ff7a1a', '#ffe0ae'] });
+        if (flashOn()) A(flash, [{ opacity: 0 }, { opacity: T.flash, offset: 0.1 }, { opacity: 0 }], { duration: 760, easing: 'ease-out' });
+        shakeNode(root, T.shake, 460); freeze(mythic ? 190 : 150, hero.el);
+        // embers (gold) or crystal rain (crimson and cyan) for as long as the card is held up
+        const n = mythic ? 16 : 12;
+        for (let i = 0; i < n; i++) later(() => fx.burst(mythic
+          ? { x: rnd(0, RW), y: -10, n: 3, kind: i % 2 ? 'shard' : 'star', v: [180, 340], a: [80, 100], g: 120, drag: 0.3, life: [1200, 2200], size: [6, 11], colors: [cc[i % 2]], spread: 60 }
+          : { x: rnd(0, RW), y: RH + 8, n: 4, kind: 'ember', v: [180, 380], a: [-105, -75], g: -40, drag: 0.4, life: [1200, 2300], size: [5, 11], colors: ['#ff9a1f', '#ffcf80', '#ff7a1a'], spread: 70 }), 60 + (i * (hold + flipMs * 0.4)) / n);
+      }
+    }, tFace);
+    if (tier === 0) E(hero.front.querySelector('.ub-csheen')!, [{ opacity: 0 }, { opacity: 0 }], { duration: 10 });
+    else E(hero.front.querySelector('.ub-csheen')!, [{ transform: 'translateX(-130%) skewX(-18deg)', opacity: 1 }, { transform: 'translateX(230%) skewX(-18deg)', opacity: 1 }], { duration: 420 + tier * 90, delay: tHold - 60, easing: 'ease-in-out' });
+    if (title) {
+      const ty = Math.min(hy + ch / 2 + 30, RH - 190);
+      title.style.top = `${ty}px`;
+      E(title, [{ opacity: 0, transform: 'translate(-50%, 0) scale(1.9)', letterSpacing: '.3em' }, { opacity: 1, transform: 'translate(-50%, 0) scale(.96)', offset: 0.3 }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)', offset: 0.42 }, { opacity: 1, transform: 'translate(-50%, 0) scale(1.03)', offset: 0.86 }, { opacity: 0, transform: 'translate(-50%, 0) scale(1.12)' }], { duration: hold + 260, delay: tHold - 180, easing: 'ease-out' });
+      later(() => { sfx('ubStamp', { rarity: rar }); buzz([50, 20, 70]); }, tHold - 60);
+    }
+    bars.forEach((b, i) => E(b, [{ transform: 'none' }, { transform: `translateY(${i ? 100 : -100}%)` }], { duration: 360, delay: tOut - 60, easing: 'ease-in', fill: 'forwards' }));
+
+    // ---- the item leaves its card and settles on the result
+    const k2 = p.artSize / S;
+    E(hero.el, [{ transform: `translateY(${lift}px) scale(1)` }, { transform: `translateY(${lift - 4}px) scale(${k1})`, offset: 0.24 }, { transform: `translate(${a0.x - hx}px, ${a0.y - hy}px) scale(${(k2 * 1.05).toFixed(3)})`, offset: 0.84 }, { transform: `translate(${a0.x - hx}px, ${a0.y - hy}px) scale(${k2.toFixed(3)})` }], { duration: settle, delay: tOut, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    E(hero.frame, [{ opacity: 1 }, { opacity: 0 }], { duration: settle * 0.7, delay: tOut + settle * 0.1, easing: 'ease-in', fill: 'forwards' });
+    E(hero.el, [{ opacity: 1 }, { opacity: 0 }], { duration: 90, delay: tArr + 30, fill: 'forwards' });
+    A(dim, [{ opacity: 1 }, { opacity: 0.35 }], { duration: settle + 300, delay: tOut, easing: 'ease-out', fill: 'forwards' });
+    A(pool, [{ opacity: 0.8 }, { opacity: 0 }], { duration: 500, delay: tLand });
+
     // hidden-until-ready parts: backwards fill keeps them invisible until their delay elapses
-    const hide = (el: Element, delay: number, dur: number, from: Keyframe, to: Keyframe = { opacity: 1, transform: 'none' }) =>
-      E(el, [from, to], { duration: dur, delay, easing: 'cubic-bezier(.2,.9,.3,1.15)', fill: 'backwards' });
-    const artDelay = tHold + hold_ + settle * 0.3;
-    hide(p.art, artDelay, 360, { opacity: 0, transform: 'scale(.9)' });
+    const hide = (el: Element, delay: number, dur: number, from: Keyframe, to: Keyframe = { opacity: 1, transform: 'none' }) => E(el, [from, to], { duration: dur, delay, easing: 'cubic-bezier(.2,.9,.3,1.15)', fill: 'backwards' });
+    const qa = <X extends Element>(sel: string, from: ParentNode) => Array.from(from.querySelectorAll<X>(sel));
+    hide(p.art, tOut + settle * 0.35, 320, { opacity: 0, transform: 'scale(.9)' });
     const item = p.art.querySelector('.item-art, .rsl-hero');
-    if (item) E(item, [{ opacity: 0 }, { opacity: 1 }], { duration: 90, delay: tArr - 40, fill: 'backwards' });
-    const ped = q('.ub-ped, .ub-col', p.art), rune = q('.ub-rune', p.art);
-    ped.forEach((e) => E(e, [{ opacity: 0, transform: 'translateX(-50%) scale(.3, .1)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)' }], { duration: 520, delay: tHold + hold_ + settle * 0.25, fill: 'backwards', easing: 'ease-out' }));
-    rune.forEach((e) => E(e, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.4) rotate(-120deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(0)' }], { duration: 700, delay: tHold + hold_ + settle * 0.25, fill: 'backwards', easing: 'cubic-bezier(.2,.9,.3,1)' }));
-    // name plate stamp
+    if (item) E(item, [{ opacity: 0 }, { opacity: 1 }], { duration: 90, delay: tArr - 10, fill: 'backwards' });
+    qa('.ub-ped, .ub-col', p.art).forEach((e) => E(e, [{ opacity: 0, transform: 'translateX(-50%) scale(.3, .1)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)' }], { duration: 460, delay: tOut + settle * 0.4, fill: 'backwards', easing: 'ease-out' }));
+    qa('.ub-rune', p.art).forEach((e) => E(e, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.4) rotate(-120deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(0)' }], { duration: 640, delay: tOut + settle * 0.4, fill: 'backwards', easing: 'cubic-bezier(.2,.9,.3,1)' }));
     const tStamp = tArr + T.stamp;
-    E(p.name, [{ opacity: 0, transform: `scale(${1.9 + tier * 0.25})` }, { opacity: 1, transform: 'scale(.95)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 300 + tier * 40, delay: tStamp, fill: 'backwards', easing: 'cubic-bezier(.3,.8,.3,1)' });
-    // banner, then the NEW / Duplicate stamp slaps on beside it
+    E(p.name, [{ opacity: 0, transform: `scale(${1.7 + tier * 0.15})` }, { opacity: 1, transform: 'scale(.95)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 280 + tier * 30, delay: tStamp, fill: 'backwards', easing: 'cubic-bezier(.3,.8,.3,1)' });
     const tBan = tStamp + T.banner;
-    E(p.tags, [{ opacity: 0, transform: `translateY(-10px) scale(${1.5 + tier * 0.2})` }, { opacity: 1, transform: 'scale(.96)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 320 + tier * 50, delay: tBan, fill: 'backwards', easing: 'cubic-bezier(.3,.8,.3,1)' });
+    E(p.tags, [{ opacity: 0, transform: `translateY(-10px) scale(${1.4 + tier * 0.12})` }, { opacity: 1, transform: 'scale(.96)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 300 + tier * 30, delay: tBan, fill: 'backwards', easing: 'cubic-bezier(.3,.8,.3,1)' });
     const stampEl = p.tags.querySelector<HTMLElement>('.rs-new, .rs-dup, .rsl-side');
-    const tNew = tBan + (tier >= 3 ? 170 + tier * 25 : 90 + tier * 30);
-    if (stampEl) E(stampEl, [{ opacity: 0, transform: 'scale(3) rotate(-16deg)' }, { opacity: 1, transform: 'scale(.9) rotate(3deg)', offset: 0.55 }, { opacity: 1, transform: 'none' }], { duration: 340, delay: tNew, fill: 'backwards', easing: 'cubic-bezier(.25,.9,.3,1)' });
+    const tNew = tBan + 90 + tier * 24;
+    if (stampEl) E(stampEl, [{ opacity: 0, transform: 'scale(2.8) rotate(-16deg)' }, { opacity: 1, transform: 'scale(.9) rotate(3deg)', offset: 0.55 }, { opacity: 1, transform: 'none' }], { duration: 320, delay: tNew, fill: 'backwards', easing: 'cubic-bezier(.25,.9,.3,1)' });
     const tChip = tNew + 60 + T.chip;
-    [p.chip, ...p.extra].forEach((e, i) => hide(e, tChip + i * 90, 340, { opacity: 0, transform: 'translateY(14px)' }));
+    [p.chip, ...p.extra].forEach((e, i) => hide(e, tChip + i * 80, 320, { opacity: 0, transform: 'translateY(14px)' }));
     const tActs = tChip + T.acts;
-    [p.actions, p.more].forEach((e, i) => hide(e, tActs + i * 80, 380, { opacity: 0, transform: 'translateY(16px)' }));
-    const tEnd = tActs + 500;
-    // sound + haptics + particles in step with the visuals
+    [p.actions, p.more].forEach((e, i) => hide(e, tActs + i * 70, 340, { opacity: 0, transform: 'translateY(16px)' }));
+
     later(() => {
       sfx('glint'); buzz(15);
-      if (tier >= 1) {
-        em.emit({ x: tx, y: ty + p.artSize * 0.3, n: 3 + tier * 3, kind: 'spark', dist: [50, 120 + tier * 30], angle: [-175, -5], g: 24, colors: COL[rar], size: [4, 9], life: [500, 900] });
-        // a landing ring on the card
-        const ring = h('i', { class: 'ub-land', style: `left:${tx}px;top:${ty}px;width:${p.artSize * 1.1}px;height:${p.artSize * 1.1}px`, 'aria-hidden': 'true' });
-        root.append(ring);
-        const ra = A(ring, [{ opacity: 0.85, transform: 'translate(-50%,-50%) scale(.5)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${1.5 + tier * 0.25})` }], { duration: 520 + tier * 80, easing: 'ease-out' });
-        ra.onfinish = () => ring.remove();
-      }
-      if (tier >= 2) A(p.art, [{ transform: 'scale(1)' }, { transform: 'scale(1.025)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out', fill: 'none' });
-    }, tArr - 40);
+      if (tier >= 1) { fx.ring(a0.x, a0.y, p.artSize * 0.3, p.artSize * (0.8 + tier * 0.1), 460, cc[0], 10); fx.burst({ x: a0.x, y: a0.y + p.artSize * 0.3, n: 8 + tier * 5, kind: 'spark', v: [80, 320], a: [-175, -5], g: 260, drag: 2.4, life: [420, 800], size: [4, 9], colors: cc }); }
+    }, tArr);
+    later(() => { o.onSettled?.(); }, tArr);
+    later(() => { sfx('ubStamp', { rarity: rar }); buzz(tier >= 2 ? 30 : 18); }, tStamp + 80);
+    if (stampEl) later(() => {
+      sfx('ubNew', { step: p.dup ? 1 : 0 }); buzz(p.dup ? 12 : [14, 20, 24]);
+      if (!p.dup) { const r = loc(stampEl.getBoundingClientRect()); fx.burst({ x: r.x, y: r.y, n: 9, kind: 'star', v: [60, 200], drag: 2.6, life: [400, 700], size: [5, 9], colors: ['#ffffff', '#62d8ff'] }); }
+    }, tNew + 150);
     later(() => {
       p.onChip?.();
       // a duplicate converts: tokens fly from the item into the chip's counter
       const coin = p.chip.querySelector('.coin');
       if (p.dup && coin && (p.tokens ?? 0) > 0) void flyTo(p.art, coin, 'coin', { count: Math.min(6, Math.max(2, p.tokens ?? 2)), duration: 640 });
     }, tChip);
-    later(() => { sfx('ubStamp', { rarity: rar }); buzz(tier >= 2 ? 35 : 20); shakeNode(root, 2 + tier * 2, 200); const nr = loc(p.name.getBoundingClientRect()); em.emit({ x: nr.x, y: nr.y, n: 4 + tier * 3, kind: 'spark', dist: [60, 140 + tier * 40], angle: [-180, 0], g: 30, colors: COL[rar], size: [4, 8] }); }, tStamp + 60);
-    if (tier >= 1) later(() => { sfx('ubStamp', { rarity: rar }); const br = loc(p.tags.getBoundingClientRect()); em.emit({ x: br.x, y: br.y, n: 4 + tier * 3, kind: tier >= 2 ? 'shard' : 'spark', dist: [50, 130], g: 40, colors: COL[rar], size: [5, 10] }); buzz(tier >= 2 ? 40 : 20); }, tBan + 80);
-    if (stampEl) later(() => {
-      sfx('ubNew', { step: p.dup ? 1 : 0 }); buzz(p.dup ? 12 : [14, 20, 24]);
-      if (!p.dup) { const sr = loc(stampEl.getBoundingClientRect()); em.emit({ x: sr.x, y: sr.y, n: 5, kind: 'star', dist: [30, 80], colors: ['#ffffff', '#9fe8ff'], size: [8, 13], life: [500, 800] }); }
-    }, tNew + 120);
-    if (tier >= 3) {
-      later(() => { sfx('glint'); em.emit({ x: tx, y: ty, n: 8, kind: 'star', dist: [90, 180], colors: COL[rar], size: [10, 16], life: [900, 1400] }); }, tActs);
-      later(() => { const ab = loc(p.actions.getBoundingClientRect()); em.emit({ x: ab.x, y: ab.t, n: 8, kind: 'spark', dist: [40, 110], angle: [-170, -10], g: 20, colors: COL[rar], size: [4, 8] }); p.actions.classList.add('ub-flourish'); }, tActs + 380);
-    }
-    if (tier >= 2) later(() => { sfx('coinTick', { n: 3 }); }, tArr + 30);
-    later(() => { entering = false; waiting?.classList.remove('ub-wait'); tilt(p.art); }, tActs + (tier >= 3 ? 260 : 160), true);
-    later(() => { gone = true; outer.remove(); }, tEnd + (tier >= 3 ? 1800 : 700), true);
+    if (high) later(() => p.actions.classList.add('ub-flourish'), tActs + 200);
+    later(() => { entering = false; waiting?.classList.remove('ub-wait'); tilt(p.art); }, tActs + 200);
+    later(() => A(outer, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }), tActs + 480 + (high ? 700 : 0));
+    later(() => finish(), tActs + 800 + (high ? 700 : 0));
     tiltArt = p.art;
   };
 
@@ -604,50 +622,47 @@ export function createUnbox(out: ChestOutcome, o: { quick: boolean; chain?: numb
     offTilt.push(() => { window.removeEventListener('deviceorientation', gyro); if (raf) cancelAnimationFrame(raf); });
   };
 
-  /**
-   * Tap anywhere: fast-forward the current stage. Before the tap it opens; during the charge it cuts straight to the
-   * breath before the blast (a Mythic still tears and slams its word, so the big moment is never lost); while the item
-   * lands it finishes the entrance. The outcome is already committed, so nothing is ever at stake.
-   */
+  /** The stage is over: the result view stands on its own from here. */
+  const finish = () => {
+    gone = true; queue = [];
+    waiting?.classList.remove('ub-wait');
+    o.onSettled?.();
+    fx.stop(); budget.stop();
+    outer.remove();
+  };
   const advance = () => {
-    if (!opened_) { open(); return; }
-    if (!done) {
-      if (performance.now() - openedAt < 320 || held) { nudge(); return; }
-      timers.forEach(clearTimeout); timers = [];
-      [body, fill, dim, root].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
-      outer.classList.add('tell');
-      q('.ub-pip').forEach((p) => p.classList.add('on'));
-      SEAL_PIECES.forEach((_, i) => snap(i, 1));
-      if (mythic && outer.classList.contains('ub-fake')) { outer.classList.remove('ub-fake'); outer.classList.add('ub-tear'); sfx('ubMythic', { step: 0 }); if (aurora && !reduced()) A(aurora, [{ opacity: 0 }, { opacity: 0.85 }], { duration: 260 }); }
-      hold();
-      return;
-    }
-    if (entering) fast();
+    if (gone) return;
+    const now = performance.now();
+    if (phase === 'idle') { lastTap = now; begin(); return; }
+    if (phase === 'charge') { if (now - lastTap >= 70 && steps < STEPS) { lastTap = now; step(); } return; }
+    // eager charge taps must never fast-forward the reveal they were made for
+    if (!entering || now - openAt < 650 || now - lastTap < 220) return;
+    lastTap = now;
+    if (rate === 1) setRate(2.6); else fast();
   };
   const fast = () => {
     if (!entering) return;
-    entering = false;
+    entering = false; gone = true; queue = [];
     waiting?.classList.remove('ub-wait');
     enterAnims.forEach((a) => { try { a.finish(); } catch { /* cancelled */ } });
     enterAnims = [];
-    timers.forEach(clearTimeout); timers = [];
-    gone = true;
-    em.clear();
     if (tiltArt) tilt(tiltArt);
-    A(root, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 }).onfinish = () => outer.remove();
+    root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    window.setTimeout(finish, 200);
   };
   const skip = () => {
-    if (done && !entering) return;
-    gone = true; done = true; skipped = true;
-    timers.forEach(clearTimeout); timers = [];
+    if (blasted) { fast(); return; }
+    blasted = true; skipped = true; queue = [];
     o.onBlast(ctl);
   };
-  const destroy = () => { gone = true; timers.forEach(clearTimeout); timers = []; budget.stop(); em.clear(); offTilt.forEach((f) => f()); root.getAnimations({ subtree: true }).forEach((a) => a.cancel()); };
+  const destroy = () => { gone = true; queue = []; budget.stop(); fx.stop(); offTilt.forEach((f) => f()); root.getAnimations({ subtree: true }).forEach((a) => a.cancel()); };
 
-  const tapOpen = () => { unlockAudio(); if (opened_) { if (!done) advance(); return; } open(); };
-  chestBtn.addEventListener('pointerdown', tapOpen);
-  chestBtn.addEventListener('click', tapOpen);
-  prompt.addEventListener('click', tapOpen);
+  // one tap = one step: the click that follows a pointerdown is the same tap (a keyboard click has no pointerdown)
+  let downAt = -1e4;
+  chestBtn.addEventListener('pointerdown', () => { downAt = performance.now(); unlockAudio(); advance(); });
+  chestBtn.addEventListener('click', () => { unlockAudio(); if (performance.now() - downAt > 700) advance(); });
+  prompt.addEventListener('click', () => { unlockAudio(); if (phase === 'idle') advance(); });
+  void gather;
   const ctl: UnboxCtl = { el: outer, chestBtn, start, skip, destroy, enter, fast, advance, get entering() { return entering; }, stats: () => ({ ...budget.stats() }) };
   return ctl;
 }

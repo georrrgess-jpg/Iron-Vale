@@ -6,16 +6,17 @@
  */
 import { h, svg, anim } from './dom';
 import { ICONS } from './icons';
+import { elementSvg, ELEMENT_NAME, type ElementKey } from './element_icons';
 
 export interface PlateStatus { id: string; label: string; turns: number; text: string }
 export interface PlateData {
   hero: { name: string; art: string; hp: number; maxHp: number; guard: number; incoming: number };
-  foe: { name: string; art: string; tint?: string; hp: number; maxHp: number; boss: boolean; elite: boolean; thresholds: number[]; phase: number; phases: number; armor: number; maxArmor: number; armorBroken: boolean };
+  foe: { name: string; art: string; tint?: string; hp: number; maxHp: number; boss: boolean; elite: boolean; thresholds: number[]; phase: number; phases: number; armor: number; maxArmor: number; armorBroken: boolean; /** element this foe is weak to */ weak?: ElementKey | null };
   statuses: PlateStatus[];
 }
 
 const CROWN = `<svg viewBox="0 0 24 16" xmlns="http://www.w3.org/2000/svg"><path d="M2 14 1 4l6 5 5-7 5 7 6-5-1 10z" fill="#f5d58c" stroke="#3a2412" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="2.6" r="1.7" fill="#ff8f7e" stroke="#3a2412" stroke-width="1"/></svg>`;
-const STATUS_ICON: Record<string, keyof typeof ICONS> = { burn: 'bolt', weaken: 'thorn', seal: 'lock' };
+const STATUS_ICON: Record<string, keyof typeof ICONS> = { burn: 'bolt', weaken: 'thorn', seal: 'lock', gale: 'star', pounce: 'swords', mountain: 'shield' };
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
 /** Count a number text node toward a new value in a few steps (no layout reads; one timer chain per target). */
@@ -141,12 +142,18 @@ export class PlateHud {
   private foeArt = '';
   private foeTint = '';
 
-  constructor(chainEl: HTMLElement, private reduced: () => boolean) {
+  /** the foe's weakness, said once: a small tag under its bar, beside the portrait */
+  private weakTag = h('button', { class: 'weak-tag', type: 'button', hidden: true });
+  private weakId: ElementKey | null = null;
+
+  /** `tip` shows one plain sentence when a status gem or the weakness tag is tapped */
+  constructor(chainEl: HTMLElement, private reduced: () => boolean, private tip: (text: string) => void = () => undefined) {
     this.heroBar = new Gauge('hero', reduced);
     this.foeBar = new Gauge('enemy', reduced);
     this.armorBar.append(this.armorFill, h('b', { style: { left: '33.3%' } }), h('b', { style: { left: '66.6%' } }));
     this.armorCounter = new Counter(this.armorNum, 0);
-    this.armorRow.append(svg(ICONS.shield, 'ico'), this.armorBar, this.armorNum, h('span', { class: 'abroken' }, 'Armor broken'));
+    this.armorRow.append(svg(ICONS.shield, 'ico'), this.armorBar, this.armorNum, h('span', { class: 'abroken' }, 'Armor broken'), this.weakTag);
+    this.weakTag.addEventListener('click', (e) => { e.stopPropagation(); if (this.weakId) this.tip(`Weak to ${ELEMENT_NAME[this.weakId]}: that surge is 50% stronger.`); });
     const heroPlate = h('div', { class: 'plate hero' }, this.heroMedal, this.heroBar.nm, this.heroBar.root, h('div', { class: 'prow tags' }, chainEl, this.gems));
     const foePlate = h('div', { class: 'plate foe' }, this.foeBar.nm, this.foeBar.root, this.foeMedal, this.armorRow);
     this.el.append(heroPlate, foePlate);
@@ -188,13 +195,25 @@ export class PlateHud {
     } else this.armorRow.classList.remove('broken', 'low');
     this.armorBroken = foe.armorBroken;
     this.armorShown = has;
+    const weak = foe.weak ?? null;
+    if (weak !== this.weakId) {
+      const moved = this.weakId !== null && weak !== null;
+      this.weakId = weak;
+      this.weakTag.hidden = !weak;
+      if (weak) {
+        this.weakTag.className = `weak-tag el-${weak}`;
+        this.weakTag.setAttribute('aria-label', `Weak to ${ELEMENT_NAME[weak]}`);
+        this.weakTag.replaceChildren(h('span', null, 'Weak'), svg(elementSvg(weak), 'el-ico'));
+        if (moved && !this.reduced()) void anim(this.weakTag, [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.55 }, { transform: 'none' }], { duration: 360, easing: 'ease-out' });
+      }
+    }
     // status gems (round, with a turn counter), rebuilt only when they change
     const key = d.statuses.map((s) => `${s.id}${s.turns}`).join('|');
     if (key !== this.gemKey) {
       const fresh = new Set(this.gemKey.split('|'));
       this.gemKey = key;
       this.gems.replaceChildren(...d.statuses.map((s) => {
-        const g = h('span', { class: `gem st-${s.id}`, title: s.text, role: 'img', 'aria-label': `${s.label}, ${s.turns} turn${s.turns === 1 ? '' : 's'}: ${s.text}` }, svg(ICONS[STATUS_ICON[s.id] ?? 'skull'], 'ico'), h('em', { class: 'num' }, String(s.turns)));
+        const g = h('button', { class: `gem st-${s.id}`, title: s.text, type: 'button', onclick: (e: Event) => { e.stopPropagation(); this.tip(`${s.label}: ${s.text}.`); }, 'aria-label': `${s.label}, ${s.turns} turn${s.turns === 1 ? '' : 's'}: ${s.text}` }, svg(ICONS[STATUS_ICON[s.id] ?? 'skull'], 'ico'), h('em', { class: 'num' }, String(s.turns)));
         if (!fresh.has(`${s.id}${s.turns}`) && !this.reduced()) void anim(g, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
         return g;
       }));

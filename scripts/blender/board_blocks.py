@@ -1,16 +1,17 @@
 """Ironvale board set, rendered in Cycles: four element gem blocks (rest + charged), sockets, stone, specials, thorn ring,
 tumbling shards and the forged tray frame. Every sprite is an orthographic, slightly tilted view on a transparent film.
 
-  render.sh scripts/blender/board_blocks.py OUTDIR [group ...]     groups: blocks sockets stone special thorn shards frame
+  render.sh scripts/blender/board_blocks.py OUTDIR [group ...]     groups: blocks sockets stone special thorn shards frame sweep
 Then pack with scripts/blender/board_pack.py (plain Python + Pillow).
 """
 import bpy, bmesh, math, os, random, sys, time
 from mathutils import Vector, Matrix
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/board'
-GROUPS = sys.argv[2:] or ['blocks', 'sockets', 'stone', 'special', 'thorn', 'shards', 'frame']
+GROUPS = sys.argv[2:] or ['blocks', 'sockets', 'stone', 'special', 'thorn', 'shards', 'frame', 'sweep']
 os.makedirs(OUT, exist_ok=True)
 TILT = math.radians(15)
+ELS = [int(c) for c in os.environ.get('ELS', '1234')]   # element subset for quick re-renders
 
 
 def srgb(hexs, a=1.0):
@@ -292,19 +293,19 @@ def block(el, hot=0.0):
 
 
 def do_blocks():
-    for el in (1, 2, 3, 4):
+    for el in ELS:
         for hot in (0, 1):
             reset(256, 2.03, 80, cz=.24); block(el, float(hot)); shot(f'b{el}{"h" if hot else ""}')
 
 
 # ------------------------------------------------------------------ sockets, hexed socket
 def socket(glow=None):
-    st = steel('sk', '#1c2a3d', .5, .7)
+    st = steel('sk', '#22375a', .55, .35)
     me = loft([(.10, rrect(.985, .985, .25, 6)), (.12, rrect(.96, .96, .24, 6)), (.06, rrect(.90, .90, .21, 6)), (-.22, rrect(.80, .80, .16, 6))])
     link(me, st, False)
-    fl = steel('fl', '#0f1a29', .7, .4); link(loft([(-.215, rrect(.80, .80, .16, 6)), (-.21, rrect(.01, .01, .002, 6))]), fl, False)
+    fl = steel('fl', '#0c1830', .75, .15); link(loft([(-.215, rrect(.80, .80, .16, 6)), (-.21, rrect(.01, .01, .002, 6))]), fl, False)
     # four shallow engraved ticks: the seat a block drops into
-    ln = flat('ln', '#243a55', .5, .6)
+    ln = flat('ln', '#2f4d78', .5, .3)
     for r in range(4):
         me = bpy.data.meshes.new('t'); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bm.to_mesh(me); bm.free()
         o = link(me, ln); o.scale = (.20, .035, .03); a = r * math.pi / 2; o.rotation_euler.z = a + math.pi / 4; o.location = (math.cos(a + math.pi / 4) * .0 + (.5 if r in (0, 3) else -.5), (.5 if r in (0, 1) else -.5), -.2)
@@ -336,8 +337,8 @@ def rock_mat(crack):
     vm = N(nt, 'ShaderNodeVectorMath', operation='ADD'); sc = N(nt, 'ShaderNodeVectorMath', operation='SCALE'); sc.inputs[3].default_value = .32
     nt.links.new(wn.outputs['Color'], sc.inputs[0]); nt.links.new(tc.outputs['Object'], vm.inputs[0]); nt.links.new(sc.outputs[0], vm.inputs[1]); nt.links.new(vm.outputs[0], vo.inputs['Vector'])
     if crack:
-        k = ramp(nt, [(0, (1, 1, 1)), (.055, (1, 1, 1)), (.085, (0, 0, 0))], vo.outputs['Distance']).outputs[0]
-        edge = ramp(nt, [(.05, (0, 0, 0)), (.16, (1, 1, 1))], vo.outputs['Distance']).outputs[0]
+        k = ramp(nt, [(0, (1, 1, 1)), (.020, (1, 1, 1)), (.040, (0, 0, 0))], vo.outputs['Distance']).outputs[0]
+        edge = ramp(nt, [(.02, (0, 0, 0)), (.12, (1, 1, 1))], vo.outputs['Distance']).outputs[0]
         col = mix(nt, k, mix(nt, 1.0, col, edge, 'MULTIPLY'), srgb('#ff7a2e'))
         nt.links.new(k, p.inputs['Emission Strength']); p.inputs['Emission Color'].default_value = srgb('#ff7a2e')
         h_ = math_(nt, 'ADD', math_(nt, 'MULTIPLY', no.outputs['Fac'], .5), ramp(nt, [(0, (0, 0, 0)), (.12, (1, 1, 1))], vo.outputs['Distance']).outputs[0])
@@ -381,7 +382,7 @@ def do_special():
     bm.faces.new(t); bm.normal_update(); me = bpy.data.meshes.new('dia'); bm.to_mesh(me); bm.free(); o = link(me, m); bevel(o, .012, 2)
     link(loft([(-.02, [(math.cos(math.tau * k / 32) * .84, math.sin(math.tau * k / 32) * .84) for k in range(32)]), (.18, [(math.cos(math.tau * k / 32) * .82, math.sin(math.tau * k / 32) * .82) for k in range(32)]), (.24, [(math.cos(math.tau * k / 32) * .77, math.sin(math.tau * k / 32) * .77) for k in range(32)])]), steel('rg', '#5a6b82', .3, .95))
     sw = [[(16, 4.5), (19, 9), (18, 19.5), (23, 19.5), (23, 22.5), (18, 22.5), (18, 28), (14, 28), (14, 22.5), (9, 22.5), (9, 19.5), (14, 19.5), (13, 9)]]
-    curve(sw, .61, .01, .05, flat('i', '#5a1503', .6), .46).data.offset = .02; curve(sw, .64, .02, .018, flat('s', '#ffffff', .2, 0, 1.1, '#ffffff'), .46)
+    curve(sw, .60, .01, .012, flat('i', '#5a1503', .6), .50).data.offset = .045; curve(sw, .63, .03, .022, flat('s', '#ffffff', .2, 0, 1.1, '#ffffff'), .50)
     shot('gem')
     reset(256, 2.03, 96, cz=.3)
     heart = bez((16, 28.6), ((9, 23.6), (2.6, 18), (2.6, 11.6)), ((2.6, 7), (6, 4), (9.8, 4)), ((12.6, 4), (14.8, 5.6), (16, 8)), ((17.2, 5.6), (19.4, 4), (22.2, 4)), ((26, 4), (29.4, 7), (29.4, 11.6)), ((29.4, 18), (23, 23.6), (16, 28.6)), n=14)[:-1]
@@ -390,7 +391,7 @@ def do_special():
     rad = math_(nt, 'SQRT', math_(nt, 'ADD', math_(nt, 'MULTIPLY', sep.outputs[0], sep.outputs[0]), math_(nt, 'MULTIPLY', sep.outputs[1], sep.outputs[1])))
     c = ramp(nt, [(0, srgb('#ffd0da')), (.35, srgb('#ff5a7e')), (.8, srgb('#d3123f'))], rad).outputs[0]
     nt.links.new(c, p.inputs['Base Color']); nt.links.new(c, p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value = .5; p.inputs['Roughness'].default_value = .1; p.inputs['Coat Weight'].default_value = 1; p.inputs['Coat Roughness'].default_value = .02
-    curve([heart], .28, .03, .20, m2, .86, res=8)
+    curve([heart], .28, .05, .15, m2, .86, res=8)
     shot('heart')
 
 
@@ -417,7 +418,7 @@ def do_thorn():
 
 # ------------------------------------------------------------------ shards: 3 shapes x 8 tumbling frames per element
 def do_shards():
-    for el in (1, 2, 3, 4):
+    for el in ELS:
         reset(96, 2.2, 40, tilt=0, cz=0); random.seed(20 + el); mat = gem_mat(el, .55, 1.0); obs = []
         for s in range(3):
             bm = bmesh.new()
@@ -459,6 +460,43 @@ def do_frame():
         if sy < 0: pts.reverse()
         o = link(loft([(.04, pts), (.082, pts)]), pl); bevel(o, .007, 3)
     shot('frame')
+
+
+# ------------------------------------------------------------------ the sweep: a forged housing (3-slice, open channel) and the carriage that rides on it
+def do_sweep():
+    # 324 x 54 css px at 3x; one unit is 27 css px. The channel is open: glass, zones and cursor are live elements underneath
+    reset(972, 12.0, 72, tilt=0, key=.95); bpy.context.scene.render.resolution_y = 162
+    # the strip is six times wider than a block: light it evenly along its length
+    for x in (-5, -2.5, 0, 2.5, 5):
+        for L, e, col, sz in (((x, 3.2, 3.0), 150, '#ffeedd', 1.6), ((x + .6, -3.0, 2.4), 46, '#8fd8ff', 1.6)):
+            o = area(L, e, col, sz); aim(o, (x, 0, .1))
+    st, pl = steel('hs', '#7f95b2', .38, .8), steel('hp', '#b4c8de', .32, .82)
+    ox, oy, ix, iy = 5.98, .98, 5.56, .741
+    link(loft([(0, rrect(ox, oy, .30, 1)), (.16, rrect(ox, oy, .30, 1)), (.22, rrect(ox - .05, oy - .05, .27, 1)), (.22, rrect(ix + .10, iy + .09, .16, 1)),
+               (.12, rrect(ix + .03, iy + .03, .11, 1)), (-.1, rrect(ix, iy, .10, 1))], cap=False), st)
+    link(loft([(.150, rrect(ix + .075, iy + .070, .13, 1)), (.165, rrect(ix + .055, iy + .050, .12, 1)), (.13, rrect(ix + .030, iy + .028, .11, 1))], cap=False), flat('gl', '#c8f4ff', .4, 0, 2.2, '#8fe6ff'))
+    def plate(pts, z0, z1, bev=.03):
+        o = link(loft([(z0, pts), (z1, pts)]), pl); bevel(o, bev, 3); return o
+    for sx in (-1, 1):
+        # end clamp: a C-shaped strap around the cap
+        C = [(6.0, -.60), (6.0, .60), (5.62, .99), (4.62, .99), (4.44, .80), (5.50, .80), (5.66, .62), (5.66, -.62), (5.50, -.80), (4.44, -.80), (4.62, -.99), (5.62, -.99)]
+        pts = [(x * sx, y) for x, y in C]
+        if sx < 0: pts.reverse()
+        plate(pts, .10, .34)
+        for x, y in ((5.83, .42), (5.83, -.42), (4.86, .895), (4.86, -.895)):
+            me = bpy.data.meshes.new('rv'); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=10, radius=.062); bm.to_mesh(me); bm.free()
+            link(me, steel('rvm', '#c3d3e4', .2, .96), True).location = (x * sx, y, .34)
+    shot('housing')
+    # the carriage: a small forged arrowhead with a crystal core, pointing at the glass
+    reset(192, 2.0, 96, tilt=0, key=1.05)
+    A = [(-.92, .80), (.92, .80), (.92, .30), (.10, -.86), (-.10, -.86), (-.92, .30)]; A.reverse()
+    link(loft([(-.05, [(x * 1.07, y * 1.07 + .0) for x, y in A]), (0, [(x * 1.07, y * 1.07) for x, y in A])]), flat('ink', '#060b13', .9))
+    o = link(loft([(0, A), (.24, A), (.36, [(x * .84, y * .84) for x, y in A])]), pl); bevel(o, .03, 3)
+    B = [(-.54, .50), (.54, .50), (.54, .20), (0, -.50), (-.54, .20)]; B.reverse()
+    link(loft([(.30, [(x * 1.12, y * 1.12) for x, y in B]), (.37, [(x * 1.12, y * 1.12) for x, y in B])]), flat('ink2', '#0a1626', .7))
+    m = flat('cry', '#dff8ff', .06, 0, 1.0, '#a8ecff', 1)
+    o = link(loft([(.34, B), (.42, B), (.60, [(x * .42, y * .42 + .04) for x, y in B])]), m); bevel(o, .015, 2)
+    shot('carriage')
 
 
 for g in GROUPS: globals()['do_' + g]()

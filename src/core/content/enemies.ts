@@ -241,7 +241,7 @@ const shielded: EncounterMechanic = { kind: 'shielded', every: 2 };
 // Slag Golem: spills slag that sets into stone blocks.
 const C5_A = regular(5, 'c5_slag_golem', 'Slag Golem', 150, 4, [i5('Slag Slam', 12), i5('Slag Spill', 10, { stones: 2 }), i5('Molten Fist', 10)], [shielded]);
 // Bellows Imp: born in fire. Stoke shakes off your Burn and winds up a Bellows Blast.
-const C5_B = regular(5, 'c5_bellows_imp', 'Bellows Imp', 110, 0, [i5('Spark Gust', 9), i5('Stoke', 0, { windup: true, cleanse: true }), i5('Bellows Blast', 20), i5('Cinder Hop', 9, { status: 'burn' })], [shielded]);
+const C5_B = regular(5, 'c5_bellows_imp', 'Bellows Imp', 110, 0, [i5('Spark Gust', 9), i5('Stoke', 0, { windup: true, cleanse: true }), i5('Bellows Blast', 20), i5('Cinder Hop', 9)], [shielded]);
 const C5_BOSS = boss(5, 'c5_furnace_king', 'Furnace King', 250, 6, [
   { name: 'Banked Coals', notice: 'The Furnace King shields every other turn. Save big clears for exposed turns.', pattern: [i5('Coal Toss', 12), i5('Anvil Fall', 17, { interruptible: true })] },
   { name: 'White Heat', notice: 'The furnace roars hotter!', pattern: [i5('Slag Tide', 15), i5('Anvil Fall', 18, { interruptible: true }), i5('Coal Toss', 13)] },

@@ -218,8 +218,8 @@ export function elementPower(ctx: Pick<CombatContext, 'weapon' | 'attackMultipli
   return ctx.weapon.baseAttack * (FAMILY_POWER[ctx.weapon.family] ?? 1) * (ctx.attackMultiplier ?? 1);
 }
 
-export const elementsOn = (enc: Pick<EncounterDef, 'elements'>): boolean => enc.elements !== false;
-export const ultOn = (enc: Pick<EncounterDef, 'ult'>): boolean => enc.ult !== false;
+export const elementsOn = (enc: Pick<EncounterDef, 'elements'>): boolean => !!enc.elements;
+export const ultOn = (enc: Pick<EncounterDef, 'ult'>): boolean => !!enc.ult;
 
 /** Arena rule of the current boss phase, or null. */
 export function arenaOf(enc: EncounterDef, phase: number): ArenaTwist | null {

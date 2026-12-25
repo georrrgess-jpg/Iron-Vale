@@ -1,0 +1,90 @@
+/* ================= The rendered board (Ascendant, stream A3) =================
+   Active only under html.bk-on, which board_art.ts sets once the sprites have decoded; the images themselves come from
+   its one injected stylesheet. Without it the CSS crystal material in combat_frost.css still draws the whole board.
+   Loops and one-shots move transform / opacity only; every glow is a static paint. */
+
+/* ---------------------------------------------------------------- blocks */
+.bk-on .tile { overflow: hidden; border-radius: 13%; background: none center / 100% 100% no-repeat; box-shadow: none; font-size: 0; }
+/* the same block, lit from inside: hidden at rest, its opacity is the only thing that ever changes */
+.bk-on .tile::before { content: ''; left: 0; top: 0; width: 100%; height: 100%; border-radius: 0; transform: none; box-shadow: none; opacity: 0; background: none center / 100% 100% no-repeat; }
+.bk-on .piece .tile { box-shadow: 0 3px 5px rgba(0,0,0,.45); }
+.bk-on .tile::after { background: linear-gradient(90deg, rgba(255,255,255,0) 40%, rgba(255,255,255,.6) 50%, rgba(255,255,255,0) 60%); }
+
+/* ---------------------------------------------------------------- the forged board */
+.bk-on .combat-screen .board { border-color: transparent; border-radius: 10px;
+  background: radial-gradient(110% 90% at 50% 40%, #16263f 0%, #0c1728 60%, #070e1a 100%) padding-box;
+  box-shadow: 0 10px 22px rgba(0,0,0,.55); }
+.bk-on .combat-screen .board::before { content: ''; position: absolute; inset: -6px; z-index: 0; pointer-events: none; background: none center / 100% 100% no-repeat; }
+.bk-on .combat-screen .board .cell { z-index: 1; }
+.bk-on .combat-screen .board .board-lines { z-index: 1; } .bk-on .combat-screen .board .board-ghost { z-index: 2; }
+.bk-on .combat-screen .board .cell:not(.tile) { background: none center / 100% 100% no-repeat; box-shadow: none; border-radius: 13%; }
+/* combo heat sits outside the frame as light, not as extra outlines */
+.bk-on .combat-screen .cb-mid[data-combo="2"] .board { box-shadow: 0 10px 22px rgba(0,0,0,.55), 0 0 16px 3px rgba(98,216,255,.42); }
+.bk-on .combat-screen .cb-mid[data-combo="3"] .board { box-shadow: 0 10px 22px rgba(0,0,0,.55), 0 0 20px 4px rgba(255,138,76,.55); }
+.bk-on .combat-screen .cb-mid[data-combo="4"] .board { box-shadow: 0 10px 22px rgba(0,0,0,.55), 0 0 26px 6px rgba(255,138,76,.75); }
+.bk-on .combat-screen .cb-mid[data-combo="5"] .board { box-shadow: 0 10px 22px rgba(0,0,0,.55), 0 0 12px 3px rgba(255,240,228,.9), 0 0 32px 8px rgba(255,138,76,.9); }
+/* the frame's light strip flares on multi-line clears: a pre-painted ring, only its opacity moves (board.ts multiAccent) */
+.board .board-lit { position: absolute; inset: 1px; z-index: 0; border-radius: 10px; opacity: 0; pointer-events: none; --lit: 120,224,255;
+  box-shadow: 0 0 0 2px rgba(var(--lit),.95), 0 0 26px 8px rgba(var(--lit),.7), inset 0 0 18px rgba(var(--lit),.55); }
+.board .board-lit.hot { --lit: 255,150,92; }
+
+/* ---------------------------------------------------------------- special cells */
+.bk-on .combat-screen .board .cell.stone:not(.tile), .bk-on .combat-screen .board .cell.stone.cracked:not(.tile),
+.bk-on .combat-screen .board .cell.reserved:not(.tile):not(.stone) { background: none center / 100% 100% no-repeat; box-shadow: none; }
+.bk-on .combat-screen .board .cell.stone::after, .bk-on .combat-screen .board .cell.stone.cracked::after, .bk-on .combat-screen .board .cell.reserved::after { content: none; }
+.bk-on .combat-screen .board .cell.reserved.hexed:not(.tile):not(.stone) { box-shadow: inset 0 0 0 2px #ff3d68, inset 0 0 10px rgba(255,47,95,.55); }
+.bk-on .combat-screen .board .cell.tile.reserved { box-shadow: inset 0 0 0 2px var(--gold); }
+.bk-on .cell .gem.gem, .bk-on .cell .gem.heart { inset: 5%; background: none center / 100% 100% no-repeat; filter: none; }
+/* thorns bind the marked block; the countdown sits in a dark seal in the middle */
+.bk-on .cell .thorn, .bk-on .cell .thorn.due { inset: -3%; border-radius: 0; background: none center / 100% 100% no-repeat; box-shadow: none; color: #fff; font-size: calc(var(--cell) * .4); isolation: isolate; text-shadow: 0 1px 2px #1a0208; }
+.bk-on .cell .thorn::before { inset: 24%; z-index: -1; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #a11a34, #3c0512 78%); box-shadow: 0 0 0 1.5px #16030a, 0 0 0 2.5px rgba(255,120,140,.75); }
+.bk-on .cell .thorn.due::before { background: radial-gradient(circle at 50% 35%, #ff4766, #8c0a26 80%); box-shadow: 0 0 0 1.5px #16030a, 0 0 0 3px #ffb3c0, 0 0 10px 3px rgba(255,60,96,.8); }
+
+/* ---------------------------------------------------------------- lift, magnet, ghost */
+.bk-on .combat-screen .piece.floating { transition: rotate .16s ease-out, translate .1s ease-out; }
+.bk-on .combat-screen .piece.floating.lifted .tile { box-shadow: 0 14px 13px -4px rgba(0,0,0,.6); }
+.bk-on .combat-screen .piece.floating.lifted.snapped .tile { box-shadow: 0 7px 8px -2px rgba(0,0,0,.55), 0 0 9px 1px rgba(200,244,255,.6); }
+.bk-on .combat-screen .piece.floating .tile::before { transition: opacity .09s linear; }
+.bk-on .combat-screen .piece.floating.lifted .tile::before { opacity: .3; }
+.bk-on .combat-screen .piece.floating.lifted.snapped .tile::before { opacity: .75; }
+.bk-on .combat-screen .piece.floating.invalid .tile { box-shadow: 0 14px 13px -4px rgba(0,0,0,.6), 0 0 0 2px rgba(255,80,104,.85); }
+.bk-on .combat-screen .piece.floating.invalid .tile::before { opacity: 0; }
+/* valid: the block itself, already glowing in its seat. Invalid: a red broken outline and a cross (combat_frost.css) */
+.bk-on .ghost.ok { background: none center / 100% 100% no-repeat; border-radius: 13%; box-shadow: inset 0 0 0 1.5px #fff, 0 0 9px 1px rgba(var(--t-rgb), .75); }
+.bk-on .ghost.ok { animation-name: bkGhostIn; }
+@keyframes bkGhostIn { from { transform: scale(.86); opacity: .2; } to { transform: none; opacity: .78; } }
+.bk-on .ghost.ok::after { box-shadow: 0 0 14px 3px rgba(var(--t-rgb), .8); }
+.bk-on .ghost.bad { border-radius: 13%; background: rgba(255,50,80,.22); }
+
+/* ---------------------------------------------------------------- anticipation: a line about to clear charges up */
+.bk-on .cell.tile.willclear { box-shadow: 0 0 10px 2px rgba(var(--t-rgb), .85); z-index: 1; }
+.bk-on .cell.tile.willclear::before { opacity: 1; animation: bkCharge .42s ease-in-out infinite alternate; }
+.bk-on .cell.tile.willclear::after { content: none; }
+@keyframes bkCharge { from { opacity: .55; } to { opacity: 1; } }
+.bk-on .line-mark { border: 1.5px solid rgba(235,251,255,.95); border-radius: 7px; background: linear-gradient(180deg, rgba(190,242,255,.26), rgba(98,216,255,.08) 50%, rgba(190,242,255,.22)); box-shadow: 0 0 14px 2px rgba(98,216,255,.6); }
+
+/* ---------------------------------------------------------------- landing: the block arrives lit and cools down */
+.bk-on .cell.tile.tland::before { animation: bkCool .42s var(--gd, 0ms) ease-out both; }
+@keyframes bkCool { 0% { opacity: 1; } 30% { opacity: .9; } 100% { opacity: 0; } }
+
+/* ---------------------------------------------------------------- the clear canvas (board_fx.ts) */
+.bk-fx { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* a timing prompt owns the lower screen: whatever is still falling leaves at once, so nothing crosses the scale */
+.combat-screen.timing-live .bk-fx { opacity: 0; transition: opacity .1s linear; }
+.combat-screen .pill.bk-hit { animation: bkHit .26s ease-out; }
+@keyframes bkHit { 0% { scale: 1; } 35% { scale: 1.09; } 100% { scale: 1; } }
+
+/* ---------------------------------------------------------------- struggling device, reduced motion, contrast */
+.bk-on .combat-screen.fx-low .cell.tile.willclear { box-shadow: none; }
+.combat-screen.timing-live .cell.tile.willclear::before { animation-play-state: paused; }
+.bk-on.reduced .cell.tile.willclear::before, .reduced .bk-on .cell.tile.willclear::before, .bk-on .reduced .cell.tile.willclear::before { animation: none; opacity: 1; }
+.bk-on.reduced .cell.tile.tland::before, .bk-on .reduced .cell.tile.tland::before { animation: none; }
+.bk-on.reduced .ghost.ok, .bk-on .reduced .ghost.ok { animation: none; opacity: .78; }
+.bk-on.reduced .combat-screen .piece.floating { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bk-on .cell.tile.willclear::before { animation: none; opacity: 1; }
+  .bk-on .cell.tile.tland::before, .combat-screen .pill.bk-hit { animation: none; }
+  .bk-on .ghost.ok { animation: none; opacity: .78; }
+  .bk-on .combat-screen .piece.floating { transition: none; }
+}
+@media (forced-colors: active) { .bk-on .tile, .bk-on .tile::before { forced-color-adjust: none; } }

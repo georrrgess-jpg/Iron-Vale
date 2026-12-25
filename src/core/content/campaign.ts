@@ -192,8 +192,8 @@ function reversedKeepingWindups(p: EnemyDef['pattern']): EnemyDef['pattern'] {
 export function boardRules(ch: number, idx: number): Pick<EncounterDef, 'gems' | 'combo' | 'elements' | 'ult'> {
   const out: Pick<EncounterDef, 'gems' | 'combo' | 'elements' | 'ult'> = { combo: true };
   // one new idea at a time: elements join at 1-3, the hero's ultimate at 1-4
-  if (ch === 1 && idx <= 2) out.elements = false;
-  if (ch === 1 && idx <= 3) out.ult = false;
+  if (ch > 1 || idx >= 3) out.elements = true;
+  if (ch > 1 || idx >= 4) out.ult = true;
   if (ch > 1 || idx >= 3) out.gems = { every: 3, max: ch >= 6 ? 2 : 1, ...(ch >= 3 ? { hearts: true } : {}) };
   return out;
 }

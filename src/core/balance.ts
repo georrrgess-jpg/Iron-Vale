@@ -155,14 +155,14 @@ export const BOSS_DAMAGE_FACTOR = 1;
 /** Extra per-chapter boss damage multiplier (1 when absent). Raised with the board specials update (gems, combos, board clears and mechanic moves made bosses ~25 points easier).
  * Chapter 10: shorter, harder-hitting final boss (HP x0.85, damage x1.13) so planning shows (planned ~80-85% vs casual ~65-75%).
  * Chapters 1-2 raised again with the rarity step (Wolffangs 11 / Bellbreaker 11 Attack, docs/balance_report.md "Part I"). */
-export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.38, 2: 1.19, 3: 1.31, 4: 1.13, 5: 1.14, 6: 1.06, 7: 0.97, 8: 1.02, 9: 1.0, 10: 1.13, 11: 1.06 };
+export const BOSS_DAMAGE_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.5, 2: 1.4, 3: 1.5, 4: 1.32, 5: 1.32, 6: 1.28, 7: 1.15, 8: 1.2, 9: 1.18, 10: 1.32, 11: 1.24 };
 /** Extra per-chapter boss HP multiplier on top of BOSS_HP_FACTOR (shield and twin-weapon chapters). */
-export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 5: 0.9, 6: 0.92, 7: 0.87, 9: 1.1, 10: 0.85, 11: 0.8 };
+export const BOSS_HP_BY_CHAPTER: Readonly<Record<number, number>> = { 1: 1.2, 2: 1.25, 3: 1.15, 4: 1.05, 5: 1.05, 6: 1.2, 7: 1.05, 8: 1.2, 9: 1.35, 10: 1.05, 11: 1.0 };
 /**
  * Per-chapter multiplier on every regular (and Veteran) enemy intent's damage, on top of ENEMY_DAMAGE_PER_CHAPTER.
  * Found with `scripts/sim_combat.ts --fights`: two chained fights with no heal cost too much HP from chapter 6 on.
  */
-export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 7: 0.82, 8: 0.95, 9: 0.98, 10: 0.65, 11: 0.82 };
+export const CHAPTER_DAMAGE_TUNE: Readonly<Record<number, number>> = { 2: 1.1, 3: 1.15, 4: 1.2, 5: 1.25, 6: 1.25, 7: 1.08, 8: 1.2, 9: 1.18, 10: 0.88, 11: 1.05 };
 /**
  * Weapon Attack by id (Frostforge rarity pass, critic D3). The authored values in content/items.ts match; this table wins.
  *

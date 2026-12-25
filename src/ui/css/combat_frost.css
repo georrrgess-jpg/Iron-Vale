@@ -3,12 +3,12 @@
    audits measure (track geometry, board size, button heights). Everything animated is transform / opacity only. */
 
 /* ---------------------------------------------------------------- palette per block colour
-   Each colour has an identity: c1 emerald, c2 ruby, c3 fire topaz, c4 sapphire (saturated jewel tones). The same variables drive the
+   Each colour is an element: c1 Frost, c2 Ember, c3 Storm, c4 Ward. The same variables drive the
    tile, its ghost, the clear pop and its shards. */
-.c1, .tile.c1 { --t-hi: #d2fff0; --t-face: #17e8a6; --t-mid: #0fc98e; --t-lo: #078a68; --t-deep: #034434; --t-rgb: 23,232,166; }
-.c2, .tile.c2 { --t-hi: #ffd9e1; --t-face: #ff3a5e; --t-mid: #ef1848; --t-lo: #b00c38; --t-deep: #5a0420; --t-rgb: 255,58,94; }
-.c3, .tile.c3 { --t-hi: #ffe6cc; --t-face: #ff9a1f; --t-mid: #ff7d0f; --t-lo: #c85406; --t-deep: #622602; --t-rgb: 255,154,31; }
-.c4, .tile.c4 { --t-hi: #dbe6ff; --t-face: #4a7dff; --t-mid: #2f5cf2; --t-lo: #1c3bc0; --t-deep: #0c1866; --t-rgb: 74,125,255; }
+.c1, .tile.c1 { --t-hi: #dcfbff; --t-face: #35d6fb; --t-mid: #12b0e6; --t-lo: #0a78b4; --t-deep: #053a5e; --t-rgb: 96,226,255; }
+.c2, .tile.c2 { --t-hi: #ffd8c4; --t-face: #ff4a22; --t-mid: #e8261a; --t-lo: #a80f16; --t-deep: #4f040c; --t-rgb: 255,92,44; }
+.c3, .tile.c3 { --t-hi: #ffe6c0; --t-face: #ffa01c; --t-mid: #f98408; --t-lo: #bd5602; --t-deep: #5a2500; --t-rgb: 255,166,40; }
+.c4, .tile.c4 { --t-hi: #d3e0ff; --t-face: #3f6bff; --t-mid: #2347ee; --t-lo: #1528b4; --t-deep: #080f58; --t-rgb: 92,136,255; }
 
 /* ---------------------------------------------------------------- board frame: forged steel, glacier hairline */
 .combat-screen .board {

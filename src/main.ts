@@ -63,6 +63,9 @@ import './ui/screens/league';
 import './ui/css/league.css';
 // Frostforge combat restyle (crystal blocks, energy sweep, steel HUD) loads after every other combat stylesheet
 import './ui/css/combat_frost.css';
+// the rendered board set, its clear canvas and the forged timing sweep
+import './ui/css/board_art.css';
+import './ui/css/sweep3.css';
 // the Frostforge shell layer (chamfered frames for menus, Home, rows and counters) comes after everything
 import './ui/css/frostforge.css';
 import { maybeCelebratePending } from './ui/levelup';

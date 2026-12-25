@@ -1,7 +1,7 @@
 """Ironvale chests: four tiers rendered with one camera so stills, icons and opening frames always line up.
 
   python chests.py <tier> <out_dir> still [size] [samples]      closed still, full square frame
-  python chests.py <tier> <out_dir> seq [size] [samples] [n]    n opening frames f00.png ..
+  python chests.py <tier> <out_dir> seq <size> <samples> <scene frames ..>   opening frames f<scene frame>.png
   python chests.py <tier> <out_dir> frame <i> [size] [samples]  one frame (for look-dev)
 
 Tiers: victory (steel and timber), epic (dark steel, violet crystal), free (frost crate), vault (aurora reliquary).
@@ -13,6 +13,7 @@ from mathutils import Vector
 TIER, OUT, MODE = sys.argv[1], sys.argv[2], sys.argv[3]
 REST = [int(a) for a in sys.argv[4:]]
 N = 18
+# scene frames: 0-5 the seal turns (one step per tap), 6 it breaks, 7-14 the lid swings, 16 at rest
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
@@ -274,13 +275,13 @@ def lock(plate, gemm, trim, halo, y=-D / 2 - .1, z=H - .06, r=.36, n=6, shape='h
             if k < 0: h.location = (0, 0, 0); h.rotation_euler = (0, 0, 0); h.scale = (1, 1, 1); continue
             t = (k + .6) / 5
             # the turn is -120 deg, so undo it for the flight direction
-            dx, dz = s * 2.2 * t, 1.0 * t - 2.6 * t * t; a = math.radians(120)
-            h.location = (dx * math.cos(a) + dz * math.sin(a), -1.2 * t, -dx * math.sin(a) + dz * math.cos(a)); h.rotation_euler = (1.8 * t, s * 3.4 * t, s * 1.6 * t)
-            kk = max(.001, 1 - max(0, t - .55) * 2.2); h.scale = (kk,) * 3
+            dx, dz = s * 1.25 * t, .95 * t - 1.9 * t * t; a = math.radians(120)
+            h.location = (dx * math.cos(a) + dz * math.sin(a), -.8 * t, -dx * math.sin(a) + dz * math.cos(a)); h.rotation_euler = (1.8 * t, s * 3.4 * t, s * 1.6 * t)
+            kk = max(.001, 1 - max(0, t - .4) * 2.0); h.scale = (kk,) * 3
         st.hide_render = k >= 0
         for q, a, v in shards:
             q.hide_render = k < 0 or k > 5
-            if k >= 0: t = (k + .7) / 5; q.location = (math.cos(a) * v * 1.9 * t, -.1 - 1.4 * t, math.sin(a) * v * 1.8 * t - 1.5 * t * t); q.rotation_euler = (3 * t * v, 4 * t, 2 * t); q.scale = (max(.001, 1 - .16 * k),) * 3
+            if k >= 0: t = (k + .7) / 5; q.location = (math.cos(a) * v * 1.25 * t, -.1 - .9 * t, math.sin(a) * v * 1.35 * t - 1.0 * t * t); q.rotation_euler = (3 * t * v, 4 * t, 2 * t); q.scale = (max(.001, 1 - .16 * k),) * 3
     ANIM.append(pose); return g, turn
 
 def open_lid(hinge, glow, top=108):
@@ -307,8 +308,8 @@ if TIER == 'victory':
     lock(steel, ice, copper, '#62d8ff', r=.4)
     open_lid(hinge, interior('#5fd2ff', '#ffffff'))
 elif TIER == 'epic':
-    dark = paint('dark', '#6a6ca8', '#1c1b40', '#e9e2ff', .28, .35)
-    slab = paint('slab', '#43307e', '#150e34', '#a892f0', .4, .15, edge_amt=.7)
+    dark = paint('dark', '#7c7ec4', '#24234e', '#e9e2ff', .28, .35)
+    slab = paint('slab', '#5a3cae', '#1b1242', '#a892f0', .62, .05, edge_amt=.7, spec=.2)
     trimm = paint('trimm', '#aeb8e4', '#3a4078', '#ffffff', .24, .35)
     vio = crystal('vio', '#4708b0', '#9a2cff', '#e8b8ff', .5)
     prof = [(-D / 2, 0), (-D / 2, .2), (-D / 2 + .3, .62), (0, .8), (D / 2 - .3, .62), (D / 2, .2), (D / 2, 0)]
@@ -328,34 +329,42 @@ elif TIER == 'free':
     w = 2.1; d = 1.42; h = .98
     fr = paint('fr', '#a9d3ee', '#35608c', '#ffffff', .32, .3)
     pn = paint('pn', '#3f86bd', '#153a62', '#a8e4ff', .45, .1, grain=1, edge_amt=.5)
-    snow = paint('snow', '#ffffff', '#9ec8e8', '#ffffff', .8, 0, edge_amt=.2, spec=.2)
+    snow = paint('snow', '#bdd6ee', '#4a80c0', '#f4fbff', .9, 0, edge_amt=.12, spec=.1)
     ice = crystal('ice2', '#0a7cc8', '#35ccff', '#dffaff', .55)
     chest_body(fr, pn, fr, snow, planks=3, post=.26, w=w, d=d, h=h)
     pr_h = .62; pr = arc(6, d, pr_h, .16)
     hinge, L = lid_from(pr, fr, pn, snow, w=w, d=d, h=h, band=.26)
     # a cap of snow with drips over the front, icicles under the rim
-    def drift(x, y, z, r, sc):
-        """A snow blob whose underside is pushed out to the lid surface, so nothing shows inside the open lid."""
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=r, segments=32, ring_count=18); o = bpy.context.object; o.data.materials.clear()
-        for v in o.data.vertices:
-            q = Vector((v.co.x * sc[0] + x, v.co.y * sc[1] + y, v.co.z * sc[2] + z)); a = math.atan2(q.z - .1, q.y); rad = math.hypot(q.y, q.z - .1)
-            cy, cz = math.cos(a), math.sin(a); lim = .97 / math.sqrt((cy / (d / 2)) ** 2 + (max(0, cz) / (pr_h - .1)) ** 2)
-            if rad < lim: q.y, q.z = cy * lim, .1 + cz * lim
-            v.co = q
-        finish(o, snow, L, bevel=0)
-    for b_ in ((0, .02, .47, .62, (1.42, .92, .3)), (-.62, -.12, .45, .4, (1.05, 1.1, .4)), (.56, .06, .47, .46, (1.0, .95, .4)), (-.34, -.42, .37, .27, (1.2, .9, .7)), (.36, -.44, .36, .24, (1.2, .9, .7)), (.04, -.32, .5, .3, (1.2, 1, .5))): drift(*b_)
+    def drape(x0, x1, front, back, thick, seed, nx=64, ny=34):
+        """Snow lying on the lid: a height field over the barrel with a wavy front edge that rolls over and drips."""
+        v = []; f = []
+        def edge(x): return front + math.radians(8 * math.sin(x * 5.1 + seed) + 6 * math.sin(x * 11.3 + seed * 2.3) + 3 * math.sin(x * 19 + seed))
+        for i in range(nx + 1):
+            u = i / nx; x = x0 + (x1 - x0) * u; e0 = edge(x); side = min(u, 1 - u) * (x1 - x0)
+            e0 += math.radians(26) * max(0, 1 - side / .22) ** 2      # the drift rounds off towards its ends
+            for j in range(ny + 1):
+                w_ = j / ny; a_ = e0 + (back - e0) * w_; arc_d = min((a_ - e0) * d / 2, (back - a_) * d / 2, side)
+                lip = min(1, max(0, arc_d) / .13); h_ = thick * math.sqrt(max(0, 1 - (1 - lip) ** 2)) * (1 + .16 * math.sin(x * 4.3 + seed) + .1 * math.sin(x * 9 + a_ * 3)) - .02
+                y = -d / 2 * math.cos(a_); z = .16 + (pr_h - .16) * math.sin(a_) ** .85; n_ = Vector((0, y / (d / 2) ** 2, (z - .1) / (pr_h - .1) ** 2)).normalized()
+                v.append((x, y + n_.y * h_, z + n_.z * h_))
+        for i in range(nx):
+            for j in range(ny): q = i * (ny + 1) + j; f.append((q, q + 1, q + ny + 2, q + ny + 1))
+        mesh(v, f, snow, L, bevel=0, outline=0); return edge
+    drape(-w / 2 + .2, w / 2 - .2, math.radians(42), math.radians(150), .13, 1.2)
+    for s_ in (-1, 1): drape(s_ * (w / 2 - .08) - .17, s_ * (w / 2 - .08) + .17, math.radians(58), math.radians(140), .2, 3 + s_)
+    for sx in (-1, 1): box(sx * (w / 2 - .06), -d / 2 + .0, .2, .34, .3, .07, snow, root, bevel=.035)      # snow on the front feet
     for i, (x, l) in enumerate(((-.8, .3), (-.62, .2), (-.42, .34), (.44, .24), (.6, .36), (.8, .22))):
         shard(l, .05, ice, L, (x, -d / 2 - .06, .02), (math.pi, 0, 0), n=5, waist=.3, outline=INK * .7)
     lock(fr, ice, pn, '#9ff0ff', y=-d / 2 - .1, z=h - .08, r=.36, n=6)
     open_lid(hinge, interior('#8fe8ff', '#ffffff', w - .3, d - .3, h - .1))
 else:  # vault
     root.rotation_euler = (0, 0, math.radians(-14))
-    st = paint('vst', '#56789f', '#101d34', '#d6f2ff', .26, .55)
-    dk = paint('vdk', '#2b4164', '#0a1222', '#7fb6e0', .3, .5)
-    cy = crystal('vcy', '#0a4fa8', '#1cb4f8', '#b8f4ff', .45, .55)
-    cr = crystal('vcr', '#7a0628', '#ff1f52', '#ffb4c8', .5, .55)
-    cys = crystal('vcys', '#0a5cb4', '#1cc4ff', '#c8f8ff', .6)
-    crs = crystal('vcrs', '#8a0830', '#ff2454', '#ffc0d2', .6)
+    st = paint('vst', '#7fa2cc', '#1b2e50', '#e6f8ff', .28, .35)
+    dk = paint('vdk', '#3c5784', '#101b32', '#9fd0f4', .32, .3)
+    cy = crystal('vcy', '#052f70', '#0888dc', '#6fdcff', .34, .74)
+    cr = crystal('vcr', '#520320', '#d80f3c', '#ff7c9c', .36, .74)
+    cys = crystal('vcys', '#063c88', '#0c9cec', '#8ce6ff', .4)
+    crs = crystal('vcrs', '#66041f', '#e4123f', '#ff90aa', .4)
     lc = light_mat('lc', '#36e6ff', 3.2); lr = light_mat('lr', '#ff2f5f', 3.0)
     def octa(r0, r1, z0, z1, mat, par, n=8, **k):
         o_ = math.pi / n; v = [(math.cos(o_ + i * 2 * math.pi / n) * r0, math.sin(o_ + i * 2 * math.pi / n) * r0, z0) for i in range(n)] + [(math.cos(o_ + i * 2 * math.pi / n) * r1, math.sin(o_ + i * 2 * math.pi / n) * r1, z1) for i in range(n)]
@@ -375,8 +384,11 @@ else:  # vault
         rib = box(.17, 0, .22, .14, .34, .5, st, t, bevel=.04); rib.rotation_euler = (0, math.radians(-7), 0)
         petals.append((t, i))
     # the heart, an aurora flame seen through the crystal
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=.34); core = bpy.context.object; core.scale = (1, 1, 1.7); core.location = (0, 0, 1.16); core.parent = root; core.data.materials.append(light_mat('core', '#ffd6e4', 5))
-    ce = MATS['core'].node_tree.nodes['E']
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=.34); core = bpy.context.object; core.scale = (1, 1, 1.7); core.location = (0, 0, 1.16); core.parent = root; core.data.materials.append(light_mat('core', '#ffffff', 1))
+    ce = MATS['core'].node_tree.nodes['E']; cn = MATS['core'].node_tree
+    tc_ = cn.nodes.new('ShaderNodeTexCoord'); sx_ = cn.nodes.new('ShaderNodeSeparateXYZ'); rp = cn.nodes.new('ShaderNodeValToRGB'); mr_ = cn.nodes.new('ShaderNodeMapRange')
+    mr_.inputs[1].default_value = -.34; mr_.inputs[2].default_value = .34; cn.links.new(tc_.outputs['Object'], sx_.inputs[0]); cn.links.new(sx_.outputs[2], mr_.inputs[0]); cn.links.new(mr_.outputs[0], rp.inputs[0])
+    re_ = rp.color_ramp.elements; re_[0].color = hexc('#ff1f52'); re_[1].color = hexc('#36e6ff'); k_ = re_.new(.5); k_.color = hexc('#fff2f8'); cn.links.new(rp.outputs[0], ce.inputs[0])
     pl = []
     for col, x in (('#ff2f5f', -.26), ('#36e6ff', .26)):
         ld = bpy.data.lights.new('c', 'POINT'); ld.color = hexc(col)[:3]; ld.energy = 50; ld.shadow_soft_size = .3; lo = bpy.data.objects.new('c', ld); S.collection.objects.link(lo); lo.parent = root; lo.location = (x * 2.4, -.95, 1.3); pl.append(ld)
@@ -396,8 +408,8 @@ else:  # vault
         crown.location = (0, 0, 2.32 + .05 * math.sin(f) * (f < 6) + .42 * b); crown.rotation_euler = (0, 0, 3 * t); crown.scale = (1, 1, 1)
         for e, sp, tilt, z, ax in R:
             s = 1 if tilt > 0 else -1; e.rotation_euler = (math.radians(tilt * (1 - u)), math.radians(9 * s * (1 - u)), 0); sp.rotation_euler = (0, 0, s * (f * .16 + 1.6 * ease(f / 8) + 1.2 * u)); e.location = (0, 0, z + (.55 if s < 0 else -.62) * u); k = 1 + .1 * u; e.scale = (k, k, k)
-        ce.inputs[1].default_value = 5 + f * .3 + 12 * u; core.scale = (1 + .5 * u, 1 + .5 * u, 1.7 + .7 * u)
-        for l_ in pl: l_.energy = 50 + 4 * f + 110 * u
+        ce.inputs[1].default_value = 1.05 + f * .03 + .3 * u; core.scale = (1 + .12 * u, 1 + .12 * u, 1.7 + .55 * u)
+        for l_ in pl: l_.energy = 34 + 3 * f + 60 * u
         for o, i in orb:
             a = i * 2 * math.pi / 5 + .5 + t * 1.5; rr = 1.28 + .1 * u; o.location = (math.cos(a) * rr, math.sin(a) * rr * .9, .55 + .33 * i + .1 * math.sin(i * 2 + 5 * t)); o.rotation_euler = (.3 * i, .4, a)
     ANIM.append(pose)
@@ -432,5 +444,4 @@ def shot(f, size, samples, name):
 if MODE == 'still': shot(0, REST[0] if REST else 760, REST[1] if len(REST) > 1 else 72, 'still.png')
 elif MODE == 'frame': shot(REST[0], REST[1] if len(REST) > 1 else 320, REST[2] if len(REST) > 2 else 24, f't{REST[0]:02d}.png')
 else:
-    n = REST[2] if len(REST) > 2 else N
-    for f in range(n): shot(f, REST[0] if REST else 440, REST[1] if len(REST) > 1 else 36, f'f{f:02d}.png')
+    for f in REST[2:] or [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16]: shot(f, REST[0], REST[1], f'f{f:02d}.png')

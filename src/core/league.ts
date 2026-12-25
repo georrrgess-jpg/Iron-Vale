@@ -413,7 +413,7 @@ export function challengerEncounter(c: Challenger): { encounter: EncounterDef; m
   e.name = c.name;
   if (c.twist === 'berserk') e.enrage = { at: 0.5, mult: Math.max(1.3, e.enrage?.mult ?? 1) };
   if (c.twist === 'warded') e.mechanics = [...(e.mechanics ?? []).filter((m) => m.kind !== 'shielded'), { kind: 'shielded', every: 2 }];
-  return { encounter: { enemy: e, startCells: [], combo: true, gems: { every: 3, max: 1, hearts: true } }, mods };
+  return { encounter: { enemy: e, startCells: [], combo: true, elements: true, ult: true, gems: { every: 3, max: 1, hearts: true } }, mods };
 }
 
 /** Glory a fight would pay or cost (for the challenger cards and the result rows). */

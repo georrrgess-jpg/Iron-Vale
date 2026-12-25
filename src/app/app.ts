@@ -358,7 +358,7 @@ class App {
       const s = store.save;
       const ch = Number(/^c(\d+)/.exec(s.selectedMission ?? '')?.[1] ?? 1);
       const want: Record<string, string[]> = {
-        home: [`bg_map_c${ch}`, 'bg_hall', 'chest_closed', `wpn_${s.loadout.weapon}`],
+        home: [`bg_map_c${ch}`, 'chest_closed', `wpn_${s.loadout.weapon}`],
         campaign: ['chest_closed', 'crest_bell', 'crest_briar', 'crest_anchor', `bg_map_c${Math.min(11, ch + 1)}`],
         armory: s.ownedWeapons.slice(0, 12).map((w) => `wpn_${w}`),
         heroes: s.ownedSkins.map((k) => `${k.split('_')[0]}_${k.split('_').slice(1).join('_')}_idle`),

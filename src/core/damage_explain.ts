@@ -15,10 +15,12 @@
  */
 import type { CombatState, HeroId, Intent, TimingGrade, WeaponDef } from './types';
 import type { CombatMods } from './mods';
-import { ARMOR_HP_FACTOR, BRACE_GUARD, SHELL_GUARD, SHIELDED_FACTOR, STREAK, COMBO_UNITS, BOARD_CLEAR_UNITS, GEM_UNITS, HEART_HEAL, applyWard, incomingCalc, strikeCalc, flatGuard, naturalGuard, HERO_ABILITY } from './combat';
+import { ARMOR_HP_FACTOR, BRACE_GUARD, SHELL_GUARD, SHIELDED_FACTOR, STREAK, COMBO_UNITS, BOARD_CLEAR_UNITS, GEM_UNITS, HEART_HEAL, applyWard, attackCovered, incomingCalc, strikeCalc, flatGuard, naturalGuard, HERO_ABILITY } from './combat';
 import { GUARD_CAP, GUARD_PER_LINE, LINE_UNITS, lineUnits } from './board';
 import { GUARD_REDUCTION, STRIKE_MULT } from './timing';
 import { MASTERY_MULTIPLIERS } from './balance';
+import { ELEMENT_MAX, WEAK_MULT } from './elements';
+import { ULT_PER_LINE, ULT_PER_PERFECT, ULTIMATES } from './ultimates';
 
 const MASTERY_MAX_MULT = MASTERY_MULTIPLIERS[MASTERY_MULTIPLIERS.length - 1];
 
@@ -176,6 +178,7 @@ export function explainStrike(state: CombatState, weapon: WeaponDef, hero: HeroI
     run *= c.masteryMult;
     push({ key: 'mastery', label: DAMAGE_TERMS.mastery, value: c.masteryMult, op: 'mult', note: `Weapon mastery: ${pct(c.masteryMult)} damage.` }, run);
   }
+  grade = c.grade; // Kite's Gale Dance lands the strike Perfect whatever the tap was
   run *= c.gradeMult;
   const gradeNote = grade === 'perfect' ? `${DAMAGE_TERMS.perfect} timing: ${pct(c.gradeMult)} damage.` : grade === 'good' ? `${DAMAGE_TERMS.good} timing: ${pct(c.gradeMult)} damage.` : `Timing adds ${DAMAGE_TERMS.good} ${pct(STRIKE_MULT.good)} or ${DAMAGE_TERMS.perfect} ${pct(STRIKE_MULT.perfect)}.`;
   push({ key: 'grade', label: grade === 'miss' ? DAMAGE_TERMS.noBonus : `${gradeName(grade)} timing`, value: c.gradeMult, op: 'mult', note: gradeNote }, run);
@@ -183,6 +186,10 @@ export function explainStrike(state: CombatState, weapon: WeaponDef, hero: HeroI
     // run-only boons ride the 'mastery' row kind (a bonus multiplier), so popups and chips treat them alike
     run *= c.boonFactor;
     push({ key: 'mastery', label: 'Boons', value: c.boonFactor, op: 'mult', note: `Your Belfry boons: ${pct(c.boonFactor)} damage.` }, run);
+  }
+  if (c.ultFactor !== 1) {
+    run *= c.ultFactor;
+    push({ key: 'mastery', label: ULTIMATES.nyx.name, value: c.ultFactor, op: 'mult', note: `${ULTIMATES.nyx.name}: this strike hits ×${fmt(c.ultFactor)}.` }, run);
   }
   if (c.armored) {
     run *= c.armorFactor;
@@ -216,9 +223,9 @@ export function explainStrike(state: CombatState, weapon: WeaponDef, hero: HeroI
 // ---------------------------------------------------------------- guard
 
 /** Guard value the player has banked this turn (what `explainGuard` subtracts), with its parts. */
-export function guardParts(state: CombatState): { natural: number; ability: number; bonus: number; total: number; lines: number } {
+export function guardParts(state: CombatState): { natural: number; ability: number; bonus: number; surge: number; total: number; lines: number } {
   const lines = state.bank.clears.reduce((n, k) => n + k.rows.length + k.cols.length, 0);
-  return { natural: naturalGuard(state), ability: state.bank.abilityGuard, bonus: state.bank.bonusGuard ?? 0, total: flatGuard(state), lines };
+  return { natural: naturalGuard(state), ability: state.bank.abilityGuard, bonus: state.bank.bonusGuard ?? 0, surge: state.bank.surgeGuard ?? 0, total: flatGuard(state), lines };
 }
 
 function guardTip(state: CombatState, intent: Intent, g: ReturnType<typeof guardParts>, covered: boolean): string {
@@ -235,7 +242,8 @@ function guardTip(state: CombatState, intent: Intent, g: ReturnType<typeof guard
 export function explainGuard(state: CombatState, hero: HeroId, grades: readonly TimingGrade[] = [], opts: { covered?: boolean } = {}): Breakdown {
   const intent = state.enemy.intent;
   const g = guardParts(state);
-  const covered = !!opts.covered || (intent.damage > 0 && g.total >= intent.damage);
+  const covered = !!opts.covered || attackCovered(state);
+  const thrown = intent.damage > 0 && (state.reflect ?? 0) > 0;
   const use = covered ? [] : grades;
   const calc = incomingCalc(intent, g.total, use);
   const ward = state.wardBlock ?? 0;
@@ -243,7 +251,7 @@ export function explainGuard(state: CombatState, hero: HeroId, grades: readonly 
   const rows: ExplainRow[] = [];
   let run = intent.damage;
   const push = (r: Omit<ExplainRow, 'after'>, after: number) => rows.push({ ...r, after: r2(after) });
-  push({ key: 'attack', label: intent.name, value: intent.damage, op: 'base', note: `The foe's attack${intent.hits > 1 ? `, in ${intent.hits} pulses` : ''}.` }, run);
+  push({ key: 'attack', label: intent.name, value: intent.damage, op: 'base', note: `The foe's attack${intent.hits > 1 ? `, in ${intent.hits} pulses` : ''}${state.enemy.chilledFrom && state.enemy.chilledFrom > intent.damage ? `, chilled from ${state.enemy.chilledFrom}` : ''}.` }, run);
   if (g.natural > 0 || g.lines > 0) {
     const capped = g.lines * GUARD_PER_LINE > GUARD_CAP;
     run = Math.max(0, run - g.natural);
@@ -261,7 +269,13 @@ export function explainGuard(state: CombatState, hero: HeroId, grades: readonly 
     run = Math.max(0, run - g.bonus);
     push({ key: 'guardBonus', label: 'Bonus guard', value: -g.bonus, op: 'add', note: `Weapon bonus: +${g.bonus} ${DAMAGE_TERMS.guard}, above the cap.` }, run);
   }
-  if (covered) {
+  if (g.surge > 0) {
+    run = Math.max(0, run - g.surge);
+    push({ key: 'guardBonus', label: 'Ward surge', value: -g.surge, op: 'add', note: `A full Ward meter adds ${g.surge} ${DAMAGE_TERMS.guard}, above the cap.` }, run);
+  }
+  if (thrown) {
+    push({ key: 'covered', label: ULTIMATES.bast.name, value: 0, op: 'cap', note: 'The whole attack is blocked and thrown back.' }, 0);
+  } else if (covered) {
     push({ key: 'covered', label: 'Covered', value: 0, op: 'cap', note: `${DAMAGE_TERMS.guard} ${g.total} covers the ${intent.damage} attack. No timing needed.` }, 0);
   } else if (intent.damage > 0) {
     calc.pulses.forEach((p, i) => {
@@ -354,6 +368,10 @@ export function guideCards(): GuideCard[] {
       text: `Finish a tray with a clear ${STREAK.every} trays in a row for +${STREAK.bonus} ${DAMAGE_TERMS.attack}. Brace and Shell add ${DAMAGE_TERMS.guard} above the cap. Each weapon family adds its own perk.` },
     { id: 'board', icon: 'lines', title: 'Gems, combos, board clears', chips: [`${DAMAGE_TERMS.gem} +${GEM_UNITS}`, `${DAMAGE_TERMS.heart} +${HEART_HEAL} HP`, `${DAMAGE_TERMS.combo} ×${comboAt()}: +${COMBO_UNITS[comboAt()]}`, `${DAMAGE_TERMS.boardClear} +${BOARD_CLEAR_UNITS}`],
       text: `Clear the line through a ${DAMAGE_TERMS.gem} for +${GEM_UNITS} ${DAMAGE_TERMS.attack}, or through a ${DAMAGE_TERMS.heart} to heal. Clear with all three pieces of a tray for a ${DAMAGE_TERMS.combo}, and empty the whole board for a ${DAMAGE_TERMS.boardClear}.` },
+    { id: 'elements', icon: 'bonus', title: 'Tile colours are elements', chips: [`${ELEMENT_MAX} tiles = 1 surge`, `Weakness +${Math.round((WEAK_MULT - 1) * 100)}%`],
+      text: 'Every tile you clear charges its colour. A full meter surges with your strike: Ember burns, Frost chills, Storm adds Attack, Ward guards and heals. Two different surges in one turn set off a reaction. The badge by the foe shows its weakness.' },
+    { id: 'ult', icon: 'target', title: 'Your ultimate', chips: [`Line +${ULT_PER_LINE}%`, `${DAMAGE_TERMS.perfect} +${ULT_PER_PERFECT}%`],
+      text: 'Lines and Perfects charge it, and the charge stays between the fights of a mission. Fire it any time while you place pieces: it never costs the turn.' },
     { id: 'foes', icon: 'armor', title: 'Foe moves to read', chips: [DAMAGE_TERMS.barrier, DAMAGE_TERMS.stone, DAMAGE_TERMS.hex, 'Mend', 'Enrage', 'Windup'],
       text: `A ${DAMAGE_TERMS.barrier} absorbs part of your strike unless it breaks armor. ${DAMAGE_TERMS.stone}s need two clears. ${DAMAGE_TERMS.hex} seals your fullest row for a tray. Mend heals the foe unless an armor break cancels it. Enraged foes hit harder; a Windup means a big hit next.` },
   ];
@@ -425,4 +443,13 @@ export const COACH = {
   windup: 'Windup: a big hit comes next turn',
   combo: `${DAMAGE_TERMS.combo}: clear with all 3 for +${COMBO_UNITS[comboAt()]} ${DAMAGE_TERMS.attack}`,
   boardClear: `Empty the board: +${BOARD_CLEAR_UNITS} ${DAMAGE_TERMS.attack}`,
+  siphon: 'Siphon: this move drains your fullest meter',
+  cleanse: 'Cleanse: this move shakes off your Burn',
+  reaction: 'Two surges in one turn set off a reaction',
+  /** elements (1-3), then the ultimate (1-4): one idea at a time, each shown once in the coach line */
+  elements: `Tile colours are elements. Clear ${ELEMENT_MAX} of one colour to fill its meter.`,
+  surge: 'Meter full: it surges with this strike.',
+  weak: `The badge by the foe is its weakness: that surge is ${Math.round((WEAK_MULT - 1) * 100)}% stronger.`,
+  ult: 'Lines and Perfects charge your ultimate, bottom right.',
+  ultReady: 'Ultimate ready! Fire it any time. It never ends your turn.',
 } as const;

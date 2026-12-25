@@ -18,7 +18,10 @@
  *              single clears (setup-heavy play).
  * Timing profiles draw each Strike/Guard input independently from fixed grade probabilities.
  * Garrick uses Brace when the announced attack deals >= 12 and it is ready. A jam takes the first
- * offered Breakout. HP carries between the encounters of a mission, as in the game.
+ * offered Breakout. HP and the ultimate meter carry between the encounters of a mission, as in the game.
+ * Elements: planned and setup count the colours they clear and like to fill a meter (more so the foe's weakness);
+ * casual and greedy ignore colour, so their surges are the ones that simply happen. Every bot fires its ultimate when
+ * it is ready and useful (Bast and Brann wait for a real attack, Vela for a crowded board).
  */
 import { writeFileSync } from 'node:fs';
 import {
@@ -26,6 +29,8 @@ import {
   type CombatContext,
 } from '../src/core/combat';
 import type { CombatMods } from '../src/core/mods';
+import { ELEMENT_IDS, ELEMENT_MAX, elementGain, elementOf, type ElementId } from '../src/core/elements';
+import { arenaOf, elementsOn, modsOf, surgeNow, ultimateReady, useUltimate, weaknessOf } from '../src/core/combat';
 import { applyPlacement, canPlace, emptyCount, GUARD_CAP, GUARD_PER_LINE, LINE_UNITS } from '../src/core/board';
 import { MISSIONS, bossMissionId, getMission } from '../src/core/content/campaign';
 import { getHero, getWeapon, WEAPONS } from '../src/core/content/items';
@@ -61,12 +66,20 @@ function grade(rng: Prng, prof: { perfect: number; good: number }, widen = 0): T
 
 interface SimBank { units: number; guardLines: number; chain: number; charges: number; spearRow: boolean; spearCol: boolean; spearDone: boolean; clears: number; breakExtra: number; maxLines: number; lanceDone?: boolean; bonusGuard?: number; cross?: number;
   /** depth pass: combo count, whole stones (sticky), gems still out, hearts claimed (HP healed) */
+  charge?: Record<ElementId, number>; surge?: number;
   combo?: number; stick?: number[]; gems?: number[]; hearts?: number[]; heal?: number }
 
-function stepPlacement(board: TileColor[], reserved: readonly number[], cells: ReadonlyArray<readonly [number, number]>, anchor: number, bank: SimBank, w: WeaponDef, armored: boolean): { board: TileColor[]; bank: SimBank; lines: number } | null {
+function stepPlacement(board: TileColor[], reserved: readonly number[], cells: ReadonlyArray<readonly [number, number]>, anchor: number, bank: SimBank, w: WeaponDef, armored: boolean, color: TileColor = 1): { board: TileColor[]; bank: SimBank; lines: number } | null {
   if (!canPlace(board, reserved, cells, anchor)) return null;
-  const r = applyPlacement(board, reserved, cells, anchor, 1);
+  const r = applyPlacement(board, reserved, cells, anchor, color);
   const b = { ...bank };
+  if (r.lines > 0 && simEl && b.charge) {
+    const ch = { ...b.charge };
+    const mine = new Set(r.placed);
+    for (const i of r.clearedCells) { const e = elementOf(mine.has(i) ? color : board[i]); if (e) ch[e] += simEl.gain[e]; }
+    for (const e of ELEMENT_IDS) if (ch[e] >= ELEMENT_MAX) { ch[e] -= ELEMENT_MAX; b.surge = (b.surge ?? 0) + simEl.worth[e]; }
+    b.charge = ch;
+  }
   const own = w.trait !== 'maul_two_line_guard' && w.trait !== 'lance_edge_break';
   if (r.lines > 0) {
     // whole stones only crack (stay occupied, become plain cells for this plan)
@@ -119,6 +132,8 @@ function stepPlacement(board: TileColor[], reserved: readonly number[], cells: R
 let simCross = 0;
 /** combo / board clear rules of the encounter being simulated (campaign fights). */
 let simCombo = false;
+/** elements of the encounter being simulated: charge per tile, and what one surge is worth to a planner (in Attack). */
+let simEl: { gain: Record<ElementId, number>; worth: Record<ElementId, number> } | null = null;
 
 function holes(board: TileColor[]): number {
   let n = 0;
@@ -139,7 +154,7 @@ function nearLines(board: TileColor[]): number {
 }
 
 function leafScore(policy: PolicyId, board: TileColor[], bank: SimBank, w: WeaponDef, s: CombatState, armored: boolean): number {
-  let units = bank.units;
+  let units = bank.units + (bank.surge ?? 0);
   if (w.family === 'bow' && bank.clears > 0 && emptyCount(board) >= 32) units++;
   const natural = Math.min(GUARD_CAP, bank.guardLines * GUARD_PER_LINE);
   const guard = natural + (bank.bonusGuard ?? 0);
@@ -168,6 +183,7 @@ type Plan = Array<[number, number]>;
 function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
   const armored = s.enemy.maxArmor > 0 && !s.enemy.armorBroken && s.enemy.armor > 0;
   const startBank: SimBank = { units: 0, guardLines: 0, chain: s.bank.chain, charges: s.hammerCharges, spearRow: s.bank.spearRow, spearCol: s.bank.spearCol, spearDone: s.bank.spearAwarded, clears: s.bank.clears.length, breakExtra: 0, maxLines: 0,
+    ...(simEl && s.elements && policy !== 'casual' && policy !== 'greedy' ? { charge: { ...s.elements.charge } } : {}),
     combo: s.bank.combo ?? 0, stick: (s.stones ?? []).filter((t) => t.hp === 2).map((t) => t.index), gems: (s.gems ?? []).filter((g) => g.kind === 'gem').map((g) => g.index), hearts: (s.gems ?? []).filter((g) => g.kind === 'heart').map((g) => g.index) };
   const slots = [0, 1, 2].filter((i) => s.tray[i] !== null);
   if (policy === 'greedy') {
@@ -176,7 +192,7 @@ function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
     for (const slot of slots) {
       const cells = s.tray[slot]!.cells;
       for (let a = 0; a < 64; a++) {
-        const r = stepPlacement(s.board, s.reserved, cells, a, startBank, w, armored);
+        const r = stepPlacement(s.board, s.reserved, cells, a, startBank, w, armored, s.tray[slot]!.color);
         if (!r) continue;
         const score = r.bank.units * 10 + Math.min(GUARD_CAP, r.bank.guardLines * GUARD_PER_LINE) * 0.5 + emptyCount(r.board) * 0.05 - holes(r.board) * 0.2 + (r.bank.heal ?? 0) * 0.5;
         if (!best || score > best.score) best = { score, slot, anchor: a };
@@ -197,7 +213,7 @@ function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
       const cells = s.tray[slot]!.cells;
       const cands: Array<{ q: number; a: number; board: TileColor[]; bank: SimBank }> = [];
       for (let a = 0; a < 64; a++) {
-        const r = stepPlacement(board, s.reserved, cells, a, bank, w, armored);
+        const r = stepPlacement(board, s.reserved, cells, a, bank, w, armored, s.tray[slot]!.color);
         if (!r) continue;
         const q = (r.bank.units - bank.units) * 3 + r.lines * (policy === 'setup' ? 1.5 : 0.5) + emptyCount(r.board) * 0.05 - holes(r.board) * 0.4 + nearLines(r.board) * (policy === 'setup' ? 0.6 : 0.15);
         cands.push({ q, a, board: r.board, bank: r.bank });
@@ -213,15 +229,25 @@ function planTray(s: CombatState, w: WeaponDef, policy: PolicyId): Plan | null {
 
 // ---------------------------------------------------------------- encounter / mission runner
 
-export interface EncounterResult { interrupts?: number; cross?: number; armorBreaks?: number; goodGuards?: number; won: boolean; turns: number; hp: number; reason?: 'hp' | 'jam' | 'cap'; illegal: number; phases: number; jams: number; breakouts: number; diag: Diag }
+export interface EncounterResult { ult?: number; surges?: number; reactions?: number; ults?: number; interrupts?: number; cross?: number; armorBreaks?: number; goodGuards?: number; won: boolean; turns: number; hp: number; reason?: 'hp' | 'jam' | 'cap'; illegal: number; phases: number; jams: number; breakouts: number; diag: Diag }
 export interface Diag { trays: number; units: number; zeroTrays: number; dealt: number; taken: number; banks?: number; banksUsed?: number; banksExpired?: number }
 
-export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: number, seed: number, policy: PolicyId, timing: { perfect: number; good: number }, rng: Prng, opts: { attackMultiplier?: number; maxHp?: number; mods?: CombatMods; openingGuard?: number; openingUnits?: number } = {}): EncounterResult {
+export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: number, seed: number, policy: PolicyId, timing: { perfect: number; good: number }, rng: Prng, opts: { attackMultiplier?: number; maxHp?: number; mods?: CombatMods; openingGuard?: number; openingUnits?: number; ult?: number } = {}): EncounterResult {
   const h = getHero(hero)!;
   const ctx: CombatContext = { encounter: enc, weapon: w, attackMultiplier: opts.attackMultiplier ?? 1, mods: opts.mods };
   simCross = enc.crossBonus ?? 0;
   simCombo = !!enc.combo;
-  let s = createCombat(enc, { hero, weapon: w, maxHp: opts.maxHp ?? h.maxHp, hp, seed, mods: opts.mods, openingGuard: opts.openingGuard, openingUnits: opts.openingUnits });
+  let s = createCombat(enc, { hero, weapon: w, maxHp: opts.maxHp ?? h.maxHp, hp, seed, mods: opts.mods, openingGuard: opts.openingGuard, openingUnits: opts.openingUnits, ult: opts.ult });
+  const mods = modsOf(ctx);
+  const aimElements = () => {
+    if (!elementsOn(enc)) { simEl = null; return; }
+    const arena = arenaOf(enc, s.enemy.phase), weak = weaknessOf(enc, s.enemy.phase);
+    const gain = {} as Record<ElementId, number>, worth = {} as Record<ElementId, number>;
+    for (const e of ELEMENT_IDS) { gain[e] = elementGain(mods, e, arena); worth[e] = e === 'storm' ? surgeNow(s, ctx, e).units : 1.3 * (weak === e ? 1.5 : 1); }
+    simEl = { gain, worth };
+  };
+  aimElements();
+  const elStats = () => ({ ult: s.ult ?? 0, surges: s.elements?.surges ?? 0, reactions: s.elements?.reactions ?? 0, ults: s.ultUsed ?? 0 });
   let illegal = 0, phases = 0, jams = 0, breakouts = 0, abilities = 0, casualGreedy = false;
   const diag: Diag = { trays: 0, units: 0, zeroTrays: 0, dealt: 0, taken: 0, banks: 0, banksUsed: 0, banksExpired: 0 };
   const countBank = (evs: Array<{ type: string; label?: string }>) => {
@@ -238,11 +264,12 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
   for (let guard = 0; guard < 2000; guard++) {
     if (s.turn > 60) return { won: false, turns: s.turn, hp: s.hp, reason: 'cap', illegal, phases, jams, breakouts, diag };
     switch (s.phase) {
-      case 'victory': return { won: true, turns: s.turn, hp: s.hp, illegal, phases, jams, breakouts, diag, ...mstat };
+      case 'victory': return { won: true, turns: s.turn, hp: s.hp, illegal, phases, jams, breakouts, diag, ...mstat, ...elStats() };
       case 'defeat': return { won: false, turns: s.turn, hp: s.hp, reason: s.hp <= 0 ? 'hp' : 'jam', illegal, phases, jams, breakouts, diag };
       case 'jam': {
         jams++;
         const opts = breakoutOptions(s);
+        if (hero === 'vela' && ultimateReady(s)) { const r = useUltimate(s, ctx); if (!r.error) { s = r.state; plan = []; break; } }
         // Vela's Lantern / Nyx's Swap are free when ready: use them before spending a Breakout
         if (abilityReady(s) && (hero === 'vela' || hero === 'nyx')) {
           let r = null as ReturnType<typeof useAbility> | null;
@@ -257,6 +284,15 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
       case 'placement': {
         if (s.bank.placements === 0 && plan.length === 0) {
           if (policy === 'casual') casualGreedy = rng.next() < 0.3;
+          aimElements();
+          if (ultimateReady(s) && enc.ult) {
+            const dmg = s.enemy.intent.damage;
+            const use = hero === 'bast' || hero === 'brann' ? dmg >= 10 : hero === 'vela' ? s.board.filter((c) => c !== 0).length >= 22 : true;
+            if (use) {
+              const r = useUltimate(s, ctx);
+              if (!r.error) { for (const e of r.events) if (e.type === 'ultimate') diag.dealt += e.damage; s = r.state; break; }
+            }
+          }
           if (abilityReady(s)) {
             const dmg = s.enemy.intent.damage;
             const use = (hero === 'garrick' || hero === 'bast') ? dmg >= 12
@@ -304,7 +340,7 @@ export function runEncounter(enc: EncounterDef, hero: HeroId, w: WeaponDef, hp: 
         break;
       }
       case 'enemyResolve': { const r = resolveDefense(s, ctx, []); countBank(r.events); s = r.state; break; }
-      case 'transition': { const r = endTurn(s, ctx); countBank(r.events); s = r.state; plan = []; break; }
+      case 'transition': { const r = endTurn(s, ctx); countBank(r.events); for (const e of r.events) if (e.type === 'foeBurn') diag.dealt += e.damage; s = r.state; plan = []; break; }
       default: throw new Error('unexpected phase ' + s.phase);
     }
   }
@@ -320,9 +356,10 @@ export function runMission(m: MissionDef, hero: HeroId, weaponId: string, seed: 
   const w = getWeapon(weaponId)!;
   const h = getHero(hero)!;
   const rng = createPrng(mixSeed(seed, 0x51ab));
-  let hp = h.maxHp, turns = 0, secs = 0, illegal = 0, jams = 0, breakouts = 0;
+  let hp = h.maxHp, ult = 0, turns = 0, secs = 0, illegal = 0, jams = 0, breakouts = 0;
   for (let i = 0; i < m.encounters.length; i++) {
-    const r = runEncounter(m.encounters[i], hero, w, hp, mixSeed(seed, i + 1), policy, TIMING_PROFILES[timingName], rng);
+    const r = runEncounter(m.encounters[i], hero, w, hp, mixSeed(seed, i + 1), policy, TIMING_PROFILES[timingName], rng, { ult });
+    ult = r.ult ?? 0;
     if (diagSink) diagSink(r);
     turns += r.turns; secs += r.turns * SECONDS_PER_TURN + r.phases * SECONDS_PER_PHASE_NOTICE;
     illegal += r.illegal; jams += r.jams; breakouts += r.breakouts;
@@ -393,20 +430,20 @@ export function runChallengeCell(id: string, policy: PolicyId, timing: string, n
 
 // ---------------------------------------------------------------- damage report (win rate, turns, damage per turn)
 
-export interface ReportRow { chapter: number; mission: string; kind: string; weapon: string; hero: string; bot: PolicyId; skill: string; n: number; win: number; turnsPerFight: number; dmgPerTurn: number; hpWin: number }
+export interface ReportRow { chapter: number; mission: string; kind: string; weapon: string; hero: string; bot: PolicyId; skill: string; n: number; win: number; turnsPerFight: number; dmgPerTurn: number; hpWin: number; surges: number; reactions: number; ults: number }
 
 /** Run `n` seeded missions and aggregate win rate, mean turns per WON fight and damage dealt per turn. */
 export function reportMission(missionId: string, hero: HeroId, weaponId: string, bot: PolicyId, skill: string, n: number, base = 20261209): ReportRow {
   const m = getMission(missionId)!;
   const w = getWeapon(weaponId)!;
-  let wins = 0, turns = 0, dealt = 0, hpSum = 0, fights = 0;
-  setDiagSink((r) => { if (r.won) { turns += r.turns; dealt += r.diag.dealt; fights++; } });
+  let wins = 0, turns = 0, dealt = 0, hpSum = 0, fights = 0, su = 0, re = 0, ul = 0;
+  setDiagSink((r) => { if (r.won) { turns += r.turns; dealt += r.diag.dealt; fights++; su += r.surges ?? 0; re += r.reactions ?? 0; ul += r.ults ?? 0; } });
   for (let i = 0; i < n; i++) {
     const r = runMission(m, hero, weaponId, mixSeed(base, i * 7919 + 13), bot, skill);
     if (r.won) { wins++; hpSum += r.hpFrac; }
   }
   setDiagSink(null);
-  return { chapter: m.chapter, mission: missionId, kind: m.kind, weapon: weaponId, hero, bot, skill, n, win: wins / n, turnsPerFight: fights ? turns / fights : NaN, dmgPerTurn: turns ? dealt / turns : 0, hpWin: wins ? hpSum / wins : 0 };
+  return { chapter: m.chapter, mission: missionId, kind: m.kind, weapon: weaponId, hero, bot, skill, n, win: wins / n, turnsPerFight: fights ? turns / fights : NaN, dmgPerTurn: turns ? dealt / turns : 0, hpWin: wins ? hpSum / wins : 0, surges: su / Math.max(1, turns), reactions: re / Math.max(1, turns), ults: ul / Math.max(1, fights) };
 }
 
 export interface KillRow { enemy: string; weapon: string; family: string; atk: number; n: number; kills: number; turns: number; dmgPerTurn: number }
@@ -461,7 +498,7 @@ if (isMain) {
       for (const mid of [`c${ch}m3`, `c${ch}m6`, bossMissionId(ch)].filter((m) => !only || only.includes(m))) for (const bot of bots) for (const skill of skills) {
         const r = reportMission(mid, 'garrick', weapon, bot, skill, n, seedBase);
         rows.push(r);
-        console.log(`${mid.padEnd(6)} ${r.kind.padEnd(9)} ${weapon.padEnd(14)} ${bot.padEnd(8)} ${skill.padEnd(12)} win ${(100 * r.win).toFixed(0).padStart(3)}%  turns/fight ${r.turnsPerFight.toFixed(1).padStart(5)}  dmg/turn ${r.dmgPerTurn.toFixed(1).padStart(5)}  hp ${(r.hpWin * 100).toFixed(0)}%`);
+        console.log(`${mid.padEnd(6)} ${r.kind.padEnd(9)} ${weapon.padEnd(14)} ${bot.padEnd(8)} ${skill.padEnd(12)} win ${(100 * r.win).toFixed(0).padStart(3)}%  turns/fight ${r.turnsPerFight.toFixed(1).padStart(5)}  dmg/turn ${r.dmgPerTurn.toFixed(1).padStart(5)}  hp ${(r.hpWin * 100).toFixed(0)}%  surges/turn ${r.surges.toFixed(2)} react ${r.reactions.toFixed(2)} ults/fight ${r.ults.toFixed(2)}`);
       }
     }
     if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ n, rows }, null, 1));

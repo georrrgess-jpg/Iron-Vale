@@ -18,7 +18,7 @@ import { FxLanes, type LaneName } from './combat_lanes';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
-import { sfx, sfxHit, buzz, playMusic } from '../../game/audio';
+import { sfx, sfxHit, buzz, playMusic, vo } from '../../game/audio';
 import { ICONS } from '../icons';
 import { button, iconBtn, stage, openSettings, ribbon, enemyArtKey } from '../components';
 import { buildSweepScale, type SweepScale } from '../sweep_scale';
@@ -26,7 +26,11 @@ import { buildRig, type Pose } from '../rig';
 import { BoardView, pieceEl, pieceDims } from '../board';
 import { isBoardEmpty } from '../../core/board';
 import { perkFx } from '../battle_fx';
-import { PlateHud } from '../battle_hud';
+import { PlateHud, type PlateStatus } from '../battle_hud';
+import { ElementRails, UltButton, foeChip, glyph, openElementSheet, surgeLine, surgeSay, ultCutIn } from '../element_hud';
+import { gfx } from '../../gfx/bus';
+import { ELEMENTS, ELEMENT_IDS, REACTIONS, type ElementId } from '../../core/elements';
+import { ULTIMATES, ULT_MS } from '../../core/ultimates';
 import { explainStrike } from '../../core/damage_explain';
 import { GUARD_REDUCTION } from '../../core/timing';
 import { DamageFx, planDamage, tallyFromBreakdown, splitHits, type DmgSpec, type DmgPlan, type Geo } from '../damage_fx';
@@ -37,6 +41,7 @@ import { leagueFight, leagueSave, leagueFinish } from './league';
 import {
   createCombat, place, previewPlacement, anchorsForSlot, useAbility, breakout, breakoutOptions, breakoutCost,
   resolveStrike, previewStrike, resolveDefense, endTurn, abilityReady, HERO_ABILITY, HAMMER_MAX_CHARGES, BOARD_CLEAR_UNITS, flatGuard, stanceForTurn, jamRisk, legalPlacements, BRACE_GUARD, SHELL_GUARD, RIME_UNITS, type CombatContext, type PlacementPreview,
+  arenaOf, attackCovered, elementsOn, foeLosesMove, foeStatus, surgeNow, ultOn, ultimateReady, useUltimate, weaknessOf,
 } from '../../core/combat';
 import {
   createStrikeSession, createDefenseSession, frame, tap, isFinished, eventTime, pause as pauseSess, resume as resumeSess, timingView, sessionGrades, restorePulseGrades,
@@ -293,7 +298,7 @@ register('combat', (params) => {
   /** Turn a first-sighting tip was shown on (the tray's own notice about the same rule then stays quiet). */
   const coachTurn = new Map<string, number>();
   const coachScan = () => {
-    if (state.phase !== 'placement' || state.enemy.hp <= 0 || encounter.tutorial) return;
+    if (state.phase !== 'placement' || state.enemy.hp <= 0 || encounter.tutorial || coachMsg()) return; // one idea at a time
     for (const g of state.gems ?? []) coachOnce(g.kind, COACH[g.kind]);
     if ((state.stones ?? []).length) coachOnce('stone', COACH.stone);
     if (state.hexRow != null) coachOnce('hex', COACH.hex);
@@ -302,6 +307,9 @@ register('combat', (params) => {
     if (it.heal) coachOnce('mend', COACH.mend);
     if (it.windup) coachOnce('windup', COACH.windup);
     if (state.enemy.enraged) coachOnce('enrage', COACH.enrage);
+    if (it.siphon && elementsOn(encounter)) coachOnce('siphon', COACH.siphon);
+    if (it.cleanse && elementsOn(encounter)) coachOnce('cleanse', COACH.cleanse);
+    if (state.bank.reaction) coachOnce('reaction', COACH.reaction);
   };
   /** The one popup coordinator: at most one transient popup per lane is visible (see combat_lanes.ts). */
   const lanes = new FxLanes(() => reduced());
@@ -323,7 +331,7 @@ register('combat', (params) => {
   const heroAura = h('i', { class: 'haura', 'aria-hidden': 'true' });
   foeBox.append(foeShadow, foeImg, coreGlow, crack);
   const chainEl = h('span', { class: 'chain' });
-  const plateHud = new PlateHud(chainEl, () => reduced());
+  const plateHud = new PlateHud(chainEl, () => reduced(), (t) => { sfx('tap'); chipTip(t); });
   const plates = plateHud.el;
   /** Enemy intent: its own chip below the HUD row (never inside it, never over the HP bars). */
   const intentEl = h('div', { class: 'intent' });
@@ -411,6 +419,8 @@ register('combat', (params) => {
       arena.style.height = `${arenaPx}px`;
       board.setSize(boardPx);
       mid.style.height = `${boardPx + midPad}px`;
+      mid.style.setProperty('--gut', `${Math.floor((W - boardPx) / 2)}px`); // the free gutter beside the board holds the element meters
+      mid.style.setProperty('--bd', `${boardPx}px`);
       trayEl.style.height = `${trayH}px`;
     };
     apply();
@@ -497,6 +507,14 @@ register('combat', (params) => {
   /** The attack that is coming, as the loudest thing on screen: big damage number, hit rhythm, interrupt bolt. */
   const renderIntent = () => {
     const it = state.enemy.intent;
+    if (foeLosesMove(state) && state.enemy.hp > 0) {
+      // the move is gone (Freeze, Tusk Charge, an armor break): say so where the attack stood
+      const why = foeStatus(state, 'frozen') ? 'Frozen' : foeStatus(state, 'stunned') ? 'Stunned' : 'Cancelled';
+      intentEl.className = 'intent calm lost';
+      intentEl.setAttribute('aria-label', `${why}: the foe loses ${it.name}`);
+      intentEl.replaceChildren(h('div', { class: 'ihead' }, h('i', { class: 'igem k-charge', 'aria-hidden': 'true' }, why === 'Frozen' ? glyph('frost') : svg(ICONS.hourglass, 'ico')), h('span', { class: 'ilost' }, why)), h('div', { class: 'iname struck' }, it.name));
+      return;
+    }
     const heavy = it.damage > 0 && (it.damage >= state.maxHp * 0.2 || it.hits > 1 || (it.tempo ?? 1) > 1.05);
     const intentText = it.damage > 0 ? `${it.damage} damage${it.hits > 1 ? ` in ${it.hits} hits` : ''} after guard` : 'no attack';
     const rhythm = it.hits > 1 ? h('span', { class: 'hits', 'aria-hidden': 'true' }, h('span', { class: 'rhythm' }, ...Array.from({ length: it.hits }, () => h('i'))), `×${it.hits}`) : null;
@@ -509,6 +527,8 @@ register('combat', (params) => {
     if (it.stones) tags.push(h('span', { class: 'tag mech m-stone', title: 'Drops stones that need two clears' }, '▣', ` Stones ×${it.stones}`));
     if (it.hex) tags.push(h('span', { class: 'tag mech m-hex', title: 'Hexes your fullest row next tray' }, svg(ICONS.eye, 'ico'), 'Hex'));
     if (it.heal) tags.push(h('span', { class: 'tag mech m-mend', title: 'Heals itself unless interrupted' }, svg(ICONS.heart, 'ico'), `Mend ${it.heal}`));
+    if (it.siphon && elementsOn(encounter)) tags.push(h('span', { class: 'tag mech m-siphon', title: 'Drains your fullest element meter' }, svg(ICONS.bolt, 'ico'), `Siphon ${it.siphon}`));
+    if (it.cleanse && foeStatus(state, 'burn')) tags.push(h('span', { class: 'tag mech m-cleanse', title: 'Shakes off your Burn' }, svg(ICONS.heart, 'ico'), 'Cleanse'));
     if (it.windup) tags.push(h('span', { class: 'tag mech m-windup', title: 'Charging a big hit for next turn' }, svg(ICONS.hourglass, 'ico'), 'Windup'));
     // icon language: sword = a plain hit, claw = a flurry, skull = a crushing or cursing blow, shield = a guarded stance, hourglass = it only charges
     const danger = it.damage > 0 && (it.damage >= state.maxHp * 0.3 || it.damage >= state.hp);
@@ -522,7 +542,7 @@ register('combat', (params) => {
     const nextChip = nx ? h('div', { class: 'inext', title: `Next: ${nextText}`, 'aria-label': `Next intent: ${nx.name}${nx.damage > 0 ? `, ${nx.damage} damage` : ''}` },
       h('i', { class: 'inx-arrow', 'aria-hidden': 'true', html: NEXT_ARROW }), h('span', { class: 'inx-name' }, nx.name), nx.damage > 0 ? h('b', { class: 'num' }, `${nx.damage}${nx.hits > 1 ? `×${nx.hits}` : ''}`) : null) : null;
     intentEl.replaceChildren(
-      h('div', { class: 'ihead' }, h('i', { class: `igem k-${kind}`, 'aria-hidden': 'true' }, svg(ICONS[kind === 'claw' ? 'thorn' : kind === 'skull' ? 'skull' : kind === 'ward' ? 'shield' : kind === 'charge' ? 'hourglass' : 'swords'], 'ico')), it.damage > 0 ? h('b', { class: 'dmg num' }, String(it.damage)) : h('span', { class: 'muted' }, 'No attack'), rhythm,
+      h('div', { class: 'ihead' }, h('i', { class: `igem k-${kind}`, 'aria-hidden': 'true' }, svg(ICONS[kind === 'claw' ? 'thorn' : kind === 'skull' ? 'skull' : kind === 'ward' ? 'shield' : kind === 'charge' ? 'hourglass' : 'swords'], 'ico')), it.damage > 0 ? h('b', { class: 'dmg num' + (state.enemy.chilledFrom && state.enemy.chilledFrom > it.damage ? ' chilled' : '') }, state.enemy.chilledFrom && state.enemy.chilledFrom > it.damage ? h('s', null, String(state.enemy.chilledFrom)) : null, String(it.damage)) : h('span', { class: 'muted' }, 'No attack'), rhythm,
         it.interruptible ? h('span', { class: 'int', title: 'Interruptible: breaking armor cancels it' }, svg(ICONS.bolt, 'ico')) : null),
       h('div', { class: 'iname' }, it.name), ...(tags.length ? [h('div', { class: 'itags' }, ...tags)] : []), ...(nextChip ? [nextChip] : []));
     // the next chip yields first: name hidden when the strip is tight, the whole chip when even that does not fit
@@ -537,6 +557,12 @@ register('combat', (params) => {
     shownNext = nextText;
   };
   let shownNext = '';
+  /** What the ultimate left on the hero, shown as status gems: the reflect, the sure Perfects, the big next strike. */
+  const ultBuffs = (): PlateStatus[] => [
+    ...((state.reflect ?? 0) > 0 ? [{ id: 'mountain', label: ULTIMATES.bast.name, turns: 1, text: 'the next attack is blocked and thrown back' }] : []),
+    ...((state.surePerfects ?? 0) > 0 ? [{ id: 'gale', label: ULTIMATES.kite.name, turns: state.surePerfects!, text: `your next ${state.surePerfects === 1 ? 'strike is' : `${state.surePerfects} strikes are`} Perfect` }] : []),
+    ...((state.strikeX ?? 0) > 1 ? [{ id: 'pounce', label: ULTIMATES.nyx.name, turns: 1, text: `your next strike hits ×${state.strikeX}` }] : []),
+  ];
 
   const renderPlates = () => {
     const e = state.enemy;
@@ -544,11 +570,12 @@ register('combat', (params) => {
     const foeKey = state.enemy.id === 'c1_bell_tyrant' && state.enemy.phase > 0 && img('enemy_c1_bell_tyrant_p2') ? 'enemy_c1_bell_tyrant_p2' : enemyArtKey(state.enemy.id);
     plateHud.update({
       hero: { name: heroDef.name, art: img(`${heroId}_idle`), hp: state.hp, maxHp: state.maxHp, guard: flatGuard(state), incoming: state.phase === 'placement' || state.phase === 'strikeCue' || state.phase === 'strike' ? state.enemy.intent.damage : 0 },
-      foe: { name: encounter.enemy.name, art: img(foeKey), tint: enemyTint(state.enemy.id), hp: e.hp, maxHp: e.maxHp, boss: !!boss, elite: e.id.endsWith('_elite'), thresholds: boss?.thresholds ?? [], phase: e.phase, phases: boss?.phases.length ?? 1, armor: e.armor, maxArmor: e.maxArmor, armorBroken: e.armorBroken },
-      statuses: state.statuses.map((x) => ({ id: x.id, label: STATUS_LABEL[x.id], turns: x.turns, text: STATUS_TEXT[x.id] })),
+      foe: { name: encounter.enemy.name, art: img(foeKey), tint: enemyTint(state.enemy.id), hp: e.hp, maxHp: e.maxHp, boss: !!boss, elite: e.id.endsWith('_elite'), thresholds: boss?.thresholds ?? [], phase: e.phase, phases: boss?.phases.length ?? 1, armor: e.armor, maxArmor: e.maxArmor, armorBroken: e.armorBroken, weak: elementsOn(encounter) ? weaknessOf(encounter, e.phase) : null },
+      statuses: [...state.statuses.map((x) => ({ id: x.id, label: STATUS_LABEL[x.id], turns: x.turns, text: STATUS_TEXT[x.id] })), ...ultBuffs()],
     });
     const extras: Node[] = [];
     if (e.shielded) extras.push(h('span', { class: 'tag shield' }, svg(ICONS.shield, 'ico'), 'Shielded −50%'));
+    for (const x of e.statuses ?? []) extras.push(foeChip(x, (t) => { sfx('tap'); chipTip(t); }));
     if (e.stance) extras.push(h('span', { class: 'tag stance' }, `Favors ${e.stance}`));
     if (e.enraged) extras.push(h('span', { class: 'tag enraged' }, svg(ICONS.skull, 'ico'), 'Enraged'));
     floorTags.replaceChildren(...extras);
@@ -632,7 +659,7 @@ register('combat', (params) => {
     syncPill(grdP, guard, pending?.guard ?? 0);
     setRing(grdP, state.enemy.intent.damage > 0 ? flatGuard(state) / state.enemy.intent.damage : 0);
     // Perk chips: tap (or click) for a one-line explainer; rebuilt only when their content changes
-    const key = [bonus, ward ? `${ward.units}:${ward.turn === state.turn}` : '', weapon.family, state.hammerCharges, b.hammerReleased, b.chain, b.spearAwarded, b.spearRow, b.spearCol, streak].join('|');
+    const key = [bonus, ward ? `${ward.units}:${ward.turn === state.turn}` : '', weapon.family, state.hammerCharges, b.hammerReleased, b.chain, b.spearAwarded, b.spearRow, b.spearCol, streak, (b.surges ?? []).map((x) => x.element).join(), b.reaction ?? ''].join('|');
     let bonusChip: HTMLElement | null = null;
     let streakChip: HTMLElement | null = null;
     if (key !== chipKey) {
@@ -641,6 +668,9 @@ register('combat', (params) => {
         onclick: (ev: Event) => { ev.stopPropagation(); sfx('tap'); chipTip(explain); } }, ...body);
       const lbl = (t: string) => h('span', { class: 'lbl' }, t);
       const kids: Node[] = [atkP.node, grdP.node];
+      // elements ready this turn: their glyphs and what they do (the reaction's name when two meet)
+      const sg = b.surges ?? [];
+      if (sg.length) kids.push(chip(`surge-chip el-${sg[sg.length - 1].element}${b.reaction ? ' rx' : ''}`, surgeSay(sg, b.reaction), h('span', { class: 'sc-g', 'aria-hidden': 'true' }, ...sg.map((x) => glyph(x.element))), h('span', { class: 'sc-t' }, b.reaction ? REACTIONS[b.reaction].name : ELEMENTS[sg[0].element].effect)));
       // Keystone Maul: a separate bonus-guard chip (steel and gold, dashed), never merged into the Guard counter
       bonusChip = bonus > 0 ? chip('bonus-guard', `Bonus guard +${bonus}: above the guard cap, expires after this enemy response.`,
         svg(ICONS.shield, 'ico'), h('b', { class: 'num' }, `+${bonus}`), lbl('extra guard'), svg(ICONS.info, 'ico tipdot')) : null; // B9: says what it is, and shows it can be tapped
@@ -680,6 +710,7 @@ register('combat', (params) => {
     if (!bonusChip && !chipKeyHasBonus() && shownBank.bonus > 0 && !reduced()) expireChip('+' + shownBank.bonus);
     shownBank = { strike: b.strikeUnits, guard, bonus };
     shownStreak = streak;
+    if (elementsOn(encounter)) rails.update(state.elements?.charge, (b.surges ?? []).map((x) => x.element));
     updatePending();
   };
   const chipKeyHasBonus = () => bonusGuardOf(state) > 0;
@@ -781,6 +812,16 @@ register('combat', (params) => {
 
   const abilityBtn = h('button', { class: 'btn ability', type: 'button' });
   foot.appendChild(abilityBtn);
+  /** The ultimate's slot beside the hero skill: it charges in place and becomes the big ULTIMATE button (no layout shift). */
+  const ultBtn = new UltButton(heroId, img(`${heroId}_idle`), () => void onUltimate(), () => reduced());
+  foot.appendChild(ultBtn.el);
+  /** The four element meters in the gutters beside the board. */
+  const rails = new ElementRails(() => {
+    if (busy || committing || drag || paused || selectMode || timing || exiting || state.phase !== 'placement') return;
+    sfx('tap');
+    openElementSheet({ charge: state.elements?.charge, armed: (state.bank.surges ?? []).map((x) => x.element), effect: (id) => surgeNow(state, ctx, id), foe: encounter.enemy.name, arena: arenaOf(encounter, state.enemy.phase), reaction: state.bank.reaction });
+  }, () => reduced());
+  mid.append(rails.left, rails.right);
   const renderFoot = () => {
     const ab = HERO_ABILITY[heroId];
     const ready = abilityReady(state);
@@ -794,6 +835,11 @@ register('combat', (params) => {
     abilityBtn.classList.toggle('disabled', !usable);
     abilityBtn.classList.toggle('coach-pulse', abilityLessonTurn === state.turn && !store.save.flags['tut:ability']);
     abilityBtn.setAttribute('aria-disabled', String(!usable));
+    const uOn = ultOn(encounter), eOn = elementsOn(encounter);
+    foot.classList.toggle('has-ult', uOn);
+    ultBtn.el.hidden = !uOn;
+    if (uOn) ultBtn.update(state.ult ?? 0, (state.phase === 'placement' || state.phase === 'jam') && !busy);
+    rails.left.hidden = rails.right.hidden = !eOn;
   };
   abilityBtn.addEventListener('click', () => onAbility());
 
@@ -876,6 +922,15 @@ register('combat', (params) => {
     }
     if (t === 'strike' && !f['tut:strike'] && state.turn === 1) return state.bank.placements === 0 ? COACH.attackVsGuard : COACH.openSheet;
     if (t === 'defense' && !f['tut:defense'] && state.turn === 1) return COACH.armor;
+    if (mission) {
+      // Ascendant lessons: elements (1-3), then the foe's weakness, then the ultimate (1-4). Each shows for one turn, once.
+      if (elementsOn(encounter)) {
+        const armed = !!state.bank.surges?.length;
+        const m = (armed ? lesson('surge', COACH.surge) : '') || lesson('elements', COACH.elements) || (f['tut:surge'] && !armed && state.bank.placements === 0 && weaknessOf(encounter, state.enemy.phase) ? lesson('weak', COACH.weak) : '');
+        if (m) return m;
+      }
+      if (ultOn(encounter)) { const m = ultimateReady(state) ? lesson('ultReady', COACH.ultReady) : lesson('ult', COACH.ult); if (m) return m; }
+    }
     // the bottom button, explained once (from the first real fight's second tray): a hero skill, never 'end turn'
     if (!f['tut:ability'] && !sandbox && !trial && t !== 'place') {
       if (abilityLessonTurn >= 0 && state.turn !== abilityLessonTurn) { store.setFlag('tut:ability'); return ''; }
@@ -886,6 +941,16 @@ register('combat', (params) => {
       }
     }
     return '';
+  };
+  /** A one-turn lesson: the first turn it is asked for shows it, any later turn marks it learned. */
+  const lessonAt = new Map<string, string>();
+  const lesson = (key: string, msg: string): string => {
+    const flag = `tut:${key}`, now = `${encIndex}:${state.turn}`;
+    if (store.save.flags[flag]) return '';
+    const at = lessonAt.get(key);
+    if (at !== undefined && at !== now) { store.setFlag(flag); return ''; }
+    lessonAt.set(key, now);
+    return msg;
   };
   /** Turn the one-time hero skill lesson showed on (-1: not yet). */
   let abilityLessonTurn = -1;
@@ -985,7 +1050,7 @@ register('combat', (params) => {
           }
           board.showGhost(pv.cells, true, p.color, pv.rows, pv.cols, pv.clearedCells, { strike: pv.strikeGain, guard: pv.guardGain, lines: pv.rows.length + pv.cols.length, dmg, perks: pv.perkPreview.map((x) => x.label) });
           pending = { strike: pv.strikeGain, guard: pv.guardGain };
-          renderBank();
+          renderBank(); rails.ghost(pv.charge, pv.fills);
           float.classList.remove('invalid');
           float.classList.add('snapped');
           sfx('tick'); buzz(4); // a tick under the finger each time the ghost snaps to a new cell
@@ -1082,6 +1147,8 @@ register('combat', (params) => {
     sfx('place'); sfx('blockThud', { n: placed?.cells.length ?? 3 }); buzz(10);
     streak = clears.length ? streak + 1 : 0;
     setCombo();
+    clearedBy = {};
+    for (const c of clears) for (const i of c.cells) { const id = ELEMENT_IDS[((placed?.cells.includes(i) ? color : prevBoard[i]) || 0) - 1]; if (id) (clearedBy[id] ??= []).push(i); }
     if (clears.length) playClears(clears, (i) => (placed?.cells.includes(i) ? color : prevBoard[i]), geo);
     for (const e of res.events) {
       if (e.type !== 'perk') continue;
@@ -1126,6 +1193,8 @@ register('combat', (params) => {
         if (!red) for (const i of e.cells) { const c = board.cells[i]; c.classList.remove('crack'); void c.offsetWidth; c.classList.add('crack'); }
       }
       if (e.type === 'combo' && e.units > 0) window.setTimeout(() => sfx('comboPay'), 200);
+      if (e.type === 'charge') chargeFx(e.gains, e.filled, geo?.board ?? null);
+      if (e.type === 'ultReady') { window.setTimeout(() => sfx('levelUp'), 260); buzz([15, 30, 25]); }
       if (e.type === 'combo' && e.n === 2 && !encounter.tutorial) coachOnce('combo', COACH.combo);
       if (e.type === 'boardClear') coachOnce('boardClear', COACH.boardClear);
     }
@@ -1147,6 +1216,19 @@ register('combat', (params) => {
       }
     }
   };
+
+  /** Cleared tiles feed their meters: a spark or two in the element's colour; a meter that fills rings out. */
+  const chargeFx = (gains: Partial<Record<ElementId, number>>, filled: readonly ElementId[], bd: Rect | null) => {
+    if (bd && !reduced() && !fxLow) {
+      const ids = ELEMENT_IDS.filter((id) => gains[id]);
+      const at = localRects(ids.map((id) => rails.socket(id)));
+      ids.forEach((id, k) => sparkTo(lastClearOf(id), at[k], bd, filled.includes(id) ? 3 : 1, `el-${id}`));
+    }
+    if (filled.length) window.setTimeout(() => { sfx('glint'); if (filled.length > 1 || state.bank.reaction) sfx('comboPay'); buzz(filled.length > 1 ? [12, 20, 12] : 12); }, reduced() ? 0 : 240);
+  };
+  /** Cells of the last clear that held an element's colour (where its sparks start). */
+  let clearedBy: Partial<Record<ElementId, number[]>> = {};
+  const lastClearOf = (id: ElementId) => clearedBy[id] ?? [];
 
   /** Rarity colours for clear sparkle accents (tier 3+ always burns ember-white). */
   const RARITY_TINT: Record<string, string> = { common: '#eef5fc', rare: '#8fcbff', epic: '#d6a4ff', legendary: '#ffc56a', mythic: '#ff8aa4', hot: '#ffd2b0' };
@@ -1690,6 +1772,7 @@ register('combat', (params) => {
       if (e.type === 'barrier' && e.shattered) floatText('Barrier shattered', foeBox, 'int');
       if (e.type === 'enrage') { sfx('enrage'); buzz([20, 30, 40]); foeBox.classList.add('enraged'); floatText('Enraged!', foeBox, 'int'); if (!red) shake(foeBox, 1.2); }
     }
+    surgeFx(events);
     if (strikeDrain > 0) window.setTimeout(() => { if (!exiting) renderPlates(); }, strikeDrain); else renderPlates();
     if (s && state.enemy.hp <= 0) await koFlourish();
     // recovery
@@ -1702,6 +1785,100 @@ register('combat', (params) => {
     drawHero('battle');
     arena.removeEventListener('pointerdown', onSkip);
     fxSkip = false;
+  };
+
+  /** The surges go off with the strike: each meter flares, the stage shows the element, and one plain line says what it did. */
+  const surgeFx = (events: CombatEvent[]) => {
+    const list = events.filter((e): e is Extract<CombatEvent, { type: 'surge' }> => e.type === 'surge');
+    if (!list.length) return;
+    const rx = (events.find((e) => e.type === 'reaction') as Extract<CombatEvent, { type: 'reaction' }> | undefined)?.id;
+    list.forEach((e, i) => {
+      rails.release(e.element);
+      window.setTimeout(() => { if (!exiting) gfx.emit('surge', { element: e.element, target: e.element === 'ward' ? 'hero' : 'foe', power: e.weak ? 1.5 : 1 }); }, i * 140);
+    });
+    for (const e of events) if (e.type === 'foeStatus') gfx.emit('status', { id: e.id, on: e.on, target: 'foe' });
+    sfx(rx ? 'crystalShatter' : 'perk', { n: 3 }); buzz(rx ? [20, 30, 30] : 18);
+    lanes.push('centre', { pri: 50, hold: rx ? 1500 : 1200, maxWait: 2600, key: 'surge', waitFor: ['foe'], run: () => showSurgeLine(list, rx) });
+  };
+  const showSurgeLine = (list: Array<Extract<CombatEvent, { type: 'surge' }>>, rx?: Extract<CombatEvent, { type: 'reaction' }>['id']): HTMLElement => {
+    const t = surgeLine(list, rx), lane = arenaLane();
+    fxa.appendChild(t);
+    t.style.maxWidth = `${lane.right - lane.left}px`;
+    Object.assign(t.style, { left: `${(lane.left + lane.right) / 2}px`, top: `${lane.bottom - t.offsetHeight - 2}px` });
+    const dur = rx ? 1500 : 1200;
+    void anim(t, reduced() ? [{ transform: 'translate(-50%,0)', opacity: 0 }, { transform: 'translate(-50%,0)', opacity: 1, offset: 0.1 }, { transform: 'translate(-50%,0)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,0)', opacity: 0 }]
+      : [{ transform: 'translate(-50%,8px) scale(.7)', opacity: 0 }, { transform: 'translate(-50%,0) scale(1.08)', opacity: 1, offset: 0.13 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: 0.84 }, { transform: 'translate(-50%,-6px) scale(1)', opacity: 0 }], { duration: dur, easing: 'ease-out' }).then(() => t.remove());
+    return t;
+  };
+
+  // ---------------------------------------------------------------- the ultimate
+  /** Fire the hero's ultimate: core resolves it first (and it is saved), then the cut-in plays and the blow lands. */
+  const onUltimate = async () => {
+    if (paused || drag || selectMode || timing || exiting || busy || committing) return;
+    if (!ultOn(encounter)) return;
+    if (!ultimateReady(state)) { sfx('tap'); chipTip(`${ULTIMATES[heroId].name}: ${ULTIMATES[heroId].text} Lines and Perfects charge it.`); return; }
+    if (state.phase !== 'placement' && state.phase !== 'jam') return;
+    const before = state;
+    const res = useUltimate(state, ctx);
+    if (res.error) { sfx('invalid'); chipTip(heroId === 'vela' ? 'The board is empty: fill some rows first.' : 'Not right now.'); return; }
+    busy = true;
+    closeModal();
+    state = res.state;
+    track(res.events);
+    persist();
+    if (!store.save.flags['tut:ultReady'] && mission) store.setFlag('tut:ultReady');
+    const red = reduced(), ms = red ? 700 : ULT_MS, cut = red ? 700 : 1250;
+    ultBtn.update(0, false);
+    ultBtn.el.classList.add('off');
+    lanes.clear();
+    sfx('phase'); window.setTimeout(() => sfx('introSting', { n: 1.1 }), 60); buzz([30, 30, 60]);
+    gfx.emit('ult', { hero: heroId, ms });
+    vo(`${heroId}_ult`, { interrupt: true });
+    drawHero('attack');
+    await ultCutIn(arena, { hero: heroId, art: img(`${heroId}_idle`), ms: cut, reduced: red, onSkip: () => gfx.emit('ultSkip', {}) });
+    if (exiting) return;
+    await ultLands(res.events, before);
+    drawHero('battle');
+    busy = false;
+    renderAll();
+    await afterAction();
+  };
+  const ultLands = async (events: CombatEvent[], before: CombatState) => {
+    const u = events.find((e) => e.type === 'ultimate') as Extract<CombatEvent, { type: 'ultimate' }> | undefined;
+    if (!u) return;
+    const red = reduced(), W = arena.clientWidth, killed = state.enemy.hp <= 0;
+    if (u.cells?.length) {
+      // Moonfall: the rows go out in moonlight
+      board.flashClear(u.cells, (i) => before.board[i], u.rows ?? [], red ? T.clearReduced : T.clear, { cols: [], lines: 3, tint: '#dff6ff', reduced: red, lowFx: fxLow });
+      board.render(state, glyphs());
+      board.tierFx(u.cells, 3, { reduced: red, lowFx: fxLow, flash: store.save.settings.flash });
+      sfx('clearTier', { n: 4, step: 2 }); sfx('crystalShatter', { n: 4 });
+      if (!red) board.nudge(3, !store.save.settings.shake);
+    }
+    if (u.damage > 0) {
+      if (!red) await anim(heroBox, [{ transform: `translateX(${-W * 0.04}px) rotate(-6deg)` }, { transform: `translateX(${W * 0.22}px) rotate(4deg)` }], { duration: 130, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
+      sfxHit(weapon.family, 'perfect'); sfx('koHit'); buzz([40, 30, 60]);
+      hitFlash(foeImg); vignette('gold', 1.3); impactRing('perfect'); goldBurst(16); cameraPunch(0.08); shake(foeBox, 2); recoil(u.damage / Math.max(1, before.enemy.maxHp));
+      if (!red && store.save.settings.flash) screenFlash('perf');
+      gfx.emit('hit', { grade: 'perfect', family: weapon.family, amount: u.damage, heavy: true });
+      dmgPop({ kind: 'strike', amount: u.damage, max: before.enemy.maxHp, hpBefore: before.enemy.hp, grade: 'perfect', killed, from: u.damage, steps: [], parts: [], armorBroken: !!u.armorBroken, interrupted: false, steel: false, ring: false, sparks: true }, 'foe');
+      if (u.armorBroken) { sfx('armorBreak'); playFx('fx_armor_shatter', foeCenter(0.45), Math.min(foeImg.clientHeight, arenaH) * 0.75, 0, 420, 'shatter'); armorShards(); gfx.emit('break', {}); }
+      updateArmorVisual(true);
+      renderPlates();
+      if (!red) await hitStop(130);
+    } else { auraPulse(heroId === 'bast' ? 'teal' : 'gold', 700); sfx('ability'); cameraPunch(0.04); }
+    const say = heroId === 'bast' ? 'Next attack thrown back' : heroId === 'nyx' ? `Next strike ×${state.strikeX ?? 1}` : heroId === 'kite' && !killed ? `${state.surePerfects ?? 0} Perfect strikes ready` : heroId === 'brann' && !killed ? 'The foe loses its move' : heroId === 'sable' ? 'All four elements ready' : '';
+    if (say) floatText(say, bank, 'perk');
+    for (const e of events) {
+      if (e.type === 'enrage') { sfx('enrage'); foeBox.classList.add('enraged'); floatText('Enraged!', foeBox, 'int'); }
+      if (e.type === 'phaseQueued') note(e.notice);
+      if (e.type === 'foeStatus') gfx.emit('status', { id: e.id, on: e.on, target: 'foe' });
+    }
+    if (killed) await koFlourish();
+    else await wait(red ? 80 : u.damage > 0 ? 320 : 200);
+    if (!red && u.damage > 0) await anim(heroBox, [{ transform: `translateX(${W * 0.22}px)` }, { transform: 'none' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+    heroBox.getAnimations().forEach((a) => a.cancel());
+    heroBox.style.transform = '';
   };
 
   // ---------------------------------------------------------------- defense
@@ -1743,6 +1920,14 @@ register('combat', (params) => {
     persist();
     lastHit = { kind: 'attack', name: intent.name };
     await settleEnemyAttack(res.events, full);
+    const back = res.events.find((e) => e.type === 'reflect') as Extract<CombatEvent, { type: 'reflect' }> | undefined;
+    if (back) {
+      sfx('guardPerfect'); sfx('koHit'); buzz([30, 20, 50]); hitFlash(foeImg); shake(foeBox, 1.6); cameraPunch(0.05); impactRing('perfect');
+      gfx.emit('hit', { grade: 'perfect', amount: back.damage, heavy: true });
+      dmgPop({ kind: 'strike', amount: back.damage, max: state.enemy.maxHp, hpBefore: state.enemy.hp + back.damage, killed: state.enemy.hp <= 0, from: back.damage, steps: [], parts: [], note: 'THROWN BACK' } as DmgSpec, 'foe');
+      renderPlates();
+      if (state.enemy.hp <= 0) await koFlourish(); else await wait(reduced() ? 60 : 420);
+    }
     // Oathblade: surplus natural guard banked for next turn (marker drawn from state.wardenBank)
     for (const e of res.events) if (e.type === 'perk' && perkKind(e) === 'warden_bank') { floatText(e.label.replace(/ if you clear$/, ''), bank, 'perk warden'); sfx('perk'); }
     renderBank();
@@ -1779,7 +1964,8 @@ register('combat', (params) => {
   const fullyGuarded = () => {
     const it = state.enemy.intent;
     const gradeMatters = weapon.trait === 'warden_bank' && !(state as { wardenBank?: unknown }).wardenBank;
-    return it.damage > 0 && flatGuard(state) >= it.damage && !gradeMatters;
+    if ((state.reflect ?? 0) > 0 && it.damage > 0) return true; // Mountain Shell throws the whole attack back
+    return attackCovered(state) && !gradeMatters;
   };
   /** Oathblade with a full guard: the prompt stays, and says why. */
   const wardenGuardOnly = () => {
@@ -1825,6 +2011,8 @@ register('combat', (params) => {
   const foeMoveFx = (events: CombatEvent[]) => {
     for (const e of events) {
       if (e.type === 'enemyHeal' && e.amount > 0) { dmgPop({ kind: 'heal', amount: e.amount, max: state.enemy.maxHp }, 'foe'); sfx('dmgHeal'); }
+      if (e.type === 'siphon') { sfx('hexSeal'); floatText(`${ELEMENTS[e.element].name} meter −${Math.round(e.amount)}`, bank, 'block'); }
+      if (e.type === 'cleanse') floatText('Burn shaken off', foeBox, 'block');
       if (e.type === 'stonesDrop' && e.cells.length) {
         board.render(state, glyphs());
         sfx('stoneDrop'); buzz(25);
@@ -1860,6 +2048,12 @@ register('combat', (params) => {
     track(res.events);
     persist();
     for (const e of res.events) {
+      if (e.type === 'foeBurn') {
+        dmgPop({ kind: 'burn', amount: e.damage, max: state.enemy.maxHp, note: 'BURN' }, 'foe'); sfx('dmgTally', { n: 2 });
+        gfx.emit('status', { id: 'burn', on: e.left > 0, target: 'foe' });
+        renderPlates();
+        if (state.enemy.hp <= 0) await koFlourish(); else await wait(reduced() ? 20 : 260);
+      }
       if (e.type === 'thornBurst') { lastHit = { kind: 'thorns', name: 'Thorns' }; board.cells[e.index]?.classList.add('burst'); dmgPop({ kind: 'hurt', amount: e.damage, max: state.maxHp, note: 'THORNS' }, 'hero'); hurtWobble(); sfx('hurt'); buzz(30); await wait(reduced() ? 20 : 200); }
       if (e.type === 'statusTick' && e.damage) { lastHit = { kind: 'burn', name: 'Burn' }; dmgPop({ kind: 'burn', amount: e.damage, max: state.maxHp, note: 'BURN' }, 'hero'); sfx('hurt'); await wait(reduced() ? 20 : 180); }
       if (e.type === 'phaseStart') await phaseBeat(e.phase, e.notice, e.armorRestored);
@@ -1873,6 +2067,7 @@ register('combat', (params) => {
       if (e.type === 'gemSpawn') sfx('glint');
       if (e.type === 'hex') sfx('hexSeal');
     }
+    if (state.enemy.hp <= 0) { busy = false; return; } // the Burn finished it
     if (state.phase === 'placement' && trial && !goalLostOffered && trialGoalStatus(trial.id, runStats, state.turn)?.impossible) {
       goalLostOffered = true;
       busy = false;
@@ -2137,10 +2332,11 @@ register('combat', (params) => {
       await wait(reduced() ? 60 : 220);
       prior = mergeStats(prior, state.stats);
       hpCarry = state.hp;
+      const ultCarry = state.ult; // the ultimate meter stays between the fights of a mission
       encIndex += 1;
       encounter = withMercy(mission.encounters[encIndex], mercyPct(store.save, mission.id));
       ctx = ctxFor(encounter);
-      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex), ...mpOpening() });
+      state = createCombat(encounter, { hero: heroId, weapon, maxHp: heroDef.maxHp, hp: hpCarry, seed: seedFor(store.save.rngSeed, txId, encIndex), ...mpOpening(), ult: ultCarry });
       tally = freshTally(encIndex);
       pendingTiming = null;
       perfectChain = 0; paintChain(); // the chain lives within one fight

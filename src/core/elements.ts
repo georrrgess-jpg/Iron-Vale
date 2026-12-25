@@ -45,7 +45,7 @@ export function elementOf(color: TileColor | number): ElementId | null {
 // ---------------------------------------------------------------- numbers
 
 /** Tiles of one colour that fill its meter. */
-export const ELEMENT_MAX = 10;
+export const ELEMENT_MAX = 12;
 /** A surge against a foe weak to that element is this much stronger. */
 export const WEAK_MULT = 1.5;
 /** A surge a boss arena resists. */

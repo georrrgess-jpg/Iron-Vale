@@ -365,7 +365,7 @@ export function encounterFor(run: Pick<ClimbRun, 'seed' | 'pool' | 'toll'>, floo
     const b = ROSTER[ch - 1].boss;
     const hpF = (floorHp(floor) * CLIMB_BOSS.hp * tHp * (toll >= 5 ? 1 + CLIMB_TOLL.bossHp : 1)) / (hpCurve(ch) * (BOSS_HP_BY_CHAPTER[ch] ?? 1));
     const dmgF = (floorDmg(floor) * CLIMB_BOSS.dmg * tDmg) / (dmgCurve(ch) * (BOSS_DAMAGE_BY_CHAPTER[ch] ?? 1));
-    return { enemy: scaleEnemy(b, hpF, dmgF, tArmor), startCells: [] };
+    return { enemy: scaleEnemy(b, hpF, dmgF, tArmor), startCells: [], elements: true, ult: true };
   }
   let ch: number;
   [ch, rng] = pick(rng, pool);
@@ -381,7 +381,7 @@ export function encounterFor(run: Pick<ClimbRun, 'seed' | 'pool' | 'toll'>, floo
   const dmgF = (floorDmg(floor) * (elite ? CLIMB_ELITE.dmg : 1) * tDmg) / (dmgCurve(ch) * (CHAPTER_DAMAGE_TUNE[ch] ?? 1));
   const e = scaleEnemy(rotated, hpF, dmgF, tArmor + (elite ? 2 : 0));
   if (elite) { e.id = `${base.id}_elite`; e.name = `Veteran ${base.name}`; }
-  return { enemy: e, startCells: [] };
+  return { enemy: e, startCells: [], elements: true, ult: true };
 }
 
 /** Combat options for the current fight (the same on resume: the state is saved, these only seed turn 1). */

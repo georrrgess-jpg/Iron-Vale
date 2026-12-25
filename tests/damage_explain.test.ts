@@ -175,7 +175,7 @@ describe('guide, tips and coach lines are built from the code constants', () => 
     expect(text).toContain(`Gem +${GEM_UNITS}`);
     expect(text).toContain(`Board clear +${BOARD_CLEAR_UNITS}`);
     expect(text).toContain('Barrier');
-    expect(guideCards()).toHaveLength(8);
+    expect(guideCards()).toHaveLength(10);
   });
 
   it('the defeat tip follows what actually happened', () => {

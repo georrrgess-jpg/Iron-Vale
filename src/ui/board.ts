@@ -1,9 +1,8 @@
 /**
- * Board + tray renderer (DOM). One shared tile material (`.tile.cN`, see combat.css "block material")
- * for the tray, the drag ghost, placed tiles and the clear sweep: saturated enamel face, narrow
- * lighter upper edge, subtle lower bevel, dark separation and a restrained corner highlight; empty
- * sockets are recessed and plain. Colour is cosmetic; optional glyphs per colour
- * support colour-blind players. Overlays: projected clears with their exact gain, ghost placement,
+ * Board + tray renderer (DOM). One shared tile material (`.tile.cN`) for the tray, the drag ghost and placed tiles:
+ * the rendered element blocks (board_art.ts / board_art.css), with the CSS crystal of combat_frost.css as the fallback.
+ * The clear itself plays on one canvas (board_fx.ts); the pooled DOM version below covers reduced motion and the
+ * fallback. Each colour is an element with its own sigil, so shape carries the meaning as well as hue. Overlays: projected clears with their exact gain, ghost placement,
  * thorns, reserved cells. Ghost and clear-effect elements are pooled (no allocation while dragging).
  *
  * Coordinates: all layout is in the board's local CSS px. Pointer (client) coordinates are mapped
@@ -12,6 +11,8 @@
  */
 import { h } from './dom';
 import type { CombatState, Piece } from '../core/types';
+import { ensureBoardArt } from './board_art';
+import { BoardFx, type FxPoint } from './board_fx';
 
 export const GLYPH = ['', '◆', '●', '▲', '■'];
 
@@ -27,6 +28,16 @@ export interface GhostGain {
 
 /** `lowFx`: the device is struggling, so the glow waves are skipped and `maxShards` caps the shards (the tiles still pop and clear). */
 export interface ClearFxOpts { cols?: number[]; lines?: number; tint?: string; reduced?: boolean; maxShards?: number; lowFx?: boolean }
+
+/** One whole placement's clears, for the canvas version. Counter centres are in the px of the layer passed to `attachFx`. */
+export interface BurstClearOpts {
+  rows: number[]; cols: number[]; lines: number; streak: number;
+  /** cells of the piece that completed the lines: the light starts there */
+  placed?: number[];
+  attack?: FxPoint | null; guard?: FxPoint | null;
+  boardClear?: boolean; lowFx?: boolean;
+  onArrive?: (kind: 'attack' | 'guard', first: boolean) => void;
+}
 
 /**
  * Empty cells of lines that are one or two blocks short of complete (an opportunity cue). Pure; capped at 10 cells,
@@ -62,7 +73,10 @@ export class BoardView {
   /** Badge size per text key: measured once, so showing the ghost never forces a layout for a seen label. */
   private badgeSize = new Map<string, { w: number; h: number }>();
   /** Cached on-screen rect + scale, measured once per drag / layout (pointermove never reads layout). */
-  private rc: { left: number; top: number; k: number; cl: number; ct: number } | null = null;
+  private rc: { left: number; top: number; k: number; cl: number; ct: number; hx: number; hy: number } | null = null;
+  private fxHost: HTMLElement | null = null;
+  private fx: BoardFx | null = null;
+  private lit: HTMLDivElement | null = null;
   /** The board's border widths (local px), cached by measure() so effects never read clientLeft mid-write. */
   get borderLeft(): number { if (!this.rc) this.measure(); return this.rc!.cl; }
   get borderTop(): number { if (!this.rc) this.measure(); return this.rc!.ct; }
@@ -99,6 +113,39 @@ export class BoardView {
     this.badge.style.display = 'none';
     this.el.append(this.lineLayer, this.ghostLayer, this.fxLayer, this.badge);
     this.idleTimer = window.setInterval(() => this.idleGlint(), 2600);
+    void ensureBoardArt();
+  }
+
+  /** Give the clear a full-screen layer to play in, so shards may leave the board and energy can reach the counters. */
+  attachFx(host: HTMLElement): void {
+    this.fxHost = host;
+    this.fx = new BoardFx(host);
+    // canvas and scaled sprites are made while nothing happens, never on the first clear
+    void ensureBoardArt().then(() => window.setTimeout(() => {
+      if (!this.el.isConnected || !this.fx || this.size < 100) return;
+      this.measure();
+      const top = Math.max(0, this.rc!.hy - 80);
+      this.fx.warm(host.clientWidth, Math.floor(top), Math.ceil(this.size + this.cell * 1.6 + 80), this.cell);
+    }, 500));
+  }
+
+  /** The canvas clear. False when it cannot run (fallback material, no layer): the caller then uses `flashClear`. */
+  burstClear(cells: number[], colorOf: (i: number) => number, o: BurstClearOpts): boolean {
+    if (!this.fx?.ready || !cells.length) return false;
+    if (!this.rc) this.measure();
+    const { hx, hy, cl, ct } = this.rc!;
+    const from = o.placed?.length ? o.placed : cells;
+    const origin = { row: from.reduce((a, i) => a + Math.floor(i / 8), 0) / from.length, col: from.reduce((a, i) => a + (i % 8), 0) / from.length };
+    // the light starts on a cell of each cleared line, never between two
+    if (o.rows.length + o.cols.length) { origin.row = Math.round(origin.row); origin.col = Math.round(origin.col); }
+    const seen = new Set<number>();
+    this.fx.burst({
+      cells: cells.filter((i) => !seen.has(i) && !!seen.add(i)).map((i) => { const c = this.localCenter(i); return { x: hx + cl + c.x, y: hy + ct + c.y, color: colorOf(i) || 1, row: Math.floor(i / 8), col: i % 8 }; }),
+      rows: o.rows, cols: o.cols, lines: o.lines, streak: o.streak, origin,
+      board: { x: hx + cl, y: hy + ct, size: this.size - 2 * cl }, cell: this.cell, pitch: this.pitch,
+      attack: o.attack, guard: o.guard, boardClear: o.boardClear, lowFx: o.lowFx, onArrive: o.onArrive,
+    });
+    return true;
   }
 
   /**
@@ -127,7 +174,7 @@ export class BoardView {
     px = Math.round(px);
     this.size = px;
     this.pad = Math.max(4, Math.round(px * 0.018));
-    this.gap = Math.max(2, Math.round(px * 0.009));
+    this.gap = Math.max(1.5, Math.round(px * 0.005 * 2) / 2);
     this.cell = (px - this.pad * 2 - this.gap * 7) / 8;
     this.el.style.width = this.el.style.height = `${px}px`;
     this.el.style.setProperty('--cell', `${this.cell}px`);
@@ -146,7 +193,8 @@ export class BoardView {
   measure(): void {
     const r = this.el.getBoundingClientRect();
     const k = this.el.offsetWidth > 0 ? r.width / this.el.offsetWidth : 1;
-    this.rc = { left: r.left, top: r.top, k, cl: this.el.clientLeft, ct: this.el.clientTop };
+    const host = this.fxHost?.getBoundingClientRect();
+    this.rc = { left: r.left, top: r.top, k, cl: this.el.clientLeft, ct: this.el.clientTop, hx: host ? (r.left - host.left) / k : 0, hy: host ? (r.top - host.top) / k : 0 };
   }
   /** Drop the cached rect (layout change, screen transition). */
   invalidate(): void { this.rc = null; }
@@ -453,14 +501,16 @@ export class BoardView {
       const c = this.cells[i];
       const d = Math.hypot(Math.floor(i / 8) - cr, (i % 8) - cc);
       const delay = Math.round(d * 34);
-      const lo = (1 - 0.12 * sq).toFixed(3), hi = (1 + 0.04 * sq).toFixed(3);
+      const lo = (1 - 0.2 * sq).toFixed(3), hi = (1 + 0.07 * sq).toFixed(3);
       c.animate([
-        { transform: `scale(${(1 + 0.05 * sq).toFixed(3)}, ${lo})`, transformOrigin: '50% 100%' },
-        { transform: `scale(${(1 - 0.02 * sq).toFixed(3)}, ${hi})`, transformOrigin: '50% 100%', offset: 0.45 },
+        { transform: `scale(${(1 + 0.09 * sq).toFixed(3)}, ${lo})`, transformOrigin: '50% 100%' },
+        { transform: `scale(${(1 - 0.035 * sq).toFixed(3)}, ${hi})`, transformOrigin: '50% 100%', offset: 0.42 },
+        { transform: `scale(${(1 + 0.015 * sq).toFixed(3)}, ${(1 - 0.02 * sq).toFixed(3)})`, transformOrigin: '50% 100%', offset: 0.72 },
         { transform: 'none', transformOrigin: '50% 100%' },
-      ], { duration: 280, delay, easing: 'cubic-bezier(.3,.7,.4,1)' });
-      if (!lowFx) { c.style.setProperty('--gd', `${delay + 60}ms`); c.classList.add('tglint'); this.glinted.push(c); }
+      ], { duration: 300, delay, easing: 'cubic-bezier(.3,.7,.4,1)' });
+      if (!lowFx) { c.style.setProperty('--gd', `${delay + 40}ms`); c.classList.add('tglint', 'tland'); this.glinted.push(c); }
     }
+    if (!lowFx) this.ripple(cells, sq);
     // a soft puff under the lowest cells (pooled; 6 normal, 2 on a struggling device)
     const maxPuff = lowFx ? 2 : 6;
     const lowest = cells.slice().sort((a, b) => b - a).slice(0, maxPuff);
@@ -476,6 +526,23 @@ export class BoardView {
     window.setTimeout(() => { for (const d of used) d.style.display = 'none'; }, 620);
     this.landFrame(cells);
     if (o.shake !== false && cells.length >= 4) this.thump(cells.length);
+  }
+
+  /** The impact runs into the neighbours: blocks and sockets within two cells are pushed away from the piece for a moment, nearest first. */
+  private ripple(cells: number[], sq: number): void {
+    const own = new Set(cells);
+    for (let i = 0; i < 64; i++) {
+      if (own.has(i)) continue;
+      const r = Math.floor(i / 8), c = i % 8;
+      let d = Infinity, dr = 0, dc = 0;
+      for (const k of cells) {
+        const a = r - Math.floor(k / 8), b = c - (k % 8), q = Math.hypot(a, b);
+        if (q < d) { d = q; dr = a; dc = b; }
+      }
+      if (d > 2.3) continue;
+      const amp = (sq * this.cell * 0.085) / d;
+      this.cells[i].animate([{ transform: 'none' }, { transform: `translate(${((dc / d) * amp).toFixed(1)}px, ${((dr / d) * amp).toFixed(1)}px) scale(${(1 - 0.05 / d).toFixed(3)})`, offset: 0.35 }, { transform: 'none' }], { duration: 230, delay: Math.round(20 + d * 34), easing: 'ease-out' });
+    }
   }
 
   /** A crisp frame around the placed piece's footprint that flares out in the piece's colour (restarts by re-inserting the class). */
@@ -509,6 +576,11 @@ export class BoardView {
    */
   tierFx(cells: number[], lines: number, o: { reduced?: boolean; lowFx?: boolean; flash?: boolean; big?: boolean } = {}): void {
     if (o.reduced || (lines < 2 && !o.big)) return;
+    if (this.fx?.ready) { // rings and sparkles are already on the canvas; the screen's edge glow is the only part left
+      const hot = lines >= 3 && !o.big;
+      if (o.flash !== false && (lines >= 3 || o.big)) this.vignette(hot ? '255,150,90' : '110,220,255', o.big ? 0.8 : lines >= 4 ? 0.62 : 0.4);
+      return;
+    }
     let x = 0, y = 0;
     for (const i of cells) { const c = this.localCenter(i); x += c.x; y += c.y; }
     if (cells.length) { x /= cells.length; y /= cells.length; } else { x = y = this.size / 2; }
@@ -565,14 +637,12 @@ export class BoardView {
     ], { duration: 120 + lines * 30, easing: 'ease-out' });
   }
 
-  /** Multi-line clear accent: a brief rim glow on the board (stronger for 3+ lines). WAAPI, so no forced reflow to restart it. */
+  /** Multi-line clear accent: the frame's light strip flares (glacier, ember for 3+). A pre-painted ring, so only opacity animates. */
   multiAccent(lines: number): void {
     if (lines < 2) return;
-    const col = lines >= 3 ? '255,170,120' : '140,228,255';
-    const ring = lines >= 3 ? 5 : 4;
-    const a = (n: number) => `0 0 0 1px #050a12, 0 0 0 ${ring}px rgba(${col},${n}), 0 0 ${lines >= 3 ? 32 : 22}px rgba(${col},${n * 0.7}), inset 0 3px 12px rgba(0,0,0,.6)`;
-    const rest = '0 0 0 1px #050a12, 0 0 0 0 rgba(0,0,0,0), 0 0 0 rgba(0,0,0,0), inset 0 3px 12px rgba(0,0,0,.6)';
-    this.el.animate([{ boxShadow: rest }, { boxShadow: a(0.95), offset: 0.3 }, { boxShadow: rest }], { duration: 340, easing: 'ease-out' });
+    if (!this.lit) { this.lit = h('div', { class: 'board-lit', 'aria-hidden': 'true' }); this.el.appendChild(this.lit); }
+    this.lit.classList.toggle('hot', lines >= 3);
+    this.lit.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 380 + lines * 60, easing: 'ease-out' });
   }
 
   cellCenter(i: number): { x: number; y: number } {
@@ -583,6 +653,7 @@ export class BoardView {
 
 /** One tile in the shared material (tray, drag ghost, tutorial examples). Colour is cosmetic only. */
 export function tileEl(color: number, cell: number, glyphs: boolean, at?: { left: number; top: number }): HTMLDivElement {
+  void ensureBoardArt();
   const style: Record<string, string> = { width: `${cell}px`, height: `${cell}px` };
   if (at) { style.left = `${at.left}px`; style.top = `${at.top}px`; }
   return h('div', { class: `tile c${color}`, style }, glyphs ? GLYPH[color] ?? '' : '');

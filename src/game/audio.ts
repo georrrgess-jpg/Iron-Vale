@@ -20,7 +20,7 @@
  */
 import { MUSIC_META, SFX_FILES } from './audio_meta';
 import { VO_META } from './vo_meta';
-import { SINGLE, inline } from './assets';
+import { SINGLE, inlineBytes } from './assets';
 
 type Sfx =
   | 'tap' | 'back' | 'equip' | 'pick' | 'place' | 'invalid' | 'clear' | 'clear2' | 'cue' | 'strike' | 'good' | 'perfect'
@@ -82,20 +82,11 @@ let impactBus: GainNode | null = null;  // trim + fast limiter so stacked impact
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Map<string, Promise<AudioBuffer | null>>();
 
-const fromB64 = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
-
 /** Bytes of an audio file: read lazily from its inline data block in single-file builds, otherwise fetched. */
 async function audioBytes(name: string): Promise<ArrayBuffer | null> {
   if (SINGLE) {
-    const uri = inline('audio/' + name);
-    if (!uri) return null;
     await new Promise<void>((r) => setTimeout(r, 0));          // never decode inside the caller's task (a tap)
-    const b64 = uri.slice(uri.indexOf(',') + 1);
-    if (fromB64) return (fromB64.call(Uint8Array, b64).buffer as ArrayBuffer);
-    const bin = atob(b64);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out.buffer;
+    return inlineBytes('audio/' + name)?.buffer ?? null;
   }
   const res = await fetch(`./assets/audio/${name}.mp3`);
   return res.ok ? res.arrayBuffer() : null;

@@ -272,6 +272,8 @@ export function challengeEncounter(id: string, save: SaveState): ChallengeSessio
     enemy: JSON.parse(JSON.stringify(c.enemy)) as EnemyDef,
     startCells: c.startCells.map(([i, col]) => [i, col] as Cell),
     authoredTrays: c.authoredTrays.map((t) => [...t]),
+    elements: true,
+    ult: true,
     ...(c.id === 'chal_briar' ? { crossBonus: CHALLENGE_CROSS_UNITS } : {}),
   };
   const maxHp = c.loadout.maxHp || getHero(hero)?.maxHp || 120;

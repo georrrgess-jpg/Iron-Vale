@@ -183,9 +183,9 @@ export interface EncounterDef {
   gems?: { every: number; max: number; hearts?: boolean };
   /** Combo (all three pieces of a tray clear) and Board clear bonuses are on in this encounter (campaign fights). */
   combo?: boolean;
-  /** false: element meters are off (the first lessons, weapon trials). Absent = on. */
+  /** Element meters and surges are on (campaign from 1-3, league, Belfry, challenges). Absent = off: old saved fights keep their rules. */
   elements?: boolean;
-  /** false: the ultimate meter is off (the first lessons, weapon trials). Absent = on. */
+  /** The hero's ultimate meter is on (campaign from 1-4, league, Belfry, challenges). Absent = off. */
   ult?: boolean;
 }
 
