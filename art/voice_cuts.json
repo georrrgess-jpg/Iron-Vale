@@ -1,0 +1,401 @@
+[
+{
+"id": "ann_perfect",
+"take": "qNZ6ZIUQWGKR2zi3zg8A",
+"start": 0.19,
+"end": 1.07,
+"text": "Perfect!"
+},
+{
+"id": "ann_perfect__2",
+"take": "KxvIgJxDKgeSeNT8qKrx",
+"start": 2.26,
+"end": 3.13,
+"text": "Perfect!"
+},
+{
+"id": "ann_perfect__3",
+"take": "2iwf3nWDYde0bpcTVNGt",
+"start": 3.83,
+"end": 4.85,
+"text": "Perfect."
+},
+{
+"id": "ann_double",
+"take": "qNZ6ZIUQWGKR2zi3zg8A",
+"start": 8.96,
+"end": 9.57,
+"text": "Double!"
+},
+{
+"id": "ann_double__2",
+"take": "KxvIgJxDKgeSeNT8qKrx",
+"start": 10.89,
+"end": 11.56,
+"text": "Double!"
+},
+{
+"id": "ann_triple",
+"take": "qNZ6ZIUQWGKR2zi3zg8A",
+"start": 12.93,
+"end": 14.03,
+"text": "Triple!"
+},
+{
+"id": "ann_quad",
+"take": "qNZ6ZIUQWGKR2zi3zg8A",
+"start": 14.79,
+"end": 16.22,
+"text": "Quad clear!"
+},
+{
+"id": "ann_clear",
+"take": "qNZ6ZIUQWGKR2zi3zg8A",
+"start": 16.95,
+"end": 18.3,
+"text": "Board clear!"
+},
+{
+"id": "ann_victory",
+"take": "36mF4AlmCs3SFCTNTUrj",
+"start": 0.09,
+"end": 1.27,
+"text": "Victory!"
+},
+{
+"id": "ann_defeat",
+"take": "ResPdO7rdU4maDjvZOmx",
+"start": 2.54,
+"end": 3.5,
+"text": "Defeat."
+},
+{
+"id": "ann_level",
+"take": "ResPdO7rdU4maDjvZOmx",
+"start": 4.71,
+"end": 5.69,
+"text": "Level up!"
+},
+{
+"id": "ann_legendary",
+"take": "36mF4AlmCs3SFCTNTUrj",
+"start": 6.33,
+"end": 7.77,
+"text": "Legendary!"
+},
+{
+"id": "ann_mythic",
+"take": "6p55tj0K0H0EMcZkOlb0",
+"start": 8.87,
+"end": 10.0,
+"text": "Mythic!"
+},
+{
+"id": "garrick_select",
+"take": "hNU7usb8t14LEOPVsUUh",
+"start": 0.05,
+"end": 1.88,
+"text": "Gatekeeper. Ready."
+},
+{
+"id": "garrick_attack1",
+"take": "hNU7usb8t14LEOPVsUUh",
+"start": 3.44,
+"end": 4.61,
+"text": "Stand aside!"
+},
+{
+"id": "garrick_ult",
+"take": "hNU7usb8t14LEOPVsUUh",
+"start": 15.04,
+"end": 16.34,
+"text": "Hold the gate!"
+},
+{
+"id": "garrick_victory",
+"take": "hNU7usb8t14LEOPVsUUh",
+"start": 17.9,
+"end": 19.65,
+"text": "Gate's clear. Move on."
+},
+{
+"id": "bast_select",
+"take": "1WSnwYP3plWmxxBjzuxc",
+"start": 0.13,
+"end": 2.23,
+"text": "Mm. I was napping."
+},
+{
+"id": "bast_attack1",
+"take": "1WSnwYP3plWmxxBjzuxc",
+"start": 3.74,
+"end": 4.74,
+"text": "Heavy!"
+},
+{
+"id": "bast_ult",
+"take": "1WSnwYP3plWmxxBjzuxc",
+"start": 14.06,
+"end": 15.96,
+"text": "Mountain, fall!"
+},
+{
+"id": "bast_victory",
+"take": "1WSnwYP3plWmxxBjzuxc",
+"start": 17.28,
+"end": 19.18,
+"text": "Good. Nap time."
+},
+{
+"id": "kite_select",
+"take": "ogs7o7qvTP2btNCx2NJt",
+"start": 0.0,
+"end": 1.34,
+"text": "Do try to keep up!"
+},
+{
+"id": "kite_attack1",
+"take": "ogs7o7qvTP2btNCx2NJt",
+"start": 2.13,
+"end": 3.08,
+"text": "En garde!"
+},
+{
+"id": "kite_ult",
+"take": "ogs7o7qvTP2btNCx2NJt",
+"start": 10.15,
+"end": 11.74,
+"text": "Dance with the wind!"
+},
+{
+"id": "kite_victory",
+"take": "ogs7o7qvTP2btNCx2NJt",
+"start": 12.52,
+"end": 13.9,
+"text": "Applause, please."
+},
+{
+"id": "vela_select",
+"take": "2lQmaKh3Nzil7H5cri7z",
+"start": 0.04,
+"end": 0.78,
+"text": "Lantern lit!"
+},
+{
+"id": "vela_attack1",
+"take": "2lQmaKh3Nzil7H5cri7z",
+"start": 1.75,
+"end": 2.22,
+"text": "Got you!"
+},
+{
+"id": "vela_ult",
+"take": "2lQmaKh3Nzil7H5cri7z",
+"start": 8.18,
+"end": 9.75,
+"text": "Every lamp, now!"
+},
+{
+"id": "vela_victory",
+"take": "2lQmaKh3Nzil7H5cri7z",
+"start": 10.66,
+"end": 12.67,
+"text": "That's one. I'm counting."
+},
+{
+"id": "brann_select",
+"take": "d7v1gImfVJHKMBz8hmTg",
+"start": 0.06,
+"end": 1.62,
+"text": "Aye. Who's first?"
+},
+{
+"id": "brann_attack1",
+"take": "d7v1gImfVJHKMBz8hmTg",
+"start": 2.99,
+"end": 3.58,
+"text": "Have it!"
+},
+{
+"id": "brann_ult",
+"take": "d7v1gImfVJHKMBz8hmTg",
+"start": 11.35,
+"end": 13.19,
+"text": "Tusks and thunder!"
+},
+{
+"id": "brann_victory",
+"take": "d7v1gImfVJHKMBz8hmTg",
+"start": 14.26,
+"end": 17.03,
+"text": "Ha! Still standing."
+},
+{
+"id": "nyx_select",
+"take": "2UICVIxTD9eCQRyOsFKn",
+"start": 0.15,
+"end": 1.84,
+"text": "Fine. I'll come."
+},
+{
+"id": "nyx_attack1",
+"take": "2UICVIxTD9eCQRyOsFKn",
+"start": 2.72,
+"end": 3.26,
+"text": "Hush!"
+},
+{
+"id": "nyx_ult",
+"take": "2UICVIxTD9eCQRyOsFKn",
+"start": 10.42,
+"end": 11.5,
+"text": "Lights out!"
+},
+{
+"id": "nyx_victory",
+"take": "2UICVIxTD9eCQRyOsFKn",
+"start": 12.54,
+"end": 14.19,
+"text": "Don't follow me."
+},
+{
+"id": "sable_select",
+"take": "blPVKvcK5a99h9ciU2vd",
+"start": 0.09,
+"end": 1.71,
+"text": "The Frostforge answers."
+},
+{
+"id": "sable_attack1",
+"take": "blPVKvcK5a99h9ciU2vd",
+"start": 2.42,
+"end": 3.02,
+"text": "Break!"
+},
+{
+"id": "sable_ult",
+"take": "blPVKvcK5a99h9ciU2vd",
+"start": 9.52,
+"end": 11.21,
+"text": "Winter, answer me!"
+},
+{
+"id": "sable_victory",
+"take": "blPVKvcK5a99h9ciU2vd",
+"start": 11.9,
+"end": 12.8,
+"text": "Clean work."
+},
+{
+"id": "boss_c1_intro",
+"take": "RNZRBgTHzCmLw0nLlHGa",
+"start": 0.1,
+"end": 5.09,
+"text": "The hour is whatever I say it is. It is late for you."
+},
+{
+"id": "boss_c2_intro",
+"take": "7IZOy4WjzJS5g41JmHrx",
+"start": 0.13,
+"end": 4.15,
+"text": "Don't step on the roses, dear. They were customers."
+},
+{
+"id": "boss_c3_intro",
+"take": "b18Sm97IveW3Bazb6yDs",
+"start": 0.09,
+"end": 6.71,
+"text": "Every ship that leaves owes me. Every ship that stays owes me more."
+},
+{
+"id": "boss_c4_intro",
+"take": "3kn0GSgSA3lonVfbAA0T",
+"start": 0.24,
+"end": 4.87,
+"text": "Little light in a tin suit. Crunchy."
+},
+{
+"id": "boss_c5_intro",
+"take": "Pm34F4txVvUmQr0r4zlt",
+"start": 0.09,
+"end": 4.44,
+"text": "I have made nine thousand swords. Not one was good enough."
+},
+{
+"id": "boss_c6_intro",
+"take": "NTWX2B6IaLtYkdbrgnds",
+"start": 0.12,
+"end": 4.59,
+"text": "I have your stance, your sword and your doubts. Shall we?"
+},
+{
+"id": "boss_c7_intro",
+"take": "a5kcV5LOJ6c0n5GXUudF",
+"start": 0.14,
+"end": 6.02,
+"text": "Cage open. King gone. Mine now."
+},
+{
+"id": "boss_c8_intro",
+"take": "Ap8FJkWHlyz75VvwfDa4",
+"start": 0.11,
+"end": 3.9,
+"text": "We are all singing. Why are you not singing?"
+},
+{
+"id": "boss_c9_intro",
+"take": "pOMLE68KAoA5ibeABvtW",
+"start": 0.02,
+"end": 4.6,
+"text": "Garrick. You open my gate, then you come in by the window?"
+},
+{
+"id": "boss_c10_intro",
+"take": "pDfdy4FfRZOIrBxOS2hn",
+"start": 0.15,
+"end": 4.35,
+"text": "Something was knocking, Garrick. It had my father's voice."
+},
+{
+"id": "boss_c11_intro",
+"take": "vdJVcZgY7k86y7PGDZCa",
+"start": 0.07,
+"end": 5.94,
+"text": "Ten pieces, carried to my door. You have served me well, gatekeeper."
+},
+{
+"id": "story_open_1",
+"take": "GlqTtuWiAylTtqAlZwwD",
+"start": 0.07,
+"end": 5.56,
+"text": "Ten years I held the gate of Ironvale. One night the king told me to open it."
+},
+{
+"id": "story_open_2",
+"take": "GlqTtuWiAylTtqAlZwwD",
+"start": 6.56,
+"end": 11.49,
+"text": "I did. His crown broke before morning, and so did everything else."
+},
+{
+"id": "story_open_3",
+"take": "GlqTtuWiAylTtqAlZwwD",
+"start": 12.27,
+"end": 16.9,
+"text": "Ten pieces, ten lands. Each piece found someone worse to wear it."
+},
+{
+"id": "story_open_4",
+"take": "yMtQndddDpkqmi4ebdUa",
+"start": 0.05,
+"end": 4.36,
+"text": "Gate's shut, old man. The Bell Tyrant says who walks here."
+},
+{
+"id": "story_open_5",
+"take": "GlqTtuWiAylTtqAlZwwD",
+"start": 17.77,
+"end": 19.87,
+"text": "I was the gate. Move."
+}
+]

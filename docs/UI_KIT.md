@@ -14,7 +14,8 @@ One look for everything outside the battle: rendered props on solid steel. Three
 | `--ff-chip`, `--ff-chip-on` | tabs, filters, segmented controls | `12 fill / 8px` |
 
 Set `border-width: 0; background: none; clip-path: none` on the element: a frame paints its own body, and nothing is clipped,
-so badges may overhang. Light comes from the upper left in every facet, as in the renders.
+so badges may overhang. A surface that floats over moving content (campaign dock, map keys) also needs a solid inset
+background, as in the last rules of `frostforge.css`: plates are 94% opaque, and the layout audit only trusts a real background. Light comes from the upper left in every facet, as in the renders.
 
 ## Icons and emblems
 - `scripts/blender/ui_icons.py` and `ui_emblems.py` render, `ui_pack.py` packs (64 px drawing grid, ink outline, warm key, glacier rim).

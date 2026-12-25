@@ -678,6 +678,27 @@
   "kind": "sprite",
   "w": 448
  },
+ "forge_anvil": {
+  "alpha": true,
+  "bytes": 11388,
+  "h": 387,
+  "kind": "ui",
+  "w": 480
+ },
+ "forge_hall": {
+  "alpha": false,
+  "bytes": 23762,
+  "h": 556,
+  "kind": "ui",
+  "w": 600
+ },
+ "forge_hammer": {
+  "alpha": true,
+  "bytes": 5494,
+  "h": 258,
+  "kind": "ui",
+  "w": 210
+ },
  "fx_armor_shatter": {
   "alpha": true,
   "bytes": 57510,
@@ -958,12 +979,89 @@
   "kind": "sprite",
   "w": 497
  },
+ "lg_0": {
+  "alpha": true,
+  "bytes": 4182,
+  "h": 224,
+  "kind": "sprite",
+  "w": 224
+ },
+ "lg_1": {
+  "alpha": true,
+  "bytes": 8770,
+  "h": 224,
+  "kind": "sprite",
+  "w": 224
+ },
+ "lg_2": {
+  "alpha": true,
+  "bytes": 7942,
+  "h": 224,
+  "kind": "sprite",
+  "w": 224
+ },
+ "lg_3": {
+  "alpha": true,
+  "bytes": 7946,
+  "h": 224,
+  "kind": "sprite",
+  "w": 224
+ },
+ "lg_4": {
+  "alpha": true,
+  "bytes": 9144,
+  "h": 224,
+  "kind": "sprite",
+  "w": 224
+ },
+ "lg_5": {
+  "alpha": true,
+  "bytes": 9074,
+  "h": 224,
+  "kind": "sprite",
+  "w": 224
+ },
  "logo": {
   "alpha": true,
   "bytes": 56372,
   "h": 365,
   "kind": "sprite",
   "w": 820
+ },
+ "ms_aurora": {
+  "alpha": true,
+  "bytes": 7722,
+  "h": 192,
+  "kind": "sprite",
+  "w": 192
+ },
+ "ms_bronze": {
+  "alpha": true,
+  "bytes": 4216,
+  "h": 192,
+  "kind": "sprite",
+  "w": 192
+ },
+ "ms_ember": {
+  "alpha": true,
+  "bytes": 7674,
+  "h": 192,
+  "kind": "sprite",
+  "w": 192
+ },
+ "ms_iron": {
+  "alpha": true,
+  "bytes": 3392,
+  "h": 192,
+  "kind": "sprite",
+  "w": 192
+ },
+ "ms_steel": {
+  "alpha": true,
+  "bytes": 4940,
+  "h": 192,
+  "kind": "sprite",
+  "w": 192
  },
  "nyx_ashen_exile_idle": {
   "alpha": true,
@@ -992,6 +1090,41 @@
   "h": 900,
   "kind": "sprite",
   "w": 573
+ },
+ "rune_common": {
+  "alpha": true,
+  "bytes": 4676,
+  "h": 196,
+  "kind": "ui",
+  "w": 196
+ },
+ "rune_epic": {
+  "alpha": true,
+  "bytes": 5556,
+  "h": 196,
+  "kind": "ui",
+  "w": 196
+ },
+ "rune_legendary": {
+  "alpha": true,
+  "bytes": 5186,
+  "h": 196,
+  "kind": "ui",
+  "w": 196
+ },
+ "rune_mythic": {
+  "alpha": true,
+  "bytes": 6276,
+  "h": 196,
+  "kind": "ui",
+  "w": 196
+ },
+ "rune_rare": {
+  "alpha": true,
+  "bytes": 5040,
+  "h": 196,
+  "kind": "ui",
+  "w": 196
  },
  "sable_attack": {
   "alpha": true,
@@ -1056,6 +1189,20 @@
   "kind": "sprite",
   "w": 372
  },
+ "ui_kit": {
+  "alpha": true,
+  "bytes": 62882,
+  "h": 480,
+  "kind": "sprite",
+  "w": 576
+ },
+ "ui_level": {
+  "alpha": true,
+  "bytes": 5818,
+  "h": 256,
+  "kind": "sprite",
+  "w": 256
+ },
  "vela_attack": {
   "alpha": true,
   "bytes": 81286,
@@ -1090,6 +1237,13 @@
   "h": 512,
   "kind": "sprite",
   "w": 252
+ },
+ "wpn_auroracleave": {
+  "alpha": true,
+  "bytes": 27786,
+  "h": 512,
+  "kind": "sprite",
+  "w": 253
  },
  "wpn_bastion_lance": {
   "alpha": true,
@@ -1147,6 +1301,27 @@
   "kind": "sprite",
   "w": 92
  },
+ "wpn_emberwing": {
+  "alpha": true,
+  "bytes": 24266,
+  "h": 512,
+  "kind": "sprite",
+  "w": 232
+ },
+ "wpn_frostbrand": {
+  "alpha": true,
+  "bytes": 11344,
+  "h": 512,
+  "kind": "sprite",
+  "w": 187
+ },
+ "wpn_galeglaive": {
+  "alpha": true,
+  "bytes": 11194,
+  "h": 560,
+  "kind": "sprite",
+  "w": 145
+ },
  "wpn_gatekeeper": {
   "alpha": true,
   "bytes": 9320,
@@ -1161,12 +1336,26 @@
   "kind": "sprite",
   "w": 108
  },
+ "wpn_gloomhooks": {
+  "alpha": true,
+  "bytes": 13132,
+  "h": 512,
+  "kind": "sprite",
+  "w": 225
+ },
  "wpn_harbor_hooks": {
   "alpha": true,
   "bytes": 19886,
   "h": 512,
   "kind": "sprite",
   "w": 115
+ },
+ "wpn_hoarfrost_fangs": {
+  "alpha": true,
+  "bytes": 16446,
+  "h": 512,
+  "kind": "sprite",
+  "w": 209
  },
  "wpn_keystone_maul": {
   "alpha": true,
@@ -1210,6 +1399,13 @@
   "kind": "sprite",
   "w": 151
  },
+ "wpn_rimeforge": {
+  "alpha": true,
+  "bytes": 15748,
+  "h": 512,
+  "kind": "sprite",
+  "w": 284
+ },
  "wpn_rosethorn_pike": {
   "alpha": true,
   "bytes": 16738,
@@ -1230,6 +1426,13 @@
   "h": 512,
   "kind": "sprite",
   "w": 161
+ },
+ "wpn_starfall": {
+  "alpha": true,
+  "bytes": 30400,
+  "h": 512,
+  "kind": "sprite",
+  "w": 258
  },
  "wpn_stormstring": {
   "alpha": true,

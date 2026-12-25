@@ -370,3 +370,6 @@
 @media (max-height: 700px) { .cmp-dock { padding: 8px 10px 9px; gap: 6px; } }
 @media (max-height: 700px) { .bf-entry, .cmp-dock > .bc-chip { bottom: calc(100% + 3px); } .cmp-dock { padding-top: 6px; } }
 @media (max-width: 340px) { .ribbon-wrap > h1.ribbon:not(.defeat) { font-size: 1.0625rem; padding-left: 12px; padding-right: 12px; letter-spacing: .02em; } }
+/* Floating surfaces keep a real body behind the frame, inset past the cut corners: solid even if the frame image is missing. */
+.cmp-dock { background: linear-gradient(#17263a, #17263a) 50% 50% / calc(100% - 10px) calc(100% - 10px) no-repeat !important; }
+.cmp-dock > .bf-entry, .bf-entry, .bc-chip { background: linear-gradient(#101b2b, #101b2b) 50% 50% / calc(100% - 8px) calc(100% - 8px) no-repeat !important; }

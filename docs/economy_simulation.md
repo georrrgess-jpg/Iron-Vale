@@ -140,4 +140,16 @@ Measured with `npx tsx scripts/sim_runes.ts 0 250` (the campaign paths of `sim_e
   income before a player touches a fourth rune, a second hero's set or casting. The full collection of runes stays a long goal.
 - `sim_economy.ts` was run again after the chest slot was added (250 paths): 21 catalog purchases and 48 items owned at the median, 108 meaningful
   unlocks, duplicate share 95.4%. The chest slot does not move the item model (`tests/runes.test.ts` opens the same chests with and without it).
-- Power: the shown rune bonus tops out near +12% with three maxed runes of the two highest rarities. `sim_runes.ts 14 0` measures it in fights.
+- Power: the shown rune bonus tops out near +12% with three maxed runes of the two highest rarities. In fights (`npx tsx scripts/sim_runes.ts 14 0`:
+  boss encounters of chapters 2 to 10, two bots, 140 seeded fights a row, so read differences of a point or two as noise):
+
+| Rune set | Damage per turn | Win rate (83.6% without runes) |
+| --- | --- | --- |
+| First week (Cinder 2, Bolt 1) | +1.0% | +2.1 |
+| Late strike (Whetstone 5, Thunder 5, Brand 5) | +4.7% | +5.0 |
+| Late ward (Aegis 5, Bulwark 5, Mend 5) | +0.4% | +14.3 |
+| Late storm (Stormeye 5, Chain 5, Bolt 5) | +12.8% | +2.1 |
+| Ceiling (Prism 5, Wildfire 5, Kingmark 5) | +12.2% | +9.3 |
+| Ceiling (Phoenix 5, Wildfire 5, Pyre 5) | +14.1% | +9.3 |
+
+  The Ember ceiling needs a Mythic and a Legendary at level 5, which about one account in ten can even start on by the end of the campaign.
