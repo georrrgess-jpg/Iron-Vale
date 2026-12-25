@@ -145,7 +145,7 @@
 .bc-state.st-mastered { background: rgba(255,138,76,.14); box-shadow: inset 0 0 0 1px rgba(255,138,76,.6); }
 .bc-state.st-new { background: rgba(255,138,76,.14); box-shadow: inset 0 0 0 1px rgba(255,138,76,.6); color: var(--gold-hi); }
 .bc-name b { color: var(--ivory); }
-.bc-rw { border-radius: 2px; background: rgba(8,14,23,.55); box-shadow: inset 0 0 0 1px rgba(98,216,255,.1); }
+.bc-rw { border-radius: 0; background: none; border-top: 1px solid rgba(98,216,255,.14); }
 
 /* ---------------- Home: compact column on short / narrow screens ----------------
    The card keeps kicker, region and mission; the reward line moves out of the way so Play stays high and nothing scrolls. */
@@ -317,7 +317,6 @@
 .mp-forge { background: none !important; }
 .lv-chip.big { box-shadow: none; }
 .lg-spoils { background: none; box-shadow: none; padding: 10px 0 0; border-top: 1px solid rgba(150,190,225,.16); clip-path: none; }
-.lg-spoils .ik-chip { border: 0; background: none; }
 /* hero roster */
 .he-stage, .he-card { clip-path: none !important; border-radius: 0 !important; box-shadow: none !important; border-width: 0 !important; background: none !important; border-image: var(--ff-plate) 12 fill / 9px !important; }
 .he-card.sel { border-image-source: var(--ff-plate-ready) !important; }
@@ -360,7 +359,6 @@
 .dl-tile { border: 0; border-radius: 0; box-shadow: none; background: none; border-image: var(--ff-plate) 12 fill / 8px; }
 .dl-tile.today { box-shadow: none; border-image-source: var(--ff-plate-ready); filter: drop-shadow(0 0 7px rgba(98,216,255,.45)); }
 .dl-tile.big { background: none; border-image-source: var(--ff-plate-ember); }
-.lg-spoils .ik-chip { border: 0 !important; background: none !important; box-shadow: none !important; }
 .bf-entry b:last-child { grid-row: 1 / -1; align-self: center; }
 @media (max-width: 340px) {
   .page-head .ribbon { font-size: 1.0625rem; padding: 8px 12px 11px; letter-spacing: .02em; }

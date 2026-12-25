@@ -19,7 +19,7 @@ import {
 } from '../../core/level';
 import { setProfileFrame, profileFrame } from '../../core/xp';
 import { LEVEL_BAND_SIZE, LEVEL_MAX } from '../../core/balance';
-import { chestArt, flyToCounter } from '../itemkit';
+import { flyToCounter } from '../itemkit';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const tone = (r: LevelReward) => rewardRarity(r);
@@ -233,11 +233,10 @@ register('level', (params) => {
     const rar = tone(r);
     const big = r.big && r.kind !== 'perk';
     const node = h('span', { class: 'lv-node' }, claimed ? svg(ICONS.check, 'ico lvn-ck') : h('b', { class: 'num' }, String(level)));
-    const sub: string = ready ? `Level ${level} reached` : claimed ? `Level ${level}` : isNext ? `Level ${level}, ${fmt(st.xpToNext)} XP to go` : `Level ${level}, ${fmt(levelXpFloor(level))} XP in total`;
+    const sub: string = ready ? 'Ready' : claimed ? 'Claimed' : isNext ? `${fmt(st.xpToNext)} XP to go` : `At ${fmt(levelXpFloor(level))} XP`; // the level is on the node beside it
     const iconEl = h('span', { class: 'lv-ico' }, rewardIcon(r, big ? 56 : 40));
     const card = h('div', { class: 'lv-card' }, iconEl,
-      h('span', { class: 'lv-txt2' }, h('b', null, txt.title), h('small', null, sub), r.kind === 'perk' ? h('small', { class: 'perk' }, txt.sub) : null,
-        r.vault ? h('span', { class: 'lv-vault r-mythic' }, chestArt('vault', 18), h('b', null, '+ ', h('span', { class: 'lv-vault-long' }, 'Aurora '), 'Vault')) : null));
+      h('span', { class: 'lv-txt2' }, h('b', null, txt.title), h('small', null, sub), r.kind === 'perk' ? h('small', { class: 'perk' }, txt.sub) : null));
     if (ready) {
       const b = h('button', { class: 'lv-claim-btn', type: 'button', 'aria-label': `Claim level ${level}: ${txt.title}` }, 'Claim');
       b.addEventListener('click', () => claimOne(level, iconEl, row));

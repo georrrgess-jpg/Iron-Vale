@@ -247,7 +247,7 @@ register('campaign', () => {
       } else n.append(h('span', { class: 'jn-pay', 'aria-hidden': 'true' }, rewardHint(m, 22)));
       n.addEventListener('click', () => {
         if (walking) return;
-        if (m.id === selected && unlocked) { sfx('tap'); buzz(10); app.push('preview', { missionId: m.id }); return; }
+        if (m.id === selected && unlocked) { sfx('tap'); buzz(10); openBrief(m.id); return; }
         sfx('tick'); buzz(6); select(m.id);
       });
       out.push(n);
@@ -272,6 +272,8 @@ register('campaign', () => {
   const later = (ms: number, f: () => void) => { walkTimers.push(window.setTimeout(f, ms)); };
   let endWalk: (() => void) | null = null;
   const finishWalk = () => { endWalk?.(); };
+  /** The player's own tap opens the briefing at once: a walk still on its way ends here instead of swallowing the tap. */
+  const openBrief = (id: string) => { if (walk) walk.after = null; finishWalk(); walk = null; app.push('preview', { missionId: id }); };
   /** A stop just opened: the fallen foe takes its stars, the token walks on, the camera follows, the fog lifts, the next foe steps out of the dark. */
   const playWalk = (to: number) => {
     walking = true;
@@ -440,7 +442,7 @@ register('campaign', () => {
       h('div', { class: 'jd-row' }, powerPill(m),
         h('span', { class: 'jd-pay' }, h('i', null, pay), h('span', null, h('small', null, m.kind === 'boss' && !cleared ? 'Boss first clear' : hook.lead), h('b', null, m.kind === 'boss' && !cleared ? `${hook.strong} + Vault` : hook.strong)))),
       unlocked
-        ? button(resuming ? 'Resume' : cleared ? 'Replay' : 'Start', 'wide big' + (cleared ? ' plum' : ' glow'), () => app.push('preview', { missionId: m.id }))
+        ? button(resuming ? 'Resume' : cleared ? 'Replay' : 'Start', 'wide big' + (cleared ? ' plum' : ' glow'), () => openBrief(m.id))
         : h('div', { class: 'jd-lock' }, pm ? `Clear ${pm.chapter}-${pm.index} ${pm.name} first` : 'Locked'));
     if (swap) motion(dock.querySelector('.jd-main'), [{ opacity: 0.2, transform: 'translateX(10px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
   };
@@ -575,7 +577,7 @@ function challengeCard(c: ChallengeDef, open: boolean, toggle: () => void): HTML
       h('div', { class: 'bc-rw' + (rec.mastered ? ' got' : '') },
         h('span', { class: 'bc-rw-art' }, rewardArt(mastery, 40)),
         h('span', null, h('small', null, `Mastery: ${c.masteryGoal.text}`), h('b', null, `${rewardText(mastery)} (cosmetic)`), rec.mastered ? h('em', null, 'Claimed') : null)),
-      h('p', { class: 'bc-note' }, 'Replays record personal bests only — no repeat rewards')),
+      h('p', { class: 'bc-note' }, 'Rewards pay once. Replays only track your best.')),
     button(rec.cleared ? 'Play again' : 'Start', 'wide' + (rec.cleared ? ' plum' : ' glow'), () => { closeModal(); app.push('combat', { challenge: c.id }); }),
   );
   return card;

@@ -51,7 +51,7 @@
 @media (max-height: 640px) { .rvl-prompt .ub-pill { padding: 9px 20px 10px; font-size: 1.0625rem; } .ub-cam .rvl-prompt { top: 73%; } }
 
 /* chest streak pill: "Chest 3 in a row" */
-.ub-chainpill { position: absolute; left: 50%; top: calc(var(--safe-t, 0px) + 58px); translate: -50% 0; z-index: 3; display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 14px 6px; border-radius: 4px; pointer-events: none;
+.ub-chainpill { position: absolute; left: 50%; top: calc(var(--safe-t, 0px) + 58px); translate: -50% 0; z-index: 3; display: inline-flex; align-items: baseline; white-space: nowrap; gap: 6px; padding: 5px 14px 6px; border-radius: 4px; pointer-events: none;
   background: rgba(12,20,34,.84); border: 1.5px solid var(--teal-hi, #62d8ff); box-shadow: 0 0 14px rgba(98,216,255,.35); animation: ub-pill-in .5s cubic-bezier(.2,.9,.3,1.2) both; }
 .ub-chainpill b { font: 900 .875rem/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--teal-hi, #62d8ff); }
 .ub-chainpill span { font: 700 .75rem/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-dim); }
@@ -102,9 +102,12 @@
 /* short phones and large text: the summary may scroll, the next action never leaves the screen */
 @media (max-height: 700px) {
   .rsl-view { gap: 8px; } .rsl-art:not(.skin) { height: 28vh; }
-  .rsl-view > .rsl-actions { position: sticky; bottom: 0; z-index: 3; margin-top: 0; padding: 10px 0 calc(var(--safe-b) + 6px); background: linear-gradient(180deg, transparent, rgba(8, 14, 25, .94) 12px); box-shadow: 0 30px 0 rgba(8, 14, 25, .94); }
+  /* edge to edge, so the backdrop never shows as a box; the opened details are never under it */
+  .rsl-view > .rsl-actions { position: sticky; bottom: 0; z-index: 3; width: calc(100% + 36px); margin: 0 -18px; padding: 10px 18px calc(var(--safe-b) + 6px); background: linear-gradient(180deg, transparent, rgba(8, 14, 25, .94) 12px); box-shadow: 0 80px 0 rgba(8, 14, 25, .94); }
+  .rsl-view.open > .rsl-actions { background: none; box-shadow: none; }
 }
 @media (max-height: 600px) { .rsl-view:has(> .ub-also) > .ub-pity { display: none; } }
+@media (max-height: 640px) { .rsl-view { gap: 6px; } .rsl-view .rsl-art:not(.skin) { height: 23vh; } .rsl-view .rsl-art.skin { height: 32vh; } .rsl-view .rsl-fam { display: none; } .rsl-view > .rsl-actions { gap: 6px; padding: 6px 18px var(--safe-b); } }
 .rsl-art .ub-col, .rsl-art .ub-ped, .rsl-art .ub-rune { position: absolute; pointer-events: none; }
 .ub-col { left: 50%; bottom: 8%; width: 42%; height: 92%; transform: translateX(-50%); z-index: -1; background: linear-gradient(0deg, color-mix(in srgb, var(--rc) 62%, transparent), transparent 92%); -webkit-mask: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); opacity: .7; }
 .r-common .ub-col { display: none; }

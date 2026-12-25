@@ -115,8 +115,11 @@ export function tiers(eligible: readonly string[]): Record<Rarity, string[]> {
   return t;
 }
 
+/** The 1-2 chest leaves out what 1-1 just gave and what 1-3 is about to give, so the first steps of the road always bring something new. */
+const ROAD_GIFTS: readonly string[] = ['twin_fangs', 'cindermaul'];
 export function makeChest(save: Pick<SaveState, 'progress'>, id: string, chapter: number, source: string): ChestEntry {
-  return { id, chapter, pool: chapterPool(save, chapter), source };
+  const pool = chapterPool(save, chapter);
+  return { id, chapter, pool: source === 'c1m2' ? pool.filter((x) => !ROAD_GIFTS.includes(x)) : pool, source };
 }
 /**
  * Mythic weapons a vault can always roll, whatever its chapter: Mythics are region-free in Aurora Vaults so every

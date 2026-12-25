@@ -732,7 +732,7 @@ export interface RewardPreview {
 export function missionRewardPreview(save: SaveState, missionId: string): RewardPreview {
   const m = getMission(missionId);
   const chapter = m?.chapter ?? 1;
-  const odds = computeOdds(save, makeChest(save, 'preview_probe', chapter, 'probe'));
+  const odds = computeOdds(save, makeChest(save, 'preview_probe', chapter, missionId));
   const cleared = m ? isMissionCleared(save, m.id) : false;
   if (m?.tutorialChest && !cleared) return { kind: 'tutorial', itemId: m.tutorialChest, chance: null, rarity: odds.rarity };
   const fixed = m && !cleared ? m.firstClearReward?.find((r) => r.kind !== 'hero')?.id : undefined;

@@ -6,16 +6,19 @@
  * here (see climbFight() below). All rules live in src/core/run.ts; this file only renders and calls them.
  */
 import { runeToast } from '../rune_flow';
+import { noticeDue, noticeTold } from '../announce';
 import { h, svg, anim, wait, toast } from '../dom';
 import { register, app, openModal, closeModal } from '../../app/app';
 import { store } from '../../app/store';
 import { img } from '../../game/assets';
 import { sfx, buzz, playMusic, climbSfx } from '../../game/audio';
 import { ICONS } from '../icons';
+import { uiArt, type UiArt } from '../uiart';
+import { shownWeaponPower } from '../../core/runes';
 import { button, iconBtn, itemArt, tokenPill, countUp, confetti, rewardBurst } from '../components';
 import { bodyThumb } from './preview';
 import { celebrateXp } from '../levelup';
-import { rewardChip } from '../itemkit';
+import { rewardChip, chestArt } from '../itemkit';
 import { getHero, getWeapon } from '../../core/content/items';
 import {
   BOONS, CLIMB_NAME, FAMILIES, FLOORS, TOLL_NAMES, TOLL_RULES, abandonRun, activeRun, actOf, boonCount, chooseNode, claimRunRewards, climbOf,
@@ -25,7 +28,7 @@ import {
 } from '../../core/run';
 import type { CombatMods } from '../../core/mods';
 import { CLIMB_FLOORS_PER_ACT, CLIMB_REWARD } from '../../core/balance';
-import { BOON_ICON, NODE_ICON, TOLL_ICON, CROWN_ICON } from './climb_art';
+import { BOON_ICON, NODE_ICON, TOLL_ICON } from './climb_art';
 import type { CombatState, EncounterDef, HeroId, SaveState } from '../../core/types';
 
 const NODE_LABEL: Record<NodeKind, string> = { fight: 'Fight', elite: 'Elite', boss: 'Boss', rest: 'Rest', treasure: 'Treasure' };
@@ -188,7 +191,7 @@ register('climb', () => {
     const run = activeRun(s);
     const kids: Node[] = [];
     kids.push(h('section', { class: 'bf-intro' },
-      h('span', { class: 'bf-intro-ico' }, svg(TOLL_ICON, 'ico')),
+      h('i', { class: uiArt('belfry', 'bf-intro-art'), 'aria-hidden': 'true' }),
       h('p', null, `Climb the storm tower: ${FLOORS} floors, 3 bosses. Draft a boon after every win. One life.`)));
 
     if (run) kids.push(runCard(run));
@@ -198,7 +201,15 @@ register('climb', () => {
     kids.push(howCard());
     const left = incomeLeft(s, Date.now());
     kids.push(h('p', { class: 'bf-fine' }, `Run rewards today: up to ${left.tokens} more tokens and ${left.xp} XP. Act chests left this week: ${left.chests}.`));
+    const at = [...body.querySelectorAll('.bf-pick-row')].map((x) => x.scrollLeft);
     body.replaceChildren(...kids);
+    // keep each row where the player left it, with the chosen hero and weapon in view
+    body.querySelectorAll<HTMLElement>('.bf-pick-row').forEach((row, i) => {
+      const on = row.querySelector<HTMLElement>('.on'), from = at[i] ?? 0;
+      if (!on) return;
+      const x = on.offsetLeft - row.offsetLeft;
+      row.scrollLeft = x >= from && x + on.offsetWidth <= from + row.clientWidth ? from : x - row.clientWidth / 2 + on.offsetWidth / 2;
+    });
   };
 
   const runCard = (run: ClimbRun): HTMLElement => {
@@ -224,7 +235,8 @@ register('climb', () => {
     const s = store.save;
     const heroes = s.unlockedHeroes.filter((x) => !!getHero(x));
     if (!pickState.hero || !heroes.includes(pickState.hero)) pickState.hero = heroes.includes(s.loadout.hero) ? s.loadout.hero : heroes[0];
-    const owned = s.ownedWeapons.filter((x) => !!getWeapon(x));
+    // strongest first: one row to swipe, so Climb stays on the first screen however many weapons are owned
+    const owned = s.ownedWeapons.filter((x) => !!getWeapon(x)).sort((a, b) => shownWeaponPower(s, b) - shownWeaponPower(s, a));
     if (!pickState.weapon || !owned.includes(pickState.weapon)) {
       const pref = pickState.hero === s.loadout.hero ? s.loadout.weapon : s.heroLoadouts[pickState.hero]?.weapon;
       pickState.weapon = pref && owned.includes(pref) ? pref : owned[0];
@@ -241,11 +253,11 @@ register('climb', () => {
       b.addEventListener('click', () => { sfx('tick'); pickState.hero = id; pickState.weapon = null; render(); });
       return b;
     }));
-    const weaponRow = h('div', { class: 'bf-pick-row bf-wpn-grid', role: 'radiogroup', 'aria-label': 'Weapon' }, ...owned.map((id) => {
+    const weaponRow = h('div', { class: 'bf-pick-row bf-wpn-row scroll-x', role: 'radiogroup', 'aria-label': 'Weapon' }, ...owned.map((id) => {
       const w = getWeapon(id)!;
       const on = id === pickState.weapon;
-      const b = h('button', { class: `bf-wpn-chip r-${w.rarity}` + (on ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(on), 'aria-label': w.name },
-        itemArt(id, 40), h('span', null, w.name));
+      const b = h('button', { class: `bf-wpn-chip r-${w.rarity}` + (on ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(on), 'aria-label': `${w.name}, power ${shownWeaponPower(s, id)}` },
+        itemArt(id, 46), h('span', null, w.name), h('small', { class: 'num' }, `PWR ${shownWeaponPower(s, id)}`));
       b.addEventListener('click', () => { sfx('tick'); pickState.weapon = id; render(); });
       return b;
     }));
@@ -285,7 +297,7 @@ register('climb', () => {
     countdownEl = h('b', { class: 'num' }, fmtCountdown(wk.endsAt - now));
     return h('section', { class: 'panel bf-card bf-weekly' },
       h('div', { class: 'bf-wk-top' },
-        h('span', { class: 'bf-wk-badge' }, svg(CROWN_ICON, 'ico')),
+        h('i', { class: uiArt('today', 'bf-wk-art'), 'aria-hidden': 'true' }),
         h('div', null, h('small', null, `Weekly climb • ${wk.key.replace('-W', ' week ')}`), h('h2', { class: 'display' }, 'Same tower for everyone')),
         h('span', { class: 'bf-wk-time', 'aria-label': 'Time left this week' }, svg(ICONS.hourglass, 'ico'), countdownEl)),
       h('div', { class: 'bf-wk-row' },
@@ -297,10 +309,11 @@ register('climb', () => {
   const recordsCard = (): HTMLElement => {
     const c = climbOf(store.save);
     const heroes = store.save.unlockedHeroes.filter((x) => !!getHero(x));
-    const cells = heroes.map((id) => h('div', { class: 'bf-rec' + (c.best?.[id] ? '' : ' none') }, h('span', null, getHero(id)?.name ?? id), h('b', { class: 'num' }, c.best?.[id] ? c.best[id]!.toLocaleString('en-US') : '–')));
+    // only heroes with a run on record: a wall of dashes says nothing
+    const cells = heroes.filter((id) => c.best?.[id]).map((id) => h('div', { class: 'bf-rec' }, h('span', null, getHero(id)?.name ?? id), h('b', { class: 'num' }, c.best![id]!.toLocaleString('en-US'))));
     return h('section', { class: 'panel bf-card bf-records' },
       h('h3', { class: 'bf-sub' }, 'Personal bests'),
-      h('div', { class: 'bf-rec-grid' }, ...cells),
+      cells.length ? h('div', { class: 'bf-rec-grid' }, ...cells) : h('p', { class: 'bf-toll-rule' }, 'Finish a climb and your best score with each hero lands here.'),
       h('div', { class: 'bf-rec-line num' },
         h('span', null, 'Highest floor ', h('b', null, `${c.bestFloor ?? 0}/${FLOORS}`)),
         h('span', null, 'Runs ', h('b', null, String(c.runs ?? 0))),
@@ -308,9 +321,9 @@ register('climb', () => {
   };
 
   const howCard = (): HTMLElement => h('section', { class: 'bf-how' },
-    howTile(NODE_ICON.fight, 'Climb', `${FLOORS} floors in 3 acts. Pick your path at each fork. HP carries over; rests heal.`),
-    howTile(BOON_ICON.peal, 'Draft', 'After every win take 1 of 3 boons. Three of one family add a set bonus.'),
-    howTile(TOLL_ICON, 'Toll', 'Clear a run to raise the Toll: harder foes, higher score and rewards.'));
+    howTile('nav_armory', 'Climb', `${FLOORS} floors in 3 acts. Pick your path at each fork. HP carries over; rests heal.`),
+    howTile('gift', 'Draft', 'After every win take 1 of 3 boons. Three of one family add a set bonus.'),
+    howTile('belfry', 'Toll', 'Clear a run to raise the Toll: harder foes, higher score and rewards.'));
 
   return {
     el,
@@ -324,8 +337,15 @@ register('climb', () => {
   };
 });
 
-function howTile(icon: string, title: string, text: string): HTMLElement {
-  return h('div', { class: 'bf-how-tile' }, h('span', { class: 'bf-how-ico' }, svg(icon, 'ico')), h('b', null, title), h('p', null, text));
+/** What waits on a floor, as the same renders the rest of the game uses; the campfire stays drawn. */
+function nodeArt(k: keyof typeof NODE_ICON): HTMLElement {
+  if (k === 'treasure') return chestArt('victory', 40);
+  if (k === 'rest') return svg(NODE_ICON.rest, 'ico');
+  return h('i', { class: uiArt(k === 'boss' ? 'belfry' : k === 'elite' ? 'challenge' : 'nav_armory'), 'aria-hidden': 'true' });
+}
+
+function howTile(icon: UiArt, title: string, text: string): HTMLElement {
+  return h('div', { class: 'bf-how-tile' }, h('i', { class: uiArt(icon), 'aria-hidden': 'true' }), h('b', null, title), h('p', null, text));
 }
 
 function confirmAbandon(after: () => void): void {
@@ -410,7 +430,7 @@ register('climbrun', (params) => {
         const dg = state !== 'done' && (k === 'elite' || k === 'boss') ? nodeDanger(run, f, k) : null;
         const dgText = dg ? `${dg.level === 'deadly' ? 'Deadly' : dg.level === 'high' ? 'Risky' : 'Fair'} • hits ${dg.maxHit}` : '';
         const b = h('button', { class: cls, type: 'button', disabled: !live, 'aria-label': `Floor ${f + 1}: ${NODE_LABEL[k]}${picked ? ', cleared' : ''}${live ? `. ${NODE_HINT[k]}` : ''}${dg ? `. Danger ${dgText}, about ${dg.estLoss} HP lost` : ''}` },
-          h('span', { class: 'bf-node-disc' }, svg(NODE_ICON[k], 'ico'), picked ? h('i', { class: 'bf-check' }, svg(ICONS.check, 'ico')) : null),
+          h('span', { class: 'bf-node-disc' }, nodeArt(k), picked ? h('i', { class: 'bf-check' }, svg(ICONS.check, 'ico')) : null),
           h('span', { class: 'bf-node-lbl' }, NODE_LABEL[k]),
           dg ? h('span', { class: `bf-danger d-${dg.level}`, 'aria-hidden': 'true' }, dgText) : null);
         if (live) b.addEventListener('click', () => onNode(k, b));
@@ -563,12 +583,12 @@ register('climbrun', (params) => {
     const stacks = boonStacks({ boons: sum.boons });
     const kids: Node[] = [
       h('div', { class: 'bf-end-head' + (sum.won ? ' won' : '') },
-        h('span', { class: 'bf-end-ico' }, svg(sum.won ? CROWN_ICON : TOLL_ICON, 'ico')),
+        h('i', { class: uiArt(sum.won ? 'feats' : 'belfry', 'bf-end-art'), 'aria-hidden': 'true' }),
         h('h2', { class: 'display' }, title),
         h('p', null, `${sum.floors} of ${FLOORS} floors • ${sum.acts} boss${sum.acts === 1 ? '' : 'es'}${sum.weekly ? ' • weekly run' : ''}`)),
       h('section', { class: 'panel bf-card bf-score' }, h('small', null, 'Score'), scoreNum, h('div', { class: 'bf-score-rows' }, ...rows), best),
     ];
-    if (sum.tollUnlocked !== null) kids.push(h('div', { class: 'bf-unlock panel thin' }, svg(TOLL_ICON, 'ico'), h('span', null, h('b', null, `Toll ${sum.tollUnlocked} unlocked: ${TOLL_NAMES[sum.tollUnlocked]}`), h('small', null, TOLL_RULES[sum.tollUnlocked]))));
+    if (sum.tollUnlocked !== null) kids.push(h('div', { class: 'bf-unlock panel thin' }, h('i', { class: uiArt('belfry'), style: '--ua:40px', 'aria-hidden': 'true' }), h('span', null, h('b', null, `Toll ${sum.tollUnlocked} unlocked: ${TOLL_NAMES[sum.tollUnlocked]}`), h('small', null, TOLL_RULES[sum.tollUnlocked]))));
     kids.push(h('section', { class: 'panel bf-card bf-rewards' }, h('h3', { class: 'bf-sub' }, 'Rewards'),
       chips.length ? h('div', { class: 'bf-chips' }, ...chips) : h('p', { class: 'bf-fine left' }, 'No rewards left today. Score and records still count.'),
       capped && chips.length ? h('p', { class: 'bf-fine left' }, `Daily limit reached: up to ${CLIMB_REWARD.dailyTokenCap} tokens and ${CLIMB_REWARD.dailyXpCap} XP a day, ${CLIMB_REWARD.weeklyChestCap} chests a week.`) : null));
@@ -646,10 +666,10 @@ function announce(): void {
   if (s.flags['climb:announced'] || !climbUnlocked(s) || app.modalLayer || s.pendingReveal) return;
   const top = app.topName;
   if (top !== 'home' && top !== 'campaign') return;
-  store.setFlag('climb:announced');
+  store.setFlag('climb:announced'); noticeTold();
   climbSfx('climbUnlock'); buzz(40);
   const panel = h('div', { class: 'panel bf-announce' },
-    h('div', { class: 'bf-ann-art', style: { backgroundImage: `url(${img('bg_map_c8')})` } }, h('span', { class: 'bf-ann-bell' }, svg(TOLL_ICON, 'ico'))),
+    h('div', { class: 'bf-ann-art', style: { backgroundImage: `url(${img('bg_map_c8')})` } }, h('i', { class: uiArt('belfry', 'bf-ann-bell'), 'aria-hidden': 'true' })),
     h('small', null, 'New mode unlocked'),
     h('h2', { class: 'display' }, `The ${CLIMB_NAME}`),
     h('p', null, `A storm tower of ${FLOORS} floors. Draft a boon after every win, chase your best score, and climb the weekly tower with everyone else.`),
@@ -660,11 +680,11 @@ function announce(): void {
 }
 
 // Waits until Home or Campaign has been on screen, with no modal, for ~1.8 s (other first-run sheets go first).
-let calm = 0;
+let calm = 0, visit = -1;
 window.setInterval(() => {
   const n = app.topName ?? '';
   const s = store.save;
-  if (s.flags['climb:announced'] || (n !== 'home' && n !== 'campaign') || app.modalLayer || s.pendingReveal || !climbUnlocked(s)) { calm = 0; return; }
+  if (s.flags['climb:announced'] || (n !== 'home' && n !== 'campaign') || app.modalLayer || s.pendingReveal || !climbUnlocked(s) || visit !== app.switches || !noticeDue()) { calm = 0; visit = app.switches; return; }
   calm += 400;
   if (calm >= 1800) { calm = 0; announce(); }
 }, 400);

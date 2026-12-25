@@ -150,7 +150,7 @@ register('preview', (params) => {
     // ---- what it pays: a guaranteed item only when guaranteed; the chest's real chances sit behind Odds (F-12) ----
     const rp = missionRewardPreview(s, m.id), hook = missionHook(m.id), sure = rp.kind !== 'chest';
     const odds = h('button', { class: 'mb-odds', type: 'button', 'aria-label': 'Victory Chest odds' }, 'Odds');
-    odds.addEventListener('click', () => oddsModal(computeOdds(store.save, makeChest(store.save, 'preview_probe', m.chapter, 'probe'))));
+    odds.addEventListener('click', () => oddsModal(computeOdds(store.save, makeChest(store.save, 'preview_probe', m.chapter, m.id))));
     const vault = m.kind === 'boss' && hook.lead === 'First clear';
     const pay = h('div', { class: 'mb-pay' }, h('span', { class: 'mb-pay-art', role: 'img', 'aria-label': vault ? 'With an Aurora Vault' : 'With a Victory Chest' }, sure ? kitIcon({ kind: 'item', id: rp.itemId }, 46) : null, vault ? chestArt('vault', 46) : chestArt('victory', 46)),
       h('span', { class: 'mb-pay-txt' }, h('small', null, hook.lead), h('b', null, hook.strong)), rewardChip({ kind: 'xp', amount: hook.xp }), odds);

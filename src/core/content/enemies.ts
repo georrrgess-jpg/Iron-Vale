@@ -178,7 +178,7 @@ export const C1_SENTRY_TUTOR: EnemyDef = { ...C1_B, maxHp: Math.round(C1_B.maxHp
 const C1_BOSS = boss(1, 'c1_bell_tyrant', 'Bell Tyrant', 300, 6, [
   {
     name: 'Tolling Iron',
-    notice: 'The Bell Tyrant raises its hammer. Heavy swings are announced — break its armor to interrupt them.',
+    notice: 'The Bell Tyrant raises its hammer. Break its armor to stop a heavy swing.',
     pattern: [i1('Bell Clap', 12), i1('Cleave', 18, { interruptible: true }), i1('Bell Clap', 12)],
   },
   {

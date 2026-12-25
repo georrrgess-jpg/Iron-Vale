@@ -78,11 +78,11 @@
 
 .jr-contract { display: grid; gap: 6px; }
 .jr-contract p { margin: 0; font-size: var(--fs-s); color: var(--ivory-dim); }
-.jr-c-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.jr-c-top b { font-size: var(--fs-m); }
+.jr-c-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.jr-c-top b { font-size: var(--fs-m); flex: 1 1 7.5rem; min-width: 0; }
 .jr-mode { flex: none; font-size: var(--fs-xs); padding: 2px 8px; border-radius: 3px; background: rgba(35,124,159,.25); color: var(--teal-hi); border: 1px solid rgba(60,157,196,.5); }
 .jr-mode.single { background: rgba(217,136,92,.18); color: var(--gold-hi); border-color: rgba(217,136,92,.5); }
-.jr-c-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--hit); }
+.jr-c-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .jr-reward { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-s); color: var(--gold-hi); margin: 0; }
 .jr-reward .ico { width: 18px; height: 18px; }
 .jr-claimed { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-s); color: var(--teal-hi); }

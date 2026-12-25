@@ -17,8 +17,9 @@ import { sfx, buzz, playMusic, leagueSfx } from '../../game/audio';
 import { button, iconBtn, itemArt, tokenPill, confetti, rewardBurst, enemyArtKey, ribbon, stage } from '../components';
 import { bodyThumb, battleBgKey, battleBgFilter } from './preview';
 import { celebrateXp } from '../levelup';
-import { rewardChip, type RewardSpec } from '../itemkit';
+import { rewardChip, chestArt, type RewardSpec } from '../itemkit';
 import { buildRig } from '../rig';
+import { foePortrait, heroPortrait } from '../portraits';
 import { getWeapon, getHero, DEFAULT_SKIN } from '../../core/content/items';
 import { getMission, MISSIONS, isMissionCleared } from '../../core/content/campaign';
 import { announce, announceBlocked } from '../announce';
@@ -57,10 +58,12 @@ export function emblem(rank: number, size: number, o: { divs?: boolean; locked?:
 const glyph = (k: keyof typeof LG_ICON, cls = 'lg-g') => svg(LG_ICON[k], cls);
 
 function portrait(c: Pick<Challenger, 'enemyId'>, cls = ''): HTMLElement {
-  return h('span', { class: `lg-portrait ${cls}` }, h('img', { src: img(enemyArtKey(c.enemyId)), alt: '' }));
+  return h('span', { class: `lg-portrait ${cls}` }, foePortrait(c.enemyId, cls === 'sm' ? 44 : 64, { zoom: .74 }));
 }
-function avatarImg(a: RivalRow['avatar']): string {
-  return a.kind === 'hero' ? img(bodyThumb(a.id, a.id === store.save.loadout.hero ? store.save.loadout.skin : DEFAULT_SKIN[a.id as HeroId] ?? '')) : img(enemyArtKey(a.id));
+/** A rival's face in the standings (cropped to the head, so heroes and foes read at 34 px). */
+function avatar(a: RivalRow['avatar']): HTMLElement {
+  return h('span', { class: 'lg-av' }, a.kind === 'hero'
+    ? heroPortrait(a.id, a.id === store.save.loadout.hero ? store.save.loadout.skin : DEFAULT_SKIN[a.id as HeroId], 34) : foePortrait(a.id, 34));
 }
 
 /** Shared top bar (back, title, token pill); the title shrinks so the pill always fits. */
@@ -111,7 +114,7 @@ function odds(win: number, loss: number): HTMLElement {
 function spoilsMeter(wins: number, paid: boolean, cls = ''): HTMLElement {
   const n = Math.min(LEAGUE_DAILY_WINS, wins);
   return h('div', { class: `lg-spoils${paid ? ' paid' : ''} ${cls}`, role: 'img', 'aria-label': paid ? 'Daily Spoils earned today' : `Daily Spoils: ${n} of ${LEAGUE_DAILY_WINS} wins today` },
-    rewardChip({ kind: 'chest' }, { size: 'sm', text: '' }),
+    chestArt('victory', 42),
     h('span', { class: 'lg-spoils-t' }, h('b', null, 'Daily Spoils'), h('small', null, paid ? 'Victory Chest earned. New spoils tomorrow.' : `Win ${LEAGUE_DAILY_WINS} bouts today for a Victory Chest`)),
     h('span', { class: 'lg-spoils-pips' }, ...Array.from({ length: LEAGUE_DAILY_WINS }, (_, i) => h('i', { class: i < n ? 'on' : '' }))));
 }
@@ -408,7 +411,7 @@ register('league', () => {
       const c = challengers(s).find((x) => x.slot === picked)!;
       const lo = s.loadout;
       const loadout = h('button', { class: 'lg-lo', type: 'button', 'aria-label': `Your loadout: ${getHero(lo.hero)?.name}, ${getWeapon(lo.weapon)?.name}. Change` },
-        h('img', { src: img(bodyThumb(lo.hero, lo.skin)), alt: '' }), itemArt(lo.weapon, 26));
+        heroPortrait(lo.hero, lo.skin, 56), itemArt(lo.weapon, 26));
       loadout.addEventListener('click', () => { sfx('tap'); app.push('heroes', { pushed: true }); });
       const go = button(h('span', { class: 'lg-go' }, h('span', null, left > 0 ? 'Ranked bout' : 'Spar'), h('small', null, `vs ${c.name}`)), 'big wide glow', () => startBout());
       cta.replaceChildren(loadout, go);
@@ -417,7 +420,7 @@ register('league', () => {
 
   const ladderRow = (row: RivalRow, place: number): HTMLElement => h('li', { class: `${row.you ? 'you' : ''} p${Math.min(4, place)}` },
     h('span', { class: 'lg-lp num' }, String(place)),
-    h('span', { class: 'lg-av' }, h('img', { src: avatarImg(row.avatar), alt: '' })),
+    avatar(row.avatar),
     h('span', { class: 'lg-ln' }, h('b', null, row.you ? 'You' : row.name), row.you ? null : h('small', null, row.epithet)),
     emblem(row.rank, 26, { divs: false }),
     h('span', { class: 'lg-lg num' }, fmtN(row.glory)));
@@ -497,7 +500,7 @@ function finalTable(rows: FinalRow[]): HTMLElement {
     if (prev && r.place > prev + 1) ol.append(h('li', { class: 'gap', 'aria-hidden': 'true' }, '···'));
     ol.append(h('li', { class: `${r.you ? 'you' : ''} p${Math.min(4, r.place)}` },
       h('span', { class: 'lg-lp num' }, String(r.place)),
-      h('span', { class: 'lg-av' }, h('img', { src: avatarImg(r.avatar), alt: '' })),
+      avatar(r.avatar),
       h('span', { class: 'lg-ln' }, h('b', null, r.you ? 'You' : r.name)),
       emblem(r.rank, 24, { divs: false }),
       h('span', { class: 'lg-lg num' }, fmtN(r.glory))));

@@ -64,7 +64,7 @@
 .navbar .nav-dot::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(255,138,76,.75); animation: nav-pulse 1.9s ease-out infinite; }
 @keyframes nav-pulse { 0% { transform: scale(.55); opacity: .9; } 70%, 100% { transform: scale(1.35); opacity: 0; } }
 
-@media (max-width: 340px) { .navbar .nav-label { font-size: 12px; letter-spacing: -.01em; } .navbar .nav-tab.on .nav-label { transform: none; } .nav-gem::before { left: 3px; right: 3px; } }
+@media (max-width: 340px) { .navbar .nav-tab .nav-label { font-size: min(.75rem, 13px); letter-spacing: -.02em; } .navbar .nav-tab.on .nav-label { transform: none; } .nav-gem::before { left: 3px; right: 3px; } }
 @media (max-height: 620px) { .nav-gem::before { top: 4px; bottom: 3px; } .navbar .nav-tab.on .nav-ico { transform: translateY(-2px) scale(1.06); } .navbar .nav-tab:active .nav-ico { transform: translateY(0) scale(.94); } .navbar .nav-tab.on:active .nav-ico { transform: translateY(-2px) scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   .nav-gem, .navbar .nav-ico, .navbar .nav-label { transition: none; } .navbar:not(.hidden) { animation: none; } .navbar .nav-dot::after { animation: none; opacity: .6; transform: scale(1.1); } }

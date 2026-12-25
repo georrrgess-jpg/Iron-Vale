@@ -33,6 +33,14 @@ export interface AnnounceOpts {
   enter?: (el: HTMLElement) => void;
 }
 
+/**
+ * One-time notices (a mode unlocked, a welcome) take turns: at most one per visit, a visit being one uninterrupted stay on a
+ * screen. Whoever shows one calls `noticeTold`; the others keep waiting while `noticeDue` is false.
+ */
+let toldAt = -1;
+export const noticeDue = (): boolean => app.switches !== toldAt;
+export const noticeTold = (): void => { toldAt = app.switches; };
+
 interface Item { el: HTMLElement; o: AnnounceOpts; at: number; requeued?: boolean }
 const BASE_QUIET = new Set(['combat', 'reveal', 'title']);
 const MAX_QUEUE = 6;
@@ -52,6 +60,8 @@ const quietFor = (it: Item) => {
   const top = app.topName ?? '';
   return !top || BASE_QUIET.has(top) || !!it.o.quiet?.includes(top) || (!!it.o.only && !it.o.only.includes(top));
 };
+/** One-time and Home-only news waits for its turn; direct feedback (a claim, a reward) never does. */
+const held = (it: Item) => (!!it.o.once || !!it.o.only) && !noticeDue();
 
 /** Queue a notice. The element is styled by the caller (reward toast look); this module owns placement and timing. */
 export function announce(el: HTMLElement, o: AnnounceOpts = {}): HTMLElement {
@@ -86,10 +96,10 @@ export const announcing = (): boolean => !!cur || q.length > 0;
 function pump(): void {
   if (cur) return;
   const now = Date.now();
-  for (let i = q.length - 1; i >= 0; i--) if (now - q[i].at > MAX_WAIT) q.splice(i, 1);
+  for (let i = q.length - 1; i >= 0; i--) if (now - q[i].at > MAX_WAIT && !q[i].o.once) q.splice(i, 1);
   if (!q.length) return;
   if (announceBlocked()) return;
-  const i = q.findIndex((x) => !quietFor(x));
+  const i = q.findIndex((x) => !quietFor(x) && !held(x));
   if (i < 0) return;
   const [it] = q.splice(i, 1);
   show(it);
@@ -98,6 +108,7 @@ function pump(): void {
 function show(it: Item): void {
   const host = document.getElementById('app') ?? document.body;
   const el = it.el;
+  if (it.o.once || it.o.only) noticeTold();
   if (it.o.once) { try { store.setFlag(it.o.once); } catch { /* the session memory still holds it */ } }
   el.classList.add('an-note');
   if ((it.o.onTap || it.o.dismissible) && !el.classList.contains('an-tap')) {

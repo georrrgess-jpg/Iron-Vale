@@ -16,7 +16,7 @@ import { buildRig } from '../rig';
 import { battleBgKey, mercyFor } from './preview';
 import { getMission, chapterOf, CHAPTERS } from '../../core/content/campaign';
 import { getWeapon, getSkin, getHero, getCrest, itemName, itemRarity, itemKind, WEAPONS } from '../../core/content/items';
-import { computeOdds, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIMIT, MYTHIC_PITY_LIMIT, type ChestOdds } from '../../core/chest';
+import { computeOdds, isVault, openChest, acknowledgeReveal, MASTERY_THRESHOLDS, PITY_LIMIT, MYTHIC_PITY_LIMIT, type ChestOdds } from '../../core/chest';
 import { createUnbox, artDecor, rarityBanner, type UnboxCtl, type UnboxExtra, type ResultParts } from '../unbox';
 import { chestEl, chestTierOf, warmChest, CHEST_NAME, type ChestTier } from '../chest_art';
 import { runeArt } from '../rune_art';
@@ -801,7 +801,7 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   if (!sitting.some((x) => x.id === out.txId)) sitting.push({ id: out.txId, itemId: out.itemId, rarity: out.rarity, tokens: out.tokenGain, dup: out.duplicate, isNew: !out.duplicate });
 
   const tagRow = h('div', { class: 'rsl-tags' }, rarityBanner(out.rarity),
-    out.duplicate ? h('span', { class: 'rs-dup' }, 'Duplicate') : sidegrade ? h('span', { class: 'rsl-side' }, 'Sidegrade') : h('span', { class: 'rs-new' }, 'New!'));
+    out.duplicate ? h('span', { class: 'rs-dup' }, 'Duplicate') : h('span', { class: 'rs-new' }, 'New!'));
   let artSize = Math.round(Math.min(260, Math.max(140, (el.clientHeight || 700) * 0.3)));
   const art = h('div', { class: `rsl-art r-${out.rarity}${out.rarity === 'common' ? '' : ' ub-card'}`, style: `--artsz:${artSize}px` }, rays('rs-rays on'), ...artDecor(out.rarity), itemArt(id, artSize, { diagonal: kind === 'weapon' }));
   const name = h('h1', { class: `rsl-name display${out.rarity === 'common' ? '' : ' ub-plate'} r-${out.rarity}` }, itemName(id));
@@ -885,8 +885,12 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
   const isEquipped = (w && lo.weapon === w.id) || (sk && lo.skin === sk.id);
   const remaining = store.save.chests.length;
   const openNext = () => app.replace('reveal', { chestId: store.save.chests[0].id });
-  if (!out.duplicate && !isEquipped && (w || sk)) {
-    actions.append(button('Equip and play', sidegrade ? 'big wide' : 'gold big wide glow', () => {
+  const wear = !out.duplicate && !isEquipped && !!(w || sk);
+  // The boss's Aurora Vault is never left behind by the big button: it opens first, the new item stays one tap away.
+  const vaultNext = isVault(store.save.chests[0]);
+  if (vaultNext) actions.append(button('Open the vault', 'gold big wide glow', () => openNext()));
+  if (wear) {
+    actions.append(button('Equip and play', vaultNext ? 'plum wide' : sidegrade ? 'big wide' : 'gold big wide glow', () => {
       const r = equipAndPlay(store.save, id);
       store.set(r.save);
       sfx('glint');
@@ -894,9 +898,9 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
       app.push('preview', { missionId: r.missionId });
     }));
     // Keep current: more chests wait -> open the next one; the last one -> straight to the next mission.
-    actions.append(button(remaining ? `Keep current • Open next (${remaining})` : 'Keep current • Next mission', 'plum wide', () => { if (remaining) openNext(); else if (!goNextMission()) leaveReveal(); }));
+    if (!vaultNext) actions.append(button(remaining ? `Keep current • Open next (${remaining})` : 'Keep current • Next mission', 'plum wide', () => { if (remaining) openNext(); else if (!goNextMission()) leaveReveal(); }));
   } else if (remaining) {
-    actions.append(button(`Open next • ${remaining}`, 'gold big wide', () => openNext()));
+    if (!vaultNext) actions.append(button(`Open next • ${remaining}`, 'gold big wide', () => openNext()));
     actions.append(button('Later', 'plum wide', () => leaveReveal()));
   } else {
     // The last chest is open: ONE MORE RUN is the primary (1 tap), the map is the quiet secondary.
@@ -963,7 +967,8 @@ function showResult(el: HTMLElement, out: ChestOutcome, st: { el: HTMLElement; l
     links.append(go);
   }
   links.append(more);
-  view.append(tagRow, art, name, chip, ...extra, actions, links, details);
+  actions.append(links); // one block, so the quiet links are never under the buttons' backdrop on a short phone
+  view.append(tagRow, art, name, chip, ...extra, actions, details);
   if (ctl) {
     // The stage stays up for the item flight and stamp-in; the ribbon and the odds button leave now, Skip leaves when the summary lands.
     el.querySelectorAll('.rv-odds').forEach((n) => n.remove());

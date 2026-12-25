@@ -27,9 +27,8 @@ export function payRunes(tell = true): void {
   if (r.save !== before) store.set(r.save);
   if (!tell) return;
   if (needsForgeIntro(store.save) && !store.save.flags.forgeTold) {
-    store.setFlag('forgeTold');
     const n = Object.keys(store.save.runes?.own ?? {}).length;
-    rewardToast(null, { title: 'The Forge is lit', text: n > 1 ? `${n} runes wait in the Armory` : 'Your first rune waits in the Armory', icon: runeArt('cinder', 'common', 40), ms: 4200, onTap: openForge });
+    rewardToast(null, { title: 'The Forge is lit', text: n > 1 ? `${n} runes wait in the Armory` : 'Your first rune waits in the Armory', icon: runeArt('cinder', 'common', 40), ms: 4200, once: 'forgeTold', onTap: openForge });
   } else runeToast(r.gains);
 }
 
@@ -39,6 +38,6 @@ export function runeRow(gains: readonly RuneGain[] | undefined): HTMLElement | n
   const first = forgeOpen(store.save) && !store.save.runes?.intro;
   return h('div', { class: 'vs-sec vs-vault vs-runes', role: 'status' },
     h('span', { class: 'vs-rune-art' }, ...gains.slice(0, 2).map((g) => runeArt(g.id, g.rarity, 54))),
-    h('span', { class: 'vs-vault-t' }, h('small', null, first ? 'The Forge is lit' : 'Rune found'), h('b', null, gains.map((g) => getRune(g.id)?.name ?? '').join(', ')),
+    h('span', { class: 'vs-vault-t' }, h('small', null, first ? 'The Forge is lit' : 'Rune found'), h('b', null, gains.length > 2 ? `${gains.length} runes` : gains.map((g) => getRune(g.id)?.name ?? '').join(', ')),
       h('em', null, first ? 'Socket it in the Armory' : gains.every((g) => g.isNew) ? 'New rune' : 'Spare copy: pays a hammer strike')));
 }

@@ -325,14 +325,14 @@ register('heroes', (params) => {
     const card = h('button', { class: `ar-card sk he-skin r-${k.rarity}` + (k.id === skinSel ? ' sel' : '') + (own ? '' : ' locked') + (inUse ? ' eq' : ''), type: 'button',
       'aria-pressed': String(k.id === skinSel), 'data-skin': k.id,
       'aria-label': `${k.name}, ${k.rarity}${inUse ? ', in use' : ''}${own ? '' : ', not owned'}${isNew ? ', new' : ''}` });
-    append(card, [h('i', { class: `ar-gem g-${k.rarity}`, 'aria-hidden': 'true' }),
-      h('span', { class: 'ar-art body' }, heroThumb(k.hero, k.id, 82)),
-      h('b', { class: 'ar-name display' }, k.name),
-      own ? h('span', { class: 'ar-stats one' }, h('span', { class: 'ar-atkc' }, k.rarity[0].toUpperCase() + k.rarity.slice(1)))
-        : h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, entry?.purchasable ? `${entry.price} tokens` : shortUnlock(k.source, k.unlockText))),
-      h('span', { class: 'ar-foot' }, k.id === skinSel && own && !inUse && unlocked(heroSel) ? h('span', { class: 'ar-hint' }, 'Tap to use') : null),
-      inUse ? h('span', { class: 'ar-eqb' }, svg(ICONS.check, 'ico'), 'In use') : null,
-      isNew ? h('span', { class: 'ar-new' }, 'NEW') : null]);
+    // the Armory's skin card: art on its rarity light, then one name and one line of state
+    append(card, [h('span', { class: 'ar-art body' }, heroThumb(k.hero, k.id, 96)),
+      h('i', { class: `ar-gem g-${k.rarity}`, 'aria-hidden': 'true' }),
+      h('span', { class: 'ar-cb' }, h('b', { class: 'ar-name display' }, k.name),
+        inUse ? h('span', { class: 'ar-eqb' }, svg(ICONS.check, 'ico'), 'In use')
+          : isNew ? h('span', { class: 'ar-new in' }, 'New')
+            : !own ? h('span', { class: 'ar-lockline' }, svg(ICONS.lock, 'ico'), h('span', null, entry?.purchasable ? `${entry.price} tokens` : shortUnlock(k.source, k.unlockText)))
+              : h('span', { class: 'ar-who2' }, k.id === skinSel && unlocked(heroSel) ? 'Tap to use' : k.rarity[0].toUpperCase() + k.rarity.slice(1)))]);
     card.addEventListener('click', () => {
       if (skinSel === k.id && own && !inUse && unlocked(heroSel)) { useSkin(); return; }
       if (skinSel === k.id) return;

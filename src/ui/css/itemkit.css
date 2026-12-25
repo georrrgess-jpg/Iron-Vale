@@ -340,3 +340,12 @@
 .vs-vault-t small { font: 800 .6875rem/1.1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: #9ff3ff; }
 .vs-vault-t b { font: 900 1.0625rem/1.1 var(--font-display); letter-spacing: .06em; background: linear-gradient(90deg, #ff7a9a, #fff 50%, #7af2ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .vs-vault-t em { font: 700 .75rem/1.2 var(--font-ui); font-style: normal; color: var(--ivory-dim, #a9bdd3); }
+
+/* a rich win (four gifts or more): smaller cards, four to a row, so the bounty below stays in sight above the buttons */
+.vs-loot.ik-lootrow:not([data-n="1"], [data-n="2"], [data-n="3"]) { gap: 8px 4px; }
+.vs-loot.ik-lootrow:not([data-n="1"], [data-n="2"], [data-n="3"]) .ik-tile { width: calc(25% - 3px); }
+.vs-loot.ik-lootrow:not([data-n="1"], [data-n="2"], [data-n="3"]) .ik-frame { zoom: .8; }
+.vs-loot.ik-lootrow:not([data-n="1"], [data-n="2"], [data-n="3"]) .ik-name { width: 100%; max-width: 100%; margin: 0; font-size: calc(var(--nfs, 13px) * .9); }
+.vs-loot.ik-lootrow:not([data-n="1"], [data-n="2"], [data-n="3"]) .ik-tile:not(.tagged) .ik-sub { display: none; }
+.vs-loot.ik-lootrow:not([data-n="1"], [data-n="2"], [data-n="3"]) .ik-conv { flex-direction: column; gap: 0; padding: 2px 6px; }
+@media (max-width: 359px) { .vs-loot.ik-lootrow:not([data-n="1"], [data-n="2"], [data-n="3"]) .ik-name { width: calc(100% + 14px); max-width: none; margin: 0 -7px; font-size: calc(var(--nfs, 13px) * .82); } }

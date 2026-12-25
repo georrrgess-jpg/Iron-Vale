@@ -1,5 +1,5 @@
 /**
- * Feats UI: the Feats screen (route 'feats', pushed from the Rewards hub, Settings, goals and the victory row), the feat-complete
+ * Feats UI: the Feats screen (route 'feats', pushed from the Rewards hub, goals and the victory row; also the Journal's Feats tab), the feat-complete
  * toast (small, queued, never during combat or a chest reveal), the victory-screen row, and the one-time welcome for saves that
  * already earned feats. Logic in core/feats.ts; badges in ui/feat_badge.ts; styling in css/feats.css.
  *
@@ -8,13 +8,15 @@
  * Tapping a row opens its detail sheet: every tier with its reward and state, and Pin / Unpin.
  */
 import { h, svg } from './dom';
-import { register, app, openModal, closeModal } from '../app/app';
+import { register, app, openModal, closeModal, type Screen } from '../app/app';
+import { registerJournalTab } from './screens/journal';
 import { store } from '../app/store';
 import { sfx, buzz } from '../game/audio';
 import { ICONS } from './icons';
 import { ribbon, button, iconBtn, tokenPill, rewardBurst, confetti } from './components';
 import { closeControl, announce } from './announce';
 import { climbUnlocked } from '../core/run';
+import { freshUnlocks } from '../core/unlocks';
 import { leagueUnlocked } from '../core/league';
 import { rewardChip, flyToCounter, chipPop, rewardToast } from './itemkit';
 import { celebrateXp } from './levelup';
@@ -55,7 +57,8 @@ function celebrateClaim(r: FeatClaim, from: HTMLElement | null): void {
   if (r.chests.length) window.setTimeout(() => rewardToast({ kind: 'chest' }, { title: 'Feat reward', text: r.chests.length > 1 ? `${r.chests.length} Victory Chests` : 'Victory Chest' }), 700);
 }
 
-register('feats', (params) => {
+/** The Feats page. On its own route it brings a head with Back; as the Journal's Feats tab only `body` is used. */
+function createFeats(params?: Record<string, unknown>): Screen & { body: HTMLElement } {
   let filter: Filter = (['ready', 'almost', 'recent'] as const).includes(params?.filter as never) ? params!.filter as Filter : 'all';
   const el = h('div', { class: 'feats-screen' });
   const head = h('div', { class: 'page-head ft-head' });
@@ -198,9 +201,12 @@ register('feats', (params) => {
   render();
   return {
     el,
+    body,
     onShow: () => render(),
   };
-});
+}
+register('feats', (params) => createFeats(params));
+registerJournalTab({ id: 'feats', label: 'Feats', order: 15, dot: () => featClaimableCount(store.save), view: () => [createFeats().body] });
 
 // ---------------------------------------------------------------- victory row
 
@@ -247,10 +253,10 @@ function featToast(title: string, text: string, icon: HTMLElement, o: { ms: numb
   });
 }
 
-/** A "New mode unlocked" panel (Belfry, Proving Grounds) still owes its one appearance: feat notices wait behind it. */
+/** A "New mode unlocked" panel (Belfry, Proving Grounds) or a menu's opening callout still owes its one appearance: feat notices wait behind it. */
 const modeAnnouncePending = (): boolean => {
   const s = store.save;
-  try { return (climbUnlocked(s) && !s.flags['climb:announced']) || (leagueUnlocked(s) && !s.flags['league:announced']); } catch { return false; }
+  try { return freshUnlocks(s).length > 0 || (climbUnlocked(s) && !s.flags['climb:announced']) || (leagueUnlocked(s) && !s.flags['league:announced']); } catch { return false; }
 };
 
 function toastNews(batch: FeatNews[]): void {

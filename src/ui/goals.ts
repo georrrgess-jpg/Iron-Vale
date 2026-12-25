@@ -229,7 +229,7 @@ export function claimAllBar(done: () => void): HTMLElement | null {
   const items = safe(() => claimables(store.save, Date.now())) ?? [];
   if (items.length < 2) return null;
   const el = h('div', { class: 'rw-all' },
-    h('span', { class: 'ra-txt' }, h('b', null, `${items.length} rewards ready`), h('small', null, items.slice(0, 3).map((i) => i.title).join(', ') + (items.length > 3 ? '...' : ''))),
+    h('span', { class: 'ra-txt' }, h('b', null, `${items.length} rewards ready`), h('small', null, 'Collected together')),
     button('Claim all', 'gold sm', (e) => { claimAllNow(e.currentTarget as HTMLElement, done); }));
   return el;
 }

@@ -135,8 +135,8 @@ export function rewardRarityOf(r: RewardSpec): Rarity {
   return KIND_RARITY[r.kind] ?? 'common';
 }
 
-const PERK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 L5 13.5 H11 L9.8 22 L19 9.8 H13 Z" fill="#ffe38a" stroke="#7a4a10" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-const MASTERY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#2a3e55" stroke="#f5d58c" stroke-width="2"/><path d="M7 15.5 L12 6.5 L17 15.5 M9.2 12 H14.8" stroke="#ffe7a6" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PERK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 L5 13.5 H11 L9.8 22 L19 9.8 H13 Z" fill="#ffa877" stroke="#5a2410" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const MASTERY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#2a3e55" stroke="#ff8a4c" stroke-width="2"/><path d="M7 15.5 L12 6.5 L17 15.5 M9.2 12 H14.8" stroke="#ffd2b4" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /** The picture of a reward (no text). Items and chests are framed by their rarity at sizes of 34 px and up. */
 export function rewardIcon(r: RewardSpec, size = 40, o: { frame?: boolean } = {}): HTMLElement {

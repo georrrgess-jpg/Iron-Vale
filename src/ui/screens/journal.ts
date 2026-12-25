@@ -17,6 +17,8 @@ import { register, app } from '../../app/app';
 import { store } from '../../app/store';
 import { sfx, buzz, playMusic } from '../../game/audio';
 import { ICONS } from '../icons';
+import { uiArt, type UiArt } from '../uiart';
+import { rewardIcon, type RewardSpec } from '../itemkit';
 import { button, iconBtn, itemArt, rarityTag, familyLabel, FAMILY_SHORT, compactNum, tokenPill, rewardBurst, confetti, squash, checkBadge, gainTokens, stagger, fillBar } from '../components';
 import { buildRig } from '../rig';
 import { CHAPTERS } from '../../core/content/campaign';
@@ -27,7 +29,7 @@ import {
   claimContract, claimableContracts, contractsForChapter, currentContractChapter, rewardLabel, type ContractView,
 } from '../../core/contracts';
 import { TRIALS, trialCompleted, trialUnlocked } from '../../core/trials';
-import type { Rarity } from '../../core/types';
+import type { Rarity, SaveState } from '../../core/types';
 import { img } from '../../game/assets';
 import { guideStack } from '../damage_help';
 import { pursuitTiers, CHALLENGE_LIST, challengeUnlocked, challengeLockText, challengeRecord, type Goal } from '../core_adapters';
@@ -64,7 +66,10 @@ const tabList = (): Array<{ id: Tab; label: string; extra?: JournalTabDef }> =>
   [...BUILT_IN.map((t) => ({ id: t.id as Tab, label: t.label, order: t.order, extra: undefined as JournalTabDef | undefined })),
     ...EXTRA_TABS.map((t) => ({ id: t.id as Tab, label: t.label, order: t.order ?? 60, extra: t }))].sort((a, b) => a.order - b.order);
 const isTab = (id: unknown): id is Tab => typeof id === 'string' && tabList().some((t) => t.id === id);
-const TIER_ICON: Record<string, keyof typeof ICONS> = { Next: 'bolt', 'This chapter': 'star', Collection: 'collection' };
+/** The picture that matches rewardLabel(): a skin already owned pays tokens instead. */
+const contractIcon = (s: SaveState, r: ContractView['def']['reward']): RewardSpec =>
+  r.kind === 'chest' ? { kind: 'chest' } : r.kind === 'tokens' || rewardLabel(s, r).endsWith(' tokens') ? { kind: 'tokens' } : { kind: 'item', id: r.id };
+const TIER_ICON: Record<string, UiArt> = { Next: 'contract', 'This chapter': 'star_on', Collection: 'challenge' };
 
 /** Crest art; renders nothing until the art is processed. */
 export function crestArt(id: string, size: number, locked = false): HTMLElement {
@@ -239,7 +244,7 @@ register('journal', (params) => {
       const [n, of] = g.progress;
       const act = g.action;
       return h('div', { class: 'jt-row' },
-        h('span', { class: 'jt-ico', 'aria-hidden': 'true' }, svg(ICONS[TIER_ICON[label] ?? 'star'], 'ico')),
+        h('i', { class: uiArt(TIER_ICON[label] ?? 'star_on', 'jt-art'), 'aria-hidden': 'true' }),
         h('div', { class: 'jt-txt' }, h('small', null, g.tier ?? label), h('b', null, g.title), h('span', null, g.detail),
           g.reward ? h('span', { class: 'jt-reward' }, h('i', { 'aria-hidden': 'true' }, '\u2192 '), g.reward) : null),
         h('div', { class: 'jt-prog' }, bar(n, of, `${g.title} progress`), h('span', { class: 'num' }, `${n} / ${of}${g.unit ? ` ${g.unit}` : ''}`)),
@@ -288,13 +293,13 @@ register('journal', (params) => {
     const shown = Math.max(v.progress, v.def.mode === 'single' ? v.runBest : 0);
     const row = h('article', { class: `panel thin jr-contract st-${v.status}` },
       h('div', { class: 'jr-c-top' },
-        h('span', { class: 'jt-ico sm', 'aria-hidden': 'true' }, svg(ICONS[v.status === 'claimed' ? 'check' : v.status === 'locked' ? 'lock' : v.def.reward.kind === 'chest' ? 'chest' : 'star'], 'ico')),
+        v.status === 'claimed' ? h('span', { class: 'jt-ico sm', 'aria-hidden': 'true' }, svg(ICONS.check, 'ico')) : h('i', { class: uiArt(v.status === 'locked' ? 'lock' : 'contract', 'jt-art sm'), 'aria-hidden': 'true' }),
         h('b', null, v.def.title),
         h('span', { class: 'jr-mode' + (v.def.mode === 'single' ? ' single' : '') }, v.def.mode === 'single' ? 'One fight' : 'Across missions')),
       h('p', null, v.def.text),
       h('div', { class: 'jr-row' }, bar(v.status === 'claimed' ? v.target : shown, v.target, `${v.def.title} progress`), h('span', { class: 'num' }, `${Math.min(shown, v.target)} / ${v.target}`)),
     );
-    const reward = h('span', { class: 'jr-reward' }, svg(ICONS[v.def.reward.kind === 'chest' ? 'chest' : 'star'], 'ico'), rewardLabel(s, v.def.reward));
+    const reward = h('span', { class: 'jr-reward' }, rewardIcon(contractIcon(s, v.def.reward), 32), rewardLabel(s, v.def.reward));
     const foot = h('div', { class: 'jr-c-foot' }, reward);
     if (v.status === 'complete') {
       const claimBtn: HTMLButtonElement = button('Claim', 'sm', () => {

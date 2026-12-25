@@ -147,3 +147,6 @@
 @keyframes ft-ready { to { opacity: 1; } }
 .reduced .fbadge.preview::after { animation: none; opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .fbadge.preview::after { animation: none; opacity: .8; } }
+
+/* the Journal's Feats tab: the Journal scrolls, the page lies flat in it */
+.jr-body > .ft-body { flex: none; padding: 0; overflow: visible; }

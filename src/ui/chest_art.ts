@@ -33,11 +33,11 @@ export function chestEl(tier: ChestTier = 'victory', size = 48, cls = ''): HTMLE
     h('img', { src: img(chestKey(tier, size)), alt: '', draggable: 'false', decoding: 'async' }));
 }
 
-/** The tier to draw for a chest entry (vault > Epic+ gift > guaranteed draw > free/daily > normal). */
-export function chestTierOf(c: { kind?: string; epicPlus?: boolean; source?: string } | null | undefined, guaranteed = false): ChestTier {
+/** The tier to draw for a chest entry (vault > Epic+ gift > guaranteed Epic+ draw > free/daily > normal; the first chest holds a fixed Rare). */
+export function chestTierOf(c: { kind?: string; epicPlus?: boolean; source?: string; tutorial?: string } | null | undefined, guaranteed = false): ChestTier {
   if (!c) return 'victory';
   if (c.kind === 'vault') return 'vault';
-  if (c.epicPlus || guaranteed) return 'epic';
+  if (c.epicPlus || (guaranteed && !c.tutorial)) return 'epic';
   if (c.source === 'free' || c.source === 'daily') return 'free';
   return 'victory';
 }

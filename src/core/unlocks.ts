@@ -41,7 +41,7 @@ const orderOf = (id: string): number => ORDER.get(id) ?? 999;
 /** The road, in the order things open. */
 export const UNLOCKS: readonly UnlockDef[] = ([
   { id: 'armory', kind: 'menu', name: 'Armory', line: 'Try new weapons and level them', mission: 'c1m1', route: { tab: 'armory' } },
-  { id: 'journal', kind: 'menu', name: 'Journal', line: 'Contracts, feats and records', mission: 'c1m2', route: { tab: 'journal' } },
+  { id: 'journal', kind: 'menu', name: 'Journal', line: 'Goals, contracts and feats', mission: 'c1m2', route: { tab: 'journal' } },
   { id: 'heroes', kind: 'menu', name: 'Heroes', line: 'Skins, abilities and hero ranks', mission: 'c1m3', route: { tab: 'heroes' } },
   { id: 'belfry', kind: 'mode', name: 'The Belfry', line: 'Climb 12 floors, pick a boon after each', mission: 'c1m8', route: { push: 'climb' } },
   { id: 'bosses', kind: 'mode', name: 'Boss Challenges', line: 'Fight bosses again for rare rewards', mission: 'c1m8', route: { tab: 'campaign' } },

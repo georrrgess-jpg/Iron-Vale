@@ -17,6 +17,7 @@ import { sfx, buzz } from '../game/audio';
 import { button, enemyArtKey } from './components';
 import { bodyThumb } from './screens/preview';
 import { openSheet } from './sheet';
+import { noticeDue, noticeTold } from './announce';
 import { chestEl } from './chest_art';
 import { chestArt, rewardIcon as kitIcon, xpIcon } from './itemkit';
 import { claimAllNow, missionHook, openToday, goalIcon } from './goals';
@@ -287,16 +288,23 @@ export function openUnlockRoad(): void {
  */
 export async function playUnlocks(host: HTMLElement): Promise<boolean> {
   const list = freshUnlocks(store.save);
-  if (!list.length) return false;
+  if (!list.length || !noticeDue()) return false; // another notice had this visit: the callout waits for the next one
   store.set(markUnlocksSeen(store.save, list.map((u) => u.id)));
-  for (const u of list) {
-    const tab = app.nav.el.querySelector<HTMLElement>(`.nav-tab[data-tab="${u.route?.tab ?? ''}"]`);
+  noticeTold();
+  const tabOf = (u: UnlockView) => app.nav.el.querySelector<HTMLElement>(`.nav-tab[data-tab="${u.route?.tab ?? ''}"]`);
+  const tabs = list.map(tabOf).filter((t): t is HTMLElement => !!t);
+  tabs.forEach((t) => t.classList.add('opening'));
+  app.nav.refreshLocks();
+  // Several menus may have opened since the last visit: one callout names them all, never a queue of them.
+  const names = list.map((u) => u.name), many = names.length > 1;
+  const title = many ? `${names.length} new menus` : `${names[0]} is open`;
+  const line = many ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} are open` : list[0].line;
+  for (const u of list.slice(0, 1)) {
+    const tab = tabOf(u);
     if (!tab) continue;
-    tab.classList.add('opening');
-    app.nav.refreshLocks();
     if (!store.reduced) await wait(260);
     sfx('perk'); buzz([12, 30, 18]);
-    const call = h('button', { class: 'nav-call', type: 'button', style: { '--nx': '0' } as never }, h('b', null, `${u.name} is open`), h('span', null, u.line));
+    const call = h('button', { class: 'nav-call', type: 'button', style: { '--nx': '0' } as never }, h('b', null, title), h('span', null, line));
     const r = tab.getBoundingClientRect(), a = app.root.getBoundingClientRect();
     app.root.appendChild(call);
     const cx = r.left + r.width / 2 - a.left, w = call.offsetWidth;
@@ -308,9 +316,8 @@ export async function playUnlocks(host: HTMLElement): Promise<boolean> {
     while (call.isConnected && performance.now() - t0 < 3400 && app.topName === 'home' && !app.modalLayer) await wait(120);
     call.classList.add('out');
     window.setTimeout(() => call.remove(), 180);
-    tab.classList.remove('opening');
-    if (app.topName !== 'home') break;
   }
+  tabs.forEach((t) => t.classList.remove('opening'));
   void host;
   return true;
 }
@@ -338,6 +345,7 @@ export function maybeAway(after: () => void): boolean {
   const left = safe(() => (leagueUnlocked(s) ? rankedLeft(s, Date.now()) : 0), 0);
   if (left) line(emblem(rankOf(leagueOf(s).glory ?? 0).index, 34, { divs: false }), plural(left, 'ranked fight'), 'New bouts for today');
   if (!rows.length) return false;
+  noticeTold();
   const d = safe(dailyNow, null);
   const m = getMission(homeMission(s))!;
   const w = getWeapon(s.loadout.weapon);

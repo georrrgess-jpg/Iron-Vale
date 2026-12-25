@@ -161,7 +161,7 @@
 .nav-tab.opening::before { content: ''; position: absolute; left: 50%; top: 24px; width: 54px; height: 54px; margin: -27px; border-radius: 50%; border: 3px solid var(--teal-hi); animation: nav-ring 700ms ease-out both; pointer-events: none; }
 @keyframes nav-open { 0% { transform: scale(.4); } 55% { transform: scale(1.42) rotate(-6deg); } 100% { transform: none; } }
 @keyframes nav-ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
-.nav-call { position: absolute; z-index: 30; display: grid; gap: 1px; max-width: 260px; padding: 9px 16px 10px; text-align: left; border: 0; color: #041018; background: linear-gradient(#a8ecff, #48c4f2); border-radius: 4px; box-shadow: 0 8px 22px rgba(3,7,13,.6), inset 0 1px 0 #fff; animation: nav-call 340ms cubic-bezier(.3,1.4,.5,1) both; }
+.nav-call { position: absolute; z-index: 30; display: grid; gap: 1px; max-width: 300px; padding: 9px 16px 10px; text-align: left; border: 0; color: #041018; background: linear-gradient(#a8ecff, #48c4f2); border-radius: 4px; box-shadow: 0 8px 22px rgba(3,7,13,.6), inset 0 1px 0 #fff; animation: nav-call 340ms cubic-bezier(.3,1.4,.5,1) both; }
 .nav-call b { font: 700 1rem/1.2 var(--font-display); } .nav-call span { font: 600 .875rem/1.25 var(--font-ui); }
 .nav-call::after { content: ''; position: absolute; left: var(--tip, 50%); bottom: -7px; width: 14px; height: 14px; margin-left: -7px; rotate: 45deg; background: #48c4f2; }
 .nav-call.out { opacity: 0; transition: opacity 160ms; }

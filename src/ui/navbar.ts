@@ -97,13 +97,13 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
   let leaveTimer = 0;
   const btns = new Map<Tab, { b: HTMLButtonElement; dot: HTMLElement }>();
   // Tabs open one by one in the first missions (core/unlocks.ts). A closed tab stays in place, dim and with a small lock, so the bar
-  // never changes its layout; a tap says when it opens. An open tab whose ceremony has not played yet still looks closed, but works.
+  // never changes its layout; a tap says when it opens. An open tab never looks closed, also before its small ceremony on Home has played.
   let locks = new Map<Tab, UnlockView>();
   let settled = false;
   const readLocks = () => {
     if (!settled && store.save) { settled = true; const n = settleOldSave(store.save); if (n !== store.save) store.set(n); }
     locks = new Map(unlockRoad(store.save).filter((u) => u.kind === 'menu' && (!u.open || !store.save.flags[`open:${u.id}`])).map((u) => [u.route!.tab as Tab, u]));
-    for (const [id, { b }] of btns) b.classList.toggle('locked', locks.has(id));
+    for (const [id, { b }] of btns) b.classList.toggle('locked', !!locks.get(id) && !locks.get(id)!.open);
   };
   for (const t of TABS) {
     const ico = h('span', { class: 'nav-ico', 'aria-hidden': 'true' });

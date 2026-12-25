@@ -1005,7 +1005,7 @@ register('combat', (params) => {
     }
     if (t === 'twin' && !f['tut:twin']) {
       // the twin lesson only makes sense with a twin weapon; otherwise teach the equipped weapon's perk
-      if (weapon.family === 'twin') return `${weapon.name}: clear on back-to-back placements. The 2nd and 3rd clears add +1 Attack.`;
+      if (weapon.family === 'twin' && state.turn <= 2) return `${weapon.name}: clear on back-to-back placements. The 2nd and 3rd clears add +1 Attack.`;
       if (state.turn === 1) return `${weapon.name}: ${weapon.description.replace(/^[^.]*\.\s*/, '')}`;
     }
     if (t === 'strike' && !f['tut:strike'] && state.turn === 1) return state.bank.placements === 0 ? COACH.attackVsGuard : COACH.openSheet;
