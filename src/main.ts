@@ -70,7 +70,7 @@ import './ui/css/sweep3.css';
 // the Frostforge shell layer (chamfered frames for menus, Home, rows and counters) comes after everything
 import './ui/css/frostforge.css';
 import './ui/css/forge.css';
-import { applyTextSize } from './ui/components';
+import { applyTextSize, watchTokenSpend } from './ui/components';
 import './ui/css/shell.css'; // Home hub, sheets, results, tab locks
 import './ui/css/elements.css'; // battle HUD: element meters, ultimate, foe status chips (after the combat themes)
 import './ui/css/journey.css'; // campaign road, gallery of the lands, mission briefing
@@ -112,6 +112,7 @@ function fontsReady(ms = 1500): Promise<void> {
 void fontsReady().then(() => {
   bootStep('fonts');
   applyTextSize(); // the player's text size, before anything is laid out
+  watchTokenSpend();
   app.mount(root);
   installScrollStop();
   app.reset('title');

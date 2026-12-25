@@ -29,7 +29,7 @@ import { BoardView, pieceEl, pieceDims } from '../board';
 import { isBoardEmpty } from '../../core/board';
 import { perkFx } from '../battle_fx';
 import { PlateHud, type PlateStatus } from '../battle_hud';
-import { ElementRails, UltButton, foeChip, glyph, openElementSheet, surgeLine, surgeSay, ultCutIn } from '../element_hud';
+import { ElementRails, UltButton, foeChip, glyph, openElementSheet, sayLine, surgeLine, surgeSay, ultCutIn } from '../element_hud';
 import { gfx } from '../../gfx/bus';
 import { mountStage } from '../../gfx/stage';
 import '../css/stage.css';
@@ -440,7 +440,7 @@ register('combat', (params) => {
     const apply = () => {
       arenaH = arenaPx;
       arena.style.height = `${arenaPx}px`;
-      arena.style.setProperty('--fi', arenaPx < 200 ? '13%' : '4%'); // a short stage keeps the two fighters close
+      arena.style.setProperty('--fi', arenaPx < 200 ? '10%' : '4%'); // a short stage keeps the two fighters close
       board.setSize(boardPx);
       mid.style.height = `${boardPx + midPad}px`;
       mid.style.setProperty('--gut', `${Math.floor((W - boardPx) / 2)}px`); // the free gutter beside the board holds the element meters
@@ -484,7 +484,7 @@ register('combat', (params) => {
   /** Tallest a sprite may be: it stands below the HUD row (cached), never up under the names and bars. */
   // a short arena (320x568 phones) has no slack: the sprites use every pixel under the intent strip, a plume or a hood may tuck behind it
   // elsewhere the feet stand 4% above the arena's edge, and that lift counts too (a boss's art has open sky above its head, so it keeps its size)
-  const spriteRoom = () => (arenaH < 200 ? Math.max(40, arenaH * 0.96 - (hudH || 0) + 7) : Math.max(arenaH * 0.42, arenaH * (encounter.enemy.boss ? 1 : 0.958) - (hudH || 0) - 4));
+  const spriteRoom = () => (arenaH < 200 ? Math.max(40, arenaH * 0.958 - (hudH || 0)) : Math.max(arenaH * 0.42, arenaH * (encounter.enemy.boss ? 1 : 0.958) - (hudH || 0) - 4));
   const drawHero = (pose: Pose = heroPose) => {
     heroPose = pose;
     const want = Math.min(arenaH * 0.62, spriteRoom());
@@ -769,12 +769,12 @@ register('combat', (params) => {
       fitRaf = 0;
       const last = bank.lastElementChild as HTMLElement | null;
       if (!last) return;
-      const room = bank.clientWidth - 8;
-      for (let step = 0; step <= 4; step++) {
+      const room = bank.clientWidth - 6;
+      for (let step = 0; step <= 5; step++) {
         if (step) bank.dataset.fit = String(step); else delete bank.dataset.fit;
         // an unfitted row overflows both sides evenly, so its width is what counts
         const kids = [...bank.children].filter((c) => (c as HTMLElement).offsetWidth > 0) as HTMLElement[];
-        if (!kids.length || kids[kids.length - 1].offsetLeft + kids[kids.length - 1].offsetWidth - kids[0].offsetLeft + 10 <= room) break;
+        if (!kids.length || kids[kids.length - 1].offsetLeft + kids[kids.length - 1].offsetWidth - kids[0].offsetLeft + 14 <= room) break; // 14: the first emblem stands out of its pill, plus air on both sides
       }
     });
   };
@@ -797,7 +797,7 @@ register('combat', (params) => {
     const key = notes.join('|');
     if (key === notesKey) return;
     notesKey = key;
-    if (notes.length) noteLine.replaceChildren(...notes.map((n) => h('span', null, n.replace(/: \+(\d+) Attack$/, ' +$1 Attack'))));
+    if (notes.length) noteLine.replaceChildren(...notes.map((n) => h('span', null, n.replace(/: \+(\d+) Attack$/, ' +$1'))));
     noteLine.classList.toggle('on', notes.length > 0);
   };
 
@@ -1890,7 +1890,7 @@ register('combat', (params) => {
     }
     for (const e of events) {
       if (e.type === 'heal') gfx.emit('heal', { amount: e.amount, target: 'hero' });
-      if (e.type === 'heal') dmgPop({ kind: 'heal', amount: e.amount, max: state.maxHp }, 'hero', ['foe']); // after the strike number: the two never fight over the gap between the fighters
+      if (e.type === 'heal' && e.amount > 0) dmgPop({ kind: 'heal', amount: e.amount, max: state.maxHp }, 'hero', ['foe']); // after the strike number: the two never fight over the gap between the fighters
       if (e.type === 'phaseQueued') note(e.notice);
       if (e.type === 'barrier' && e.absorbed > 0) { sfx('barrierHit'); floatText(`Barrier −${e.absorbed}`, foeBox, 'block'); }
       if (e.type === 'barrier' && e.shattered) floatText('Barrier shattered', foeBox, 'int');
@@ -1971,7 +1971,7 @@ register('combat', (params) => {
     renderAll();
     await afterAction();
   };
-  const ULT_TINT: Record<string, string> = { bast: 'ward', kite: 'frost', sable: 'frost', vela: 'ward', nyx: 'ward', brann: 'ember', garrick: 'ember' };
+  const ULT_TINT: Record<typeof heroId, ElementId> = { bast: 'ward', kite: 'frost', sable: 'frost', vela: 'ward', nyx: 'ward', brann: 'ember', garrick: 'ember' };
   const ultLands = async (events: CombatEvent[], before: CombatState) => {
     const u = events.find((e) => e.type === 'ultimate') as Extract<CombatEvent, { type: 'ultimate' }> | undefined;
     if (!u) return;
@@ -1998,7 +1998,7 @@ register('combat', (params) => {
       if (!red) await hitStop(130);
     } else { auraPulse(heroId === 'bast' ? 'teal' : 'gold', 700); sfx('ability'); cameraPunch(0.04); }
     const say = heroId === 'bast' ? 'Next attack thrown back' : heroId === 'nyx' ? `Next strike ×${state.strikeX ?? 1}` : heroId === 'kite' && !killed ? `${state.surePerfects ?? 0} Perfect strikes ready` : heroId === 'brann' && !killed ? 'The foe loses its move' : heroId === 'sable' ? 'All four elements ready' : '';
-    if (say) lanes.push('board', { pri: 50, hold: 1300, maxWait: 1200, key: 'surge', run: () => boardLine(h('div', { class: `surge-line say el-${ULT_TINT[heroId]}` }, h('span', { class: 'sl-t' }, h('b', null, say))), 1300) });
+    if (say) lanes.push('board', { pri: 50, hold: 1300, maxWait: 1200, key: 'surge', run: () => boardLine(sayLine(say, ULT_TINT[heroId]), 1300) });
     for (const e of events) {
       if (e.type === 'enrage') { sfx('enrage'); foeBox.classList.add('enraged'); floatText('Enraged!', foeBox, 'int'); }
       if (e.type === 'phaseQueued') note(e.notice);
@@ -2457,7 +2457,7 @@ register('combat', (params) => {
     setHeartbeat(0);
     sfx(missionContinues ? 'encounterClear' : 'victory'); haptic('win');
     if (!missionContinues) { vo('ann_victory', { delay: 380 }); window.setTimeout(() => vo(`${heroId}_victory`), 2100); }
-    await anim(foeBox, [{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'translateY(20px) scale(.9)', filter: 'brightness(3)' }], { duration: 450, easing: 'ease-in', fill: 'forwards' });
+    await anim(foeBox, [{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'translateY(20px) scale(.9)', filter: 'brightness(3)' }], { duration: missionContinues ? 240 : 450, easing: 'ease-in', fill: 'forwards' });
     foeImg.getAnimations().forEach((a) => a.cancel());
     drawHero('victory');
     if (practice) {
@@ -2810,6 +2810,9 @@ register('combat', (params) => {
     const r = localRect(anchor), lane = arenaLane();
     // small phone, large text: a tighter stamp, so its tilt still clears the intent strip
     if (sub && e.offsetHeight * 1.25 > lane.bottom - lane.top) e.classList.add('tight');
+    // a short arena: one low line along the floor, so neither fighter's face goes under it
+    const row = arenaH < 200;
+    e.classList.toggle('row', row);
     const w = e.offsetWidth, hh = e.offsetHeight;
     // on its own fighter (the foe for a strike, the hero for a guard) but below the face: the stamp's top edge starts under
     // the head (critic P1-19), clamped inside the arena lane
@@ -2817,12 +2820,13 @@ register('combat', (params) => {
     const below = r.top + r.height * 0.38 + 10; // face bottom, plus the stamp's tilt
     const roomy = below + hh <= lane.bottom;
     const x = roomy ? Math.min(lane.right - w / 2, Math.max(lane.left + w / 2, r.left + r.width / 2)) : lane.bankMid;
-    const y = Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, below + hh / 2));
+    const y = row ? lane.bottom - hh / 2 : Math.min(lane.bottom - hh / 2, Math.max(lane.top + hh / 2, below + hh / 2));
     Object.assign(e.style, { left: `${x}px`, top: `${y}px` });
     markFx(g === 'perfect' ? 760 : 520);
     // Perfect lands like a stamp (huge -> slightly small -> settled); Good pops; both hold, then lift away
+    const tilt = row ? 0 : -3;
     const frames: Keyframe[] = g === 'perfect' && !reduced()
-      ? [{ opacity: 0, transform: 'translate(-50%,-50%) scale(2.3) rotate(-7deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.94) rotate(-3deg)', offset: 0.14 }, { transform: 'translate(-50%,-50%) scale(1.1) rotate(-3deg)', offset: 0.24 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(-3deg)', offset: 0.34 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(-3deg)', offset: 0.74 }, { opacity: 0, transform: 'translate(-50%,-75%) scale(1) rotate(-3deg)' }]
+      ? [{ opacity: 0, transform: row ? 'translate(-50%,-50%) scale(1.5)' : 'translate(-50%,-50%) scale(2.3) rotate(-7deg)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(.94) rotate(${tilt}deg)`, offset: 0.14 }, { transform: `translate(-50%,-50%) scale(1.1) rotate(${tilt}deg)`, offset: 0.24 }, { opacity: 1, transform: `translate(-50%,-50%) scale(1) rotate(${tilt}deg)`, offset: 0.34 }, { opacity: 1, transform: `translate(-50%,-50%) scale(1) rotate(${tilt}deg)`, offset: 0.74 }, { opacity: 0, transform: `translate(-50%,-75%) scale(1) rotate(${tilt}deg)` }]
       : [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: `translate(-50%,-50%) scale(${g === 'perfect' ? 1.1 : 1.05})`, offset: 0.18 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-70%) scale(1)' }];
     const a = e.animate(frames, { duration: g === 'perfect' ? 1000 : 700, easing: 'ease-out' });
     void a.finished.catch(() => undefined).then(() => { e.style.display = 'none'; });
@@ -3164,7 +3168,7 @@ register('combat', (params) => {
     shake(foeBox, 1.6); shake(st.el, 1.1);
     await wait(520);
     // the stamp belongs to this foe: the fight never moves on before it has been seen
-    await Promise.race([stamped.then(() => wait(380)), wait(1300)]);
+    await Promise.race([stamped.then(() => wait(300)), wait(1200)]);
     arena.classList.remove('ko-dim');
   };
 

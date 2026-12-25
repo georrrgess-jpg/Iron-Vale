@@ -133,11 +133,13 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
   const refreshDots = () => {
     if (dotsFor !== store.save || !dots) { dots = navDots(store.save); dotsFor = store.save; }
     const d = dots;
+    // Home shows one dot at a time beside its Rewards badge: the next thing to look at, not a row of alarms
+    let shown = 0;
     for (const t of TABS) {
       const { b, dot } = btns.get(t.id)!;
       const lk = locks.get(t.id);
       const on = !!d[t.id] && t.id !== active && !lk;
-      dot.hidden = !on;
+      dot.hidden = !on || (active === 'home' && shown++ > 0);
       b.setAttribute('aria-label', lk && !lk.open ? `${t.label}, locked. ${lk.when} to open` : on ? `${t.label}, ${d[t.id]}` : t.label);
     }
   };

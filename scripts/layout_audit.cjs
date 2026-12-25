@@ -74,7 +74,7 @@ const STATES = {
   stress: [
     'title', 'home', 'campaign-c1', 'campaign-c5', 'campaign-c10', 'collection', 'collection-filter', 'collection-detail', 'armory-top', 'armory-filtered', 'armory-detail', 'armory-skins', 'armory-crests', 'armory-sort', 'armory-detail-locked',
     'collection-catalog', 'heroes', 'heroes-ladder', 'heroes-pushed', 'skins', 'skins-locked', 'skins-tryon', 'preview-boss', 'settings', 'settings-progress', 'save-code', 'pause', 'journal', 'victory',
-    'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end', 'mastery', 'mastery-ladder', 'mastery-rankup', 'victory-mastery', 'victory-xp', 'victory-next', 'home-goals', 'today-sheet', 'rewards-hub', 'campaign-rewards', 'levelup', 'levelup-band', 'defeat-xp', 'level-top', 'level-mid', 'level-guide', 'level-max', 'level-end',
+    'armory', 'journal-tab', 'journal-contracts', 'journal-crests', 'challenges', 'challenges-end', 'mastery', 'mastery-ladder', 'mastery-rankup', 'victory-mastery', 'victory-xp', 'victory-next', 'home-goals', 'today-sheet', 'rewards-hub', 'home-claim', 'unlock-road', 'victory-details', 'campaign-rewards', 'levelup', 'levelup-band', 'defeat-xp', 'level-top', 'level-mid', 'level-guide', 'level-max', 'level-end',
     'title-resume', 'feats-top', 'feats-claimable', 'feats-detail', 'feat-toast',
     'victory-loot', 'reward-toast', 'chest-odds', 'buy-confirm',
     'climb-hub', 'climb-map', 'climb-draft', 'climb-end',
@@ -430,14 +430,14 @@ async function gotoState(page, name) {
     case 'settings': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); return settle(page);
     case 'save-note': await reset('home'); await settle(page, 400); await ev(async () => { const m = await import('/src/ui/save_ui.ts'); m.openSaveNote(); }); return settle(page, 500);
     case 'settings-progress': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); await settle(page, 400);
-      await ev(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); return settle(page);
+      await ev(() => { const b = document.querySelector('.set-panel .sh-body') || document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); return settle(page);
     case 'save-code': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); await settle(page, 300);
-      await ev(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.save-sec .sv-actions .btn:nth-child(2)'); return settle(page, 700);
+      await ev(() => { const b = document.querySelector('.set-panel .sh-body') || document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.save-sec .sv-actions .btn:nth-child(2)'); return settle(page, 700);
     case 'save-import': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); await settle(page, 300);
-      await ev(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.save-sec .sv-actions .btn:nth-child(2)'); await settle(page, 500);
+      await ev(() => { const b = document.querySelector('.set-panel .sh-body') || document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.save-sec .sv-actions .btn:nth-child(2)'); await settle(page, 500);
       await click('.sc-tab:nth-child(2)'); return settle(page, 500);
     case 'save-reset': await reset('home'); await settle(page, 400); await click('button[aria-label=Settings]'); await settle(page, 300);
-      await ev(() => { document.querySelectorAll('details.set-adv').forEach((d) => { d.open = true; }); const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.set-adv .btn.danger'); return settle(page, 500);
+      await ev(() => { document.querySelectorAll('details.set-adv').forEach((d) => { d.open = true; }); const b = document.querySelector('.set-panel .sh-body') || document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; }); await click('.set-adv .btn.danger'); return settle(page, 500);
     case 'pause': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('combat', { practice: 'gatekeeper' })); await settle(page, 1200);
       await click('button[aria-label=Pause]'); return settle(page);
     case 'damage-guide': await reset('home'); await settle(page, 300); await ev(() => window.__iv.app.push('combat', { practice: 'gatekeeper' })); await settle(page, 1200);
@@ -472,9 +472,13 @@ async function gotoState(page, name) {
     case 'home-goals': await reset('home'); return settle(page, 900);
     case 'today-sheet': await reset('home'); await settle(page, 700);
       // Today lives behind the Rewards hub once the league card takes the Home row (critic A3); the chip stays on early saves
-      if (await page.$('.today-pill')) await click('.today-pill'); else { await click('.rewards-btn'); await settle(page, 500); await click('.rwh-row[data-id="today"]'); }
+      await ev(async () => { const m = await import('/src/ui/goals.ts'); m.openToday(); });
       return settle(page, 700);
-    case 'rewards-hub': await reset('home'); await settle(page, 700); await click('.rewards-btn'); return settle(page, 700);
+    // Home's one Rewards entry collects at once when something waits; the hub is what it opens otherwise
+    case 'rewards-hub': await reset('home'); await settle(page, 700); await ev(async () => { const m = await import('/src/ui/retention.ts'); m.openRewards(); }); return settle(page, 700);
+    case 'home-claim': await reset('home'); await settle(page, 700); await click('.hub-rewards'); return settle(page, 1500);
+    case 'unlock-road': await reset('home'); await settle(page, 700); await ev(async () => { const m = await import('/src/ui/hub.ts'); m.openUnlockRoad(); }); return settle(page, 700);
+    case 'victory-details': await gotoState(page, 'victory-mastery'); await ev(() => { document.querySelectorAll('.lvu-later').forEach((x) => x.click()); }); await settle(page, 600); await ev(() => document.querySelector('.vs-more').click()); return settle(page, 700);
     // Story and the lands (src/ui/story_flow.ts, dialogue.ts, screens/campaign.ts)
     case 'lands': await selMission('c1m1'); await reset('campaign'); await settle(page, 400); await click('.jm-title'); return settle(page, 700);
     case 'story-open': case 'story-boss': await reset('home'); await settle(page, 200); await ev((id) => window.__iv.app.push('story', { scene: id, replay: true }), name === 'story-open' ? 'open' : 'c10_boss'); return settle(page, 2600);

@@ -263,7 +263,7 @@ register('victory', (params) => {
     /** The quiet second action: wear the new item (then it makes way for the usual one), else the usual one. */
     const second = (usual: HTMLElement): HTMLElement => {
       if (!equipSolo) return usual;
-      equipSolo.classList.remove('sm');
+      equipSolo.classList.remove('sm'); equipSolo.classList.add('wide');
       equipSolo.addEventListener('click', () => window.setTimeout(() => { if (equipSolo.classList.contains('done') && equipSolo.isConnected) equipSolo.replaceWith(usual); }, 1100));
       return equipSolo;
     };
@@ -1099,7 +1099,7 @@ register('defeat', (params) => {
     h('div', { class: 'df-actions' },
       retryBtn, loadoutBtn,
       h('div', { class: 'df-links' },
-        practiceWeapon ? h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); app.push('combat', { practice: practiceWeapon.id }); } }, `Practice ${practiceWeapon.name}`) : null,
+        practiceWeapon ? h('button', { class: 'link-btn', type: 'button', 'aria-label': `Practice ${practiceWeapon.name}`, onclick: () => { sfx('tap'); app.push('combat', { practice: practiceWeapon.id }); } }, 'Practice') : null,
         h('button', { class: 'link-btn', type: 'button', onclick: () => { sfx('tap'); abandon(); app.reset('home'); } }, 'Home'))));
 
   // Keep the hero (smaller than the victor) inside its scene so the actions fit on short screens.

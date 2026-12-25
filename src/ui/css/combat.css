@@ -144,7 +144,6 @@
 @keyframes multirim { 30% { box-shadow: 0 0 0 2px #171c23, 0 0 0 4px rgba(170,255,210,.85), 0 0 22px rgba(120,240,180,.6), inset 0 2px 8px rgba(0,0,0,.5); } }
 @keyframes multirim3 { 30% { box-shadow: 0 0 0 2px #171c23, 0 0 0 5px rgba(255,188,150,.95), 0 0 30px rgba(255,170,120,.7), inset 0 2px 8px rgba(0,0,0,.5); } }
 .reduced .board.multi, .reduced .board.multi3 { animation: none; }
-  background: rgba(19,23,29,.92); border: 1.5px solid #5ff0e0; font: 800 0.8125rem/1.1 var(--font-ui); color: #c9fff8; box-shadow: 0 4px 10px rgba(0,0,0,.4); }
 .slot { touch-action: none; }
 .slot .piece { transition: opacity 80ms; }
 

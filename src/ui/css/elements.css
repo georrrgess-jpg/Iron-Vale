@@ -129,7 +129,7 @@
 .uc-lines { position: absolute; inset: 0 auto 0 0; width: 200%; opacity: .5; background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.55) 46px 49px, transparent 49px 120px, rgba(255,255,255,.35) 120px 121px, transparent 121px 160px); }
 .uc-face { position: absolute; left: -2%; top: -6%; bottom: -30%; width: 76%; background: no-repeat var(--fx, 50%) var(--fy, 0%) / auto 330%; -webkit-mask: linear-gradient(90deg, #000 66%, transparent 98%); mask: linear-gradient(90deg, #000 66%, transparent 98%); }
 .ult-cut.h-vela { --fx: 60%; --fy: 6%; } .ult-cut.h-sable { --fx: calc(50% - 17vw); --fy: 3%; } .ult-cut.h-kite { --fx: 56%; } .ult-cut.h-bast { --fx: calc(50% - 9vw); }
-.uc-name { position: absolute; right: 9%; top: 50%; translate: 0 -50%; display: grid; justify-items: end; gap: 3px; max-width: 62%; text-align: right; }
+.uc-name { position: absolute; right: 12%; top: 50%; translate: 0 -50%; display: grid; justify-items: end; gap: 3px; max-width: 62%; text-align: right; }
 .uc-name small { font: 800 0.8125rem/1 var(--font-ui); letter-spacing: .34em; margin-right: -.34em; text-transform: uppercase; color: var(--uh); text-shadow: 0 1px 2px #03070e; }
 .uc-name b { font: 900 clamp(1.5rem, 9vw, 2.5rem)/.98 var(--font-display); text-transform: uppercase; color: #fff; -webkit-text-stroke: 5px #08101e; paint-order: stroke fill; text-shadow: 0 5px 0 #08101e; }
 .combat-screen.short .uc-name b { font-size: clamp(1.375rem, 8vw, 2rem); }
@@ -188,18 +188,20 @@
 .combat-screen .pill .pend.fore { border-color: var(--teal-hi); background: rgba(8,34,52,.95); box-shadow: 0 0 10px rgba(98,216,255,.45); }
 .combat-screen .pill .pend.fore::before { color: var(--teal-hi); } .combat-screen .pill .pend.fore b { color: #eafaff; text-shadow: 0 1px 0 #04101c; }
 .combat-screen .pill .pend.fore.kill { border-color: #ff5a6e; background: rgba(74,10,24,.96); box-shadow: 0 0 12px rgba(255,90,110,.6); } .combat-screen .pill .pend.fore.kill b { color: #ffe6ea; }
-.combat-screen .cb-bank[data-fit] { gap: 5px; padding-inline: 4px; }
+.combat-screen .cb-bank.cb-bank.cb-bank.cb-bank[data-fit] { gap: 5px; padding-inline: 4px; }
 .combat-screen .cb-bank[data-fit] .pill.mini .lbl, .combat-screen .cb-bank[data-fit] .pill.mini .when, .combat-screen .cb-bank[data-fit] .surge-chip .sc-t,
 .combat-screen .cb-bank[data-fit] .pill.atk > span, .combat-screen .cb-bank[data-fit] .pill.grd > span { display: none; }
 .combat-screen .cb-bank[data-fit] .pill.mini { padding-inline: 6px; gap: 3px; }
-.combat-screen .cb-bank:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) :is(.tipdot, .pips, .pend::before) { display: none; }
-.combat-screen .cb-bank:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .pill .pend::before { display: none; }
-.combat-screen .cb-bank:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .pill .pend { padding-inline: 6px; }
-.combat-screen .cb-bank:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .pill:is(.atk, .grd) { padding-right: 6px; gap: 4px; margin-left: 5px; }
-.combat-screen .cb-bank:is([data-fit="3"], [data-fit="4"]) { gap: 3px; }
-.combat-screen .cb-bank:is([data-fit="3"], [data-fit="4"]) .pill:is(.combo, .streak) { display: none; }
-.combat-screen .cb-bank:is([data-fit="3"], [data-fit="4"]) .surge-chip .el-ico { width: 14px; height: 14px; } .combat-screen .cb-bank:is([data-fit="3"], [data-fit="4"]) .surge-chip .el-ico + .el-ico { margin-left: -4px; }
-.combat-screen .cb-bank[data-fit="4"] .pill:is(.atk, .grd) > b { font-size: 1.0625rem; } .combat-screen .cb-bank[data-fit="4"] .pill:is(.atk, .grd) > em { font-size: 0.75rem; } .combat-screen .cb-bank[data-fit="4"] .pill .pend b { font-size: 0.875rem; }
+.combat-screen .cb-bank[data-fit]:not([data-fit="1"]) .pill.mini :is(.tipdot, .pips) { display: none; }
+.combat-screen .cb-bank.cb-bank.cb-bank.cb-bank[data-fit="5"] { gap: 2px; padding-inline: 0; } .combat-screen .cb-bank[data-fit="5"] .pill.mini { padding-inline: 4px; } .combat-screen .cb-bank[data-fit="5"] .surge-chip .el-ico + .el-ico { margin-left: -7px; }
+.combat-screen .cb-bank[data-fit="5"] .pill:is(.atk, .grd) .pgem { scale: .88; margin-right: -3px; }
+.combat-screen .cb-bank[data-fit]:not([data-fit="1"]) .pill .pend::before { display: none; }
+.combat-screen .cb-bank[data-fit]:not([data-fit="1"]) .pill .pend { padding-inline: 6px; }
+.combat-screen .cb-bank[data-fit]:not([data-fit="1"]) .pill:is(.atk, .grd) { padding-right: 6px; gap: 4px; margin-left: 5px; }
+.combat-screen .cb-bank.cb-bank.cb-bank.cb-bank:is([data-fit="3"], [data-fit="4"]) { gap: 3px; }
+.combat-screen .cb-bank:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .pill:is(.combo, .streak) { display: none; }
+.combat-screen .cb-bank:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .surge-chip .el-ico { width: 14px; height: 14px; } .combat-screen .cb-bank:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .surge-chip .el-ico + .el-ico { margin-left: -4px; }
+.combat-screen .cb-bank:is([data-fit="4"], [data-fit="5"]) .pill:is(.atk, .grd) > b { font-size: 1.0625rem; } .combat-screen .cb-bank:is([data-fit="4"], [data-fit="5"]) .pill:is(.atk, .grd) > em { font-size: 0.75rem; } .combat-screen .cb-bank:is([data-fit="4"], [data-fit="5"]) .pill .pend b { font-size: 0.875rem; }
 /* what else the drop does: one line at the arena's foot, only while a piece is held over a drop */
 .drop-notes { position: absolute; z-index: 6; left: 50%; bottom: 5px; translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 12px; width: max-content; max-width: calc(100% - 20px); box-sizing: border-box; padding: 4px 12px; border-radius: 4px; pointer-events: none;
   font: 800 0.8125rem/1.15 var(--font-ui); color: #ffd2b0; background: rgba(6,12,22,.86); box-shadow: inset 0 0 0 1px rgba(98,216,255,.4); opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s; }

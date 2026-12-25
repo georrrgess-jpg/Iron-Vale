@@ -14,6 +14,7 @@ import { openModal, closeModal } from '../app/app';
 import { buildSweepScale } from './sweep_scale';
 import { progressSection } from './save_ui';
 
+import { countUp } from './juice';
 export { countUp, flyTo, rewardBurst, confetti, checkBadge, squash, glint, fillBar, banner, stagger, bump, markNew, gainTokens } from './juice';
 
 export function ribbon(text: string, small = false): HTMLElement {
@@ -212,7 +213,7 @@ function textSizeRow(): HTMLElement {
   });
   const draw = () => btns.forEach((b, i) => { const on = TEXT_STEPS[i][1] === cur; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   draw();
-  return h('div', { class: 'toggle-row' }, h('span', { class: 'toggle-label' }, setIcon('glyphs'), h('span', { class: 'set-txt' }, h('b', null, 'Text size'))), h('span', { class: 'set-adj', role: 'radiogroup', 'aria-label': 'Text size' }, ...btns));
+  return h('div', { class: 'toggle-row' }, h('span', { class: 'toggle-label' }, h('span', { class: 'set-ico txt-ico', 'aria-hidden': 'true' }, 'A'), h('span', { class: 'set-txt' }, h('b', null, 'Text size'))), h('span', { class: 'set-adj', role: 'radiogroup', 'aria-label': 'Text size' }, ...btns));
 }
 
 export function openSettings(onClose?: () => void): void {
@@ -257,6 +258,27 @@ export function openSettings(onClose?: () => void): void {
   body.append(h('details', { class: 'set-sec set-adv set-credits' }, h('summary', null, h('b', null, 'Credits'), h('small', null, 'Ironvale')),
     h('p', { class: 'sv-note' }, 'Art, sound, music and voices made for Ironvale. Type: Cinzel and Barlow Semi Condensed, SIL Open Font License.')));
   openSheet({ title: 'Settings', cls: 'set-panel', body: [body], foot: [button('Done', 'wide', () => closeModal())], onClose });
+}
+
+/**
+ * Spending is felt: whenever the token total drops, every token counter on screen rolls down from the old total to the new one.
+ * (Gains fly in through `flyToCounter`, which owns its own count-up.)
+ */
+let tokensSeen: number | null = null;
+export function watchTokenSpend(): void {
+  store.subscribe(() => {
+    const now = store.save.tokens, was = tokensSeen;
+    tokensSeen = now;
+    if (was === null || now >= was || store.reduced) return;
+    // the screen may redraw its counter in answer to the same change: roll whatever stands there on the next frame
+    requestAnimationFrame(() => document.querySelectorAll<HTMLElement>('#app [data-fly="tokens"]').forEach((c) => {
+      const n = c.querySelector<HTMLElement>('.num');
+      if (!n || !c.offsetParent || store.save.tokens !== now) return;
+      countUp(n, was, now, 520, { format: (v) => compactNum(Math.round(v)) });
+      c.animate([{ transform: 'none' }, { transform: 'scale(.93)', offset: 0.3 }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.3,1.3,.5,1)' });
+    }));
+  });
+  tokensSeen = store.save?.tokens ?? null;
 }
 
 /** Token counter pill used in page heads; `data-fly` marks it as the landing spot for coin fly-ins. */

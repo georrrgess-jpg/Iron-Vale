@@ -186,6 +186,7 @@ class Stage implements LivingStage {
     const vis = () => { if (document.hidden) { cancelAnimationFrame(this.raf); this.raf = 0; } else this.wake(); };
     document.addEventListener('visibilitychange', vis);
     this.off.push(() => { document.removeEventListener('visibilitychange', vis); }, gfx.on((e, d) => this.event(e, d)));
+    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { this.resized = true; }); ro.observe(o.arena); this.off.push(() => ro.disconnect()); }
     void this.load();
   }
 
@@ -244,6 +245,8 @@ class Stage implements LivingStage {
     this.canvas.style.opacity = on ? '1' : '0';
     this.o.arena.classList.toggle('gfx-on', on);
   }
+  /** The arena's size is watched, never read per frame (a read forces layout in the middle of a strike). */
+  private resized = true;
   private wake(): void { if (this.alive && !this.raf && !this.manual && !document.hidden) { this.last = 0; this.raf = requestAnimationFrame(this.loop); } }
   destroy(): void {
     if (this.gone) return;
@@ -282,7 +285,8 @@ class Stage implements LivingStage {
   /** Adaptive quality: sharp 2x and full air, then 1.5x, then 1x without fog; a device that still crawls gets the DOM scene. */
   private pace(ms: number): void {
     this.acc += ms; this.nAcc++; this.dev.frames++;
-    if (this.nAcc < 40) return;
+    // a device far below the bar steps down after ten frames, not forty: at 8 fps that is one second instead of five
+    if (this.nAcc < 40 && !(this.nAcc >= 10 && this.dev.frames > 30 && this.acc / this.nAcc > 80)) return;
     const avg = this.acc / this.nAcc;
     this.dev.fps = 1000 / avg; this.acc = 0; this.nAcc = 0;
     if (avg > 25) {
@@ -334,7 +338,7 @@ class Stage implements LivingStage {
     }, (e) => this.giveUp(String(e)));
   }
   /** How far in from the edge the fighters stand (same share as `--fi` in the DOM scene): a short stage keeps them close. */
-  private get inset(): number { return this.Hh < 200 ? 0.13 : 0.04; }
+  private get inset(): number { return this.Hh < 200 ? 0.1 : 0.04; }
   private get K(): Kit { return this.kit; }
   /** Change a figure's look; the pose it leaves stays for a moment as a ghost, so a swap reads as speed, not as a cut. */
   private pose(b: Body, l: Look, ghost = true): void {
@@ -887,7 +891,7 @@ class Stage implements LivingStage {
     const gl = this.gl, k = this.K, bg = this.sprites.get(this.o.bgKey);
     if (!bg || gl.isContextLost() || !this.W) return;
     if (!this.H.look || !this.F.look || !this.H.cur || !this.F.cur) return;
-    if (this.o.arena.clientWidth !== this.W && !this.manual) this.layout();
+    if (this.resized && !this.manual) { this.resized = false; if (this.o.arena.clientWidth !== this.W) this.layout(); }
     const W = this.W, H = this.Hh, c = this.cam, A = this.at;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
     this.compose(this.H);

@@ -144,7 +144,10 @@ export function surgeSay(list: readonly SurgeEffect[], reaction?: ReactionId): s
   return reaction ? `${s} ${REACTIONS[reaction].name}: ${REACTIONS[reaction].text}` : s;
 }
 
-/** The surge line on the arena floor: glyphs, a title (the reaction's name when there is one) and one plain effect. */
+/** One plain sentence in the surge line's shape (what an ultimate leaves behind). */
+export const sayLine = (text: string, tint: ElementId): HTMLElement => styled(h('div', { class: 'surge-line say', role: 'status' }, h('span', { class: 'sl-t' }, h('b', { class: 'display' }, text))), vars(tint));
+
+/** The surge line across the top of the resting board: glyphs, a title (the reaction's name when there is one) and one plain effect. */
 export function surgeLine(list: ReadonlyArray<{ element: ElementId; weak: boolean; text: string }>, reaction?: ReactionId): HTMLElement {
   const title = reaction ? REACTIONS[reaction].name : `${ELEMENTS[list[0].element].name} surge`;
   const texts = list.map((x) => x.text);

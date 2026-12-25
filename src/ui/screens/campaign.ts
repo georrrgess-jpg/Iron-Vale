@@ -134,10 +134,11 @@ register('campaign', () => {
     drawTrail();
     if (!walking) { placeToken(); placeFog(); }
   };
-  const camFor = (y: number) => Math.max(0, Math.min(maxScroll, marginTop + y - (winTop + winBot) / 2));
+  /** The camera looks up the road: the stop it follows sits low in the free window, what lies ahead fills the rest. */
+  const camFor = (y: number) => Math.max(0, Math.min(maxScroll, marginTop + y - Math.max((winTop + winBot) / 2, winBot - 92)));
   let glideRaf = 0;
   const stopGlide = () => { cancelAnimationFrame(glideRaf); glideRaf = 0; };
-  /** Move the camera so that map height `y` sits in the middle of the free window. */
+  /** Move the camera to the stop at map height `y`. */
   const glide = (y: number, ms: number) => {
     stopGlide();
     const from = scroller.scrollTop, to = camFor(y);
@@ -173,7 +174,7 @@ register('campaign', () => {
     return f.chapter === chapter ? f.index - 1 : -1;
   };
   /** How far down the road from a stop's centre the token stands. */
-  const standOff = (i: number) => radius(i) + 24;
+  const standOff = (i: number) => (i === 7 ? 36 : radius(i) + 24);
   const radius = (i: number) => (i === 7 ? 44 : 30) * (W < 350 ? 0.86 : 1);
   const leg = (i: number): string => legPath(at(Math.max(0, i - 1)), at(i), at(i + 1), at(Math.min(7, i + 2)));
   const mkPath = (d: string, cls: string) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('pathLength', '100'); return p; };
@@ -333,7 +334,7 @@ register('campaign', () => {
     const prev = iconBtn('back', 'Previous chapter', () => { if (chapter > 1) setChapter(chapter - 1); }, 'sm' + (chapter <= 1 ? ' off' : ''));
     const next = iconBtn('back', 'Next chapter', () => { if (chapter < maxCh) setChapter(chapter + 1); }, 'sm flip' + (chapter >= maxCh ? ' off' : ''));
     const title = h('button', { class: 'jm-title', type: 'button', 'aria-label': `${meta.region}, chapter ${chapter} of ${CHAPTERS.length}, ${stars} of 24 stars. Open the lands` },
-      h('h1', { class: 'display' }, meta.region),
+      h('h1', { class: 'display' + (meta.region.length > 15 ? ' xlong' : meta.region.length > 10 ? ' long' : '') }, meta.region),
       h('span', null, `Chapter ${chapter}`, h('i', { class: 'jm-dot' }), svg(ICONS.star, 'ico'), h('b', { class: 'num' }, `${stars}/24`), h('i', { class: 'jm-caret' })));
     title.addEventListener('click', openLands);
     header.replaceChildren(prev, title, next);
@@ -434,7 +435,7 @@ register('campaign', () => {
         h('span', { class: 'jd-txt' },
           h('small', { class: 'jd-kind' }, h('b', { class: 'num' }, `${m.chapter}-${m.index}`), ` ${KIND_LABEL[m.kind]}`, fights > 1 ? `, ${fights} fights` : ''),
           h('b', { class: 'display jd-name' }, m.name),
-          h('span', { class: 'jd-weak' }, foe.name === m.name ? null : h('span', null, foe.name), ...(weak.length ? [h('em', { 'aria-label': `Weak to ${weak.map((w) => ELEMENT_NAME[w]).join(' and ')}` }, 'weak to', ...weak.map((w) => elementIcon(w, 18)))] : []))),
+          h('span', { class: 'jd-weak' }, foe.name === m.name ? null : h('span', null, foe.name), ...(weak.length ? [h('em', { 'aria-label': `Weak to ${weak.map((w) => ELEMENT_NAME[w]).join(' and ')}` }, foe.name === m.name ? 'Weak to' : 'weak to', ...weak.map((w) => elementIcon(w, 18)))] : []))),
         starRow(store.save.progress[m.id]?.stars ?? 0, 19)),
       h('div', { class: 'jd-row' }, powerPill(m),
         h('span', { class: 'jd-pay' }, h('i', null, pay), h('span', null, h('small', null, m.kind === 'boss' && !cleared ? 'Boss first clear' : hook.lead), h('b', null, m.kind === 'boss' && !cleared ? `${hook.strong} + Vault` : hook.strong)))),

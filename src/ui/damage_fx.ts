@@ -302,6 +302,8 @@ export class DamageFx {
     } else if (spec.kind === 'guard') tag('good', 'BLOCKED', ICONS.shield);
     else if (spec.kind === 'hurt' && spec.blocked && spec.blocked > 0) tag('good', `BLOCKED ${spec.blocked}`, ICONS.shield);
     else if (spec.note) tag('ember', spec.note);
+    // a very short arena has room for one tag; a broken armor and a lost move are also written on the foe's own plates
+    if (laneH < 110) while (c.tags.childElementCount > 1) c.tags.lastElementChild!.remove();
     c.tags.style.display = c.tags.childElementCount ? '' : 'none';
 
     // ---- chips: the parts of a strike, or the later hits of a multi-hit attack

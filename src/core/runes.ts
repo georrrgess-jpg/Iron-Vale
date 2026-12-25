@@ -74,7 +74,7 @@ export const RUNES: readonly RuneDef[] = [
   R('bolt', 'Bolt', 'storm', 'common', '%', [20, 25, 30, 35, 40], 'Fights start with Storm {v} charged.', (v) => ({ startCharge: { storm: v / 100 } })),
   R('thunder', 'Thunder', 'storm', 'rare', '%', [3, 4, 5, 6, 8], 'Perfect strikes hit {v} harder.', (v) => ({ perfectMult: up(v) })),
   R('chain', 'Chain', 'storm', 'epic', '%', [4, 6, 8, 10, 13], 'Clearing 3 lines at once adds 1 Attack. Storm charges {v} faster.', (v) => ({ bigClearUnits: 1, elementGain: { storm: up(v) } })),
-  R('tempest', 'Stormeye', 'storm', 'legendary', '%', [6, 8, 10, 12, 15], 'Fights start with half a Storm meter. Storm surges hit {v} harder.', (v) => ({ startCharge: { storm: 0.5 }, surgePower: { storm: up(v) } })),
+  R('tempest', 'Stormeye', 'storm', 'legendary', '%', [8, 11, 14, 17, 20], 'Fights start with half a Storm meter. Storm surges hit {v} harder.', (v) => ({ startCharge: { storm: 0.5 }, surgePower: { storm: up(v) } })),
   // ward: guard and healing
   R('aegis', 'Aegis', 'ward', 'common', '%', [8, 11, 14, 17, 20], 'Ward charges {v} faster.', (v) => ({ elementGain: { ward: up(v) } })),
   R('bulwark', 'Bulwark', 'ward', 'rare', '%', [3, 5, 7, 9, 12], 'Every turn starts with 1 Guard. Ward surges are {v} stronger.', (v) => ({ turnGuard: 1, surgePower: { ward: up(v) } })),

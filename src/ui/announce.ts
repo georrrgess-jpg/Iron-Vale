@@ -46,7 +46,7 @@ const reduced = () => store.reduced;
 /** Something that owns the screen: a modal, the level-up or rank moment, the boss intro, a chest reveal stage. */
 export function announceBlocked(): boolean {
   if (app.modalLayer) return true;
-  return !!document.querySelector('#app .modal-back, #app .lvu, #app .lvu-rank:not(.passive), #app .ft-intro-modal');
+  return !!document.querySelector('#app .modal-back, #app .lvu, #app .lvu-rank:not(.passive), #app .ft-intro-modal, #app .nav-call');
 }
 const quietFor = (it: Item) => {
   const top = app.topName ?? '';

@@ -63,6 +63,7 @@ export function upload(gl: GL, src: TexImageSource, mip = true): WebGLTexture {
 }
 
 /** Decode an art key and turn it into a sprite. Rejects when the art is missing or the page may not read it. */
+const idle = (fn: () => void): void => { if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 1500 }); else setTimeout(fn, 400); };
 export async function loadSprite(gl: GL, key: string, sample: boolean): Promise<Sprite> {
   const src = img(key), d = dims(key);
   if (!src) throw new Error(`[gfx] no art "${key}"`);
@@ -79,14 +80,15 @@ export async function loadSprite(gl: GL, key: string, sample: boolean): Promise<
     from = c;
   }
   const pts: Array<[number, number]> = [], cols: RGB[] = [];
-  if (sample) {
+  // the points and colours only feed sparks, so they are read back when the page is idle: a readback stalls the fight's opening
+  if (sample) idle(() => {
     const c = document.createElement('canvas');
     c.width = c.height = 40;
     const x = c.getContext('2d', { willReadFrequently: true })!;
     x.drawImage(from as CanvasImageSource, 0, 0, 40, 40);
     const px = x.getImageData(0, 0, 40, 40).data;
     for (let i = 0; i < 1600; i++) if (px[i * 4 + 3] > 200) { pts.push([((i % 40) + 0.5) / 40, (Math.floor(i / 40) + 0.5) / 40]); cols.push([px[i * 4] / 255, px[i * 4 + 1] / 255, px[i * 4 + 2] / 255]); }
-  }
+  });
   if (gl.isContextLost()) throw new Error('[gfx] context lost');
   return { key, tex: upload(gl, from), w: d?.w ?? w, h: d?.h ?? hh, pts, cols };
 }

@@ -77,8 +77,14 @@ export class UnboxFx {
     this.el.className = 'ub-cv';
     this.el.setAttribute('aria-hidden', 'true');
     this.g = this.el.getContext('2d')!;
+    if (typeof ResizeObserver === 'function') { this.ro = new ResizeObserver(() => { this.stale = true; }); this.ro.observe(this.el); }
     this.raf = requestAnimationFrame(this.tick);
   }
+
+  /** The canvas size is watched, never read per frame. */
+  private ro: ResizeObserver | null = null;
+  private stale = true;
+  private wasLow = false;
 
   /** Match the backing store to the element (resolution capped: glow does not need the full pixel density). */
   fit(): void {
@@ -155,7 +161,8 @@ export class UnboxFx {
       if (this.dirty) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.el.width, this.el.height); this.dirty = false; }
       return;
     }
-    this.fit();
+    const low = this.low();
+    if (this.stale || low !== this.wasLow) { this.stale = !this.ro; this.wasLow = low; this.fit(); }
     this.dirty = true;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.el.width, this.el.height);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -211,7 +218,7 @@ export class UnboxFx {
   }
 
   clear(): void { this.shapes = []; for (const p of this.ps) p.on = false; }
-  stop(): void { this.dead = true; cancelAnimationFrame(this.raf); this.clear(); this.el.width = this.el.height = 1; }
+  stop(): void { this.dead = true; this.ro?.disconnect(); cancelAnimationFrame(this.raf); this.clear(); this.el.width = this.el.height = 1; }
 }
 
 // ------------------------------------------------------------------ the big shapes

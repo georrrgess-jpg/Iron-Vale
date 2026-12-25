@@ -8,3 +8,5 @@
 .combat-screen .cb-arena.gfx-on.ko-dim .cb-hero, .combat-screen .cb-arena.gfx-on.ko-dim .stage { filter: none !important; }
 /* a grade stamp in a lane barely taller than itself (small phone, large text) */
 .combat-screen .grade-pop.tight { font-size: 1rem; padding: 0 9px 1px; } .combat-screen .grade-pop.tight small { margin-top: 0; }
+/* a short arena: the stamp is one low line along the floor */
+.combat-screen .grade-pop.row { font-size: 1rem; padding: 2px 11px 3px; } .combat-screen .grade-pop.row small { display: inline; margin: 0 0 0 7px; font-size: .8125rem; }

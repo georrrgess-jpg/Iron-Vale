@@ -68,8 +68,8 @@ const SPIKES: ReadonlyArray<string> = [
   'M8 62 L2 22 L22 46 L24 62Z', 'M26 62 L24 44 L36 14 L46 40 L46 62Z', 'M48 62 L48 38 L60 2 L72 38 L72 62Z', 'M74 62 L74 40 L84 14 L96 44 L94 62Z', 'M96 62 L98 46 L118 22 L112 62Z',
   'M9 66 H28 V84 H12Z', 'M30 66 H49 V84 H30Z', 'M51 66 H69 V84 H51Z', 'M71 66 H90 V84 H71Z', 'M92 66 H111 L108 84 H92Z',
 ];
-/** Order the pieces come home in: base first, the tall middle spike last. */
-const ORDER = [5, 9, 6, 8, 7, 0, 4, 1, 3, 2];
+/** Order the pieces come home in: from the rim inwards, the tall middle spike last. */
+const ORDER = [0, 4, 5, 9, 1, 3, 6, 8, 7, 2];
 /** The broken crown with `n` of its ten pieces recovered; `fresh` marks the newest one so it can land. */
 export function crownArt(n: number, fresh = false): string {
   const at = new Map(ORDER.map((p, i) => [p, i]));

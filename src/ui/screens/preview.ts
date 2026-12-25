@@ -152,8 +152,8 @@ register('preview', (params) => {
     const odds = h('button', { class: 'mb-odds', type: 'button', 'aria-label': 'Victory Chest odds' }, 'Odds');
     odds.addEventListener('click', () => oddsModal(computeOdds(store.save, makeChest(store.save, 'preview_probe', m.chapter, 'probe'))));
     const vault = m.kind === 'boss' && hook.lead === 'First clear';
-    const pay = h('div', { class: 'mb-pay' }, h('span', { class: 'mb-pay-art' }, sure ? kitIcon({ kind: 'item', id: rp.itemId }, 46) : null, vault ? chestArt('vault', 46) : chestArt('victory', 46)),
-      h('span', { class: 'mb-pay-txt' }, h('small', null, hook.lead), h('b', null, `${hook.strong}${vault ? ' + Vault' : sure && rp.kind === 'first_clear' ? ' + Chest' : ''}`)), rewardChip({ kind: 'xp', amount: hook.xp }), odds);
+    const pay = h('div', { class: 'mb-pay' }, h('span', { class: 'mb-pay-art', role: 'img', 'aria-label': vault ? 'With an Aurora Vault' : 'With a Victory Chest' }, sure ? kitIcon({ kind: 'item', id: rp.itemId }, 46) : null, vault ? chestArt('vault', 46) : chestArt('victory', 46)),
+      h('span', { class: 'mb-pay-txt' }, h('small', null, hook.lead), h('b', null, hook.strong)), rewardChip({ kind: 'xp', amount: hook.xp }), odds);
 
     const mercy = mercyFor(m.id);
     const mercyHint = mercy > 0 ? h('p', { class: 'mb-mercy' }, h('b', null, 'Mercy'), ` The foe has ${Math.round(mercy)}% less HP this try.`) : null;

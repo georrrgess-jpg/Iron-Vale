@@ -246,8 +246,10 @@ register('story', (params) => {
   const next = params?.next ? String(params.next) : '';
   const replay = !!params?.replay;
   const leave = () => {
-    if (next) app.replace(next, params?.nextParams as Record<string, unknown> | undefined);
-    else if (app.stack.length > 1) app.back(); else app.reset('campaign');
+    try {
+      if (next) app.replace(next, params?.nextParams as Record<string, unknown> | undefined);
+      else if (app.stack.length > 1) app.back(); else app.reset('campaign');
+    } catch (e) { console.warn('[story]', e); document.querySelectorAll('.dl').forEach((x) => x.closest('.screen')?.remove()); app.reset('home'); }
   };
   if (!scene) { const stub = h('div', { class: 'dl' }); return { el: stub, onShow: () => { window.setTimeout(leave, 0); } }; }
   let over = false;
