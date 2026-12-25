@@ -1,0 +1,99 @@
+/* dialogue.css: the story scene player (dialogue.ts), the land-freed ceremony and the Journal's story list (story_flow.ts).
+   Everything that moves is transform or opacity; loops stop under reduced motion. */
+.dl { position: absolute; inset: 0; overflow: hidden; background: #070c14; color: var(--ivory); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dl .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---------------------------------------------------------------- backdrop */
+.dl-bg { position: absolute; inset: -6%; overflow: hidden; }
+.dl-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; filter: blur(5px) brightness(.66) saturate(1.08); animation: dl-drift 26s ease-in-out infinite alternate; }
+.dl-bg .dl-wash { position: absolute; inset: 0; background:
+  radial-gradient(90% 46% at 50% 34%, color-mix(in srgb, var(--p, #3f8fa8) 26%, transparent), transparent 72%),
+  linear-gradient(180deg, rgba(7,12,20,.72) 0%, rgba(7,12,20,.1) 26%, rgba(7,12,20,.12) 52%, rgba(7,12,20,.94) 86%); }
+@keyframes dl-drift { from { transform: scale(1.02) translateX(-1.4%); } to { transform: scale(1.1) translateX(1.4%); } }
+.dl-motes { position: absolute; inset: 0; pointer-events: none; }
+.dl-motes i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle, var(--fx, #eaf6ff), transparent 70%); opacity: 0; animation: dl-mote 12s linear infinite; }
+.dl-motes.m-embers i, .dl-motes.m-ash i { animation-name: dl-rise; }
+.dl-motes.m-fog i { width: 120px; height: 40px; }
+@keyframes dl-mote { 0% { opacity: 0; transform: translate(0, -30px); } 15%, 75% { opacity: .8; } 100% { opacity: 0; transform: translate(46px, 190px) rotate(160deg); } }
+@keyframes dl-rise { 0% { opacity: 0; transform: translate(0, 60px); } 15%, 70% { opacity: .85; } 100% { opacity: 0; transform: translate(-30px, -200px); } }
+
+/* ---------------------------------------------------------------- portraits */
+.dl-stage { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.dl-actor { position: absolute; inset: 0; pointer-events: none; will-change: transform, opacity; }
+.dl-pose { position: absolute; inset: 0; transform-origin: 50% 62%; transition: transform .34s cubic-bezier(.2,.8,.2,1), filter .3s ease; filter: brightness(.46) saturate(.72); transform: scale(.9) translateX(-5%); }
+.dl-actor.s-r .dl-pose { transform: scale(.9) translateX(5%); }
+.dl-actor.on .dl-pose { transform: none; filter: drop-shadow(0 10px 22px rgba(2,6,12,.6)); }
+.dl-pose.flip { scale: -1 1; }
+.dl-actor.s-r .dl-pose.flip { transform: scale(.9) translateX(-5%); }
+.dl-actor.s-r.on .dl-pose.flip { transform: none; }
+.dl-actor.boss.on .dl-pose { filter: drop-shadow(0 0 20px rgba(255,120,60,.42)) drop-shadow(0 10px 22px rgba(2,6,12,.6)); }
+.dl-breathe { position: absolute; inset: 0; transform-origin: 50% 90%; animation: dl-breathe 4.2s ease-in-out infinite; }
+@keyframes dl-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(-3px) scale(1.006); } }
+.dl-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 48%; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(7,12,20,.72) 42%, rgba(7,12,20,.97) 74%); }
+.dl-flash { position: absolute; inset: 0; background: radial-gradient(circle at 58% 34%, #ffd9bd, rgba(255,120,60,.4) 40%, transparent 75%); opacity: 0; pointer-events: none; }
+
+/* ---------------------------------------------------------------- top controls */
+.dl-top { position: absolute; left: 0; right: 0; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(10px + var(--safe-t, 0px)) 12px 10px 16px;
+  opacity: 0; transform: translateY(-10px); transition: opacity .3s, transform .3s; }
+.dl.live .dl-top { opacity: 1; transform: none; }
+.dl-where { min-width: 0; font: 700 .9375rem/1.1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: rgba(238,245,252,.78); text-shadow: 0 1px 3px rgba(0,0,0,.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-ctl { display: flex; gap: 8px; flex: none; }
+.dl-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 64px; min-height: 44px; padding: 0 12px; overflow: hidden; color: #dbe8f4; font: 700 .875rem/1 var(--font-ui);
+  background: rgba(10,17,27,.66); border: 1px solid rgba(157,187,224,.36); border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.dl-btn:active { background: rgba(40,62,90,.8); }
+.dl-btn .ico { width: 12px; height: 12px; transform: scaleX(-1); }
+.dl-btn .ico svg { width: 100%; height: 100%; }
+.dl-auto i { width: 8px; height: 8px; border-radius: 50%; background: #4c5f78; }
+.dl-auto.on { border-color: rgba(98,216,255,.75); color: #eafaff; }
+.dl-auto.on i { background: #62d8ff; box-shadow: 0 0 8px #62d8ff; }
+.dl-hold { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: #ff8a4c; transform: scaleX(0); transform-origin: 0 50%; }
+.dl.holding .dl-hold { transform: none; transition: transform .5s .15s linear; }
+
+/* ---------------------------------------------------------------- the line */
+.dl-box { position: absolute; left: 12px; right: 12px; bottom: calc(18px + var(--safe-b, 0px)); z-index: 4; min-height: 148px; padding: 34px 20px 14px;
+  opacity: 0; transform: translateY(16px); transition: opacity .3s, transform .35s cubic-bezier(.2,.8,.2,1); }
+.dl-box::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(23,35,53,.95), rgba(11,18,28,.96)); clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  box-shadow: inset 0 0 0 1px rgba(98,216,255,.3), inset 0 2px 0 rgba(200,236,255,.4); }
+.dl-box.foe::before { background: linear-gradient(180deg, rgba(48,28,24,.95), rgba(18,13,16,.97)); box-shadow: inset 0 0 0 1px rgba(255,138,76,.4), inset 0 2px 0 rgba(255,196,160,.5); }
+.dl.live .dl-box { opacity: 1; transform: none; }
+.dl-plate { position: absolute; left: 14px; top: -20px; display: inline-flex; align-items: baseline; gap: 8px; max-width: calc(100% - 28px); padding: 9px 20px 9px 16px; background: linear-gradient(180deg, #2f88b4, #17506f);
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%, 0 9px); }
+.dl-box.s-r .dl-plate { left: auto; right: 14px; padding: 9px 16px 9px 20px; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%); }
+.dl-box.foe .dl-plate { background: linear-gradient(180deg, #d5662c, #7c2f12); }
+.dl-plate b { font: 900 1.1875rem/1 var(--font-display); letter-spacing: .03em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); white-space: nowrap; }
+.dl-plate small { font: 700 .8125rem/1 var(--font-ui); color: rgba(255,255,255,.86); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-text { margin: 0; min-height: 4.05em; font: 600 1.25rem/1.35 var(--font-ui); color: #f4f9fd; text-wrap: pretty; }
+.dl-rest { opacity: 0; }
+.dl-foot { display: flex; align-items: center; justify-content: space-between; height: 16px; margin-top: 6px; }
+.dl-pips { display: inline-flex; gap: 5px; }
+.dl-pips i { width: 14px; height: 3px; background: rgba(157,187,224,.28); transition: background .2s; }
+.dl-pips i.on { background: #62d8ff; }
+.dl-box.foe .dl-pips i.on { background: #ff8a4c; }
+.dl-next { width: 14px; height: 10px; background: #62d8ff; clip-path: polygon(0 0, 100% 0, 50% 100%); opacity: 0; }
+.dl-box.foe .dl-next { background: #ff8a4c; }
+.dl-box.ready .dl-next { opacity: 1; animation: dl-bob .9s ease-in-out infinite; }
+@keyframes dl-bob { 0%, 100% { transform: none; } 50% { transform: translateY(4px); } }
+
+/* ---------------------------------------------------------------- chapter title card */
+.dl-title { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; padding: 0 16px 12%; }
+.dl-title small { font: 800 1rem/1 var(--font-ui); letter-spacing: .34em; text-indent: .34em; text-transform: uppercase; color: #ffb68a; }
+.dl-title b { font: 900 min(2.75rem, 11.5vw)/1.05 var(--font-display); letter-spacing: .02em; color: #f4fbff; text-shadow: 0 2px 0 #0b1420, 0 6px 26px rgba(0,0,0,.8); }
+.dl-title i { width: 160px; height: 2px; background: linear-gradient(90deg, transparent, #62d8ff, transparent); }
+
+/* ---------------------------------------------------------------- a hero joins */
+.dl.joining .dl-box, .dl.joining .dl-top { opacity: 0; pointer-events: none; }
+.dl.joining .dl-shade { height: 58%; }
+.dl-actor.join .dl-pose { filter: drop-shadow(0 0 26px rgba(98,216,255,.45)) drop-shadow(0 10px 22px rgba(2,6,12,.6)); }
+.dl-rays { position: absolute; left: 50%; top: 30%; width: 900px; height: 900px; margin: -450px 0 0 -450px; background: repeating-conic-gradient(rgba(140,224,255,.16) 0 7deg, transparent 7deg 18deg); -webkit-mask: radial-gradient(circle, #000 10%, transparent 62%); mask: radial-gradient(circle, #000 10%, transparent 62%); animation: dl-spin 60s linear infinite; }
+@keyframes dl-spin { to { transform: rotate(360deg); } }
+.dl-join { position: absolute; left: 16px; right: 16px; bottom: calc(22px + var(--safe-b, 0px)); z-index: 6; display: grid; gap: 6px; text-align: center; }
+.dl-join-k { font: 800 .9375rem/1 var(--font-ui); letter-spacing: .28em; text-indent: .28em; text-transform: uppercase; color: #ffb68a; }
+.dl-join > b { font: 900 min(3.25rem, 15vw)/1 var(--font-display); color: #f4fbff; text-shadow: 0 2px 0 #0b1420, 0 0 28px rgba(98,216,255,.5); }
+.dl-join p { margin: 2px auto 12px; max-width: 30ch; font: 700 1.0625rem/1.35 var(--font-ui); color: #62d8ff; text-wrap: balance; }
+.dl-join p span { color: #d6e4f1; font-weight: 600; }
+
+@media (max-height: 640px) {
+  .dl-box { min-height: 124px; padding: 28px 16px 10px; bottom: calc(10px + var(--safe-b, 0px)); }
+  .dl-text { font-size: 1.125rem; }
+}
+.reduced .dl *, .reduced .lc * { animation: none !important; }

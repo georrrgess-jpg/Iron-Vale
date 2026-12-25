@@ -13,7 +13,7 @@ import {
 } from '../core/save';
 import { stampSave, revOf } from '../core/savesync';
 import { CLOUD_META_KEY, CONFLICT_KEY } from './cloud';
-import { setVolumes, setHaptics } from '../game/audio';
+import { setVolumes, setVoiceVolume, setHaptics } from '../game/audio';
 
 const memory = new Map<string, string>();
 let storageFailed = false;
@@ -156,6 +156,7 @@ class Store {
   applySettings(): void {
     const s = this.save.settings;
     setVolumes(s.muted ? 0 : s.music, s.muted ? 0 : s.sfx);
+    setVoiceVolume(s.muted || s.voiceOff ? 0 : s.voice ?? 0.9);
     setHaptics(s.haptics);
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const reduced = s.reducedMotion || (prefersReduced && this.save.flags.followSystemMotion !== false && !this.save.flags.motionChosen);

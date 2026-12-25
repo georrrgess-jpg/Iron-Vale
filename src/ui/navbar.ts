@@ -18,6 +18,9 @@ import { claimableContracts } from '../core/contracts';
 import type { SaveState } from '../core/types';
 import { CHALLENGE_LIST, challengeUnlocked, challengeRecord } from './core_adapters';
 import { levelClaimText } from './level_home';
+import { markUnlocksSeen, settleOldSave, unlockRoad, type UnlockView } from '../core/unlocks';
+import { svg, toast } from './dom';
+import { ICONS } from './icons';
 
 /**
  * Tab-level "seen" marks (UI-only, kept in localStorage). Visiting Armory clears its dot for the weapons new at
@@ -76,6 +79,8 @@ export interface NavBar {
   /** Show the bar with `tab` selected, or hide it (null) for combat, rewards and pushed screens. */
   set(tab: Tab | null): void;
   refreshDots(): void;
+  /** Re-read which tabs are open (Armory, Journal and Heroes open during chapter 1). */
+  refreshLocks(): void;
 }
 
 export function createNavBar(go: (tab: Tab) => void): NavBar {
@@ -89,14 +94,32 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
   let active: Tab | null = null;
   let leaveTimer = 0;
   const btns = new Map<Tab, { b: HTMLButtonElement; dot: HTMLElement }>();
+  // Tabs open one by one in the first missions (core/unlocks.ts). A closed tab stays in place, dim and with a small lock, so the bar never
+  // changes its layout; a tap says when it opens.
+  let locks = new Map<Tab, UnlockView>();
+  let settled = false;
+  const readLocks = () => {
+    const s = store.save;
+    if (!settled && s) { settled = true; const n = settleOldSave(s); if (n !== s) store.set(n); }
+    locks = new Map(unlockRoad(store.save).filter((u) => u.kind === 'menu' && (!u.open || !store.save.flags[`open:${u.id}`])).map((u) => [u.route!.tab as Tab, u]));
+    // an open menu whose ceremony has not played yet still looks closed on Home, but it works
+    for (const [id, { b }] of btns) { b.classList.toggle('locked', locks.has(id)); }
+  };
   for (const t of TABS) {
     const ico = h('span', { class: 'nav-ico', 'aria-hidden': 'true' });
     ico.innerHTML = NAV_ICONS[t.icon];
     const dot = h('i', { class: 'nav-dot', hidden: true });
-    const b = h('button', { class: 'nav-tab', type: 'button', 'data-tab': t.id }, ico, dot, h('span', { class: 'nav-label' }, t.label));
+    const b = h('button', { class: 'nav-tab', type: 'button', 'data-tab': t.id }, ico, dot, h('span', { class: 'nav-lock', 'aria-hidden': 'true' }, svg(ICONS.lock)), h('span', { class: 'nav-label' }, t.label));
     b.addEventListener('click', () => {
       // Repeated taps on the active tab do nothing: no rebuild, no reload, no music restart.
       if (t.id === active) return;
+      const lk = locks.get(t.id);
+      if (lk && !lk.open) {
+        unlockAudio(); sfx('invalid'); buzz(6);
+        ico.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }], { duration: 220 });
+        toast(`${lk.name}: ${lk.when} to open`);
+        return;
+      }
       unlockAudio(); sfx('tap'); buzz(8);
       go(t.id);
     });
@@ -112,16 +135,19 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
     const d = dots;
     for (const t of TABS) {
       const { b, dot } = btns.get(t.id)!;
-      const on = !!d[t.id] && t.id !== active;
+      const lk = locks.get(t.id);
+      const on = !!d[t.id] && t.id !== active && !lk;
       dot.hidden = !on;
-      b.setAttribute('aria-label', on ? `${t.label}, ${d[t.id]}` : t.label);
+      b.setAttribute('aria-label', lk && !lk.open ? `${t.label}, locked. ${lk.when} to open` : on ? `${t.label}, ${d[t.id]}` : t.label);
     }
   };
-  store.subscribe(refreshDots);
+  const refreshLocks = () => { readLocks(); refreshDots(); };
+  store.subscribe(refreshLocks);
 
   return {
     el,
     refreshDots,
+    refreshLocks,
     set(tab) {
       const was = active;
       active = tab;
@@ -148,9 +174,11 @@ export function createNavBar(go: (tab: Tab) => void): NavBar {
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       }
       // Viewing a tab clears its own dot for what is new right now (per-item NEW badges stay).
+      const lk = tab ? locks.get(tab) : undefined;
+      if (lk?.open) store.set(markUnlocksSeen(store.save, [lk.id])); // reached another way: no ceremony needed
       if (tab === 'armory' && markSeen('armory', newWeaponIds(store.save))) dots = null;
       if (tab === 'campaign' && markSeen('campaign', openChallengeIds(store.save))) dots = null;
-      refreshDots();
+      refreshLocks();
     },
   };
 }

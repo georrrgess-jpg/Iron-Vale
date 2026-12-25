@@ -12,6 +12,7 @@
  * Plain JSON, no state of its own, so a resumed fight with the same mods behaves exactly the same.
  */
 import type { TimingGrade, TurnBank } from './types';
+import type { ElementId } from './elements';
 
 export interface CombatMods {
   /** x on every strike (e.g. 1.1) */
@@ -38,6 +39,21 @@ export interface CombatMods {
   perfectGuardHeal?: number;
   /** hero ability cooldown shortened by this many turns (never below MIN_ABILITY_COOLDOWN) */
   abilityCdCut?: number;
+  // ---- Ascendant: elements and ultimates (core/elements.ts, core/ultimates.ts). All from the loadout (weapon, runes) or boons.
+  /** x charge per tile of an element (e.g. { ember: 1.5 }) */
+  elementGain?: Partial<Record<ElementId, number>>;
+  /** x effect of an element's surge */
+  surgePower?: Partial<Record<ElementId, number>>;
+  /** meter filled at the start of every fight, 0..1 */
+  startCharge?: Partial<Record<ElementId, number>>;
+  /** +Attack banked by each surge of an element (runes) */
+  surgeUnits?: Partial<Record<ElementId, number>>;
+  /** x ultimate charge */
+  ultGain?: number;
+  /** x ultimate effect */
+  ultPower?: number;
+  /** ultimate meter filled at the start of every fight, 0..1 (never lowers a carried meter) */
+  ultStart?: number;
 }
 
 export const MIN_ABILITY_COOLDOWN = 2;

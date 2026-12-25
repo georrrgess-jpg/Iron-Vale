@@ -9,7 +9,7 @@
 export const BOARD_SIZE = 8;
 export const BOARD_CELLS = 64;
 
-/** 0 = empty socket, 1..4 = tile colour (cosmetic only: teal, coral, amber, violet). */
+/** 0 = empty socket, 1..4 = tile colour. Each colour is an element (core/elements.ts): 1 frost, 2 ember, 3 storm, 4 ward. */
 export type TileColor = 0 | 1 | 2 | 3 | 4;
 
 export interface PieceShape {
@@ -74,6 +74,10 @@ export interface Intent {
   heal?: number;
   /** Windup: no attack now; the next move is the big one (presentation hint; the damage is the next intent's). */
   windup?: boolean;
+  /** Siphon: after this move your fullest element meter loses this many tiles of charge. */
+  siphon?: number;
+  /** Cleanse: the foe shakes off Burn and Chill with this move. */
+  cleanse?: boolean;
 }
 
 /** Special board cells (gameplay depth pass, Dec 2026). Gems lie in sockets or on tiles; stones are occupied cells. */
@@ -106,6 +110,8 @@ export interface WeaponDef {
   trait?: WeaponTrait;
   description: string;
   region: number; // chapter whose pool it belongs to
+  /** element affinity: charge = its tiles fill x1.5, surge = its surges are x1.5, start = every fight opens with its meter half full (elements.ts weaponMods) */
+  affinity?: { element: import('./elements').ElementId; perk: 'charge' | 'surge' | 'start' };
 }
 
 export interface HeroDef {
@@ -145,9 +151,13 @@ export interface EnemyDef {
   pattern: Intent[];
   boss?: {
     /** phases[0] is the opening; thresholds at 60% and (optionally) 25% HP. */
-    phases: Array<{ name: string; pattern: Intent[]; restoreArmor?: boolean; notice: string }>;
+    phases: Array<{ name: string; pattern: Intent[]; restoreArmor?: boolean; notice: string; /** arena rule of this phase (elements) */ arena?: import('./elements').ArenaTwist }>;
     thresholds: number[]; // e.g. [0.6, 0.25]
   };
+  /** element this foe is weak to (its surge is x1.5) */
+  weak?: import('./elements').ElementId;
+  /** boss name plate: one short title under the name */
+  title?: string;
   /** chapter mechanic flags active in this encounter. */
   mechanics?: EncounterMechanic[];
   /** Enrage: at or below `at` of max HP the foe's following moves hit x`mult` (announced; the current move keeps its number). */
@@ -173,6 +183,10 @@ export interface EncounterDef {
   gems?: { every: number; max: number; hearts?: boolean };
   /** Combo (all three pieces of a tray clear) and Board clear bonuses are on in this encounter (campaign fights). */
   combo?: boolean;
+  /** false: element meters are off (the first lessons, weapon trials). Absent = on. */
+  elements?: boolean;
+  /** false: the ultimate meter is off (the first lessons, weapon trials). Absent = on. */
+  ult?: boolean;
 }
 
 // ---------------- Combat state machine ----------------
@@ -228,6 +242,12 @@ export interface TurnBank {
   maulUsed?: boolean;
   /** Combo: consecutive clearing placements in this tray (any weapon; resets on a placement that clears nothing). Optional for old saves. */
   combo?: number;
+  /** elements whose meter filled this tray: they surge with this turn's strike (their Attack / Guard is already banked) */
+  surges?: import('./elements').SurgeEffect[];
+  /** the one reaction of this turn */
+  reaction?: import('./elements').ReactionId;
+  /** Guard from Ward surges and Bulwark, above the natural cap */
+  surgeGuard?: number;
 }
 
 /**
@@ -272,6 +292,10 @@ export interface CombatState {
     stance: 'rows' | 'cols' | null;
     /** Enrage triggered (optional for old saves): later moves hit harder. */
     enraged?: boolean;
+    /** Burn, Chill, Frozen on the foe (optional for old saves). */
+    statuses?: import('./elements').FoeStatus[];
+    /** the announced attack before Chill lowered it (UI strikes it through) */
+    chilledFrom?: number;
   };
   bank: TurnBank;
   hammerCharges: number;
@@ -306,6 +330,17 @@ export interface CombatState {
   gemCount?: number;
   /** Dealer help 0..1 (raised after consecutive losses on the mission): friendlier trays. */
   dealHelp?: number;
+  /** element meters (optional: fights saved before elements have none and start empty) */
+  elements?: import('./elements').ElementState;
+  /** ultimate meter 0..100 (kept between the fights of a mission) and uses this fight */
+  ult?: number;
+  ultUsed?: number;
+  /** Bast: the next enemy attack is blocked whole and thrown back x this */
+  reflect?: number;
+  /** Kite: this many more strikes land Perfect by themselves */
+  surePerfects?: number;
+  /** Nyx: the next strike is multiplied by this (Night Pounce) */
+  strikeX?: number;
 }
 
 /** Events emitted by core functions, consumed by renderer/audio. Ordered. */
@@ -339,6 +374,20 @@ export type CombatEvent =
   | { type: 'barrier'; absorbed: number; shattered: boolean }
   | { type: 'combo'; n: number; units: number }
   | { type: 'boardClear'; units: number }
+  /** elements: tiles charged by a clear, then the elements it filled; surges and the reaction fire with the strike */
+  | { type: 'charge'; gains: Partial<Record<import('./elements').ElementId, number>>; filled: import('./elements').ElementId[] }
+  | { type: 'reactionReady'; id: import('./elements').ReactionId }
+  | { type: 'surge'; element: import('./elements').ElementId; weak: boolean; text: string }
+  | { type: 'reaction'; id: import('./elements').ReactionId }
+  | { type: 'foeStatus'; id: import('./elements').FoeStatusId; on: boolean }
+  | { type: 'foeBurn'; damage: number; left: number }
+  | { type: 'frozen' }
+  | { type: 'siphon'; element: import('./elements').ElementId; amount: number }
+  | { type: 'cleanse' }
+  | { type: 'drain'; element: import('./elements').ElementId; amount: number }
+  | { type: 'ultReady' }
+  | { type: 'ultimate'; hero: HeroId; damage: number; cells?: number[]; rows?: number[]; armorBroken?: boolean }
+  | { type: 'reflect'; damage: number }
   | { type: 'playerDefeated' };
 
 export interface TimingConfig {
@@ -379,6 +428,8 @@ export interface ChestOutcome {
   pityAfter: number;
   /** chest type the outcome came from (absent = Victory Chest) */
   chest?: 'vault';
+  /** the chest's separate rune slot (core/runes.ts), when it held one */
+  rune?: import('./runes').RuneGain;
 }
 
 /**
@@ -460,6 +511,8 @@ export interface SaveState {
     hpCarry: number;
     practice?: boolean;
     txId: string;
+    /** rune mods of this fight, fixed when it began so a resumed fight never changes rules (core/runes.ts) */
+    mods?: import('./mods').CombatMods;
     /** stats summed/maxed over the mission's already-won encounters (star objectives). */
     prior?: { perfectStrikes: number; perfectGuards: number; maxLinesOneTray: number; maxLinesOnePlacement: number; damageTaken: number; turns: number };
     /** v4: contract/trial counters for the current encounter (optional; combat may keep them here across reloads). */
@@ -504,6 +557,10 @@ export interface SaveState {
   climb?: import('./run').ClimbSave;
   /** Proving Grounds ranked league (src/core/league.ts): Glory, season, live fight, rewards paid. Optional and additive. */
   league?: import('./league').LeagueSave;
+  /** Runes and the Forge (src/core/runes.ts): owned runes, sockets, one-time sources paid. Optional and additive. */
+  runes?: import('./runes').RuneSave;
+  /** collection milestones claimed (src/core/collection.ts). Optional and additive. */
+  collection?: string[];
   rngSeed: number;
 }
 
@@ -518,4 +575,7 @@ export interface Settings {
   latencyMs: number; // input calibration offset
   /** master mute (pause-menu Sound toggle); music/sfx keep the player's levels while muted. */
   muted?: boolean;
+  /** voice lines: level 0..1 (default 0.9) and on/off, separate from music and effects. Optional: old saves have neither. */
+  voice?: number;
+  voiceOff?: boolean;
 }

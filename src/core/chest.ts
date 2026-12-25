@@ -29,6 +29,7 @@ import { bossMissionId, highestUnlockedChapter, isMissionCleared } from './conte
 import { createPrng, mixSeed } from './prng';
 import { awardXp, summaryOf, xpForChest, type XpSummary } from './xp';
 import { withChestOpened } from './daily3';
+import { chestRune } from './runes';
 import {
   NORMAL_WEIGHTS, PITY_WEIGHTS, PITY_LIMIT, MASTERY_POINTS, MASTERY_THRESHOLDS, MASTERY_MULTIPLIERS, MASTERY_MAX,
   DUPLICATE_TOKEN_RATE, MASTERED_TOKEN_RATE, MASTERY_XP_CAP, VAULT_WEIGHTS, MYTHIC_PITY_LIMIT,
@@ -361,6 +362,11 @@ export function openChest(save: SaveState, chestId: string, seed: number = chest
     pityAfter,
     ...(vault ? { chest: 'vault' as const } : {}),
   };
+  // The rune slot is a roll of its own: it never changes the item, its odds or the guarantee counters.
+  if (!chest.tutorial) {
+    const rn = chestRune(award.save, vault ? 'vault' : chest.epicPlus ? 'epic' : 'normal', seed);
+    if (rn.gain) { award.save = rn.save; outcome.rune = rn.gain; }
+  }
   // Player-level XP for opening (the chest is consumed above, so a reload or a second call cannot pay twice).
   const xp = awardXp({ ...award.save, pendingReveal: outcome }, xpForChest());
   return { save: xp.save, outcome, resumed: false, xp: summaryOf(xp) };

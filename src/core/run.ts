@@ -18,6 +18,7 @@
  */
 import type { CombatState, EncounterDef, EnemyDef, HeroId, Intent, SaveState } from './types';
 import type { CombatMods } from './mods';
+import { RUNE_WEIGHTS_HIGH, grantRuneOnce, mergeMods, runeMods, type RuneGain } from './runes';
 import { createCombat } from './combat';
 import { mixSeed } from './prng';
 import { pick, seedState, shuffle, weightedPick, nextFloat } from './rng';
@@ -68,6 +69,8 @@ export interface ClimbRun {
   hero: HeroId;
   weapon: string;
   skin: string;
+  /** what the hero's runes do, fixed when the run starts (core/runes.ts); optional for older runs */
+  runes?: CombatMods;
   /** hero max HP before boons */
   baseHp: number;
   hp: number;
@@ -115,6 +118,8 @@ export interface RunSummary {
   newWeeklyBest: boolean;
   tollUnlocked: number | null;
   xpSummary?: XpSummary;
+  /** runes for act bosses beaten for the first time ever */
+  runes?: RuneGain[];
 }
 
 export interface ClimbSave {
@@ -387,7 +392,7 @@ export function encounterFor(run: Pick<ClimbRun, 'seed' | 'pool' | 'toll'>, floo
 /** Combat options for the current fight (the same on resume: the state is saved, these only seed turn 1). */
 export function fightSetup(run: ClimbRun): { encounter: EncounterDef; mods: CombatMods; maxHp: number } {
   const kind = run.path[run.floor] ?? 'fight';
-  return { encounter: encounterFor(run, run.floor, kind), mods: runEffects(run).mods, maxHp: maxHpOf(run) };
+  return { encounter: encounterFor(run, run.floor, kind), mods: mergeMods(runEffects(run).mods, run.runes) ?? {}, maxHp: maxHpOf(run) };
 }
 
 function newCombat(run: ClimbRun): CombatState {
@@ -486,6 +491,8 @@ export function startRun(save: SaveState, o: StartOptions): RunResult {
     id: `bf${o.nowMs.toString(36)}${(seed >>> 0).toString(36)}`, seed, startedAt: o.nowMs, toll, hero: o.hero, weapon: o.weapon, skin,
     baseHp: hero.maxHp, hp: hero.maxHp, pool, floor: 0, path: [], stage: 'map', boons: [], offer: null, combat: null, stats: freshStats(), end: null,
   };
+  const rm = runeMods(save, { hero: o.hero });
+  if (rm) run.runes = rm;
   if (week) { run.weekly = week; run.boons.push(weeklyOmen(week)); }
   run.hp = Math.round(maxHpOf(run) * (toll >= 5 ? CLIMB_TOLL.startHp : 1));
   return { save: withClimb({ ...save, nextTx: save.nextTx + 1 }, { ...c, run }) };
@@ -662,6 +669,12 @@ export function claimRunRewards(save: SaveState, nowMs: number): { save: SaveSta
     const id = `belfry_${run.id}_${i}`;
     if (!s.chests.some((x) => x.id === id)) { s = { ...s, chests: [...s.chests, makeChest(s, id, chapter, 'belfry')] }; chests.push(id); }
   }
+  const runes: RuneGain[] = [];
+  for (let act = 1; act <= run.stats.bosses; act++) {
+    const rn = grantRuneOnce(s, `bf:${act}`, 'belfry', { weights: RUNE_WEIGHTS_HIGH });
+    s = rn.save;
+    if (rn.gain) runes.push(rn.gain);
+  }
   let xpSummary: XpSummary | undefined;
   if (xp > 0) {
     const xa = awardXp(s, [{ key: 'belfry', label: `${CLIMB_NAME} run`, amount: xp }]);
@@ -681,7 +694,7 @@ export function claimRunRewards(save: SaveState, nowMs: number): { save: SaveSta
     runId: run.id, won: run.end.won, reason: run.end.reason, floors: run.floor, acts: run.stats.bosses, toll: run.toll, hero: run.hero, weapon: run.weapon,
     ...(run.weekly ? { weekly: run.weekly } : {}), boons: run.boons.slice(), stats: { ...run.stats }, score, rows, tollMult: mult,
     tokens, xp, chests, capped: { tokens: tokens < raw.tokens, xp: xp < raw.xp, chests: chestN < raw.chests },
-    prevBest: run.weekly ? (isThisWeek ? weeklyRec.best : 0) : prevBest, newBest, newWeeklyBest, tollUnlocked: tollUp, ...(xpSummary ? { xpSummary } : {}),
+    prevBest: run.weekly ? (isThisWeek ? weeklyRec.best : 0) : prevBest, newBest, newWeeklyBest, tollUnlocked: tollUp, ...(xpSummary ? { xpSummary } : {}), ...(runes.length ? { runes } : {}),
   };
   const next: ClimbSave = {
     ...c,

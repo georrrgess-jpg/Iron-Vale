@@ -31,23 +31,25 @@ export interface ChapterMeta {
   goal: string;
   /** Mode or feature that opens when the chapter boss falls (shown on the chapter brief), if any. */
   modeUnlock?: string;
+  /** What this land teaches, in two or three words (chapter gallery, land-freed ceremony). */
+  teach: string;
   /** Chapters without their own painted backdrops borrow another chapter's map and battle art with a CSS colour grade (none today: chapter 11
    * has its own backdrops recomposited from chapters 5 and 6, see scripts/recolor_frostforge.py `c11`). */
   art?: { chapter: number; filter: string };
 }
 
 export const CHAPTERS: readonly ChapterMeta[] = [
-  { id: 1, region: 'Ashgate', boss: 'Bell Tyrant', bossEnemyId: 'c1_bell_tyrant', demand: 'Learn armor breaks and clearly announced heavy swings', theme: { primary: '#5B7A99', accent: '#FF8A4C', mood: 'slate dawn ward, leaning bell towers' }, signatureWeapon: 'bellbreaker', heroUnlock: 'bast', goal: 'Break armor to stop announced heavy swings.', modeUnlock: 'Belfry tower and the Iron Peal challenge' },
-  { id: 2, region: 'Thorn Market', boss: 'Thornmother', bossEnemyId: 'c2_duchess_of_briars', demand: 'Choose when to clear marked thorn cells before their deadline', theme: { primary: '#4F8A6E', accent: '#FF8A4C', mood: 'overgrown rose bazaar, striped awnings' }, signatureWeapon: 'rosethorn_pike', heroUnlock: 'kite', goal: 'Clear marked thorn cells before their deadline.', modeUnlock: 'Proving Grounds league and the Crossed Thorns challenge' },
-  { id: 3, region: 'Saltgrave', boss: 'Anchorjaw', bossEnemyId: 'c3_anchorjaw', demand: 'React to slow and fast single guard rhythms', theme: { primary: '#3F8FA8', accent: '#62D8FF', mood: 'foggy teal harbor, lantern-lit piers' }, signatureWeapon: 'anchorfall', heroUnlock: 'sable', goal: 'Read slow and fast guard rhythms.', modeUnlock: 'Double Tide boss challenge' },
-  { id: 4, region: 'Lantern Marsh', boss: 'The Lantern Eater', bossEnemyId: 'c4_lantern_eater', demand: 'Plan around two clearly marked cells reserved for the next tray', theme: { primary: '#3E6E5F', accent: '#FF8A4C', mood: 'night swamp, floating lantern lights' }, signatureWeapon: 'lantern_lance', heroUnlock: 'vela', goal: 'Plan around cells the foe reserves for the next tray.' },
-  { id: 5, region: 'Foundry', boss: 'Furnace King', bossEnemyId: 'c5_furnace_king', demand: 'Alternate shielded and exposed turns', theme: { primary: '#8A4A36', accent: '#FF8A4C', mood: 'glowing forges, ember haze' }, signatureWeapon: 'kingsforge', heroUnlock: null, goal: 'Save big clears for exposed turns.' },
-  { id: 6, region: 'Glass Peaks', boss: 'Mirror Knight', bossEnemyId: 'c6_mirror_knight', demand: 'Read two-hit attacks and separate guard inputs', theme: { primary: '#7FB8DE', accent: '#62D8FF', mood: 'crystal mountains, glacier light' }, signatureWeapon: 'mirrorbrand', heroUnlock: 'brann', goal: 'Guard each pulse of two-hit attacks.' },
-  { id: 7, region: 'Menagerie', boss: 'Crownmaw', bossEnemyId: 'c7_crownmaw', demand: 'Save ability use for a telegraphed status attack', theme: { primary: '#7A6450', accent: '#FF8A4C', mood: 'abandoned royal zoo, rusted cages' }, signatureWeapon: 'crownmaw_fangs', heroUnlock: null, goal: 'Keep your ability for telegraphed status attacks.' },
-  { id: 8, region: 'Stormbell', boss: 'The Thunder Choir', bossEnemyId: 'c8_thunder_choir', demand: 'Handle alternating enemy rhythms across phases', theme: { primary: '#3B5F8F', accent: '#62D8FF', mood: 'rain-lashed bell tower, lightning' }, signatureWeapon: 'thunderpeal', heroUnlock: 'nyx', goal: 'Handle tempo that changes across boss phases.' },
-  { id: 9, region: 'Pale Court', boss: 'Queen of Knives', bossEnemyId: 'c9_queen_of_knives', demand: 'Recognize announced stance switches favoring different setups', theme: { primary: '#9FB6C9', accent: '#62D8FF', mood: 'silver palace, masked ballroom' }, signatureWeapon: 'queens_kiss', heroUnlock: null, goal: 'Match the foe\'s stance: rows or columns.' },
-  { id: 10, region: 'The Broken Crown', boss: 'The Hollow King', bossEnemyId: 'c10_dread_regent', demand: 'Combine previously taught rules in three distinct phases', theme: { primary: '#2F4B6E', accent: '#FF5A3C', mood: 'shattered throne citadel under a midnight storm' }, signatureWeapon: 'crownfall', heroUnlock: null, goal: 'Combine every rule you have learned.' },
-  { id: 11, region: 'The Frostforge', boss: 'The Rimeforged King', bossEnemyId: 'c11_rimeforged_king', demand: 'Barriers, stones, hexes and mends at once: break armor at the right moment', theme: { primary: '#1FB4E8', accent: '#FF8A4C', mood: 'glacier-locked forge, cyan fire and ember' }, signatureWeapon: 'rimeforge', heroUnlock: null, goal: 'Shatter walls and stones with well-timed armor breaks.' },
+  { id: 1, region: 'Ashgate', boss: 'Bell Tyrant', bossEnemyId: 'c1_bell_tyrant', demand: 'Learn armor breaks and clearly announced heavy swings', theme: { primary: '#5B7A99', accent: '#FF8A4C', mood: 'slate dawn ward, leaning bell towers' }, signatureWeapon: 'bellbreaker', heroUnlock: 'bast', teach: 'Break armor', goal: 'Break armor to stop announced heavy swings.', modeUnlock: 'Belfry tower and the Iron Peal challenge' },
+  { id: 2, region: 'Thorn Market', boss: 'Thornmother', bossEnemyId: 'c2_duchess_of_briars', demand: 'Choose when to clear marked thorn cells before their deadline', theme: { primary: '#4F8A6E', accent: '#FF8A4C', mood: 'overgrown rose bazaar, striped awnings' }, signatureWeapon: 'rosethorn_pike', heroUnlock: 'kite', teach: 'Clear thorns in time', goal: 'Clear marked thorn cells before their deadline.', modeUnlock: 'Proving Grounds league and the Crossed Thorns challenge' },
+  { id: 3, region: 'Saltgrave', boss: 'Anchorjaw', bossEnemyId: 'c3_anchorjaw', demand: 'React to slow and fast single guard rhythms', theme: { primary: '#3F8FA8', accent: '#62D8FF', mood: 'foggy teal harbor, lantern-lit piers' }, signatureWeapon: 'anchorfall', heroUnlock: 'sable', teach: 'Slow and fast guards', goal: 'Read slow and fast guard rhythms.', modeUnlock: 'Double Tide boss challenge' },
+  { id: 4, region: 'Lantern Marsh', boss: 'The Lantern Eater', bossEnemyId: 'c4_lantern_eater', demand: 'Plan around two clearly marked cells reserved for the next tray', theme: { primary: '#3E6E5F', accent: '#FF8A4C', mood: 'night swamp, floating lantern lights' }, signatureWeapon: 'lantern_lance', heroUnlock: 'vela', teach: 'Play around blocked tiles', goal: 'Plan around cells the foe reserves for the next tray.' },
+  { id: 5, region: 'Foundry', boss: 'Furnace King', bossEnemyId: 'c5_furnace_king', demand: 'Alternate shielded and exposed turns', theme: { primary: '#8A4A36', accent: '#FF8A4C', mood: 'glowing forges, ember haze' }, signatureWeapon: 'kingsforge', heroUnlock: null, teach: 'Wait out the shield', goal: 'Save big clears for exposed turns.' },
+  { id: 6, region: 'Glass Peaks', boss: 'Mirror Knight', bossEnemyId: 'c6_mirror_knight', demand: 'Read two-hit attacks and separate guard inputs', theme: { primary: '#7FB8DE', accent: '#62D8FF', mood: 'crystal mountains, glacier light' }, signatureWeapon: 'mirrorbrand', heroUnlock: 'brann', teach: 'Guard twice', goal: 'Guard each pulse of two-hit attacks.' },
+  { id: 7, region: 'Menagerie', boss: 'Crownmaw', bossEnemyId: 'c7_crownmaw', demand: 'Save ability use for a telegraphed status attack', theme: { primary: '#7A6450', accent: '#FF8A4C', mood: 'abandoned royal zoo, rusted cages' }, signatureWeapon: 'crownmaw_fangs', heroUnlock: null, teach: 'Save your ability', goal: 'Keep your ability for telegraphed status attacks.' },
+  { id: 8, region: 'Stormbell', boss: 'The Thunder Choir', bossEnemyId: 'c8_thunder_choir', demand: 'Handle alternating enemy rhythms across phases', theme: { primary: '#3B5F8F', accent: '#62D8FF', mood: 'rain-lashed bell tower, lightning' }, signatureWeapon: 'thunderpeal', heroUnlock: 'nyx', teach: 'Keep up with the tempo', goal: 'Handle tempo that changes across boss phases.' },
+  { id: 9, region: 'Pale Court', boss: 'Queen of Knives', bossEnemyId: 'c9_queen_of_knives', demand: 'Recognize announced stance switches favoring different setups', theme: { primary: '#9FB6C9', accent: '#62D8FF', mood: 'silver palace, masked ballroom' }, signatureWeapon: 'queens_kiss', heroUnlock: null, teach: 'Rows or columns', goal: 'Match the foe\'s stance: rows or columns.' },
+  { id: 10, region: 'The Broken Crown', boss: 'The Hollow King', bossEnemyId: 'c10_dread_regent', demand: 'Combine previously taught rules in three distinct phases', theme: { primary: '#2F4B6E', accent: '#FF5A3C', mood: 'shattered throne citadel under a midnight storm' }, signatureWeapon: 'crownfall', heroUnlock: null, teach: 'Everything at once', goal: 'Combine every rule you have learned.' },
+  { id: 11, region: 'The Frostforge', boss: 'The Rimeforged King', bossEnemyId: 'c11_rimeforged_king', demand: 'Barriers, stones, hexes and mends at once: break armor at the right moment', theme: { primary: '#1FB4E8', accent: '#FF8A4C', mood: 'glacier-locked forge, cyan fire and ember' }, signatureWeapon: 'rimeforge', heroUnlock: null, teach: 'Walls, stone and hexes', goal: 'Shatter walls and stones with well-timed armor breaks.' },
 ];
 
 const MISSION_NAMES: readonly string[][] = [
@@ -187,8 +189,11 @@ function reversedKeepingWindups(p: EnemyDef['pattern']): EnemyDef['pattern'] {
  * (offered only while you are hurt), two gems at a time from chapter 6. Combo and Board clear bonuses are on in every
  * campaign fight. Stones and Hex come from enemy moves (content/enemies.ts), not from here.
  */
-export function boardRules(ch: number, idx: number): Pick<EncounterDef, 'gems' | 'combo'> {
-  const out: Pick<EncounterDef, 'gems' | 'combo'> = { combo: true };
+export function boardRules(ch: number, idx: number): Pick<EncounterDef, 'gems' | 'combo' | 'elements' | 'ult'> {
+  const out: Pick<EncounterDef, 'gems' | 'combo' | 'elements' | 'ult'> = { combo: true };
+  // one new idea at a time: elements join at 1-3, the hero's ultimate at 1-4
+  if (ch === 1 && idx <= 2) out.elements = false;
+  if (ch === 1 && idx <= 3) out.ult = false;
   if (ch > 1 || idx >= 3) out.gems = { every: 3, max: ch >= 6 ? 2 : 1, ...(ch >= 3 ? { hearts: true } : {}) };
   return out;
 }
@@ -316,6 +321,15 @@ export function frontierMission(save: Pick<SaveState, 'progress'>): string {
 /** Recommended player level when starting a chapter (balance.ts RECOMMENDED_LEVEL; advisory only, nothing is gated by it). */
 export function recommendedLevel(chapter: number): number {
   return RECOMMENDED_LEVEL[Math.max(0, Math.min(RECOMMENDED_LEVEL.length - 1, chapter - 1))];
+}
+/**
+ * Weapon Power (progression.ts `weaponPower`) a chapter is tuned for: where a normal player's weapon sits by then. Advice only.
+ * Bosses ask for a touch more than the road to them.
+ */
+const RECOMMENDED_POWER: readonly number[] = [10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15];
+export function recommendedPower(m: Pick<MissionDef, 'chapter' | 'kind'>): number {
+  const base = RECOMMENDED_POWER[Math.max(0, Math.min(RECOMMENDED_POWER.length - 1, m.chapter - 1))];
+  return base + (m.kind === 'boss' && m.chapter > 1 ? 1 : 0);
 }
 /** Chapter whose painted map / battle art a chapter uses (itself unless it borrows), and the colour grade for borrowed art. */
 export function chapterArt(chapter: number): { chapter: number; filter: string } {

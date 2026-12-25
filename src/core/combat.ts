@@ -42,6 +42,7 @@ import {
   canPlace,
   emptyCount,
   fitsAnywhere,
+  lineUnits,
   placementCells,
   validAnchors,
 } from './board';
@@ -51,6 +52,16 @@ import { pick, seedState, shuffle } from './rng';
 import { GUARD_REDUCTION, STRIKE_MULT } from './timing';
 import { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_PERFECT_UNITS, WARDEN_STRONG_GUARD } from './balance';
 import { abilityCooldown, applyTurnMods, clearPerks, perfectGuardHealOf, perfectHealOf, strikeFactor, type CombatMods } from './mods';
+import { FAMILY_POWER } from './balance';
+import {
+  BULWARK_GUARD, BULWARK_HEAL, ELEMENTS, ELEMENT_IDS, ELEMENT_MAX, REACTIONS, SHATTER_BREAK, SHATTER_UNITS, WILDFIRE_MULT,
+  countElements, elementGain, freshElements, mergeMods, reactionOf, surgeEffect, surgeMult, surgeText, weaponMods,
+  type ArenaTwist, type ElementId, type FoeStatus, type FoeStatusId, type SurgeEffect,
+} from './elements';
+import {
+  GALE_STRIKES, GALE_UNITS, MOONFALL_ROWS, MOUNTAIN_REFLECT, POUNCE_MULT, TUSK_UNITS, ULT_PER_LINE, ULT_PER_PERFECT, VERDICT_UNITS,
+  addUlt, startUlt, ultPowerOf, ultReady,
+} from './ultimates';
 
 export { LANCE_EDGE_BREAK, MAUL_BONUS_GUARD, WARDEN_BANK_MAX, WARDEN_PERFECT_UNITS, WARDEN_STRONG_GUARD };
 
@@ -113,6 +124,8 @@ export interface CreateCombatOptions {
   mods?: CombatMods;
   /** dealer help 0..1 (consecutive losses on this mission): friendlier trays; stored on the state for resume */
   dealHelp?: number;
+  /** ultimate meter carried from the previous fight of the mission (0..100) */
+  ult?: number;
 }
 
 export interface ActionResult {
@@ -191,6 +204,158 @@ function touchesEdge(rows: readonly number[], cols: readonly number[]): boolean 
 export function wardenBankFor(grades: readonly TimingGrade[], naturalGuardValue: number): number {
   if (!grades.includes('perfect')) return 0;
   return naturalGuardValue >= WARDEN_STRONG_GUARD ? WARDEN_BANK_MAX : WARDEN_PERFECT_UNITS;
+}
+
+// ---------------------------------------------------------------- elements and ultimates
+
+/** Weapon affinity + run / rune mods: what every element and ultimate rule reads. */
+export function modsOf(ctx: Pick<CombatContext, 'weapon' | 'mods'>): CombatMods | undefined {
+  return mergeMods(weaponMods(ctx.weapon), ctx.mods);
+}
+
+/** Weapon power: ATK x family factor x mastery, so a surge or ultimate is worth the same with every weapon family. */
+export function elementPower(ctx: Pick<CombatContext, 'weapon' | 'attackMultiplier'>): number {
+  return ctx.weapon.baseAttack * (FAMILY_POWER[ctx.weapon.family] ?? 1) * (ctx.attackMultiplier ?? 1);
+}
+
+export const elementsOn = (enc: Pick<EncounterDef, 'elements'>): boolean => enc.elements !== false;
+export const ultOn = (enc: Pick<EncounterDef, 'ult'>): boolean => enc.ult !== false;
+
+/** Arena rule of the current boss phase, or null. */
+export function arenaOf(enc: EncounterDef, phase: number): ArenaTwist | null {
+  return enc.enemy.boss?.phases[phase]?.arena ?? null;
+}
+/** The element the foe is weak to right now (a boss arena can move it). */
+export function weaknessOf(enc: EncounterDef, phase: number): ElementId | null {
+  return arenaOf(enc, phase)?.weak ?? enc.enemy.weak ?? null;
+}
+/** Exact numbers of a surge in this fight right now (HUD, sheets, sim). */
+export function surgeNow(s: CombatState, ctx: CombatContext, id: ElementId): SurgeEffect {
+  const arena = arenaOf(ctx.encounter, s.enemy.phase), weak = weaknessOf(ctx.encounter, s.enemy.phase);
+  return surgeEffect(id, elementPower(ctx), surgeMult(modsOf(ctx), id, weak, arena), weak === id, arena?.resist === id);
+}
+
+export function foeStatus(s: CombatState, id: FoeStatusId): FoeStatus | undefined {
+  return s.enemy.statuses?.find((x) => x.id === id);
+}
+/** The foe loses its move this turn (Freeze, Tusk Charge, or an interrupted swing). */
+export function foeLosesMove(s: CombatState): boolean {
+  return s.interruptedThisTurn || !!foeStatus(s, 'frozen') || !!foeStatus(s, 'stunned');
+}
+function setFoeStatus(s: CombatState, st: FoeStatus, events: CombatEvent[]): void {
+  const list = (s.enemy.statuses ??= []);
+  const cur = list.find((x) => x.id === st.id);
+  if (cur) { cur.turns = Math.max(cur.turns, st.turns); cur.amount = Math.max(cur.amount, st.amount); }
+  else list.push(st);
+  events.push({ type: 'foeStatus', id: st.id, on: true });
+}
+function dropFoeStatus(s: CombatState, id: FoeStatusId, events: CombatEvent[]): void {
+  if (!foeStatus(s, id)) return;
+  s.enemy.statuses = s.enemy.statuses!.filter((x) => x.id !== id);
+  events.push({ type: 'foeStatus', id, on: false });
+}
+/** Chill lowers the announced attack itself, so every reader (HUD, guard sheet, cover check) sees one true number. */
+function chillIntent(s: CombatState): void {
+  const c = foeStatus(s, 'chill'), it = s.enemy.intent;
+  if (!c) return;
+  const from = s.enemy.chilledFrom ?? it.damage;
+  if (from <= 0) return;
+  s.enemy.chilledFrom = from;
+  it.damage = Math.max(1, Math.round(from * (1 - c.amount)));
+}
+
+function gainUlt(s: CombatState, ctx: CombatContext, points: number, events: CombatEvent[]): void {
+  if (!ultOn(ctx.encounter) || points <= 0) return;
+  const was = ultReady(s.ult);
+  s.ult = addUlt(s.ult, points, modsOf(ctx));
+  if (!was && ultReady(s.ult)) events.push({ type: 'ultReady' });
+}
+
+/** An element is ready: its Attack or Guard goes into the bank at once, the rest waits for the strike. */
+function readySurge(s: CombatState, ctx: CombatContext, id: ElementId, events: CombatEvent[]): void {
+  const list = (s.bank.surges ??= []);
+  if (list.some((x) => x.element === id)) return;
+  const e = surgeNow(s, ctx, id);
+  list.push(e);
+  if (e.units > 0) addPerk(s, events, 'trait', e.units, `${ELEMENTS.storm.name} surge: +${e.units} Attack`);
+  if (e.guard > 0) s.bank.surgeGuard = (s.bank.surgeGuard ?? 0) + e.guard;
+  if (list.length >= 2 && !s.bank.reaction) {
+    const r = reactionOf(list[0].element, id);
+    if (r) {
+      s.bank.reaction = r;
+      if (r === 'shatter') {
+        if (isArmored(s)) { s.bank.armorBreak += SHATTER_BREAK; events.push({ type: 'perk', source: 'trait', units: 0, label: `${REACTIONS.shatter.name}: +${SHATTER_BREAK} armor break` }); }
+        else addPerk(s, events, 'trait', SHATTER_UNITS, `${REACTIONS.shatter.name}: +${SHATTER_UNITS} Attack`);
+      }
+      if (r === 'bulwark') s.bank.surgeGuard = (s.bank.surgeGuard ?? 0) + BULWARK_GUARD;
+      events.push({ type: 'reactionReady', id: r });
+    }
+  }
+}
+
+/** Charge the meters from cleared tiles, then ready every full one. `boardBefore` still holds the tiles. */
+function chargeFrom(s: CombatState, ctx: CombatContext, boardBefore: ArrayLike<number>, cells: readonly number[], events: CombatEvent[]): void {
+  if (!elementsOn(ctx.encounter)) return;
+  const st = (s.elements ??= freshElements());
+  const n = countElements(boardBefore, cells);
+  const mods = modsOf(ctx), arena = arenaOf(ctx.encounter, s.enemy.phase);
+  const gains: Partial<Record<ElementId, number>> = {};
+  for (const id of ELEMENT_IDS) {
+    if (n[id] <= 0) continue;
+    const g = Math.round(n[id] * elementGain(mods, id, arena) * 10) / 10;
+    gains[id] = g;
+    st.charge[id] = Math.round((st.charge[id] + g) * 10) / 10;
+  }
+  const filled: ElementId[] = [];
+  const at = events.length;
+  for (const id of ELEMENT_IDS) {
+    if (st.charge[id] < ELEMENT_MAX) continue;
+    if (s.bank.surges?.some((x) => x.element === id)) { st.charge[id] = Math.min(ELEMENT_MAX, st.charge[id]); continue; }
+    st.charge[id] = Math.min(ELEMENT_MAX, Math.round((st.charge[id] - ELEMENT_MAX) * 10) / 10);
+    filled.push(id);
+    readySurge(s, ctx, id, events);
+  }
+  if (Object.keys(gains).length || filled.length) events.splice(at, 0, { type: 'charge', gains, filled });
+}
+
+/** Take HP off the foe (strike, Burn, ultimate, reflect). Always follow with checkFoe. */
+function hurtFoe(s: CombatState, damage: number): void {
+  s.enemy.hp = Math.max(0, s.enemy.hp - Math.max(0, damage));
+}
+/** Everything that depends on the foe's HP: death (phase 'victory', returns true), Enrage, queued boss phases. */
+function checkFoe(s: CombatState, ctx: CombatContext, events: CombatEvent[]): boolean {
+  const e = s.enemy;
+  if (e.hp <= 0) {
+    s.phase = 'victory';
+    endEncounter(s);
+    events.push({ type: 'enemyDefeated' });
+    return true;
+  }
+  // Enrage: the first hit that takes the foe to the threshold; the announced move keeps its number, the next ones hit harder
+  const rage = ctx.encounter.enemy.enrage;
+  if (rage && !e.enraged && e.hp <= rage.at * e.maxHp) {
+    e.enraged = true;
+    e.nextIntent = nextIntentFor(ctx.encounter, e);
+    events.push({ type: 'enrage', mult: rage.mult });
+  }
+  const boss = ctx.encounter.enemy.boss;
+  if (boss) {
+    const crossed = boss.thresholds.filter((t) => e.hp <= t * e.maxHp).length;
+    const target = Math.min(crossed, boss.phases.length - 1);
+    const current = e.pendingPhase ?? e.phase;
+    if (target > current) {
+      e.pendingPhase = target;
+      e.nextIntent = nextIntentFor(ctx.encounter, e);
+      events.push({ type: 'phaseQueued', phase: target, notice: boss.phases[target].notice });
+    }
+  }
+  return false;
+}
+
+/** Where the turn goes once the hero has struck (or had nothing to strike with). */
+function responsePhase(s: CombatState): CombatState['phase'] {
+  if (foeLosesMove(s)) return 'transition';
+  return s.enemy.intent.damage > 0 ? 'defenseCue' : 'enemyResolve';
 }
 
 /** Encounter end: an unused Warden bank never carries out of the encounter. */
@@ -285,6 +450,11 @@ function abilityCanHelpJam(s: CombatState): boolean {
   return false;
 }
 
+/** Vela's Moonfall empties three rows, so a full meter always frees a jam. */
+function ultCanHelpJam(s: CombatState): boolean {
+  return s.hero === 'vela' && ultReady(s.ult) && s.board.some((c) => c !== 0);
+}
+
 /** 2×2 areas (top-left indices) whose Breakout would restore at least one legal placement. */
 export function breakoutOptions(s: CombatState): number[] {
   const out: number[] = [];
@@ -300,7 +470,7 @@ export function breakoutOptions(s: CombatState): number[] {
 
 function enterJamOrDefeat(s: CombatState, events: CombatEvent[]): void {
   events.push({ type: 'jam' });
-  if (abilityCanHelpJam(s) || (!s.breakoutUsed && breakoutOptions(s).length > 0)) {
+  if (abilityCanHelpJam(s) || ultCanHelpJam(s) || (!s.breakoutUsed && breakoutOptions(s).length > 0)) {
     s.phase = 'jam';
   } else {
     s.phase = 'defeat';
@@ -541,6 +711,9 @@ export function createCombat(encounter: EncounterDef, opts: CreateCombatOptions)
     witness: null,
   };
   if ((opts.dealHelp ?? 0) > 0) s.dealHelp = Math.min(1, opts.dealHelp!);
+  const mods = mergeMods(weaponMods(opts.weapon), opts.mods);
+  if (elementsOn(encounter)) s.elements = freshElements(mods);
+  if (ultOn(encounter)) s.ult = startUlt(opts.ult, mods);
   s.enemy.nextIntent = nextIntentFor(encounter, s.enemy);
   startTurn(s, encounter, []);
   applyTurnMods(s.bank, opts.mods);
@@ -575,6 +748,10 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
   if (!canPlace(s.board, s.reserved, piece.cells, anchorIndex)) return 'piece does not fit there';
 
   const res = applyPlacement(s.board, s.reserved, piece.cells, anchorIndex, piece.color);
+  // tiles as they stood with this piece down, before the clear (elements charge from their colours; stones never do)
+  const boardFull = s.board.slice();
+  for (const i of res.placed) boardFull[i] = piece.color;
+  for (const st of s.stones ?? []) boardFull[st.index] = 0;
   // stones: a whole stone in a cleared line only cracks (it stays on the board); a cracked one clears
   const cracked: number[] = [];
   if (res.lines > 0 && s.stones?.length) {
@@ -679,6 +856,9 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
       }
       s.gems = s.gems.filter((x) => !gone.has(x.index));
     }
+    // ---- elements: cleared tiles charge their colour; a full meter is ready for this turn's strike
+    chargeFrom(s, ctx, boardFull, res.clearedCells, events);
+    gainUlt(s, ctx, ULT_PER_LINE * res.lines, events);
     // ---- combo: consecutive clearing placements this tray (any weapon; campaign encounters)
     s.bank.combo = (s.bank.combo ?? 0) + 1;
     const comboUnits = ctx.encounter.combo ? COMBO_UNITS[s.bank.combo] ?? 0 : 0;
@@ -721,7 +901,7 @@ function placeCore(s: CombatState, ctx: CombatContext, slot: number, anchorIndex
     s.stats.maxLinesOneTray = Math.max(s.stats.maxLinesOneTray, trayLines(s.bank));
     events.push({ type: 'trayDone', strikeUnits: s.bank.strikeUnits });
     if (s.bank.strikeUnits > 0) s.phase = 'strikeCue';
-    else s.phase = s.enemy.intent.damage > 0 ? 'defenseCue' : 'enemyResolve';
+    else s.phase = responsePhase(s);
   }
   return null;
 }
@@ -745,8 +925,12 @@ export interface PlacementPreview {
   clearedCells: number[];
   /** exact strike-unit increment (clears + perks, incl. tray-end bow bonus) */
   strikeGain: number;
-  /** exact flat guard increment (cap and weaken applied) */
+  /** exact flat guard increment (cap and weaken applied; Ward surges included) */
   guardGain: number;
+  /** element charge this placement adds, and the meters it fills */
+  charge?: Partial<Record<ElementId, number>>;
+  fills?: ElementId[];
+  reaction?: string;
   armorBreakGain: number;
   /** perk lines this placement would trigger */
   perkPreview: Array<{ source: WeaponFamily | 'trait'; units: number; label: string }>;
@@ -767,6 +951,8 @@ export function previewPlacement(state: CombatState, ctx: CombatContext, slot: n
     return { valid: false, cells, rows: [], cols: [], clearedCells: [], strikeGain: 0, guardGain: 0, armorBreakGain: 0, perkPreview: [], hammerCharges: state.hammerCharges, endsTray: false };
   }
   const cleared = events.find((e) => e.type === 'cleared') as Extract<CombatEvent, { type: 'cleared' }> | undefined;
+  const charged = events.find((e) => e.type === 'charge') as Extract<CombatEvent, { type: 'charge' }> | undefined;
+  const react = events.find((e) => e.type === 'reactionReady') as Extract<CombatEvent, { type: 'reactionReady' }> | undefined;
   return {
     valid: true,
     cells,
@@ -774,11 +960,13 @@ export function previewPlacement(state: CombatState, ctx: CombatContext, slot: n
     cols: cleared?.cols ?? [],
     clearedCells: cleared?.cells ?? [],
     strikeGain: s.bank.strikeUnits - state.bank.strikeUnits,
-    guardGain: s.bank.guard - state.bank.guard,
+    guardGain: s.bank.guard - state.bank.guard + (s.bank.surgeGuard ?? 0) - (state.bank.surgeGuard ?? 0),
     armorBreakGain: s.bank.armorBreak - state.bank.armorBreak,
     perkPreview: events.filter((e): e is Extract<CombatEvent, { type: 'perk' }> => e.type === 'perk').map((e) => ({ source: e.source, units: e.units, label: e.label })),
     hammerCharges: s.hammerCharges,
     endsTray: s.tray.every((p) => p === null),
+    ...(charged ? { charge: charged.gains, fills: charged.filled } : {}),
+    ...(react ? { reaction: react.id } : {}),
   };
 }
 
@@ -843,7 +1031,7 @@ export function useAbility(state: CombatState, ctx: CombatContext, args: Ability
   events.push({ type: 'ability', hero: s.hero, label });
   if (s.phase === 'jam') {
     if (hasMove(s)) s.phase = 'placement';
-    else if (s.breakoutUsed || breakoutOptions(s).length === 0) {
+    else if (!ultCanHelpJam(s) && (s.breakoutUsed || breakoutOptions(s).length === 0)) {
       s.phase = 'defeat';
       endEncounter(s);
       events.push({ type: 'playerDefeated' });
@@ -924,6 +1112,10 @@ export interface StrikeCalc {
   shieldFactor: number;
   /** run-only boon multiplier (mods.ts), 1 in campaign fights */
   boonFactor: number;
+  /** Nyx's Night Pounce on this strike, else 1 */
+  ultFactor: number;
+  /** the grade the strike lands with (Kite's Gale Dance makes it Perfect) */
+  grade: TimingGrade;
   /** the foe's Barrier this turn (intent), 0 when none */
   barrier: number;
   /** damage the Barrier absorbs from this strike (0 when it is shattered by an armor break, or there is none) */
@@ -938,8 +1130,10 @@ export interface StrikeCalc {
   interrupts: boolean;
 }
 
-export function strikeCalc(s: CombatState, ctx: Pick<CombatContext, 'weapon' | 'attackMultiplier' | 'mods'>, grade: TimingGrade): StrikeCalc {
+export function strikeCalc(s: CombatState, ctx: Pick<CombatContext, 'weapon' | 'attackMultiplier' | 'mods'>, input: TimingGrade): StrikeCalc {
   const e = s.enemy;
+  const grade: TimingGrade = (s.surePerfects ?? 0) > 0 ? 'perfect' : input;
+  const ultFactor = s.strikeX && s.strikeX > 0 ? s.strikeX : 1;
   const armored = e.maxArmor > 0 && !e.armorBroken && e.armor > 0;
   const breakPts = armored ? s.bank.armorBreak : 0;
   const breaks = armored && e.armor - breakPts <= 0;
@@ -952,14 +1146,14 @@ export function strikeCalc(s: CombatState, ctx: Pick<CombatContext, 'weapon' | '
   const armorFactor = armored && !breaks ? ARMOR_HP_FACTOR : 1;
   const shieldFactor = e.shielded ? SHIELDED_FACTOR : 1;
   const boonFactor = strikeFactor(ctx.mods, grade, breaks);
-  const before = base * units * gradeMult * armorFactor * shieldFactor * boonFactor;
+  const before = base * units * gradeMult * armorFactor * shieldFactor * boonFactor * ultFactor;
   // Barrier: flat absorb after every multiplier; an armor-breaking strike shatters it
   const barrier = Math.max(0, e.intent.barrier ?? 0);
   const absorbed = barrier > 0 && !breaks ? Math.min(before, barrier) : 0;
   const raw = before - absorbed;
   const damage = Math.max(0, Math.round(raw + 1e-9));
   return {
-    bankUnits, units, bell, weaponAttack: ctx.weapon.baseAttack, masteryMult, base, gradeMult, armorFactor, shieldFactor, boonFactor, barrier, absorbed, raw, damage,
+    bankUnits, units, bell, weaponAttack: ctx.weapon.baseAttack, masteryMult, base, gradeMult, armorFactor, shieldFactor, boonFactor, ultFactor, grade, barrier, absorbed, raw, damage,
     armored, breakPts, breaks, interrupts: breaks && !!e.intent.interruptible,
   };
 }
@@ -981,14 +1175,18 @@ export function previewStrike(state: CombatState, ctx: CombatContext, grade: Tim
  * shielded turn; rounded once. Lethal damage ends combat immediately (victory, no defense).
  * Boss thresholds crossed queue the next phase for NEXT turn (the announced intent stays).
  */
-export function resolveStrike(state: CombatState, ctx: CombatContext, grade: TimingGrade): ActionResult {
+export function resolveStrike(state: CombatState, ctx: CombatContext, input: TimingGrade): ActionResult {
   if (state.phase !== 'strikeCue' && state.phase !== 'strike') return reject(state, `cannot resolve strike in phase '${state.phase}'`);
   const s = clone(state);
   const events: CombatEvent[] = [];
+  const sure = (s.surePerfects ?? 0) > 0;
+  const grade: TimingGrade = sure ? 'perfect' : input;
   const r = computeStrike(s, ctx, grade);
   const e = s.enemy;
   s.strikeGrade = grade;
-  if (grade === 'perfect') s.stats.perfectStrikes++;
+  if (sure) s.surePerfects = s.surePerfects! - 1;
+  delete s.strikeX;
+  if (grade === 'perfect') { s.stats.perfectStrikes++; if (!sure) gainUlt(s, ctx, ULT_PER_PERFECT, events); }
 
   if (r.breakPts > 0) {
     e.armor = Math.max(0, e.armor - r.breakPts);
@@ -999,51 +1197,144 @@ export function resolveStrike(state: CombatState, ctx: CombatContext, grade: Tim
     events.push({ type: 'perk', source: 'trait', units: 1, label: `${ctx.weapon.name}: +1 Attack on armor break` });
   }
   if (r.interrupts) s.interruptedThisTurn = true;
-  e.hp = Math.max(0, e.hp - r.damage);
+  hurtFoe(s, r.damage);
   if (r.barrier > 0 && r.units > 0) events.push({ type: 'barrier', absorbed: Math.round(r.absorbed), shattered: r.breaks });
   events.push({ type: 'strike', grade, damage: r.damage, armorBreak: r.breakPts, armorBroken: r.breaks, interrupted: r.interrupts });
 
+  const heal = (n: number) => {
+    const amount = Math.min(n, s.maxHp - s.hp);
+    if (amount <= 0) return;
+    s.hp += amount;
+    events.push({ type: 'heal', amount });
+  };
   if (grade === 'perfect' && ctx.weapon.trait === 'dawn_perfect_heal' && !s.dawnHealUsed) {
     s.dawnHealUsed = true;
     const amount = Math.min(DAWN_HEAL, s.maxHp - s.hp);
     s.hp += amount;
     events.push({ type: 'heal', amount });
   }
-  if (grade === 'perfect' && perfectHealOf(ctx.mods) > 0 && s.hp < s.maxHp) {
-    const amount = Math.min(perfectHealOf(ctx.mods), s.maxHp - s.hp);
-    s.hp += amount;
-    events.push({ type: 'heal', amount });
-  }
+  if (grade === 'perfect') heal(perfectHealOf(ctx.mods));
 
-  if (e.hp <= 0) {
-    s.phase = 'victory';
-    endEncounter(s);
-    events.push({ type: 'enemyDefeated' });
-    return { state: s, events };
-  }
+  fireSurges(s, ctx, events, e.hp <= 0, heal);
+  if (checkFoe(s, ctx, events)) return { state: s, events };
 
-  // Enrage: the first strike that takes the foe to the threshold; the announced move keeps its number, the next ones hit harder
-  const rage = ctx.encounter.enemy.enrage;
-  if (rage && !e.enraged && e.hp <= rage.at * e.maxHp) {
-    e.enraged = true;
-    e.nextIntent = nextIntentFor(ctx.encounter, e);
-    events.push({ type: 'enrage', mult: rage.mult });
-  }
+  s.phase = responsePhase(s);
+  return { state: s, events };
+}
 
-  const boss = ctx.encounter.enemy.boss;
-  if (boss) {
-    const crossed = boss.thresholds.filter((t) => e.hp <= t * e.maxHp).length;
-    const target = Math.min(crossed, boss.phases.length - 1);
-    const current = e.pendingPhase ?? e.phase;
-    if (target > current) {
-      e.pendingPhase = target;
-      e.nextIntent = nextIntentFor(ctx.encounter, e);
-      events.push({ type: 'phaseQueued', phase: target, notice: boss.phases[target].notice });
+/** The ready elements surge with the strike (Attack and Guard are already banked). A lethal strike still pays the heals. */
+function fireSurges(s: CombatState, ctx: CombatContext, events: CombatEvent[], lethal: boolean, heal: (n: number) => void): void {
+  const list = s.bank.surges ?? [];
+  if (list.length === 0) return;
+  const st = (s.elements ??= freshElements());
+  const wild = s.bank.reaction === 'wildfire' ? WILDFIRE_MULT : 1;
+  for (const e of list) {
+    if (lethal && e.element !== 'ward') continue;
+    const eff = e.burn > 0 && wild > 1 ? { ...e, burn: Math.round(e.burn * wild) } : e;
+    st.surges = (st.surges ?? 0) + 1;
+    events.push({ type: 'surge', element: e.element, weak: e.weak, text: surgeText(eff) });
+    if (eff.burn > 0) setFoeStatus(s, { id: 'burn', turns: eff.burnTurns, amount: eff.burn }, events);
+    if (eff.chill > 0) { setFoeStatus(s, { id: 'chill', turns: 1, amount: eff.chill }, events); chillIntent(s); }
+    if (eff.heal > 0) heal(eff.heal);
+  }
+  const r = s.bank.reaction;
+  if (r && !(lethal && r !== 'bulwark')) {
+    st.reactions = (st.reactions ?? 0) + 1;
+    events.push({ type: 'reaction', id: r });
+    if (r === 'bulwark') heal(BULWARK_HEAL);
+    if (r === 'freeze') { setFoeStatus(s, { id: 'frozen', turns: 1, amount: 0 }, events); events.push({ type: 'frozen' }); }
+  }
+}
+
+// ---------------------------------------------------------------- ultimates
+
+export function ultimateReady(s: CombatState): boolean {
+  return ultReady(s.ult);
+}
+
+/** Damage an ultimate deals the moment it lands (0 for the ones that set something up). */
+export function ultimateDamage(s: CombatState, ctx: CombatContext): number {
+  const p = elementPower(ctx) * ultPowerOf(modsOf(ctx));
+  const units = s.hero === 'garrick' ? VERDICT_UNITS : s.hero === 'kite' ? GALE_UNITS : s.hero === 'brann' ? TUSK_UNITS : 0;
+  return Math.round(units * p);
+}
+
+/** The rows Moonfall takes: the fullest first (ties: the lower row), empty rows never. */
+export function moonfallRows(board: ArrayLike<number>): number[] {
+  const rows: Array<{ r: number; n: number }> = [];
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    let n = 0;
+    for (let c = 0; c < BOARD_SIZE; c++) if (board[r * BOARD_SIZE + c] !== 0) n++;
+    if (n > 0) rows.push({ r, n });
+  }
+  return rows.sort((a, b) => b.n - a.n || b.r - a.r).slice(0, MOONFALL_ROWS).map((x) => x.r).sort((a, b) => a - b);
+}
+
+/**
+ * Fire the hero's ultimate (placement or jam, meter full). It never costs the turn or a piece. Damage ignores armor,
+ * shields and Barrier; it can end the fight. Effects: see ultimates.ts.
+ */
+export function useUltimate(state: CombatState, ctx: CombatContext): ActionResult {
+  if (state.phase !== 'placement' && state.phase !== 'jam') return reject(state, `cannot use an ultimate in phase '${state.phase}'`);
+  if (!ultOn(ctx.encounter) || !ultReady(state.ult)) return reject(state, 'ultimate not charged');
+  const s = clone(state);
+  const events: CombatEvent[] = [];
+  const mods = modsOf(ctx), power = ultPowerOf(mods);
+  const damage = ultimateDamage(s, ctx);
+  const ev: Extract<CombatEvent, { type: 'ultimate' }> = { type: 'ultimate', hero: s.hero, damage };
+  s.ult = 0;
+  s.ultUsed = (s.ultUsed ?? 0) + 1;
+  events.push(ev);
+  switch (s.hero) {
+    case 'garrick':
+      if (isArmored(s)) {
+        s.enemy.armor = 0;
+        s.enemy.armorBroken = true;
+        ev.armorBroken = true;
+        if (s.enemy.intent.interruptible) s.interruptedThisTurn = true;
+      }
+      break;
+    case 'bast':
+      s.reflect = MOUNTAIN_REFLECT * power;
+      break;
+    case 'kite':
+      s.surePerfects = GALE_STRIKES;
+      break;
+    case 'vela': {
+      const rows = moonfallRows(s.board);
+      if (rows.length === 0) return reject(state, 'the board is empty');
+      const cells: number[] = [];
+      for (const r of rows) for (let c = 0; c < BOARD_SIZE; c++) if (s.board[r * BOARD_SIZE + c] !== 0) cells.push(r * BOARD_SIZE + c);
+      const before = s.board.slice();
+      for (const st of s.stones ?? []) before[st.index] = 0;
+      for (const c of cells) s.board[c] = 0;
+      removeThornsAt(s, cells);
+      removeStonesAt(s, cells);
+      ev.rows = rows; ev.cells = cells;
+      const units = Math.max(1, Math.round(lineUnits(rows.length) * power));
+      s.bank.clears.push({ placementIndex: s.bank.placements, rows, cols: [], units });
+      addPerk(s, events, 'trait', units, `Moonfall: +${units} Attack`);
+      s.bank.guard = guardForLines(trayLines(s.bank), isWeakened(s));
+      chargeFrom(s, ctx, before, cells, events);
+      break;
     }
+    case 'brann':
+      setFoeStatus(s, { id: 'stunned', turns: 1, amount: 0 }, events);
+      break;
+    case 'nyx':
+      s.strikeX = Math.round((1 + (POUNCE_MULT - 1) * power) * 100) / 100;
+      break;
+    case 'sable':
+      for (const id of ELEMENT_IDS) readySurge(s, ctx, id, events);
+      break;
   }
-
-  if (s.interruptedThisTurn) s.phase = 'transition';
-  else s.phase = e.intent.damage > 0 ? 'defenseCue' : 'enemyResolve';
+  if (damage > 0) {
+    hurtFoe(s, damage);
+    if (checkFoe(s, ctx, events)) return { state: s, events };
+  }
+  if (s.phase === 'jam') {
+    if (hasMove(s)) s.phase = 'placement';
+  } else checkJam(s, events);
   return { state: s, events };
 }
 
@@ -1063,7 +1354,13 @@ export function naturalGuard(state: CombatState): number {
 
 /** Flat guard applied to this turn's attack budget: natural (capped at 9) + ability guard + Keystone bonus guard. */
 export function flatGuard(state: CombatState): number {
-  return naturalGuard(state) + state.bank.abilityGuard + (state.bank.bonusGuard ?? 0);
+  return naturalGuard(state) + state.bank.abilityGuard + (state.bank.bonusGuard ?? 0) + (state.bank.surgeGuard ?? 0);
+}
+
+/** The announced attack cannot hurt: Guard covers it all, or Bast's Mountain Shell throws it back. No timing prompt then. */
+export function attackCovered(state: CombatState): boolean {
+  const d = state.enemy.intent.damage;
+  return d > 0 && ((state.reflect ?? 0) > 0 || flatGuard(state) >= d);
 }
 
 export interface IncomingCalc {
@@ -1124,21 +1421,25 @@ export function resolveDefense(state: CombatState, ctx: CombatContext, grades: r
   }
   // Covered: guard absorbs the whole attack, so the UI skips the timing prompt. No grades are recorded:
   // damage is 0 and no timed-guard counter (stats, trials, contracts, challenge goals) moves.
-  if (opts.covered && flatGuard(state) < state.enemy.intent.damage) return reject(state, 'guard does not cover the attack');
+  if (opts.covered && !attackCovered(state)) return reject(state, 'guard does not cover the attack');
   const s = clone(state);
   const events: CombatEvent[] = [];
   const intent = s.enemy.intent;
-  const g: TimingGrade[] = intent.damage > 0 && !opts.covered ? Array.from({ length: intent.hits }, (_, i) => grades[i] ?? 'miss') : [];
+  const reflected = (s.reflect ?? 0) > 0 && intent.damage > 0 ? Math.round((s.enemy.chilledFrom ?? intent.damage) * s.reflect!) : 0;
+  const g: TimingGrade[] = intent.damage > 0 && !opts.covered && !reflected ? Array.from({ length: intent.hits }, (_, i) => grades[i] ?? 'miss') : [];
   let damage = computeIncoming(intent, flatGuard(s), g);
   damage = applyWard(damage, s.wardBlock ?? 0);
+  if (reflected) damage = 0;
   s.wardBlock = 0;
   s.guardGrades = g;
   s.stats.perfectGuards += g.filter((x) => x === 'perfect').length;
   s.hp = Math.max(0, s.hp - damage);
   s.stats.damageTaken += damage;
-  events.push({ type: 'enemyAttack', grades: g, damage, status: intent.status, blocked: Math.max(0, intent.damage - damage), ...(opts.covered ? { covered: true } : {}) });
+  events.push({ type: 'enemyAttack', grades: g, damage, status: reflected ? undefined : intent.status, blocked: Math.max(0, intent.damage - damage), ...(opts.covered || reflected ? { covered: true } : {}) });
+  if (intent.damage > 0) dropFoeStatus(s, 'chill', events);
+  if (g.includes('perfect')) gainUlt(s, ctx, ULT_PER_PERFECT, events);
 
-  if (intent.status) {
+  if (intent.status && !reflected) {
     const id = intent.status;
     if (id === 'seal') s.abilityCooldown += SEAL_COOLDOWN;
     // turns counts the end-of-turn ticks remaining (ticks at the end of this turn and the next)
@@ -1173,6 +1474,18 @@ export function resolveDefense(state: CombatState, ctx: CombatContext, grades: r
       if (amount > 0) { s.enemy.hp += amount; events.push({ type: 'enemyHeal', amount }); }
     }
     if ((intent.stones ?? 0) > 0) dropStones(s, intent.stones!, events);
+    if ((intent.siphon ?? 0) > 0 && s.elements) {
+      const top = ELEMENT_IDS.reduce((a, b) => (s.elements!.charge[b] > s.elements!.charge[a] ? b : a));
+      const amount = Math.min(s.elements.charge[top], intent.siphon!);
+      if (amount > 0) { s.elements.charge[top] = Math.round((s.elements.charge[top] - amount) * 10) / 10; events.push({ type: 'siphon', element: top, amount }); }
+    }
+    if (intent.cleanse && foeStatus(s, 'burn')) { dropFoeStatus(s, 'burn', events); events.push({ type: 'cleanse' }); }
+    if (reflected) {
+      delete s.reflect;
+      events.push({ type: 'reflect', damage: reflected });
+      hurtFoe(s, reflected);
+      if (checkFoe(s, ctx, events)) return { state: s, events };
+    }
     s.phase = 'transition';
   }
   return { state: s, events };
@@ -1190,6 +1503,24 @@ export function endTurn(state: CombatState, ctx: CombatContext): ActionResult {
   const s = clone(state);
   const enc = ctx.encounter;
   const events: CombatEvent[] = [];
+
+  // the foe burns first: it can end the fight before anything else ticks
+  const burn = foeStatus(s, 'burn');
+  if (burn) {
+    burn.turns--;
+    hurtFoe(s, burn.amount);
+    events.push({ type: 'foeBurn', damage: burn.amount, left: burn.turns });
+    if (burn.turns <= 0) dropFoeStatus(s, 'burn', events);
+    if (checkFoe(s, ctx, events)) return { state: s, events };
+  }
+  dropFoeStatus(s, 'frozen', events);
+  dropFoeStatus(s, 'stunned', events);
+  // boss arena: one meter leaks
+  const arena = arenaOf(enc, s.enemy.phase);
+  if (arena?.drain && s.elements) {
+    const amount = Math.min(s.elements.charge[arena.drain], arena.drainBy ?? 2);
+    if (amount > 0) { s.elements.charge[arena.drain] = Math.round((s.elements.charge[arena.drain] - amount) * 10) / 10; events.push({ type: 'drain', element: arena.drain, amount }); }
+  }
 
   // thorn deadlines
   const thornMech = getMechanic(enc, 'thorns');
@@ -1261,6 +1592,8 @@ export function endTurn(state: CombatState, ctx: CombatContext): ActionResult {
   s.enemy.intentIndex = phaseChanged ? 0 : s.enemy.intentIndex + 1;
   s.enemy.intent = intentAt(enc, s.enemy.phase, s.enemy.intentIndex, !!s.enemy.enraged);
   s.enemy.nextIntent = nextIntentFor(enc, s.enemy);
+  delete s.enemy.chilledFrom;
+  chillIntent(s);
   s.wardBlock = 0;
 
   startTurn(s, enc, events);

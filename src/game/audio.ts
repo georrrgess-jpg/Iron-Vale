@@ -1,7 +1,8 @@
 /**
  * Audio engine.
  *
- * Graph:  music sources ─▶ musicDuck ─▶ musicBus ─┐
+ * Graph:  music sources ─▶ musicDuck ─▶ voDuck ─▶ musicBus ─┐
+ *         voice lines (one at a time) ─▶ voBus ───┤
  *         stingers ─────────────────▶ stingerBus ─┤
  *         sample/synth SFX ────────────▶ sfxBus ──┼─▶ compressor ─▶ master ─▶ destination
  *         UI SFX ───────────────────────▶ uiBus ──┘
@@ -18,6 +19,7 @@
  * so muted settings never blip.
  */
 import { MUSIC_META, SFX_FILES } from './audio_meta';
+import { VO_META } from './vo_meta';
 import { SINGLE, inline } from './assets';
 
 type Sfx =
@@ -68,6 +70,9 @@ let musicDuck: GainNode | null = null;
 let stingerBus: GainNode | null = null;
 let sfxBus: GainNode | null = null;
 let uiBus: GainNode | null = null;
+let voBus: GainNode | null = null;
+let voDuck: GainNode | null = null;     // music dips here while a voice line plays, independent of the gameplay ducking
+let voVol = 0.9;
 let sfxVol = 0.8;
 let musicVol = 0.6;
 let noiseBuf: AudioBuffer | null = null;
@@ -137,7 +142,9 @@ export function unlockAudio(): void {
     comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.18;
     comp.connect(master);
     musicBus = ctx.createGain(); musicBus.gain.value = musicVol * MUSIC_LEVEL; musicBus.connect(comp);
-    musicDuck = ctx.createGain(); musicDuck.gain.value = 1; musicDuck.connect(musicBus);
+    musicDuck = ctx.createGain(); musicDuck.gain.value = 1;
+    voDuck = ctx.createGain(); voDuck.gain.value = 1; musicDuck.connect(voDuck); voDuck.connect(musicBus);
+    voBus = ctx.createGain(); voBus.gain.value = voVol; voBus.connect(comp);
     stingerBus = ctx.createGain(); stingerBus.gain.value = musicVol * MUSIC_LEVEL; stingerBus.connect(comp);
     sfxBus = ctx.createGain(); sfxBus.gain.value = sfxVol; sfxBus.connect(comp);
     uiBus = ctx.createGain(); uiBus.gain.value = sfxVol * 0.85; uiBus.connect(comp);
@@ -164,6 +171,13 @@ export function setVolumes(music: number, sfxV: number): void {
   stingerBus?.gain.setTargetAtTime(music * MUSIC_LEVEL, t, 0.05);
   sfxBus?.gain.setTargetAtTime(sfxV, t, 0.03);
   uiBus?.gain.setTargetAtTime(sfxV * 0.85, t, 0.03);
+}
+
+/** Voice volume (0 = off). Its own setting, separate from music and effects. */
+export function setVoiceVolume(v: number): void {
+  voVol = Math.max(0, Math.min(1, v));
+  if (voVol <= 0) voStop();
+  if (ctx) voBus?.gain.setTargetAtTime(voVol, ctx.currentTime, 0.03);
 }
 
 /** True once a gesture has created the context and it is running (so a cinematic can schedule a sting against its clock). */
@@ -1337,9 +1351,136 @@ export function sfx(name: Sfx, opt: { n?: number; step?: number; weapon?: Weapon
   }
 }
 
+// ---------------- voice ----------------
+/**
+ * Voice lines live in public/assets/audio/vo/<id>.mp3 and are listed in vo_meta.ts (seconds per id), so a line that was
+ * never recorded is a silent no-op and never a failed request. `<id>__2`, `<id>__3` are alternative takes of `<id>`:
+ * asking for `<id>` picks one of them, never the same twice in a row. One line plays at a time; a more important line
+ * cuts a lesser one off, an equal one waits for its turn, a lesser one is dropped.
+ */
+export interface VoOpt { interrupt?: boolean; delay?: number; always?: boolean }
+interface VoPlaying { id: string; prio: number; src: AudioBufferSourceNode; gain: GainNode; endsAt: number }
+let voNow: VoPlaying | null = null;
+let voNext: { id: string; prio: number; at: number } | null = null;
+let voToken = 0;
+const voLast = new Map<string, number>();       // id or group -> ctx time it last played
+const voTake = new Map<string, string>();       // id -> last take
+const voRecent: string[] = [];                  // decoded lines, most recent last (the rest are dropped again)
+const VO_KEEP = 40;
+/** Announcer calls that would wear out: seconds before the same call (first number) and any call of the group may repeat. */
+const VO_REST: Record<string, [number, number]> = {
+  ann_perfect: [9, 3.5], ann_great: [20, 6], ann_double: [22, 5], ann_triple: [8, 3], ann_quad: [3, 1], ann_clear: [2, 0],
+  attack: [9, 9], hurt: [8, 8], low: [25, 25],
+};
+function voPrio(id: string): number {
+  if (id.startsWith('story_')) return 5;
+  if (/^boss_/.test(id) || /_ult$/.test(id)) return 4;
+  if (/^ann_(victory|defeat|level|legendary|mythic|record|rank)/.test(id)) return 3;
+  if (/^ann_(quad|clear|triple)|_(select|victory|low)$/.test(id)) return 2;
+  return 1;
+}
+const voTakes = (id: string): string[] => [id, `${id}__2`, `${id}__3`].filter((k) => VO_META[k] !== undefined);
+/** Is there a recording of this line? */
+export function hasVo(id: string): boolean { return voTakes(id).length > 0; }
+/** Length of a line in seconds (0 when it was never recorded), so a dialogue can pace itself. */
+export function voLength(id: string): number { const t = voTakes(id); return t.length ? VO_META[t[0]] : 0; }
+/** The line playing right now ('' when silent). */
+export function voPlaying(): string { return voNow && ctx && ctx.currentTime < voNow.endsAt ? voNow.id : ''; }
+
+function voLoad(file: string): Promise<AudioBuffer | null> {
+  const i = voRecent.indexOf(file);
+  if (i >= 0) voRecent.splice(i, 1);
+  voRecent.push(file);
+  while (voRecent.length > VO_KEEP) { const old = voRecent.shift()!; if (old !== voNow?.id) { buffers.delete(old); loading.delete(old); } }
+  return load(file, 'vo/');
+}
+/** Decode lines ahead of time (a fight's announcer calls and hero barks), one after another, off the tap. */
+export function voWarm(ids: string[]): void {
+  if (!ctx || voVol <= 0) return;
+  const files = ids.flatMap(voTakes).filter((f) => !buffers.has(f));
+  const next = () => { const f = files.shift(); if (f && ctx) void voLoad(f).then(() => setTimeout(next, 40)); };
+  setTimeout(next, 300);
+}
+/** Stop the current line (a skipped cutscene, a closed dialogue) and forget a waiting one. */
+export function voStop(): void {
+  voNext = null; voToken++;
+  const v = voNow; voNow = null;
+  if (!ctx || !v) return;
+  const t = ctx.currentTime;
+  try { v.gain.gain.cancelScheduledValues(t); v.gain.gain.setValueAtTime(v.gain.gain.value, t); v.gain.gain.linearRampToValueAtTime(0, t + 0.06); v.src.stop(t + 0.08); } catch { /* already ended */ }
+  voUnduck();
+}
+function voUnduck(): void {
+  if (!ctx || !voDuck) return;
+  const t = ctx.currentTime, g = voDuck.gain;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(1, t + 0.5);
+}
+/**
+ * Say a line. Returns its length in seconds, or 0 when it will not play (never recorded, voice off, resting, outranked).
+ * Never throws. `interrupt` cuts the current line off, `delay` waits (ms), `always` skips the repeat limits.
+ */
+export function vo(id: string, opts: VoOpt = {}): number {
+  try {
+    const takes = voTakes(id);
+    if (!takes.length || !ctx || !voBus || voVol <= 0) return 0;
+    if (opts.delay) { const { delay, ...rest } = opts; const tk = voToken; window.setTimeout(() => { if (tk === voToken) vo(id, rest); }, delay); return VO_META[takes[0]]; }
+    const now = ctx.currentTime, prio = voPrio(id);
+    const kind = /_attack\d?$/.test(id) ? 'attack' : id.endsWith('_hurt') ? 'hurt' : id.endsWith('_low') ? 'low' : id;
+    const rest = VO_REST[kind];
+    if (rest && !opts.always) {
+      if (now - (voLast.get(kind) ?? -99) < rest[0] || (id.startsWith('ann_') && now - (voLast.get('ann') ?? -99) < rest[1])) return 0;
+    }
+    if (voNow && now < voNow.endsAt - 0.08) {
+      if (!(opts.interrupt || prio > voNow.prio)) {
+        if (prio < voNow.prio || prio < 3) return 0;
+        voNext = { id, prio, at: performance.now() };
+        return VO_META[takes[0]];
+      }
+      const keep = voToken; voStop(); voToken = keep;
+    }
+    const last = voTake.get(id);
+    const pool = takes.length > 1 ? takes.filter((t) => t !== last) : takes;
+    const file = pool[Math.floor(Math.random() * pool.length)];
+    voTake.set(id, file); voLast.set(kind, now); if (id.startsWith('ann_')) voLast.set('ann', now);
+    const token = ++voToken, asked = performance.now();
+    const start = (buf: AudioBuffer | null) => {
+      if (!buf || !ctx || !voBus || token !== voToken) return;
+      if (prio < 3 && performance.now() - asked > 350) return;       // a late reaction is worse than none
+      const t = ctx.currentTime + 0.005;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const gain = ctx.createGain(); gain.gain.value = 1;
+      src.connect(gain); gain.connect(voBus);
+      const me: VoPlaying = { id: file, prio, src, gain, endsAt: t + buf.duration };
+      voNow = me;
+      src.onended = () => {
+        gain.disconnect();
+        if (voNow !== me) return;
+        voNow = null; voUnduck();
+        const n = voNext; voNext = null;
+        if (n && performance.now() - n.at < 3500) vo(n.id, { always: true });
+      };
+      src.start(t);
+      if (voDuck) {
+        const g = voDuck.gain;
+        g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0.5, t + 0.08);   // about -6 dB
+      }
+    };
+    const buf = buffers.get(file);
+    if (buf) start(buf); else void voLoad(file).then(start);
+    return VO_META[file];
+  } catch { return 0; }
+}
+
+let voPreviewTimer = 0;
+/** Settings: say one short line at the new level, once the slider rests. */
+export function voPreview(): void {
+  clearTimeout(voPreviewTimer);
+  voPreviewTimer = window.setTimeout(() => vo('ann_great', { interrupt: true, always: true }), 220);
+}
+
 /** Test/debug view of engine state. */
-export function audioState(): { cue: string; wanted: string; voices: number; ctx: string } {
-  return { cue: current?.file ?? '', wanted, voices, ctx: ctx?.state ?? 'none' };
+export function audioState(): { cue: string; wanted: string; voices: number; ctx: string; vo: string } {
+  return { cue: current?.file ?? '', wanted, voices, ctx: ctx?.state ?? 'none', vo: voPlaying() };
 }
 
 let hapticsOn = true;

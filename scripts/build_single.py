@@ -59,6 +59,8 @@ def main() -> None:
         assets['audio/' + os.path.basename(p)[:-4]] = b64(music(p), 'audio/mpeg')
     for p in sorted(glob.glob(os.path.join(DIST, 'assets/audio/sfx/*.mp3'))):
         assets['audio/sfx/' + os.path.basename(p)[:-4]] = b64(open(p, 'rb').read(), 'audio/mpeg')
+    for p in sorted(glob.glob(os.path.join(DIST, 'assets/audio/vo/*.mp3'))):
+        assets['audio/vo/' + os.path.basename(p)[:-4]] = b64(open(p, 'rb').read(), 'audio/mpeg')
 
     # CSS: inline the woff2 fonts and drop the .woff fallbacks (every target browser reads woff2).
     css_href = re.search(r'<link rel="stylesheet"[^>]*href="\./(assets/[^"]+\.css)">', html)

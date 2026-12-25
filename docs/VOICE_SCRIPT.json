@@ -1,0 +1,542 @@
+[
+ {
+  "id": "story_open_1",
+  "speaker": "garrick",
+  "text": "Ten years I held the gate of Ironvale. One night the king told me to open it.",
+  "direction": "Older knight, low and unhurried, telling it straight. No drama."
+ },
+ {
+  "id": "story_open_2",
+  "speaker": "garrick",
+  "text": "I did. His crown broke before morning, and so did everything else.",
+  "direction": "Flat, a little tired. Tiny pause after 'I did'."
+ },
+ {
+  "id": "story_open_3",
+  "speaker": "garrick",
+  "text": "Ten pieces, ten lands. Each piece found someone worse to wear it.",
+  "direction": "Matter of fact, a dry edge on 'worse'."
+ },
+ {
+  "id": "story_open_4",
+  "speaker": "c1_ward_cultist",
+  "text": "Gate's shut, old man. The Bell Tyrant says who walks here.",
+  "direction": "Nasal, smug young guard. Enjoys his small power."
+ },
+ {
+  "id": "story_open_5",
+  "speaker": "garrick",
+  "text": "I was the gate. Move.",
+  "direction": "Quiet, final. Almost polite."
+ },
+ {
+  "id": "story_c1_boss_1",
+  "speaker": "garrick",
+  "text": "That used to be Odo. He rang the noon bell, and he was always late.",
+  "direction": "Recognises an old acquaintance. Dry, sad under it."
+ },
+ {
+  "id": "boss_c1_intro",
+  "speaker": "c1_bell_tyrant",
+  "text": "The hour is whatever I say it is. It is late for you.",
+  "direction": "Huge iron voice, slow as a bell. Pompous."
+ },
+ {
+  "id": "boss_c1_phase",
+  "speaker": "c1_bell_tyrant",
+  "text": "You cracked my bell. Now everybody gets to hear it.",
+  "direction": "Furious, ringing, louder."
+ },
+ {
+  "id": "boss_c1_defeat",
+  "speaker": "c1_bell_tyrant",
+  "text": "Quiet. Oh, that is nice. I had forgotten quiet.",
+  "direction": "The size drains out of the voice. Relieved, small."
+ },
+ {
+  "id": "story_c1_end_1",
+  "speaker": "bast",
+  "text": "I was asleep under that tower. A whole year. You owe me a nap.",
+  "direction": "Deep, very slow, mild. Not really angry."
+ },
+ {
+  "id": "story_c1_end_2",
+  "speaker": "garrick",
+  "text": "Walk with me instead. The next piece is in the market.",
+  "direction": "Warm, short."
+ },
+ {
+  "id": "story_c1_end_3",
+  "speaker": "bast",
+  "text": "Walk. Good. I was worried you would say run.",
+  "direction": "Slow, relieved."
+ },
+ {
+  "id": "story_c2_start_1",
+  "speaker": "bast",
+  "text": "Best cabbages in the realm, once. Now the cabbages bite.",
+  "direction": "Slow, mournful about the food."
+ },
+ {
+  "id": "story_c2_start_2",
+  "speaker": "garrick",
+  "text": "The marked ones bite first. Clear them before they bloom.",
+  "direction": "Practical, a sergeant's advice."
+ },
+ {
+  "id": "story_c2_boss_1",
+  "speaker": "kite",
+  "text": "I have duelled her twice. I lost politely. You look less polite.",
+  "direction": "Quick, bright, theatrical. A smile in it."
+ },
+ {
+  "id": "boss_c2_intro",
+  "speaker": "c2_duchess_of_briars",
+  "text": "Don't step on the roses, dear. They were customers.",
+  "direction": "Sweet old shopkeeper, sing-song, wrong."
+ },
+ {
+  "id": "boss_c2_phase",
+  "speaker": "c2_duchess_of_briars",
+  "text": "Cut one back and two come up. That is just gardening.",
+  "direction": "Cheerful scolding, thorns under it."
+ },
+ {
+  "id": "boss_c2_defeat",
+  "speaker": "c2_duchess_of_briars",
+  "text": "Somebody water them. Please. They were only hungry.",
+  "direction": "Frail, fading, sincere."
+ },
+ {
+  "id": "story_c2_end_1",
+  "speaker": "kite",
+  "text": "Kite. Duellist. I am joining you, mostly for the story.",
+  "direction": "Quick, a flourish on the name."
+ },
+ {
+  "id": "story_c2_end_2",
+  "speaker": "bast",
+  "text": "He talks fast. I will have a reply for him by winter.",
+  "direction": "Slow, deadpan."
+ },
+ {
+  "id": "story_c3_start_1",
+  "speaker": "kite",
+  "text": "Saltgrave. It smells like a fish that gave up.",
+  "direction": "Quick, wrinkled nose."
+ },
+ {
+  "id": "story_c3_start_2",
+  "speaker": "garrick",
+  "text": "Slow waves, fast waves. Watch the swing, not the water.",
+  "direction": "Practical, steady."
+ },
+ {
+  "id": "story_c3_boss_1",
+  "speaker": "sable",
+  "text": "Knight. That thing sank my ship. I was standing on it.",
+  "direction": "Cool, clipped, northern. Dry as frost."
+ },
+ {
+  "id": "boss_c3_intro",
+  "speaker": "c3_anchorjaw",
+  "text": "Every ship that leaves owes me. Every ship that stays owes me more.",
+  "direction": "Wet gravel, a dock boss counting money."
+ },
+ {
+  "id": "boss_c3_phase",
+  "speaker": "c3_anchorjaw",
+  "text": "Tide's turning. Hope you can swim in that suit.",
+  "direction": "Amused, getting faster."
+ },
+ {
+  "id": "boss_c3_defeat",
+  "speaker": "c3_anchorjaw",
+  "text": "Cut the chain. Let me go down light.",
+  "direction": "Worn out, almost grateful."
+ },
+ {
+  "id": "story_c3_end_1",
+  "speaker": "sable",
+  "text": "Sable. I guard the Frostforge, where that crown was made.",
+  "direction": "Cool, formal, a little proud."
+ },
+ {
+  "id": "story_c3_end_2",
+  "speaker": "garrick",
+  "text": "Can it be unmade?",
+  "direction": "Quiet. He has been waiting a year to ask."
+ },
+ {
+  "id": "story_c3_end_3",
+  "speaker": "sable",
+  "text": "Bring me every piece, and we will find out.",
+  "direction": "Level. The hint of a grin."
+ },
+ {
+  "id": "story_c4_start_1",
+  "speaker": "kite",
+  "text": "The lights are going out, one at a time. Something is eating them.",
+  "direction": "Hushed, for once not joking."
+ },
+ {
+  "id": "story_c4_start_2",
+  "speaker": "bast",
+  "text": "It marks two tiles and sits on them. Plan around its manners.",
+  "direction": "Slow, disapproving."
+ },
+ {
+  "id": "story_c4_boss_1",
+  "speaker": "vela",
+  "text": "Shh. It ate four hundred lamps. I counted. Get my best one back.",
+  "direction": "Tiny quick whisper, precise, indignant."
+ },
+ {
+  "id": "boss_c4_intro",
+  "speaker": "c4_lantern_eater",
+  "text": "Little light in a tin suit. Crunchy.",
+  "direction": "Huge, slow, wet, delighted."
+ },
+ {
+  "id": "boss_c4_phase",
+  "speaker": "c4_lantern_eater",
+  "text": "Still dark in here. Still hungry. Bring me the moon.",
+  "direction": "Groaning, needy, louder."
+ },
+ {
+  "id": "boss_c4_defeat",
+  "speaker": "c4_lantern_eater",
+  "text": "Oh. It was warm, once. I remember warm.",
+  "direction": "Soft, sleepy, sad."
+ },
+ {
+  "id": "story_c4_end_1",
+  "speaker": "vela",
+  "text": "Three hundred and ninety-nine. Good enough. I'm Vela. I'm coming.",
+  "direction": "Counting under her breath, then decided."
+ },
+ {
+  "id": "story_c5_start_1",
+  "speaker": "sable",
+  "text": "My people taught them to make steel. They did not know when to stop.",
+  "direction": "Cool, faint disapproval."
+ },
+ {
+  "id": "story_c5_start_2",
+  "speaker": "garrick",
+  "text": "His shield drops every other turn. Save the big one.",
+  "direction": "Practical, low."
+ },
+ {
+  "id": "story_c5_boss_1",
+  "speaker": "bast",
+  "text": "He has not slept since the crown broke. I find that upsetting.",
+  "direction": "Slow, truly troubled."
+ },
+ {
+  "id": "boss_c5_intro",
+  "speaker": "c5_furnace_king",
+  "text": "I have made nine thousand swords. Not one was good enough.",
+  "direction": "Roaring craftsman, obsessed, exhausted."
+ },
+ {
+  "id": "boss_c5_phase",
+  "speaker": "c5_furnace_king",
+  "text": "Hotter. It was never hot enough.",
+  "direction": "Through gritted teeth, rising."
+ },
+ {
+  "id": "boss_c5_defeat",
+  "speaker": "c5_furnace_king",
+  "text": "That sword of yours. It's good. Who made it?",
+  "direction": "The fire is out. An old smith, curious."
+ },
+ {
+  "id": "story_c5_end_1",
+  "speaker": "garrick",
+  "text": "You did, old friend. You did.",
+  "direction": "Gentle. Hold back."
+ },
+ {
+  "id": "story_c6_start_1",
+  "speaker": "vela",
+  "text": "It's all mirrors up here. I have seen eleven of me. Two waved.",
+  "direction": "Quick whisper, uneasy, exact."
+ },
+ {
+  "id": "story_c6_start_2",
+  "speaker": "kite",
+  "text": "They strike twice, so guard twice. It is only polite.",
+  "direction": "Light, brisk."
+ },
+ {
+  "id": "story_c6_boss_1",
+  "speaker": "brann",
+  "text": "Halt! I guard this pass. Badly, since he came. Go on, then.",
+  "direction": "Gruff, loud, then embarrassed."
+ },
+ {
+  "id": "boss_c6_intro",
+  "speaker": "c6_mirror_knight",
+  "text": "I have your stance, your sword and your doubts. Shall we?",
+  "direction": "Garrick's calm with the warmth removed. Glassy."
+ },
+ {
+  "id": "boss_c6_phase",
+  "speaker": "c6_mirror_knight",
+  "text": "You flinched first. I only copied it.",
+  "direction": "Calm, needling."
+ },
+ {
+  "id": "boss_c6_defeat",
+  "speaker": "c6_mirror_knight",
+  "text": "So that is what it looks like when you win.",
+  "direction": "Quiet wonder, breaking up."
+ },
+ {
+  "id": "story_c6_end_1",
+  "speaker": "brann",
+  "text": "Brann. My shield is chipped and so are my manners. I stay put.",
+  "direction": "Gruff, honest, stout."
+ },
+ {
+  "id": "story_c6_end_2",
+  "speaker": "garrick",
+  "text": "It wore my face. It knew who opened the gate.",
+  "direction": "Low, shaken, to himself."
+ },
+ {
+  "id": "story_c7_start_1",
+  "speaker": "brann",
+  "text": "The royal zoo. Nobody ever told the beasts that the king had left.",
+  "direction": "Gruff, softer than usual."
+ },
+ {
+  "id": "story_c7_start_2",
+  "speaker": "sable",
+  "text": "Something in there has a bite that lingers. Save a trick for it.",
+  "direction": "Cool warning."
+ },
+ {
+  "id": "story_c7_boss_1",
+  "speaker": "bast",
+  "text": "Somebody put a crown on a hungry animal. That is the whole story.",
+  "direction": "Slow, final, a shrug."
+ },
+ {
+  "id": "boss_c7_intro",
+  "speaker": "c7_crownmaw",
+  "text": "Cage open. King gone. Mine now.",
+  "direction": "A huge beast shaping words. Growl under each."
+ },
+ {
+  "id": "boss_c7_phase",
+  "speaker": "c7_crownmaw",
+  "text": "Still hungry. Still king.",
+  "direction": "Snarled, breathing hard."
+ },
+ {
+  "id": "boss_c7_defeat",
+  "speaker": "c7_crownmaw",
+  "text": "Door is open? I go home now?",
+  "direction": "The growl gone. A tired old animal."
+ },
+ {
+  "id": "story_c7_end_1",
+  "speaker": "garrick",
+  "text": "Go on. Nobody is locking it this time.",
+  "direction": "Kind, plain."
+ },
+ {
+  "id": "story_c7_end_2",
+  "speaker": "vela",
+  "text": "There is singing in the storm. It is off-key. I don't like it.",
+  "direction": "Whisper, ears up."
+ },
+ {
+  "id": "story_c8_start_1",
+  "speaker": "kite",
+  "text": "Forty singers, one piece of crown, and they share. How lovely.",
+  "direction": "Bright sarcasm."
+ },
+ {
+  "id": "story_c8_start_2",
+  "speaker": "brann",
+  "text": "They sing slow, then fast. Brace on the beat.",
+  "direction": "Gruff, practical."
+ },
+ {
+  "id": "story_c8_boss_1",
+  "speaker": "nyx",
+  "text": "They exiled me for leaving this choir. I stand by it.",
+  "direction": "Low, cool, unbothered."
+ },
+ {
+  "id": "boss_c8_intro",
+  "speaker": "c8_thunder_choir",
+  "text": "We are all singing. Why are you not singing?",
+  "direction": "Several voices as one, smiling, wrong."
+ },
+ {
+  "id": "boss_c8_phase",
+  "speaker": "c8_thunder_choir",
+  "text": "Faster! From the top! The sky knows the words!",
+  "direction": "Many voices, frantic joy."
+ },
+ {
+  "id": "boss_c8_defeat",
+  "speaker": "c8_thunder_choir",
+  "text": "Rest. Four bars. Forty bars. Rest.",
+  "direction": "The voices drop away to one."
+ },
+ {
+  "id": "story_c8_end_1",
+  "speaker": "nyx",
+  "text": "Nyx. Exiled twice now, if you count tonight. Where next?",
+  "direction": "Low, wry, already walking."
+ },
+ {
+  "id": "story_c9_start_1",
+  "speaker": "nyx",
+  "text": "Everyone here wears a mask. Nobody has taken one off in a year.",
+  "direction": "Low, watchful."
+ },
+ {
+  "id": "story_c9_start_2",
+  "speaker": "kite",
+  "text": "She calls the dance. Rows, or columns. Follow her lead, then don't.",
+  "direction": "Quick, relishing it."
+ },
+ {
+  "id": "story_c9_boss_1",
+  "speaker": "garrick",
+  "text": "My queen. I came for the piece of crown. And to say sorry.",
+  "direction": "Formal, heavy."
+ },
+ {
+  "id": "boss_c9_intro",
+  "speaker": "c9_queen_of_knives",
+  "text": "Garrick. You open my gate, then you come in by the window?",
+  "direction": "Silk and ice, amused, regal."
+ },
+ {
+  "id": "boss_c9_phase",
+  "speaker": "c9_queen_of_knives",
+  "text": "Keep up. My last partner lost a hand.",
+  "direction": "Playful, sharper."
+ },
+ {
+  "id": "boss_c9_defeat",
+  "speaker": "c9_queen_of_knives",
+  "text": "He told you to open it. You never asked him why. Go and ask.",
+  "direction": "Mask off. Tired, clear, not unkind."
+ },
+ {
+  "id": "story_c9_end_1",
+  "speaker": "sable",
+  "text": "That makes nine. The last piece is still on his head.",
+  "direction": "Cool, counting."
+ },
+ {
+  "id": "story_c9_end_2",
+  "speaker": "garrick",
+  "text": "Then I will ask him politely. Once.",
+  "direction": "Quiet, resolved."
+ },
+ {
+  "id": "story_c10_start_1",
+  "speaker": "garrick",
+  "text": "Home. I know every stone of this road. They used to be in order.",
+  "direction": "Dry, quiet, homesick."
+ },
+ {
+  "id": "story_c10_boss_1",
+  "speaker": "garrick",
+  "text": "Your Majesty. It's the gatekeeper. Why did you have me open it?",
+  "direction": "Plain, a year of asking in it."
+ },
+ {
+  "id": "boss_c10_intro",
+  "speaker": "c10_dread_regent",
+  "text": "Something was knocking, Garrick. It had my father's voice.",
+  "direction": "Hollow, breathy, far away. A frightened king."
+ },
+ {
+  "id": "boss_c10_phase",
+  "speaker": "c10_dread_regent",
+  "text": "There is no king in here. Only the crown, and it is cold.",
+  "direction": "Empty armour speaking. Colder, doubled."
+ },
+ {
+  "id": "boss_c10_defeat",
+  "speaker": "c10_dread_regent",
+  "text": "Close the gate, old friend. The cold is still coming in.",
+  "direction": "Himself again for one breath."
+ },
+ {
+  "id": "story_c10_end_1",
+  "speaker": "sable",
+  "text": "The crown came from my forge. Something there wants it back.",
+  "direction": "Cool, worried and hiding it."
+ },
+ {
+  "id": "story_c10_end_2",
+  "speaker": "garrick",
+  "text": "Good. I am done carrying it.",
+  "direction": "Tired, certain."
+ },
+ {
+  "id": "story_c11_start_1",
+  "speaker": "sable",
+  "text": "My home. Mind the ice, mind the fire, and mind the one who wears both.",
+  "direction": "Cool, protective, low."
+ },
+ {
+  "id": "story_c11_start_2",
+  "speaker": "brann",
+  "text": "Ten bad rulers, and this is where they keep the recipe?",
+  "direction": "Gruff disbelief."
+ },
+ {
+  "id": "story_c11_boss_1",
+  "speaker": "sable",
+  "text": "The first king. We froze him so that he would stop. He did not stop.",
+  "direction": "Cool, an old family shame."
+ },
+ {
+  "id": "boss_c11_intro",
+  "speaker": "c11_rimeforged_king",
+  "text": "Ten pieces, carried to my door. You have served me well, gatekeeper.",
+  "direction": "Vast, slow, cracking ice. Pleased."
+ },
+ {
+  "id": "boss_c11_phase",
+  "speaker": "c11_rimeforged_king",
+  "text": "Ice did not hold me. Iron did not hold me. You are only tired.",
+  "direction": "Vast, contemptuous, fire under the ice."
+ },
+ {
+  "id": "boss_c11_defeat",
+  "speaker": "c11_rimeforged_king",
+  "text": "Then who will rule them now? Who will...",
+  "direction": "Cracking apart, honestly puzzled."
+ },
+ {
+  "id": "story_c11_end_1",
+  "speaker": "sable",
+  "text": "It is melting. All ten pieces. What should I make of it?",
+  "direction": "Cool, amazed, trying not to show it."
+ },
+ {
+  "id": "story_c11_end_2",
+  "speaker": "garrick",
+  "text": "A hinge. The gate sticks.",
+  "direction": "Dry, light for the first time."
+ },
+ {
+  "id": "story_c11_end_3",
+  "speaker": "bast",
+  "text": "And then a nap.",
+  "direction": "Very slow, deeply content."
+ }
+]

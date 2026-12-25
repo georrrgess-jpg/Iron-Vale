@@ -14,9 +14,13 @@
  *  5 shielded / exposed alternation                   10 combination of the above, three phases
  *  11 (Frostforge) every depth-pass move: Barrier, Stones, Hex, Mend, Windup, Enrage
  *
+ * Ascendant: every foe is weak to one element (WEAK below, core/elements.ts), every regular has at least one signature move,
+ * and every boss phase carries one arena rule about elements (ARENAS below). Titles are for the boss name plate.
+ *
  * Challenge missions use `elite()` copies (id suffix `_elite`); art can key off `baseEnemyId()`.
  */
 import type { EnemyDef, EncounterMechanic, Intent, StatusId } from '../types';
+import type { ArenaTwist, ElementId } from '../elements';
 import { BOSS_DAMAGE_BY_CHAPTER, BOSS_DAMAGE_FACTOR, CHAPTER_DAMAGE_TUNE, BOSS_HP_BY_CHAPTER, BOSS_HP_FACTOR, ELITE_DAMAGE_FACTOR, ELITE_HP_FACTOR, ENEMY_DAMAGE_PER_CHAPTER, ENEMY_HP_PER_CHAPTER } from '../balance';
 
 const hpScale = (ch: number) => 1 + ENEMY_HP_PER_CHAPTER * (ch - 1);
@@ -33,6 +37,9 @@ interface IntentOpts {
   hex?: boolean;
   heal?: number;
   windup?: boolean;
+  /** Ascendant: takes charge from your fullest meter / shakes off its Burn */
+  siphon?: number;
+  cleanse?: boolean;
 }
 
 function mk(ch: number) {
@@ -47,9 +54,52 @@ function mk(ch: number) {
     if (o.stones) it.stones = o.stones;
     if (o.hex) it.hex = true;
     if (o.windup) it.windup = true;
+    if (o.siphon) it.siphon = o.siphon;
+    if (o.cleanse) it.cleanse = true;
     return it;
   };
 }
+
+/** The element each foe is weak to (base id; Veteran and variant copies inherit it unless listed). */
+const WEAK: Readonly<Record<string, ElementId>> = {
+  c1_ward_cultist: 'frost', c1_iron_sentry: 'storm', c1_bell_tyrant: 'storm',
+  c2_thornling: 'ember', c2_briar_peddler: 'ember', c2_duchess_of_briars: 'ember',
+  c3_drowned_dockhand: 'storm', c3_gull_harrier: 'frost', c3_anchorjaw: 'storm',
+  c4_bog_wisp: 'ward', c4_mire_stalker: 'ember', c4_lantern_eater: 'ward',
+  c5_slag_golem: 'frost', c5_bellows_imp: 'frost', c5_furnace_king: 'frost',
+  c6_shard_wraith: 'ember', c6_glass_sentinel: 'storm', c6_mirror_knight: 'ember',
+  c7_gaolhound: 'frost', c7_beastkeeper: 'ember', c7_crownmaw: 'ember',
+  c8_storm_acolyte: 'ward', c8_belfry_gargoyle: 'frost', c8_thunder_choir: 'ward',
+  c9_pale_duelist: 'frost', c9_court_herald: 'ember', c9_queen_of_knives: 'storm',
+  c10_crown_revenant: 'ward', c10_regent_guard: 'storm', c10_dread_regent: 'ward',
+  c11_rime_golem: 'ember', c11_ember_wraith: 'frost', c11_rime_adept: 'ember', c11_forge_sentinel: 'storm', c11_rimeforged_king: 'ember',
+};
+/** Boss name plate: one line under the name. */
+const TITLES: Readonly<Record<string, string>> = {
+  c1_bell_tyrant: 'Keeper of Ashgate', c2_duchess_of_briars: 'Ruler of the Thorn Market', c3_anchorjaw: 'Terror of Saltgrave',
+  c4_lantern_eater: 'Hunger of the Marsh', c5_furnace_king: 'Lord of the Foundry', c6_mirror_knight: 'Blade of Glass Peaks',
+  c7_crownmaw: 'King of the Menagerie', c8_thunder_choir: 'Voice of Stormbell', c9_queen_of_knives: 'First of the Pale Court',
+  c10_dread_regent: 'Wearer of the Broken Crown', c11_rimeforged_king: 'Master of the Frostforge',
+};
+const boost = (name: string, element: ElementId, why: string): ArenaTwist => ({ name, boost: element, text: `${why} ${cap(element)} tiles charge twice as fast.` });
+const resist = (name: string, element: ElementId, why: string): ArenaTwist => ({ name, resist: element, text: `${why} ${cap(element)} surges are half as strong.` });
+const drain = (name: string, element: ElementId, by: number, why: string): ArenaTwist => ({ name, drain: element, drainBy: by, text: `${why} You lose ${by} ${cap(element)} charge every turn.` });
+const weakTo = (name: string, element: ElementId, why: string): ArenaTwist => ({ name, weak: element, text: `${why} It is weak to ${cap(element)} now.` });
+const cap = (e: string) => e[0].toUpperCase() + e.slice(1);
+/** One arena rule per boss phase. */
+const ARENAS: Readonly<Record<string, ArenaTwist[]>> = {
+  c1_bell_tyrant: [boost('Humming iron', 'storm', 'The bell hums.'), weakTo('Hot metal', 'frost', 'The cracked bell glows.')],
+  c2_duchess_of_briars: [boost('Dry briars', 'ember', 'The hedge is dry.'), drain('Thirsty roots', 'ward', 2, 'Roots drink your wards.'), resist('Frosted petals', 'frost', 'Her crown is wilted and cold.')],
+  c3_anchorjaw: [boost('Cold tide', 'frost', 'The tide is icy.'), drain('Sea spray', 'ember', 3, 'Spray douses the flames.'), weakTo('Soaked through', 'frost', 'Anchorjaw is drenched.')],
+  c4_lantern_eater: [drain('Swallowed light', 'storm', 2, 'It eats every spark.'), boost('Marsh gas', 'ember', 'The gas burns.'), boost('Last lantern', 'ward', 'One lantern still shines.')],
+  c5_furnace_king: [resist('Banked coals', 'ember', 'Fire feeds him.'), boost('Cold draft', 'frost', 'The bellows suck in cold air.'), drain('Wildfire', 'frost', 3, 'The heat melts your frost.')],
+  c6_mirror_knight: [boost('Charged glass', 'storm', 'Lightning runs through the glass.'), weakTo('Split image', 'storm', 'The reflection is cracked.'), resist('True edge', 'frost', 'His blade is colder than ice.')],
+  c7_crownmaw: [boost('Torchlight', 'ember', 'Torches line the cage.'), drain('Blood scent', 'ward', 3, 'He tears at your wards.'), weakTo('Iron crown', 'storm', 'The crown draws lightning.')],
+  c8_thunder_choir: [boost('Static air', 'storm', 'The air crackles.'), drain('Allegro', 'frost', 3, 'The rhythm shakes the ice loose.'), resist('Finale', 'storm', 'The Choir drinks thunder.')],
+  c9_queen_of_knives: [boost('Cold court', 'frost', 'The hall is freezing.'), weakTo('Silk and flame', 'ember', 'Her silks catch fire.'), drain('Final waltz', 'ward', 3, 'Knives cut your wards.')],
+  c10_dread_regent: [boost('Old oath', 'ward', 'The old wards wake.'), drain('Hollow throne', 'storm', 3, 'The throne drinks the storm.'), weakTo('Broken crown', 'storm', 'The crown is split.')],
+  c11_rimeforged_king: [resist('Frozen anvil', 'frost', 'The King is ice.'), boost('Splitting ice', 'storm', 'The ice cracks with sparks.'), weakTo('Heart of fire', 'frost', 'The old fire wakes.')],
+};
 
 function regular(
   ch: number, id: string, name: string, hp: number, armor: number, pattern: Intent[], mechanics?: EncounterMechanic[], extra: Pick<EnemyDef, 'enrage'> = {},
@@ -58,6 +108,8 @@ function regular(
   const e: EnemyDef = { id, name, maxHp: Math.round(hp * hpScale(ch)), armor, pattern: pattern.map((i) => ({ ...i, damage: Math.round(i.damage * tune) })) };
   if (mechanics?.length) e.mechanics = mechanics;
   if (extra.enrage) e.enrage = extra.enrage;
+  const weak = WEAK[id] ?? WEAK[stripVariant(id)];
+  if (weak) e.weak = weak;
   return e;
 }
 
@@ -69,12 +121,15 @@ function boss(
   phases: NonNullable<EnemyDef['boss']>['phases'], mechanics?: EncounterMechanic[],
 ): EnemyDef {
   const thresholds = phases.length >= 3 ? [0.6, 0.25] : [0.6];
-  const scaled = phases.map((ph) => ({ ...ph, pattern: ph.pattern.map((i) => ({ ...i, damage: Math.round(i.damage * BOSS_DAMAGE_FACTOR * (BOSS_DAMAGE_BY_CHAPTER[ch] ?? 1)) })) }));
+  const arenas = ARENAS[id];
+  const scaled = phases.map((ph, i) => ({ ...ph, ...(arenas?.[i] ? { arena: arenas[i] } : {}), pattern: ph.pattern.map((i) => ({ ...i, damage: Math.round(i.damage * BOSS_DAMAGE_FACTOR * (BOSS_DAMAGE_BY_CHAPTER[ch] ?? 1)) })) }));
   phases = scaled;
   const e: EnemyDef = {
     id, name, maxHp: Math.round(hp * hpScale(ch) * BOSS_HP_FACTOR * (BOSS_HP_BY_CHAPTER[ch] ?? 1)), armor, pattern: phases[0].pattern,
     boss: { phases, thresholds },
   };
+  if (WEAK[id]) e.weak = WEAK[id];
+  if (TITLES[id]) e.title = TITLES[id];
   if (mechanics?.length) e.mechanics = mechanics;
   return e;
 }
@@ -88,8 +143,9 @@ const i1 = mk(1);
 export const C1_NOVICE_CULTIST = regular(1, 'c1_ward_cultist_novice', 'Cultist', 44, 0, [
   i1('Gathering Ash', 0), i1('Hex Bolt', 5), i1('Hex Bolt', 6),
 ]);
+// Ward Cultist: the first shielder. Ash Ward takes the edge off one strike.
 const C1_A = regular(1, 'c1_ward_cultist', 'Ward Cultist', 110, 0, [
-  i1('Hex Bolt', 8), i1('Ash Lash', 10), i1('Hex Bolt', 8),
+  i1('Hex Bolt', 8), i1('Ash Lash', 10), i1('Ash Ward', 7, { barrier: 8 }),
 ]);
 // Iron Sentry: the charger. It raises its axe for a turn (no attack), then Cleaves hard: break its armor to cancel it.
 const C1_B = regular(1, 'c1_iron_sentry', 'Iron Sentry', 140, 4, [
@@ -117,7 +173,7 @@ export const C1_BELL_WARDEN = regular(1, 'c1_iron_sentry_warden', 'Bell Warden',
   i1('Bash', 10), i1('Raise Axe', 0, { windup: true }), i1('Cleave', 19, { interruptible: true }), i1('Bell Strike', 12),
 ]);
 /** Tutorial copies of the regulars (1-2): same moves, 20-28% less HP, so the lessons land in 5-7 turns. */
-export const C1_CULTIST_TUTOR: EnemyDef = { ...C1_A, maxHp: Math.round(C1_A.maxHp * 0.8) };
+export const C1_CULTIST_TUTOR: EnemyDef = { ...C1_A, maxHp: Math.round(C1_A.maxHp * 0.8), pattern: [i1('Hex Bolt', 8), i1('Ash Lash', 10), i1('Hex Bolt', 8)] };
 export const C1_SENTRY_TUTOR: EnemyDef = { ...C1_B, maxHp: Math.round(C1_B.maxHp * 0.72) };
 const C1_BOSS = boss(1, 'c1_bell_tyrant', 'Bell Tyrant', 300, 6, [
   {
@@ -136,7 +192,8 @@ const C1_BOSS = boss(1, 'c1_bell_tyrant', 'Bell Tyrant', 300, 6, [
 // ---------------- Chapter 2: Thorn Market (thorns) ----------------
 const i2 = mk(2);
 const thorns = (every: number, deadline: number, damage: number): EncounterMechanic => ({ kind: 'thorns', every, deadline, damage });
-const C2_A = regular(2, 'c2_thornling', 'Bramble', 110, 0, [i2('Bramble Jab', 8), i2('Seed Spit', 10)], [thorns(3, 2, 8)]);
+// Bramble: the thief. Sap Drain takes charge from your fullest meter: spend it before the third move.
+const C2_A = regular(2, 'c2_thornling', 'Bramble', 110, 0, [i2('Bramble Jab', 8), i2('Seed Spit', 10), i2('Sap Drain', 7, { siphon: 4 })], [thorns(3, 2, 8)]);
 // Briar Peddler: the healer. Rose Tonic mends it unless you break its armor that turn.
 const C2_B = regular(2, 'c2_briar_peddler', 'Briar Peddler', 140, 4, [
   i2('Cart Shove', 9), i2('Rose Tonic', 6, { heal: 14, interruptible: true }), i2('Thorn Toss', 11), i2('Heavy Basket', 14, { interruptible: true }),
@@ -183,7 +240,8 @@ const i5 = mk(5);
 const shielded: EncounterMechanic = { kind: 'shielded', every: 2 };
 // Slag Golem: spills slag that sets into stone blocks.
 const C5_A = regular(5, 'c5_slag_golem', 'Slag Golem', 150, 4, [i5('Slag Slam', 12), i5('Slag Spill', 10, { stones: 2 }), i5('Molten Fist', 10)], [shielded]);
-const C5_B = regular(5, 'c5_bellows_imp', 'Bellows Imp', 110, 0, [i5('Spark Gust', 9), i5('Bellows Blast', 12, { interruptible: true })], [shielded]);
+// Bellows Imp: born in fire. Stoke shakes off your Burn and winds up a Bellows Blast.
+const C5_B = regular(5, 'c5_bellows_imp', 'Bellows Imp', 110, 0, [i5('Spark Gust', 9), i5('Stoke', 0, { windup: true, cleanse: true }), i5('Bellows Blast', 20), i5('Cinder Hop', 9, { status: 'burn' })], [shielded]);
 const C5_BOSS = boss(5, 'c5_furnace_king', 'Furnace King', 250, 6, [
   { name: 'Banked Coals', notice: 'The Furnace King shields every other turn. Save big clears for exposed turns.', pattern: [i5('Coal Toss', 12), i5('Anvil Fall', 17, { interruptible: true })] },
   { name: 'White Heat', notice: 'The furnace roars hotter!', pattern: [i5('Slag Tide', 15), i5('Anvil Fall', 18, { interruptible: true }), i5('Coal Toss', 13)] },
@@ -253,7 +311,7 @@ const C9_BOSS = boss(9, 'c9_queen_of_knives', 'Queen of Knives', 300, 6, [
 const i10 = mk(10);
 // Revenant: enrages at half HP.
 const C10_A = regular(10, 'c10_crown_revenant', 'Revenant', 135, 0, [
-  i10('Grave Slash', 12), i10('Echo Strike', 16, { hits: 2 }),
+  i10('Grave Slash', 12), i10('Echo Strike', 16, { hits: 2 }), i10('Soul Sip', 11, { siphon: 5 }),
 ], [thorns(3, 2, 10)], { enrage: ENRAGE });
 // Regent's Guard: raises its halberd (windup) before an Execution an armor break cancels.
 const C10_B = regular(10, 'c10_regent_guard', 'Regent\'s Guard', 145, 4, [
@@ -361,7 +419,7 @@ function stripVariant(id: string): string {
 
 /** Practice / Try Weapon dummy: harmless, enough HP for a few trays. */
 export const PRACTICE_DUMMY: EnemyDef = {
-  id: 'practice_dummy', name: 'Training Dummy', maxHp: 150, armor: 4,
+  id: 'practice_dummy', name: 'Training Dummy', maxHp: 150, armor: 4, weak: 'storm',
   pattern: [{ name: 'Wobble', damage: 0, hits: 1 }, { name: 'Straw Swing', damage: 5, hits: 1, interruptible: true }],
 };
 

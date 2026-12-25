@@ -220,6 +220,8 @@ function dayState(save: SaveState, nowMs: number | undefined): XpDay {
   return { day, rep: 0, def: 0, defM: {}, win: false };
 }
 const withDay = (save: SaveState, d: XpDay): SaveState => ({ ...save, xpDay: d } as SaveState);
+/** True when today's first-win bonus was already taken (Home's Today card). */
+export const dayStateWin = (save: SaveState, nowMs: number): boolean => dayState(save, nowMs).win;
 
 const chap = (c: number): number => Math.max(1, Math.min(10, Math.floor(c) || 1));
 const lin = (d: { base: number; perChapter: number }, c: number): number => d.base + d.perChapter * chap(c);

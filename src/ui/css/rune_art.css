@@ -1,0 +1,19 @@
+/* Rune art (ui/rune_art.ts): a rarity stone with an element-coloured carved inlay. */
+.rn, .rn-g, .rn-socket { position: relative; display: inline-grid; place-items: center; flex: none; line-height: 0; }
+.rn { isolation: isolate; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
+.rn-stone { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.rn > .rn-g { position: absolute; inset: 23%; }
+.rn-g svg, .rn-socket svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.el-frost   { --re: #3fd0ff; --reh: #eafcff; --red: #06304a; }
+.el-ember   { --re: #ff5a36; --reh: #fff0dc; --red: #45100a; }
+.el-storm   { --re: #ffb52e; --reh: #fffbe2; --red: #432304; }
+.el-ward    { --re: #5f8dff; --reh: #eef4ff; --red: #0c1c50; }
+.el-neutral { --re: #c9dcf0; --reh: #ffffff; --red: #1b2737; }
+.rn-lip   { stroke: rgba(255,255,255,.34); stroke-width: 6.4; transform: translate(.9px, 1.4px); }
+.rn-cut   { stroke: var(--red); stroke-width: 7.4; }
+.rn-bloom { stroke: var(--re); stroke-width: 10; opacity: .26; }
+.rn-ink   { stroke: var(--re); stroke-width: 4.2; }
+.rn-core  { stroke: var(--reh); stroke-width: 1.7; }
+.rn-f     { fill: var(--reh); opacity: .92; }
+.rn-solo .rn-lip, .rn-solo .rn-bloom { display: none; }
+.rn-socket.locked { opacity: .55; }
